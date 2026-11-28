@@ -44,6 +44,18 @@ describe('reasoning echo', () => {
         expect(assistants(req(ep))[0].reasoning_content).toBe('The user greets me.');
         expect(assistants(req({ ...ep, provider: 'groq' }))[0]).not.toHaveProperty('reasoning_content');
     });
+    it('a DeepSeek on OpenRouter that was learned from the 400 gets the stand-in where reasoning was not kept', () => {
+        const ep = { ...beam, provider: 'openrouter', model: 'deepseek/deepseek-v4-pro' };
+        markModelNeedsReasoningEcho('openrouter|deepseek/deepseek-v4-pro');
+        const [a, b] = assistants(req(ep));
+        expect(a.reasoning_content).toBe('The user greets me.');
+        expect(b.reasoning_content).toBe(REASONING_NOT_KEPT);
+    });
+    it('with Preserve thinking off, no provider gets the reasoning back', () => {
+        for (const [provider, model] of [['vllm', 'm'], ['openrouter', 'deepseek/deepseek-v4-pro']])
+            for (const m of assistants(buildChatPayload({ ...beam, provider, model }, { messages: history, temperature: 0.5, maxTokens: 100, preserveThinking: false })))
+                expect(m).not.toHaveProperty('reasoning_content');
+    });
     it('recognises DeepSeek\'s 400 as a demand for the reasoning back', () => {
         expect(isReasoningEchoDemand('HTTP 400: The reasoning_content in the thinking mode must be passed back to the API.')).toBe(true);
     });

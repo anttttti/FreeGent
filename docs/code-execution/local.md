@@ -18,7 +18,7 @@ The server logs which mode it chose at startup.
 
 ## Git
 
-In Settings → Tools, enable **Git Integration** and turn on `run_git` in the tool list below it. It needs the Local provider. The git tool runs in the directory the dev server was started from, not in the browser Project or a folder you connected, and refuses options that would make git run other programs or touch files outside that repository. With bubblewrap it runs isolated and sees only that repository, so remote operations that need your SSH keys or credential helper (for example `git push` over SSH) have to be done from your own shell.
+In Settings → Tools, turn on `run_git` in the tool list. It needs the Local provider. The git tool runs in the directory the dev server was started from, not in the browser Project or a folder you connected, and refuses options that would make git run other programs or touch files outside that repository. With bubblewrap it runs isolated and sees only that repository, so remote operations that need your SSH keys or credential helper (for example `git push` over SSH) have to be done from your own shell.
 
 ## Headless runs
 

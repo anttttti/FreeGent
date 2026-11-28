@@ -262,14 +262,12 @@ export function buildChatPayload(ep: any, {
     const provider = ep?.provider ?? (typeof getProvider === 'function' ? getProvider() : 'custom');
     const isCustom = isCustomEndpoint(ep);
 
-    // Strip reasoning_content from assistant messages unless the provider is documented to take it (reasoningGoesBack).
-    // vLLM understands the field (used by preserve_thinking to re-insert <think> blocks);
-    // a model that needs it back (modelNeedsReasoningEcho) gets it on every assistant message;
-    // all other providers — including strict ones like Mistral/Devstral that reject unknown
-    // fields with HTTP 422 — must not receive it.
-    const _messages = withThoughtSignatures(withObjectArgs(reasoningGoesBack(`${provider}|${ep?.model ?? ''}`)
-        ? messages
-        : modelNeedsReasoningEcho(`${provider}|${ep?.model ?? ''}`) ? withReasoningEcho(messages)
+    // reasoning_content on assistant messages: a model that demands it back (modelNeedsReasoningEcho: Beam, a DeepSeek learned from its 400) gets it on every
+    // one, with a stand-in where it was not kept; with "Preserve thinking" on, a provider documented to take it (reasoningGoesBack) gets what was kept; every other
+    // provider, including strict ones like Mistral/Devstral that refuse unknown fields with HTTP 422, gets none.
+    const _rkey = `${provider}|${ep?.model ?? ''}`;
+    const _messages = withThoughtSignatures(withObjectArgs(modelNeedsReasoningEcho(_rkey) ? withReasoningEcho(messages)
+        : reasoningGoesBack(_rkey) && preserveThinking ? messages
         : messages.map(m => (m.role === 'assistant' && m.reasoning_content != null)
             ? (({ reasoning_content: _rc, ...rest }) => rest)(m)
             : m)).map(_withoutInternalFields), provider, ep?.model ?? '');
