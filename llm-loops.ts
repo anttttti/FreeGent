@@ -15,7 +15,7 @@ import { _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs, _repairXmlP
 import { buildSystemPrompt } from './system-prompt.js';
 import { reactiveSkillGuidance, completionGateGuidance } from './skill-guidance.js';
 import { getModelToolFormat, parseFnTagCalls, userForbidsExecution, recordToolFormat, isToolFormatListed, isToolsRejectedError } from './model-caps.js';
-import { isCustomEndpoint, buildChatPayload, buildRequestMessages, fnTagMessages, markModelRefusesImages, modelRefusesImages, stripImageParts, markModelRejectsThinkingFields, modelRejectsThinkingFields, stripThinkingFields, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, withReasoningEcho } from './payload-builder.js';
+import { isCustomEndpoint, buildChatPayload, buildRequestMessages, fnTagMessages, markModelRefusesImages, modelRefusesImages, stripImageParts, markModelRejectsThinkingFields, modelRejectsThinkingFields, stripThinkingFields, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, reasoningGoesBack, withReasoningEcho } from './payload-builder.js';
 import { buildOAITools, activeTools } from './tool-schemas.js';
 import { decodeOAIResponse } from './stream-decode.js';
 import { compactHistory } from './llm-shared.js';
@@ -2018,9 +2018,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             turn: _s._evtTurn ?? 0,
             step,
             message: { role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}),
-                       // Kept for a model that needs it back (payload-builder modelNeedsReasoningEcho) and for a vLLM endpoint with "Preserve thinking" on, whose
-                       // chat template re-inserts it as <think> (workers already keep it). Every other provider gets it stripped from the request, so storing it would only grow the history.
-                       ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (_epKey.startsWith('vllm|') && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
+                       // Kept for a model that needs it back (modelNeedsReasoningEcho) and, with "Preserve thinking" on, where the provider is documented to take it (reasoningGoesBack:
+                       // vLLM, and OpenRouter/NVIDIA for the model families listed there). Every other provider gets it stripped from the request, so storing it would only grow the history.
+                       ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (reasoningGoesBack(_epKey) && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
             ...(usage?.prompt_tokens ? { usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens ?? 0 } } : {}),
         }, { surfaceOp: 'append' });
         if (usage?.prompt_tokens) { _lastInputTokens = usage.prompt_tokens; _lastInputHistLen = _histR(_s).length; }

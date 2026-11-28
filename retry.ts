@@ -135,7 +135,7 @@ export function isThinkingFieldRefusal(message: unknown): boolean {
 // resends with it (payload-builder withReasoningEcho).
 export function isReasoningEchoDemand(message: unknown): boolean {
     const m = String(message ?? '');
-    return /\bHTTP 400\b/.test(m) && /reasoning_content/.test(m) && /missing|required|send back/i.test(m);
+    return /\bHTTP 400\b/.test(m) && /reasoning_content/.test(m) && /missing|required|send back|passed back/i.test(m);
 }
 
 const _OVERFLOW_PROSE_RE = /context[_ ]length[_ ]exceeded|prompt is too long|input (?:is )?too long|input token count.*exceeds the maximum|too large for model with \d+ maximum context length|exceeds? (?:the )?(?:model'?s? )?(?:maximum )?context (?:window|length|limit)|context window (?:is )?(?:exceeded|full)/i;

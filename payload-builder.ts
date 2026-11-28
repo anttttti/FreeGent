@@ -141,6 +141,24 @@ const _learnedReasoningEcho = new Set<string>();
 export const markModelNeedsReasoningEcho = (key: string) => { _learnedReasoningEcho.add(key); };
 export const clearReasoningEchoModels = () => { _learnedReasoningEcho.clear(); };
 export const modelNeedsReasoningEcho = (key: string) => _REASONING_ECHO_MODELS.has(key) || _learnedReasoningEcho.has(key);
+// Where an earlier reply's reasoning_content goes back to the endpoint. DEFAULT: NOWHERE. A provider or model is listed only when its own documentation
+// says it takes the field on assistant messages, because strict APIs refuse an unknown field (Mistral/Devstral: HTTP 422) and a wrong guess costs context for nothing.
+// When adding a provider or endpoint, find out whether it takes reasoning_content (or an alias) back, and add it here only if the docs say so:
+//  - vllm: the chat template re-inserts it as <think> (preserve_thinking).
+//  - openrouter: "reasoning_content" is documented as an alias of "reasoning" on assistant messages (openrouter.ai/docs/use-cases/reasoning-tokens); listed for the model
+//    families whose own vendor says to pass it back: DeepSeek (thinking mode with tools: HTTP 400 without it, api-docs.deepseek.com/guides/thinking_mode), Kimi, Xiaomi MiMo.
+//  - nvidia: the Kimi endpoints list reasoning_content on assistant messages (docs.api.nvidia.com); no other NVIDIA model is confirmed.
+//  Not confirmed in the docs, so not sent: groq (answers in "reasoning"; nothing on sending it back), requesty, kilo, nous, tokenharbor, moonmath, google (Gemini wants
+//  thought signatures in extra_content, a different mechanism), vercel (Beam only, learned above).
+const _REASONING_BACK_MODEL: Record<string, RegExp> = {
+    openrouter: /deepseek|moonshotai\/|kimi|xiaomi\/|mimo/i,
+    nvidia:     /moonshotai\/|kimi/i,
+};
+export function reasoningGoesBack(key: string): boolean {
+    const i = key.indexOf('|'), provider = key.slice(0, i), model = key.slice(i + 1);
+    if (provider === 'vllm') return true;
+    return !!_REASONING_BACK_MODEL[provider]?.test(model);
+}
 // What was learned about a model's endpoint (no images, no thinking controls, wants reasoning back) is keyed by provider|model, which a
 // custom model keeps when its URL is changed: saving the model list forgets all of it, so a new server is asked again (codex R328).
 export const clearLearnedRefusals = () => { _noImageModels.clear(); _noThinkingFieldModels.clear(); _learnedReasoningEcho.clear(); };
@@ -225,12 +243,12 @@ export function buildChatPayload(ep: any, {
     const provider = ep?.provider ?? (typeof getProvider === 'function' ? getProvider() : 'custom');
     const isCustom = isCustomEndpoint(ep);
 
-    // Strip reasoning_content from assistant messages for non-vllm providers.
+    // Strip reasoning_content from assistant messages unless the provider is documented to take it (reasoningGoesBack).
     // vLLM understands the field (used by preserve_thinking to re-insert <think> blocks);
     // a model that needs it back (modelNeedsReasoningEcho) gets it on every assistant message;
     // all other providers — including strict ones like Mistral/Devstral that reject unknown
     // fields with HTTP 422 — must not receive it.
-    const _messages = withObjectArgs(provider === 'vllm'
+    const _messages = withObjectArgs(reasoningGoesBack(`${provider}|${ep?.model ?? ''}`)
         ? messages
         : modelNeedsReasoningEcho(`${provider}|${ep?.model ?? ''}`) ? withReasoningEcho(messages)
         : messages.map(m => (m.role === 'assistant' && m.reasoning_content != null)

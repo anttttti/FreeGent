@@ -42,7 +42,7 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_endpoint_rotation: { label: 'Endpoint rotation', section: 'Models' },
     fg_single_request_per_endpoint: { label: 'One request per endpoint', section: 'Models' },
     fg_worker_thinking_budget: { label: 'Worker thinking budget', section: 'Agent' },
-    fg_preserve_thinking: { label: 'Preserve thinking (vLLM)', section: 'Agent' },
+    fg_preserve_thinking: { label: 'Preserve thinking across turns', section: 'Agent' },
     fg_agent_max_delegation_depth: { label: 'Max delegation depth', section: 'Agent' },
     fg_qa_enabled: { label: 'QA gates enabled', section: 'Agent' },
     fg_qa_acceptance_review: { label: 'Acceptance review', section: 'Agent' },

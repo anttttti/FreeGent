@@ -1,7 +1,7 @@
 // A model that needs every earlier reply's reasoning sent back (Vercel's Beam: HTTP 400 "Missing required parameter: 'messages[1].reasoning_content'")
 // gets it, with a stand-in where it was not kept; every other provider still gets no reasoning_content.
 import { describe, it, expect, afterEach } from 'vitest';
-import { buildChatPayload, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, clearReasoningEchoModels, withReasoningEcho, REASONING_NOT_KEPT } from '../payload-builder.ts';
+import { reasoningGoesBack, buildChatPayload, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, clearReasoningEchoModels, withReasoningEcho, REASONING_NOT_KEPT } from '../payload-builder.ts';
 import { isReasoningEchoDemand } from '../retry.js';
 
 afterEach(() => clearReasoningEchoModels());
@@ -34,6 +34,18 @@ describe('reasoning echo', () => {
     it('strips it for other providers and models, as before', () => {
         for (const ep of [{ ...beam, provider: 'kilo' }, { ...beam, model: 'other/model' }])
             for (const m of assistants(req(ep))) expect(m).not.toHaveProperty('reasoning_content');
+    });
+    it('sends it back only where the docs say the provider takes it (default: nowhere)', () => {
+        for (const k of ['vllm|any', 'openrouter|deepseek/deepseek-v4-pro', 'openrouter|moonshotai/kimi-k2.6', 'openrouter|xiaomi/mimo-v2.5', 'nvidia|moonshotai/kimi-k2.6'])
+            expect(reasoningGoesBack(k), k).toBe(true);
+        for (const k of ['openrouter|meta-llama/llama-4', 'nvidia|z-ai/glm-5.3-flash', 'nvidia|deepseek-ai/deepseek-v4', 'groq|openai/gpt-oss-120b', 'requesty|x/deepseek', 'kilo|moonshotai/kimi', 'tokenharbor|deepseek-v4.1-flash:free', 'google|gemini-3-flash', 'custom|kimi', 'nous|deepseek'])
+            expect(reasoningGoesBack(k), k).toBe(false);
+        const ep = { ...beam, provider: 'openrouter', model: 'deepseek/deepseek-v4-pro' };
+        expect(assistants(req(ep))[0].reasoning_content).toBe('The user greets me.');
+        expect(assistants(req({ ...ep, provider: 'groq' }))[0]).not.toHaveProperty('reasoning_content');
+    });
+    it('recognises DeepSeek\'s 400 as a demand for the reasoning back', () => {
+        expect(isReasoningEchoDemand('HTTP 400: The reasoning_content in the thinking mode must be passed back to the API.')).toBe(true);
     });
     it('a model learned from the 400 gets it from then on', () => {
         const ep = { ...beam, provider: 'openrouter', model: 'some/model' };
