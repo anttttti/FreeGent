@@ -1,6 +1,6 @@
 // tool-schemas.js — FreeGent: tool schema definitions and the active-tool selector
 // Depends on config.js globals (enabledTools, OPT_IN_TOOLS, pyodideStatus, getSandboxProvider,
-//   getAstEnabled, getGitEnabled, getHFKey) and state.js (mainAgentRole).
+//   getHFKey) and state.js (mainAgentRole).
 import { runtime } from './runtime.js';
 import { mainAgentRole } from './state.js';
 
@@ -438,8 +438,8 @@ export function activeTools(forWorker: boolean = false, toolFilterOverride: Set<
     // Add new entries here; the gating comes for free.
     const _conditionalTools: [string, () => boolean, () => any][] = [
         ['execute_code',   () => _hasBashOrCode(),                                    execToolSpec],
-        ['ast_query',      () => getAstEnabled(),                                     () => AST_TOOL_SPEC],
-        ['run_git',        () => getGitEnabled() && getSandboxProvider() === 'local', () => GIT_TOOL_SPEC],
+        ['ast_query',      () => true,                                                () => AST_TOOL_SPEC],
+        ['run_git',        () => getSandboxProvider() === 'local', () => GIT_TOOL_SPEC],
         // generate_image works without credentials (Pollinations); no gating condition needed.
         ['generate_image', () => true,                                                () => GENERATE_IMAGE_TOOL_SPEC],
         // check_page runs pages in a browser iframe — not available headless (no nativeExec).

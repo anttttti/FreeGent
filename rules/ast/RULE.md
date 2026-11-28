@@ -4,7 +4,7 @@ description: Query code structure with exact line numbers using ast_query. Find 
 trigger: symbol, definition, references, ast, where is, calls to, defined in, rename, function at, imports in, what calls
 trigger_on_filetype: .py:msg, .js:msg, .ts:msg, .jsx:msg, .tsx:msg, .java:msg, .go:msg, .rs:msg, .cpp:msg, .c:msg
 roles: coder, director
-requires: fg_ast_enabled
+requires_tools: ast_query
 ---
 
 ## ast_query — Code Structure Navigation

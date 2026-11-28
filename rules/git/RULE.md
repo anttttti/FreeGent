@@ -1,9 +1,9 @@
 ---
 name: git
-description: Use git in the project directory via run_git. Covers status, diff, log, branch, commit, push, pull, and stash. Requires Local Sandbox and Git access enabled in Settings → Tools (Bash Sandbox set to Local, and Git Integration).
+description: Use git in the project directory via run_git. Covers status, diff, log, branch, commit, push, pull, and stash. Requires Local Sandbox and the run_git tool enabled in Settings → Tools (Bash Sandbox set to Local).
 trigger: git, commit, push, pull, merge, branch, stash, checkout
 trigger_on_filetype: .gitignore, .gitmodules, .gitattributes
-requires: fg_git_enabled
+requires_tools: run_git
 ---
 
 ## Git Access

@@ -40,8 +40,6 @@ const BUILTIN_PROFILES = [
             fg_agent_review_logs:                  'false',
             fg_agent_loop_max_consecutive_failures: '5',
             fg_openai_context:                     '50000',
-            fg_git_enabled:                        'false',
-            fg_ast_enabled:                        'true',
             fg_agent_prompt_template:
 `You are operating on a capable model with a large context window (256K+) and strong native tool use. Two priorities shape every turn:
 
@@ -86,8 +84,6 @@ Write complete, working implementations — no stubs or placeholders.`,
             fg_agent_ledger:                       'true',
             fg_agent_review_logs:                  'false',
             fg_openai_context:                     '50000',
-            fg_git_enabled:                        'false',
-            fg_ast_enabled:                        'true',
             fg_agent_prompt_template:
 `You are operating on a paid cloud model with a large context window. Approach every task with depth and thoroughness:
 - Split tasks with independent subtasks across workers — parallelism is your primary scaling mechanism; wall time stays flat regardless of how many workers run in parallel

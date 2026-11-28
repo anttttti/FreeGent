@@ -56,8 +56,6 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_intent_validation: { label: 'Intent validation', section: 'Agent' },
     fg_director_max_tool_result: { label: 'Max result size — main agent (chars)', section: 'Agent' },
     fg_tool_approval: { label: 'Tool approval', section: 'Agent' },
-    fg_git_enabled: { label: 'Git access', section: 'Code' },
-    fg_ast_enabled: { label: 'AST code queries', section: 'Code' },
     fg_temperature: { label: 'Temperature', section: 'Models', min: 0, max: 2, step: 0.05 },
     fg_top_p: { label: 'Top P', section: 'Models', min: 0, max: 1, step: 0.05 },
     fg_top_k: { label: 'Top K', section: 'Models', min: -1, max: 1_000_000, step: 1, int: true },

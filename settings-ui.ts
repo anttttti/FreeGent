@@ -2053,8 +2053,6 @@ function populateAgentSettings() {
     cb('show-nudges',     getShowNudges());
     sel('intent-validation',      getIntentValidation());
     sel('tool-approval',          getToolApproval());
-    cb('git-enabled',             getGitEnabled());
-    cb('ast-enabled',             getAstEnabled());
     const tpl = (document.getElementById('agent-prompt-template') as HTMLInputElement);
     if (tpl) tpl.value = getAgentPromptTemplate();
 }

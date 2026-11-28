@@ -157,7 +157,7 @@ ${toolSection}`;
             // the enabled set).
             //   • web_search, fetch_url — off unless listed in fg-run --enable-tools.
             // run_git is kept so the role-dispatch guard passes; the tool handler itself gates
-            // on getGitEnabled() && getSandboxProvider() === 'local' and returns a clear error.
+            // on getSandboxProvider() === 'local' and returns a clear error.
             return new Set([
                 'read_file', 'search_workspace', 'list_files', 'run_workers', 'execute_code',
                 'run_git', 'ast_query', 'write_file', 'replace_in_file',
@@ -177,8 +177,8 @@ ${toolSection}`;
             const writeTools = WORKSPACE_WRITE_TOOLS
                 .filter(t => _has(t) && (!_dirCeiling || _dirCeiling.has(t)));
             const hasExec    = _has('execute_code');
-            const hasGit     = _has('run_git') && getGitEnabled() && getSandboxProvider() === 'local';
-            const hasAst     = _has('ast_query') && getAstEnabled();
+            const hasGit     = _has('run_git') && getSandboxProvider() === 'local';
+            const hasAst     = _has('ast_query');
             const hasRepoMap = _has('repo_map');
             const hasWeb     = _has('web_search');
             const hasFetch   = _has('fetch_url');
@@ -314,7 +314,7 @@ ${_roleConciseBlock()}`;
             const hasFetch    = _has('fetch_url');
             const hasAcademic = _has('academic_search');
             const hasRepoMap  = _has('repo_map');
-            const hasAst      = _has('ast_query') && (typeof getAstEnabled === 'function' ? getAstEnabled() : false);
+            const hasAst      = _has('ast_query');
             const hasExec     = _has('execute_code');
             const hasWsRead   = _has('read_file') || _has('search_workspace') || _has('list_files');
 

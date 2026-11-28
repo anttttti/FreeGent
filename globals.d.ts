@@ -201,7 +201,6 @@ declare global {
     var recordModelSuccess: (model: string) => void;
     var FREE_MODEL_BLACKLIST: ReadonlySet<string>;
     var getAllModelsForMedia: any;
-    var getAstEnabled: any;
     var getAudioModel: any;
     var getBraveKey: any;
     var getContextThreshold: any;
@@ -214,7 +213,6 @@ declare global {
     var getSingleRequestPerEndpoint: any;
     var getGeminiKey: any;
     var getGeminiModel: any;
-    var getGitEnabled: any;
     var getGithubToken: any;
     var getGroqKey: any;
     var getHFKey: any;

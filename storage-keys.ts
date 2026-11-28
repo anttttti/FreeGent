@@ -91,8 +91,6 @@ export const KEYS = {
     RUNNER_MAX_CONSECUTIVE_FAILS:'fg_agent_loop_max_consecutive_failures',
     RATE_LIMIT_COOLDOWN_MIN:            'fg_rate_limit_cooldown_min',
     RUNNER_QA:                      'fg_agent_loop_qa',
-    GIT_ENABLED:                        'fg_git_enabled',
-    AST_ENABLED:                        'fg_ast_enabled',
     QA_ENABLED:                         'fg_qa_enabled',
     QA_TEST_RUNNER:                     'fg_qa_test_runner',
     QA_ACCEPTANCE_REVIEW:               'fg_qa_acceptance_review',

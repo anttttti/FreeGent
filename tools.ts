@@ -861,7 +861,6 @@ function _bestRegion(lines: string[], oldText: string): { start: number; end: nu
 // apply_patch, execute_code, web_search, fetch_url, generate_image) remain inline.
 
 async function _handleAstQuery(args: any) {
-    if (!getAstEnabled()) return { error: 'ast_query is disabled. Enable it in Settings → Tools (Code Structure Queries).' };
     try {
         const content = await agentReadFile(args.path).catch(() => null);
         if (content === null) return { error: `ast_query: file not found: ${args.path}` };
@@ -885,8 +884,8 @@ export function runGitArgv(args: any): string[] {
 }
 
 async function _handleRunGit(args: any) {
-    if (!getGitEnabled() || getSandboxProvider() !== 'local')
-        return { error: 'run_git requires the Local bash sandbox and Git access, both in Settings → Tools.' };
+    if (getSandboxProvider() !== 'local')
+        return { error: 'run_git requires the Local bash sandbox (Settings → Tools).' };
     const gitArgs = runGitArgv(args);
     try {
         const resp = await fetch('/api/git', {

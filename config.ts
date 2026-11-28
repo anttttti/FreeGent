@@ -452,8 +452,6 @@ function getToolApproval() {
 function getRunnerMaxConsecutiveFails() { return intSetting('fg_agent_loop_max_consecutive_failures', 5, 1); }
 function getRateLimitCooldownMs()             { return intSetting('fg_rate_limit_cooldown_min', 2) * 60_000; }
 function getRunnerQa()        { return ls('fg_agent_loop_qa',        'true')  !== 'false'; }
-function getGitEnabled()         { return ls('fg_git_enabled',           'false') !== 'false'; }
-function getAstEnabled()         { return ls('fg_ast_enabled',            'false') !== 'false'; }
 function getQaEnabled()          { return ls('fg_qa_enabled',          'true')  !== 'false'; }
 function getQaTestRunner()       { return ls('fg_qa_test_runner',       'true')  !== 'false'; }
 function getQaAcceptanceReview() { return ls('fg_qa_acceptance_review', 'true')  !== 'false'; }
@@ -1466,7 +1464,7 @@ Object.assign(window, {
     getAgentLedger, getAgentReviewLogs,
     getIntentValidation, getToolApproval,
     getRunnerMaxConsecutiveFails, getRateLimitCooldownMs,
-    getRunnerQa, getGitEnabled, getAstEnabled,
+    getRunnerQa,
     getQaEnabled, getQaTestRunner, getQaAcceptanceReview, getQaRegressionGuard, getQaReworkLimit,
     getShowNudges,
     getEditReviewEnabled, getWorkerThinkingBudget, getPreserveThinking,
