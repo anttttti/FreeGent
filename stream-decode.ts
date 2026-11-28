@@ -361,6 +361,7 @@ export async function streamOAICompat(resp: any, onChunk: any) {
                 }
                 if (!tcMap[idx]) tcMap[idx] = { id: '', type: 'function', function: { name: '', arguments: '' } };
                 if (tc.id)                  { tcMap[idx].id = tc.id; tcById[tc.id] = idx; }
+                if (tc.extra_content)       tcMap[idx].extra_content = tc.extra_content;   // Gemini 3: the call's thought signature, which the next request must carry (payload-builder withThoughtSignatures)
                 if (tc.function?.name)      tcMap[idx].function.name      += tc.function.name;
                 if (tc.function?.arguments) tcMap[idx].function.arguments += tc.function.arguments;
             }

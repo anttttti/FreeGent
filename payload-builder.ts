@@ -212,6 +212,25 @@ const _isObjectJson = (s: unknown) => { if (typeof s !== 'string') return false;
 const _withoutInternalFields = (m: any) => m && typeof m === 'object' && Object.keys(m).some(k => k.startsWith('_'))
     ? Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith('_'))) : m;
 
+// Gemini 3 and later check every function call of the current turn: the first call of each step must come back with the thought signature the model sent in
+// tool_calls[].extra_content.google.thought_signature, or the request is refused with HTTP 400 "Function call is missing a thought_signature"
+// (aistudio.google.com/docs/thought-signatures; reproduced on gemini-3.5-flash-lite, while 2.5 does not care). The decoder keeps extra_content on the call; here it goes
+// back to Google unchanged, a call without one (history from another model, a summarised tail) gets Google's documented stand-in on the first call, and every other
+// provider gets the field stripped, since a strict API refuses what it does not know.
+const _GEMINI_SIGNED = /^gemini-(?:[3-9]|\d\d)/;
+const _SKIP_SIGNATURE = 'skip_thought_signature_validator';
+const _hasSignature = (tc: any) => !!tc?.extra_content?.google?.thought_signature;
+export function withThoughtSignatures(messages: any[], provider: string, model: string): any[] {
+    return messages.map(m => {
+        if (m?.role !== 'assistant' || !Array.isArray(m.tool_calls) || !m.tool_calls.length) return m;
+        if (provider !== 'google')
+            return m.tool_calls.some((tc: any) => tc && 'extra_content' in tc)
+                ? { ...m, tool_calls: m.tool_calls.map(({ extra_content: _x, ...rest }: any) => rest) } : m;
+        if (!_GEMINI_SIGNED.test(model) || m.tool_calls.some(_hasSignature)) return m;
+        return { ...m, tool_calls: m.tool_calls.map((tc: any, i: number) => i === 0 ? { ...tc, extra_content: { google: { thought_signature: _SKIP_SIGNATURE } } } : tc) };
+    });
+}
+
 export function withObjectArgs(messages: any[]): any[] {
     return messages.map(m => m.role !== 'assistant' || !Array.isArray(m.tool_calls) || m.tool_calls.every((tc: any) => _isObjectJson(tc?.function?.arguments)) ? m
         : { ...m, tool_calls: m.tool_calls.map((tc: any) => _isObjectJson(tc?.function?.arguments) ? tc : { ...tc, function: { ...tc?.function, arguments: '{}' } }) });
@@ -248,12 +267,12 @@ export function buildChatPayload(ep: any, {
     // a model that needs it back (modelNeedsReasoningEcho) gets it on every assistant message;
     // all other providers — including strict ones like Mistral/Devstral that reject unknown
     // fields with HTTP 422 — must not receive it.
-    const _messages = withObjectArgs(reasoningGoesBack(`${provider}|${ep?.model ?? ''}`)
+    const _messages = withThoughtSignatures(withObjectArgs(reasoningGoesBack(`${provider}|${ep?.model ?? ''}`)
         ? messages
         : modelNeedsReasoningEcho(`${provider}|${ep?.model ?? ''}`) ? withReasoningEcho(messages)
         : messages.map(m => (m.role === 'assistant' && m.reasoning_content != null)
             ? (({ reasoning_content: _rc, ...rest }) => rest)(m)
-            : m)).map(_withoutInternalFields);
+            : m)).map(_withoutInternalFields), provider, ep?.model ?? '');
 
     const payload: any = {
         model: ep?.model ?? '',
