@@ -23,7 +23,7 @@ import { buildSystemPrompt, _buildWorkspaceDesc, _buildEnvContext, resolveRoleBo
 import { _skillRequiresUnmet } from './skill-guidance.js';
 import { isCustomEndpoint, buildChatPayload } from './payload-builder.js';
 import { splitLines, diffRegions, tryMerge } from './diff-utils.js';
-import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled } from './config.js';
+import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled, getPreserveThinking } from './config.js';
 import { KEYS, chatKey } from './storage-keys.js';
 import { toolLabel } from './tools.js';
 import { activeTools } from './tool-schemas.js';
@@ -1281,6 +1281,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
         maxTokens: tokens,
         stream: true,
         thinkingBudget: 0,
+        preserveThinking: getPreserveThinking(),
     });
     // Models that reason even when asked not to (Gemma 4 on Google's API thinks inline in
     // <thought> tags and rejects any thinking-off setting with HTTP 400) spend a small budget

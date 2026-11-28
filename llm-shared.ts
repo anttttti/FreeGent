@@ -6,7 +6,7 @@ import { getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload, buildRequestMessages, isCustomEndpoint } from './payload-builder.js';
 import { buildOAITools } from './tool-schemas.js';
-import { estimateTokens, getOAIContextTokens, getEndpointContextTokens, getSamplingParams, getActiveMainModelList, getMainModelList, getLocalApiProxy, getAgentProactiveCompact, getAgentCompactAt, getAgentCompactTokens } from './config.js';
+import { estimateTokens, getOAIContextTokens, getEndpointContextTokens, getSamplingParams, getActiveMainModelList, getMainModelList, getLocalApiProxy, getAgentProactiveCompact, getAgentCompactAt, getAgentCompactTokens, getPreserveThinking } from './config.js';
 import { sessionCompactHistory } from './session-store.js';
 import { combineSignals } from './abort.js';
 import { isFileWriteTool } from './tool-effects.js';
@@ -320,7 +320,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
             // thinkingBudget 0: the summary must land in the content field, not in reasoning.
             const payload = buildChatPayload(ep, {
                 messages: [{ role: 'system', content: system }, ...msgs, instr],
-                tools, temperature: 0.1, maxTokens: maxTok, stream: false, thinkingBudget: 0,
+                tools, temperature: 0.1, maxTokens: maxTok, stream: false, thinkingBudget: 0, preserveThinking: getPreserveThinking(),
                 sampling: isCustomEndpoint(ep) ? (() => { const sp = getSamplingParams(); delete sp.temperature; return sp; })() : null,
             });
             if ('tool_choice' in payload) payload.tool_choice = 'none';
