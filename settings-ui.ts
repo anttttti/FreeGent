@@ -2010,6 +2010,15 @@ function saveAgentSetting(key, value) {
     if (typeof value === 'boolean') value = value ? 'true' : 'false';
     setPref(key, String(value));
     if (key === 'fg_agent_compact_tokens') { try { syncHdrCompactSelect(); } catch {} }
+    if (/^fg_agent_(compact_at|compact_tokens|proactive_compact)$/.test(key)) updateCompactEffective();
+}
+
+// The compaction point in force now, for the first model in the list (the one the main agent starts on): what the two thresholds and the model's window come to.
+function updateCompactEffective() {
+    const el = document.getElementById('compact-effective'); if (!el) return;
+    let t = 0, win = 0;
+    try { t = Math.round(_compactThreshold()); win = Math.round(getContextThreshold()); } catch { return; }
+    el.textContent = `In force now: history is compacted at about ${t.toLocaleString()} tokens (the model’s input window is ${win.toLocaleString()}${win === 50000 ? ', the shared “Max input tokens” default: raise it in Models if the model takes more' : ''}).`;
 }
 
 function populateAgentSettings() {
@@ -2023,6 +2032,7 @@ function populateAgentSettings() {
     cb('agent-proactive-compact', getAgentProactiveCompact());
     sel('agent-compact-at',       getAgentCompactAt());
     num('agent-compact-tokens',   getAgentCompactTokens());
+    updateCompactEffective();
     syncHdrCompactSelect();   // the header's select follows the setting
 
     cb('agent-concise-prompts',   getAgentConcisePrompts());
@@ -2030,6 +2040,7 @@ function populateAgentSettings() {
     num('rate-limit-cooldown-min', parseInt(ls('fg_rate_limit_cooldown_min', '2'), 10));
     cb('agent-lean-workers',      getAgentLeanWorkers());
     cb('turn-sound',              turnSoundEnabled());
+    sel('retry-mode',             ls('fg_retry_mode', 'exponential'));
     cb('agent-worker-history',    getAgentWorkerHistory());
     cb('agent-worker-reduce',     getAgentWorkerReduce());
     cb('agent-role-model-routing',       getAgentRoleModelRouting());
@@ -2044,15 +2055,17 @@ function populateAgentSettings() {
     // entity memory removed
     cb('runner-qa',                getRunnerQa());
     num('runner-max-failures',     getRunnerMaxConsecutiveFails());
+    num('runner-max-continues',    getRunnerMaxContinues());
     cb('qa-enabled',           getQaEnabled());
     cb('qa-acceptance-review', getQaAcceptanceReview());
     cb('qa-test-runner',       getQaTestRunner());
+    cb('qa-page-check',        getQaPageCheck());
     cb('qa-regression-guard',  getQaRegressionGuard());
     num('qa-rework-limit',     getQaReworkLimit());
     cb('edit-review-enabled',  getEditReviewEnabled());
     cb('show-nudges',     getShowNudges());
     sel('intent-validation',      getIntentValidation());
-    sel('tool-approval',          getToolApproval());
+    sel('tool-approval',          ls('fg_tool_approval', ''));   // the stored choice; empty = follow the sandbox (getToolApproval resolves it)
     const tpl = (document.getElementById('agent-prompt-template') as HTMLInputElement);
     if (tpl) tpl.value = getAgentPromptTemplate();
 }

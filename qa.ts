@@ -15,9 +15,9 @@ const QA_DEFAULT_GATES = {
     'todo->in-progress':      ['dependency-check', 'task-enrichment'],
     'open->in-progress':      ['dependency-check', 'task-enrichment'],
     'in-progress->in-review': ['completeness-check'],
-    'in-review->done':        ['acceptance-review', 'test-runner', 'page-check', 'kept-features', 'kept-data'],
+    'in-review->done':        ['acceptance-review', 'test-runner', 'page-check', 'regression-guard', 'kept-features', 'kept-data'],
     // Direct in-progress→done (model skipped in-review): run the full review suite
-    'in-progress->done':      ['completeness-check', 'acceptance-review', 'test-runner', 'page-check', 'kept-features', 'kept-data'],
+    'in-progress->done':      ['completeness-check', 'acceptance-review', 'test-runner', 'page-check', 'regression-guard', 'kept-features', 'kept-data'],
 };
 
 // The body of the first "## <name>" section (any of `names`, case-insensitive), up to the next
@@ -683,7 +683,7 @@ function _rootPageIn(names: string[], root: '' | 'local/'): string | null {
     return p ? root + p : null;
 }
 async function gate_page_check(taskPath) {
-    if (!getQaTestRunner()) return { blocks: false, outcome: 'skipped', detail: 'Test runner is turned off' };
+    if (!getQaPageCheck()) return { blocks: false, outcome: 'skipped', detail: 'Page check is turned off' };
     if (typeof runPageCheck !== 'function' || runtime.hasNativeExec) return { blocks: false, outcome: 'skipped', detail: 'No browser page check here' };
     let names: string[] = [];
     try { names = ((await agentListFiles()) || []).map((f: any) => f?.name).filter(Boolean); } catch {}

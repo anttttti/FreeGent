@@ -450,11 +450,14 @@ function getToolApproval() {
 
 
 function getRunnerMaxConsecutiveFails() { return intSetting('fg_agent_loop_max_consecutive_failures', 5, 1); }
+// Autopilot: how many fresh step budgets a task may have after the first (a turn that hits its step limit gets a plain "Continue"); 0 = pause at the first step limit.
+function getRunnerMaxContinues()        { return intSetting('fg_runner_max_continues', 25, 0, 25); }
 function getRateLimitCooldownMs()             { return intSetting('fg_rate_limit_cooldown_min', 2) * 60_000; }
 function getRunnerQa()        { return ls('fg_agent_loop_qa',        'true')  !== 'false'; }
 function getQaEnabled()          { return ls('fg_qa_enabled',          'true')  !== 'false'; }
 function getQaTestRunner()       { return ls('fg_qa_test_runner',       'true')  !== 'false'; }
 function getQaAcceptanceReview() { return ls('fg_qa_acceptance_review', 'true')  !== 'false'; }
+function getQaPageCheck()        { return ls('fg_qa_page_check',        'true')  !== 'false'; }
 function getQaRegressionGuard()  { return ls('fg_qa_regression_guard',  'false') !== 'false'; }
 function getQaReworkLimit()      { return intSetting('fg_qa_rework_limit', 3); }
 function getShowNudges()     { return ls('fg_show_nudges', 'false') !== 'false'; }
@@ -1463,9 +1466,9 @@ Object.assign(window, {
     getEndpointRotation, getSingleRequestPerEndpoint, getRotationStepN, getAgentMaxDelegationDepth,
     getAgentLedger, getAgentReviewLogs,
     getIntentValidation, getToolApproval,
-    getRunnerMaxConsecutiveFails, getRateLimitCooldownMs,
+    getRunnerMaxConsecutiveFails, getRunnerMaxContinues, getRateLimitCooldownMs,
     getRunnerQa,
-    getQaEnabled, getQaTestRunner, getQaAcceptanceReview, getQaRegressionGuard, getQaReworkLimit,
+    getQaEnabled, getQaTestRunner, getQaPageCheck, getQaAcceptanceReview, getQaRegressionGuard, getQaReworkLimit,
     getShowNudges,
     getEditReviewEnabled, getWorkerThinkingBudget, getPreserveThinking,
     getCustomModels, saveCustomModels, fillMissingReleased, rememberModelCreated,

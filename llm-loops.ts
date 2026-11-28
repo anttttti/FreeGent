@@ -2829,7 +2829,7 @@ function _stripThinking(text: string): string {
 // headless: in JSDOM, module free-variable reads resolve through globalThis, which the
 // bootstrap windowProxy forwards here. (Detectors → detectors.ts, history hygiene →
 // history.ts, tool repair → tool-call-repair.ts — each bridges its own exports.)
-Object.assign(window, { runTurn, callLLM, callOAI, getLastMainRequest, getTurnStopInfo, _runToolCalls, _validateStepOutput, _saveAnswer, _stripThinking, clearSessionFallback, clearReplaceState, applyKeywordToolFilter });
+Object.assign(window, { _compactThreshold, runTurn, callLLM, callOAI, getLastMainRequest, getTurnStopInfo, _runToolCalls, _validateStepOutput, _saveAnswer, _stripThinking, clearSessionFallback, clearReplaceState, applyKeywordToolFilter });
 
 // §7: named ES module exports alongside window bridge (harness adapter / headless import paths).
 // Note: clearSessionFallback and clearReplaceState are already exported via export function above.

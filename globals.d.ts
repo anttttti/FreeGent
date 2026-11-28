@@ -182,6 +182,7 @@ declare global {
     var getAgentLeanWorkers: any;
     var getAgentLedger: any;
     var getRunnerMaxConsecutiveFails: any;
+    var getRunnerMaxContinues: any;
     var getRunnerQa: any;
     var getAgentMaxDelegationDepth: any;
     var getAgentMaxSteps: any;
@@ -243,6 +244,8 @@ declare global {
     var getQaRegressionGuard: any;
     var getQaReworkLimit: any;
     var getQaTestRunner: any;
+    var getQaPageCheck: any;
+    var _compactThreshold: any;
     var getRateLimitCooldownMs: any;
     var getRepetitionPenalty: any;
     var getGeoCache: any;

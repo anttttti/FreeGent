@@ -494,7 +494,7 @@ const _MAX_TURNS_PER_EPISODE = 5;
 const STEP_LIMIT_CONTINUE_PROMPT = 'Continue';
 export const MAX_STEP_LIMIT_CONTINUES = 25;
 function shouldContinueAfterStepLimit(result: any, continuesSoFar: number): boolean {
-    return !!result && typeof result === 'object' && isStepLimitStop(result.stop?.reason) && continuesSoFar < MAX_STEP_LIMIT_CONTINUES;
+    return !!result && typeof result === 'object' && isStepLimitStop(result.stop?.reason) && continuesSoFar < Math.min(MAX_STEP_LIMIT_CONTINUES, getRunnerMaxContinues());
 }
 
 async function _runEpisode(task: Task): Promise<EpisodeResult> {

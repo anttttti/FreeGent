@@ -322,12 +322,19 @@ describe('page-check gate', () => {
         expect(r).toEqual({ transitioned: true });
         expect(files['memory/log.md'].trim().split('\n').pop()).toMatch(/page-check ✓/);
     });
-    it('is off with the test runner', async () => {
-        localStorage.setItem('fg_qa_test_runner', 'false');
+    it('is off with its own setting', async () => {
+        localStorage.setItem('fg_qa_page_check', 'false');
         files['index.html'] = '<canvas>';
         W.runPageCheck = vi.fn();
         await W.transitionTask(TASK, 'done');
         expect(W.runPageCheck).not.toHaveBeenCalled();
+    });
+    it('still runs with the test runner off', async () => {
+        localStorage.setItem('fg_qa_test_runner', 'false');
+        files['index.html'] = '<canvas>';
+        W.runPageCheck = vi.fn(async () => ({ loaded: true, errors: [] }));
+        await W.transitionTask(TASK, 'done');
+        expect(W.runPageCheck).toHaveBeenCalled();
     });
 });
 

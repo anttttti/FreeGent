@@ -120,6 +120,7 @@ function _extractCodeBlocks(result: any, threshold: number): any {
 // originalResult: raw tool output. truncatedResult: already processed by truncateResultForHistory.
 // Replaces LLM-based summarisation with deterministic block extraction for code files.
 function _summarizeToolResult(name: string, originalResult: any, truncatedResult: any): any {
+    if (ls('fg_agent_tool_result_truncation', 'true') === 'false') return truncatedResult;   // unchecked: results go into history whole, extraction included
     const threshold = typeof getDirectorMaxToolResult === 'function' ? getDirectorMaxToolResult() : 0;
     if (!threshold) return truncatedResult;
     if (JSON.stringify(originalResult).length <= threshold) return truncatedResult;

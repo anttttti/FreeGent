@@ -569,9 +569,10 @@
                         <p class="settings-hint agent-hint">Cap tool results stored in history to avoid context bloat.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max result size — workers (chars)</label>
                         <input class="settings-input" id="agent-tool-result-size" type="number" min="500" max="500000" step="1000" style="width:120px" oninput="saveAgentSetting('fg_agent_max_tool_result', this.value)">
+                        <p class="settings-hint agent-hint">The size limit for one tool result in a worker. It is also the default for the total tool output the main agent and workers may add to history in a single step. Default: 100000.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max result size — main agent (chars, 0 = off)</label>
                         <input class="settings-input" id="director-max-tool-result" type="number" min="0" max="500000" step="1000" style="width:120px" oninput="saveAgentSetting('fg_director_max_tool_result', this.value)">
-                        <p class="settings-hint agent-hint">When a read_file result in the main agent context exceeds this length, it is replaced with a structural index of definitions (with line numbers) plus as many full function bodies as fit. Other tools are passed through as-is. 0 disables. Default: 100000.</p>
+                        <p class="settings-hint agent-hint">Limit for one tool result in the main agent’s context. A read_file result over it is replaced with a structural index of definitions (with line numbers) plus as many full function bodies as fit; other tools’ results are cut to this length. 0 removes this per-result limit; the per-step total (see the worker setting above) still applies. Needs “Tool result truncation”. Default: 100000.</p>
                         <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-proactive-compact" onchange="saveAgentSetting('fg_agent_proactive_compact', this.checked)"> Proactive compaction</label>
                         <p class="settings-hint agent-hint">Compact history before hitting the hard context limit.</p>
                         <label class="settings-input-label" style="margin-top:8px">Compact at (first threshold wins)</label>
@@ -584,7 +585,7 @@
                                         <option value="0.6">60%</option>
                                         <option value="0.75">75%</option>
                                         <option value="0.85">85%</option>
-                                        <option value="1.0">100% (not used)</option>
+                                        <option value="1">Off (token count only)</option>
                                     </select>
                                 </td>
                             </tr>
@@ -595,6 +596,7 @@
                                 </td>
                             </tr>
                         </table>
+                        <p class="settings-hint agent-hint" id="compact-effective"></p>
                     </div>
                     <div class="settings-section">
                         <span class="settings-label">Prompt Construction</span>
@@ -610,18 +612,15 @@
                         <span class="settings-label">Agent Loop</span>
                         <label class="settings-input-label" style="margin-top:8px">Max steps per turn</label>
                         <input class="settings-input" id="agent-max-rounds" type="number" min="1" max="500" step="1" style="width:80px" oninput="saveAgentSetting('fg_agent_max_rounds', this.value)">
-                        <label class="settings-input-label" style="margin-top:8px">Rate-limit cooldown (minutes)</label>
-                        <input class="settings-input" id="rate-limit-cooldown-min" type="number" min="1" max="30" step="1" style="width:80px" oninput="saveAgentSetting('fg_rate_limit_cooldown_min', this.value)">
-                        <p class="settings-hint agent-hint">Base cooldown duration per endpoint after a 429 rate-limit response. Doubles on each consecutive hit (exponential backoff), capped at 10 minutes.</p>
-                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="turn-sound" onchange="onTurnSoundChange(this.checked)" checked> Play a sound when Autopilot finishes a task</label>
+                        <p class="settings-hint agent-hint">Default 100. The Free and Paid profiles set 20.</p>
                         <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-lean-workers" onchange="saveAgentSetting('fg_agent_lean_workers', this.checked)"> Lean worker context</label>
-                        <p class="settings-hint agent-hint">Give workers scoped context and minimal tool subsets instead of the full system prompt.</p>
+                        <p class="settings-hint agent-hint">For a worker whose role has no tool list of its own, pick a minimal tool subset from its task instead of giving it every tool.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-history" onchange="saveAgentSetting('fg_agent_worker_history', this.checked)"> Director workers fork the full context (shared prefix)</label>
                         <p class="settings-hint agent-hint">Workers with role "director" fork the main agent: same system prompt, tools and conversation so far, plus their subtask (prefix-cached). Coder and researcher workers always get only their task. When off, director workers also get only their task. On by default.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-reduce" onchange="saveAgentSetting('fg_agent_worker_reduce', this.checked)"> Worker output reduce</label>
                         <p class="settings-hint agent-hint">When total worker text output exceeds 2K chars, synthesise all outputs into one compact summary before returning to the main loop.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-role-model-routing" onchange="saveAgentSetting('fg_agent_role_model_routing', this.checked)"> Role model routing</label>
-                        <p class="settings-hint agent-hint">Automatically uses the first model for planning workers; later models in the priority list for execution workers.</p>
+                        <p class="settings-hint agent-hint">Applies only while “Worker model” is left on its default: workers with the director role use your first model, other workers the next model in the priority list. A specific Worker model overrides this.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="single-request-per-endpoint" onchange="saveAgentSetting('fg_single_request_per_endpoint', this.checked)"> One request per endpoint at a time</label>
                         <p class="settings-hint agent-hint">Never sends two requests to the same model endpoint at once; a second one waits for the first to finish. Parallel workers each start on a different model, taking the highest one in the priority list that is free. On by default.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="endpoint-rotation" onchange="saveAgentSetting('fg_endpoint_rotation', this.checked)"> Rotate endpoints every N steps</label>
@@ -630,6 +629,17 @@
                             <input type="number" class="settings-input" id="rotation-step-n" min="1" max="100" style="width:64px;margin:0" onchange="saveAgentSetting('fg_rotation_step_n', this.value)">
                         </div>
                         <p class="settings-hint agent-hint">Each model in your list is used for N consecutive steps before rotating to the next. A new turn always starts from the first model. Spreads load to stay within per-model TPM limits.</p>
+                        <label class="settings-input-label" style="margin-top:8px">Rate-limit cooldown (minutes)</label>
+                        <input class="settings-input" id="rate-limit-cooldown-min" type="number" min="1" max="30" step="1" style="width:80px" oninput="saveAgentSetting('fg_rate_limit_cooldown_min', this.value)">
+                        <p class="settings-hint agent-hint">Base cooldown per endpoint after a 429 rate-limit response. Doubles on each consecutive hit, up to 10 minutes. A wait the provider names itself (Retry-After, a quota reset time) or a model’s catalog cooldown is used instead and can be much longer, up to hours for daily quotas.</p>
+                        <label class="settings-input-label" style="margin-top:8px">Retry delay after a failed request</label>
+                        <select class="settings-input" id="retry-mode" style="width:auto;max-width:100%" onchange="saveAgentSetting('fg_retry_mode', this.value)">
+                            <option value="exponential">Exponential backoff (default)</option>
+                            <option value="fixed-30s">Fixed 30 s</option>
+                            <option value="fixed-2m">Fixed 2 min</option>
+                            <option value="fixed-5m">Fixed 5 min</option>
+                        </select>
+                        <p class="settings-hint agent-hint">How long to wait before retrying a request that failed (rate limit, overload, network). Exponential starts at 1.5 s, or 8 s after a rate-limit error, and doubles up to 60 s; a fixed delay suits free tiers with a per-minute quota.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max delegation depth</label>
                         <select class="settings-input" id="agent-max-delegation-depth" style="margin-bottom:0" onchange="saveAgentSetting('fg_agent_max_delegation_depth', this.value)">
                             <option value="0">0 — disabled (workers cannot spawn sub-workers)</option>
@@ -645,25 +655,29 @@
                             <option value="8192">Medium (8K tokens)</option>
                             <option value="24576">High (24K tokens)</option>
                         </select>
-                        <p class="settings-hint agent-hint">Thinking budget applied to worker agents. High by default — workers often tackle harder sub-problems than the main loop.</p>
+                        <p class="settings-hint agent-hint">Thinking budget for worker agents. Until you choose one, Google and NVIDIA workers use High and workers on other models follow the main model’s thinking level (the box shows High either way).</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="preserve-thinking" onchange="saveAgentSetting('fg_preserve_thinking', this.checked)"> Preserve thinking across turns (vLLM)</label>
                         <p class="settings-hint agent-hint">Pass <code>preserve_thinking: true</code> to the vLLM chat template so the model's reasoning from each step is re-inserted as a <code>&lt;think&gt;</code> block in subsequent turns. Improves multi-turn continuity for Qwen3 and similar models. Only affects provider:vllm with a thinking budget &gt; 0.</p>
                         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">QA Gates</span>
                         <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="qa-enabled" onchange="saveAgentSetting('fg_qa_enabled', this.checked)"> Enable lifecycle gates</label>
-                        <p class="settings-hint agent-hint">Run gate checks at each Kanban column transition. When disabled, tasks move directly to done without checks.</p>
+                        <p class="settings-hint agent-hint">Run gate checks at each Kanban column transition, for you dragging a card and for the agent alike. When disabled, tasks move directly to done without checks.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-acceptance-review" onchange="saveAgentSetting('fg_qa_acceptance_review', this.checked)"> Acceptance criteria review</label>
                         <p class="settings-hint agent-hint">Check each criterion in the task's ## Acceptance section against the changed files before marking done.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-test-runner" onchange="saveAgentSetting('fg_qa_test_runner', this.checked)"> Test runner</label>
                         <p class="settings-hint agent-hint">Find and run test files related to changed files. Blocks completion if tests fail. Requires a code sandbox.</p>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-page-check" onchange="saveAgentSetting('fg_qa_page_check', this.checked)"> Browser page check</label>
+                        <p class="settings-hint agent-hint">Open the project’s index page in a browser and block completion if it reports errors or shows nothing. Independent of “Test runner”. Browser sandbox only.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-regression-guard" onchange="saveAgentSetting('fg_qa_regression_guard', this.checked)"> Regression guard</label>
-                        <p class="settings-hint agent-hint">Run the project build/lint/typecheck command after each task. Configured via WORKFLOW.md or detected from package.json. Disabled by default.</p>
+                        <p class="settings-hint agent-hint">Run the project build/lint/typecheck command before a task is marked done. The command comes from WORKFLOW.md (<code>regression_guard_command</code>) or is detected from package.json. Needs a code sandbox. Disabled by default.</p>
                         <label class="settings-input-label" style="margin-top:8px">Rework limit</label>
                         <input class="settings-input" id="qa-rework-limit" type="number" min="1" max="10" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_qa_rework_limit', this.value)">
                         <p class="settings-hint agent-hint">Maximum QA failure cycles before a task is escalated to blocked instead of retried.</p>
                         <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="edit-review-enabled" onchange="saveAgentSetting('fg_edit_review_enabled', this.checked)"> Edit review for large file changes</label>
-                        <label class="settings-check-row"><input type="checkbox" id="show-nudges" onchange="saveAgentSetting('fg_show_nudges', this.checked)"> Show nudges in chat</label>
                         <p class="settings-hint agent-hint">When a write_file call changes &gt;50% of an existing file's lines, a second LLM call reviews the edit before it is applied. Rejects it if content was accidentally dropped or broken. Adds latency — off by default.</p>
+                        </div>
+                        <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
+                        <span class="settings-label">Safety</span>
                         <label class="settings-input-label" style="margin-top:8px">Tool call intent validation</label>
                         <select class="settings-input" id="intent-validation" style="width:auto" onchange="saveAgentSetting('fg_intent_validation', this.value)">
                             <option value="off">Off</option>
@@ -673,23 +687,33 @@
                         <p class="settings-hint agent-hint">Before executing fetch_url, write_file, execute_code, or delete_file, screen the call for prompt injection. Heuristic: fast regex patterns (injection phrases, unsafe paths). LLM-based: also asks a model whether the call follows from your request, but only after content from the web, search or an external server has been read in the turn; adds a model call per risky call.</p>
                         <label class="settings-input-label" style="margin-top:8px">Tool approval</label>
                         <select class="settings-input" id="tool-approval" style="width:auto;max-width:100%" onchange="saveAgentSetting('fg_tool_approval', this.value)">
-                            <option value="off">Off (default)</option>
+                            <option value="">Default (follows the sandbox)</option>
+                            <option value="off">Off</option>
                             <option value="high">High-risk only (delete, execute)</option>
                             <option value="all">All writes</option>
                         </select>
                         <p class="settings-hint agent-hint">Pause and ask for approval before executing high-risk or write tools. Off by default, except where code runs on your machine without isolation. Inside sub-workers only commands on your machine and MCP tools are asked about.</p>
-                        </div>
-                        <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
-                        <span class="settings-label">Autonomous Agent Loop</span>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="runner-qa" onchange="saveAgentSetting('fg_agent_loop_qa', this.checked)"> Run QA gates after each task</label>
-                        <p class="settings-hint agent-hint">When enabled, the agent loop runs lifecycle gates (task 036) after completing each task. Failures route the task to in-review for rework.</p>
-<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-ledger" onchange="saveAgentSetting('fg_agent_ledger', this.checked)"> Use Task/Progress Ledger</label>
-<p class="settings-hint agent-hint">Maintain explicit ledger files for long-horizon coherence (Magentic-One pattern).</p>
+                    </div>
+                    <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
+                        <span class="settings-label">Diagnostics</span>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="show-nudges" onchange="saveAgentSetting('fg_show_nudges', this.checked)"> Show nudges in chat</label>
+                        <p class="settings-hint agent-hint">Show the corrective hints the harness injects when the agent stalls, repeats itself or skips a step. Off by default; useful when debugging why the agent behaves as it does.</p>
 <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-review-logs" onchange="saveAgentSetting('fg_agent_review_logs', this.checked)"> Review message logs</label>
-<p class="settings-hint agent-hint">After each turn, save the session log to <code>logs/</code> and create a task to review it for AI inefficiencies. Review tasks will create follow-up tasks for novel issues found.</p>
+<p class="settings-hint agent-hint">After each turn, save the session log to <code>logs/</code> and create a task asking the agent to review it for inefficiencies and fix any it still finds in the current source directly. Meant for developing FreeGent itself; off by default.</p>
+                    </div>
+                    <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
+                        <span class="settings-label">Autonomous Agent Loop</span>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="turn-sound" onchange="onTurnSoundChange(this.checked)" checked> Play a sound when Autopilot finishes a task</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="runner-qa" onchange="saveAgentSetting('fg_agent_loop_qa', this.checked)"> Run gates before starting a task</label>
+                        <p class="settings-hint agent-hint">Autopilot only: runs the dependency and enrichment gates before it starts a task, and a task that fails them is not started. The completion gates (acceptance review, test runner, page check) are controlled by “Enable lifecycle gates” alone and run for Autopilot even with this off.</p>
+<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-ledger" onchange="saveAgentSetting('fg_agent_ledger', this.checked)"> Rebuild the task ledger before chat turns</label>
+<p class="settings-hint agent-hint">Repairs the ledger of task files (a one-line-per-task index) before each turn if it is missing or out of step. A task status change always updates its ledger row, with this off too.</p>
                         <label class="settings-input-label" style="margin-top:8px">Consecutive failure limit</label>
                         <input class="settings-input" id="runner-max-failures" type="number" min="1" max="20" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_agent_loop_max_consecutive_failures', this.value)">
                         <p class="settings-hint agent-hint">Pause the loop if this many tasks in a row fail without progress. Gives you a chance to inspect and redirect before continuing.</p>
+                        <label class="settings-input-label" style="margin-top:8px">Step-limit continuations per task</label>
+                        <input class="settings-input" id="runner-max-continues" type="number" min="0" max="25" step="1" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_runner_max_continues', this.value)">
+                        <p class="settings-hint agent-hint">When a turn uses up “Max steps per turn”, Autopilot starts another one with a fresh step budget, up to this many times (max 25); after that the task is paused as blocked. One task can therefore use up to (this + 1) × max steps main-agent steps. 0 pauses at the first step limit. Workers a task starts are also capped during Autopilot at 150 steps and 3M input tokens in total.</p>
                         </div>
                     </div>
                 </div>

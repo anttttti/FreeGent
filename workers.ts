@@ -1631,7 +1631,7 @@ async function executeWorkers(args: any): Promise<any> {
     let agents = rawAgents.filter(a => a && a.id && a.task);
     if (!agents.length) return { error: 'No workers specified. Call run_workers with {"agents": [{"id": "short-name", "role": "researcher", "task": "what to do"}]}.' };
     {
-        const stop = workerBudgetStop(runtime.hasNativeExec && workflowMode);
+        const stop = workerBudgetStop((runtime.hasNativeExec && workflowMode) || !!(globalThis as any).isRunnerRunning?.());
         if (stop) return { error: stop };
     }
     // Every worker is a concurrent model loop on the same endpoints: an unbounded list floods them.
