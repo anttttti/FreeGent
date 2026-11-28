@@ -657,7 +657,7 @@
                         </select>
                         <p class="settings-hint agent-hint">Thinking budget for worker agents. Until you choose one, Google and NVIDIA workers use High and workers on other models follow the main model’s thinking level (the box shows High either way).</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="preserve-thinking" onchange="saveAgentSetting('fg_preserve_thinking', this.checked)"> Preserve thinking across turns (vLLM)</label>
-                        <p class="settings-hint agent-hint">Pass <code>preserve_thinking: true</code> to the vLLM chat template so the model's reasoning from each step is re-inserted as a <code>&lt;think&gt;</code> block in subsequent turns. Improves multi-turn continuity for Qwen3 and similar models. Only affects provider:vllm with a thinking budget &gt; 0.</p>
+                        <p class="settings-hint agent-hint">Pass <code>preserve_thinking: true</code> to the vLLM chat template so the model's reasoning from each step is re-inserted as a <code>&lt;think&gt;</code> block in subsequent turns. Improves multi-turn continuity for Qwen3 and similar models. Only affects provider:vllm with a thinking budget &gt; 0. The kept reasoning adds to every request and brings compaction sooner; turn this off to save context.</p>
                         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">QA Gates</span>
                         <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="qa-enabled" onchange="saveAgentSetting('fg_qa_enabled', this.checked)"> Enable lifecycle gates</label>
