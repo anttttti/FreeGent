@@ -130,7 +130,8 @@ export const SETTINGS_DEF: PanelDef = {
                 {
                     kind: 'select', key: 'fg_tool_approval', label: 'Tool approval',
                     options: [
-                        { value: 'off',  label: 'Off (default)' },
+                        { value: '',     label: 'Default (follows the sandbox)' },
+                        { value: 'off',  label: 'Off' },
                         { value: 'high', label: 'High-risk only (delete, execute)' },
                         { value: 'all',  label: 'All writes' },
                     ],

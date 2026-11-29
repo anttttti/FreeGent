@@ -2070,7 +2070,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }));
             sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
             thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.map(c => c.name).join(', ')}]\n`, 'warn');
-            _replaceLastAssistantSurface(_s, step, m => ({ role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
+            _replaceLastAssistantSurface(_s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
             calls = _synCalls;
         }
 
