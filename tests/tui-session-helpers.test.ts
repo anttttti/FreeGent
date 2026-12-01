@@ -26,6 +26,17 @@ describe('entriesFromHistory (resume shows the conversation, cases 007, 021)', (
         expect((e[1] as any).turn.done).toBe(true);
         expect((e[2] as any).text).toBe('Second question');
     });
+    it('the text of a step that called tools is not the answer: an exchange that stopped on a tool call shows none', () => {
+        const stopped = [
+            { role: 'user', content: 'Q1' },
+            { role: 'assistant', content: 'A1' },
+            { role: 'user', content: 'Q2' },
+            { role: 'assistant', content: '(earlier reasoning not kept)<|constrain|><|end|>assistant to=run_workers', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'run_workers', arguments: '{}' } }] },
+        ];
+        const e = Store.entriesFromHistory(stopped, clean);
+        expect(e.map(x => x.type)).toEqual(['user', 'turn', 'user']);
+        expect((e[1] as any).turn.finalText).toBe('A1');
+    });
     it('an empty history is an empty screen', () => expect(Store.entriesFromHistory([], clean)).toEqual([]));
     it('local notices are marked and replaceEntries swaps the screen', () => {
         Store.replaceEntries([]);

@@ -263,6 +263,12 @@ function _hasSection(step: Store.StepState, s: Store.StepSection): boolean {
          : s === 'Prompt' ? !!step.prompt : !!step.request;
 }
 
+// The section a step shows open, if it has anything to show (see Store.shownSection for the default).
+function _openSection(step: Store.StepState): Store.StepSection | null {
+    const s = Store.shownSection(step);
+    return s && _hasSection(step, s) ? s : null;
+}
+
 function SectionLabel({ step, section }: { step: Store.StepState; section: Store.StepSection }) {
     const ref = useRef<any>(null);
     const prevKey = useRef<string | null>(null);
@@ -273,7 +279,7 @@ function SectionLabel({ step, section }: { step: Store.StepState; section: Store
         section === 'Output'   ? !step._buf.thinking :
         false
     );
-    const open = step.openSection === section;
+    const open = Store.shownSection(step) === section;
     const tick = useAnimTick(streaming);
     // Glow applies when streaming but not open (open sections show cyan, no pulse)
     const glow = streaming && !open ? _GLOW[tick] : null;
@@ -323,6 +329,7 @@ function StepView({ step, turn, width }: { step: Store.StepState; turn: Store.Tu
     const secs  = ` ${step.elapsed.toFixed(1)}s`;
     const header = stripControls(`  ${sym} ${label}${model}${tok}${secs}`);   // the label can carry text the model wrote (N028)
     const visibleSections = SECTION_ORDER.filter(s => _hasSection(step, s));
+    const shown = _openSection(step);
     // ↺ Rerun: the turn goes on from this step's model call (a tool step reruns the model call that made it), as the WebUI's step button does.
     const st = Store.getState();
     const canRerun = step.histLen !== null && step.status !== 'running' && !st.agentRunning && !st.confirm;
@@ -340,8 +347,8 @@ function StepView({ step, turn, width }: { step: Store.StepState; turn: Store.Tu
                     </Box>
                 )}
             </Box>
-            {!step.collapsed && step.openSection && _hasSection(step, step.openSection) && (
-                <SectionContent step={step} section={step.openSection} width={width - 4} />
+            {!step.collapsed && shown && (
+                <SectionContent step={step} section={shown} width={width - 4} />
             )}
         </Box>
     );
@@ -486,7 +493,7 @@ function EventLog({ height, width, entries, scrollOffset }: { height: number; wi
         return it.kind === 'user'       ? _rowsOf(_userRows, it.text, width, '> ').length
              : it.kind === 'final-text' ? 1 + finalRows(it).length
              // An open section is a rule, up to MAX_SECTION_LINES lines and the two lines saying how many are above and below it.
-             : it.kind === 'step'       ? 1 + (it.step.openSection && _hasSection(it.step, it.step.openSection) && !it.step.collapsed ? 3 + MAX_SECTION_LINES : 0)
+             : it.kind === 'step'       ? 1 + (_openSection(it.step) && !it.step.collapsed ? 3 + MAX_SECTION_LINES : 0)
              : 1;
     });
     const win      = layoutWindow(heights, height, scrollOffset);

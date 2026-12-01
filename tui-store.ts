@@ -26,7 +26,7 @@ export interface StepState {
     truncatedReason: string | null;
     startTime:       number;
     elapsed:         number;
-    openSection:     StepSection | null;
+    openSection:     StepSection | 'auto' | null;   // 'auto' until a section label is clicked: shownSection() picks
     collapsed:       boolean;
     /** Length of the chat history the model call of this step started from (the Rerun button's anchor); null for steps that cannot be rerun. */
     histLen:         number | null;
@@ -237,7 +237,9 @@ export function entriesFromHistory(history: any[], clean: { user: (s: string) =>
             out.push({ type: 'user', id: _nextId++, text });
             // A resumed conversation can be rewound and rerun from its messages too (the history is known; the workspace copy is not).
             origin = { text, historyLen: hi, ckptId: null, model: '' };
-        } else if (m.role === 'assistant') {
+        } else if (m.role === 'assistant' && !m.tool_calls?.length) {
+            // The text of a message that also called tools is its step's reasoning or narration (all of a reasoning-only model's reply), not the answer:
+            // an exchange that stopped on a tool call showed that step's raw reasoning, protocol tokens and all, as its answer on resume.
             const text = clean.answer(textOf(m.content)).trim();
             // The lines the harness adds to close a stopped request are not answers.
             if (text && !/^\[(?:The user stopped|Stopped by the user|Stopped after this step)/.test(text)) answer = text;
@@ -255,7 +257,7 @@ export function addStep(turn: TurnState, label: string, rerun?: { histLen: numbe
         _buf: { thinking: '', output: '' },
         status: 'running', truncatedReason: null,
         startTime: Date.now(), elapsed: 0,
-        openSection: 'Output', collapsed: false,   // each step's output shows open by default
+        openSection: 'auto', collapsed: false,
         histLen: rerun?.histLen ?? null, anchor: null,
     };
     step.anchor = rerun ? (rerun.anchor ?? step) : null;
@@ -340,8 +342,17 @@ export function toggleTurnCollapse(turn: TurnState): void {
     _notify();
 }
 
+/** The section a step shows open: the one chosen by a click, else (by default) its thinking, which is what the step is doing now (a model call's reasoning,
+ *  a tool's progress lines). A model call that sent only reply text shows that; a tool call's result stays closed until its label is clicked.
+ *  A model that sends its text only as reasoning has no Output section, so its text shows under Thinking. */
+export function shownSection(step: StepState): StepSection | null {
+    if (step.openSection !== 'auto') return step.openSection;
+    if (step.thinking || step._buf.thinking) return 'Thinking';
+    return step.output && /^Thinking/i.test(step.label) ? 'Output' : null;
+}
+
 export function toggleStepSection(step: StepState, section: StepSection): void {
-    step.openSection = step.openSection === section ? null : section;
+    step.openSection = shownSection(step) === section ? null : section;
     step.collapsed   = false;
     _notify();
 }

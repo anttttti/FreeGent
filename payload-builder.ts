@@ -164,12 +164,17 @@ export function reasoningGoesBack(key: string): boolean {
 export const clearLearnedRefusals = () => { _noImageModels.clear(); _noThinkingFieldModels.clear(); _learnedReasoningEcho.clear(); };
 if (typeof window !== 'undefined') (window as any).clearLearnedRefusals = clearLearnedRefusals;   // config.ts saveCustomModels
 // The stand-in for a reply whose reasoning was not kept (said before the model was known, or replaced by a repair or truncation):
-// the endpoint refuses an empty reasoning_content but takes any text.
+// the endpoint refuses an empty reasoning_content but takes any text. A reply with text of its own goes back with that text as its reasoning
+// (cut to STAND_IN_CHARS), never this constant: a model that sees the same canned line as the reasoning of every earlier reply writes it as its own
+// (Vercel reflection/beam-free, 2026-12-01: every step's Thinking read "(earlier reasoning not kept)" and its Output tab stayed empty).
 export const REASONING_NOT_KEPT = '(earlier reasoning not kept)';
-/** Every assistant message with a reasoning_content: its own, or the stand-in. */
+const STAND_IN_CHARS = 300;
+/** Every assistant message with a reasoning_content: its own, or a stand-in made from the reply's text, or the constant for a reply without text. */
 export function withReasoningEcho(messages: any[]): any[] {
+    // A reply that begins with the stand-in is a copy of it (the model went on writing after it): never sent back as reasoning, or it primes the next copy.
+    const _text = (v: unknown) => typeof v === 'string' && v.trim() && !v.trim().startsWith(REASONING_NOT_KEPT) ? v : '';
     return messages.map(m => m.role !== 'assistant' ? m
-        : { ...m, reasoning_content: (typeof m.reasoning_content === 'string' && m.reasoning_content.trim()) ? m.reasoning_content : REASONING_NOT_KEPT });
+        : { ...m, reasoning_content: _text(m.reasoning_content) || _text(m.content).trim().slice(0, STAND_IN_CHARS) || REASONING_NOT_KEPT });
 }
 /** The request without the thinking controls (the resend after a model refused them). */
 export function stripThinkingFields(payload: any): any {

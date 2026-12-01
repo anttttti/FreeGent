@@ -66,8 +66,22 @@ describe('reasoning echo', () => {
         expect(assistants(req(ep))[0].reasoning_content).toBe('The user greets me.');
     });
     it('withReasoningEcho leaves the other roles alone and never sends an empty reasoning', () => {
-        const out = withReasoningEcho([{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y', reasoning_content: '  ' }]);
+        const out = withReasoningEcho([{ role: 'user', content: 'x' }, { role: 'assistant', content: null, reasoning_content: '  ' }]);
         expect(out[0]).toEqual({ role: 'user', content: 'x' });
         expect(out[1].reasoning_content).toBe(REASONING_NOT_KEPT);
+    });
+    it('a reply without kept reasoning goes back with its own text, not the canned line the model would copy as its own reasoning', () => {
+        const [a, b, c, d] = withReasoningEcho([
+            { role: 'assistant', content: 'Let me read the notes.', reasoning_content: '' },
+            { role: 'assistant', content: 'x'.repeat(1000) },
+            { role: 'assistant', content: REASONING_NOT_KEPT, reasoning_content: REASONING_NOT_KEPT },   // a copy the model made earlier
+            { role: 'assistant', content: 'Done.', reasoning_content: 'Checked the file.' }]);
+        // a copy that went on writing (protocol tokens and a tool call as text) is no reasoning either
+        const junk = `${REASONING_NOT_KEPT}<|constrain|><|end|>assistant to=run_workers<|channel|>analysis`;
+        expect(withReasoningEcho([{ role: 'assistant', content: junk, reasoning_content: junk }])[0].reasoning_content).toBe(REASONING_NOT_KEPT);
+        expect(a.reasoning_content).toBe('Let me read the notes.');
+        expect(b.reasoning_content).toBe('x'.repeat(300));
+        expect(c.reasoning_content).toBe(REASONING_NOT_KEPT);
+        expect(d.reasoning_content).toBe('Checked the file.');
     });
 });
