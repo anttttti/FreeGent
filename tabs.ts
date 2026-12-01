@@ -242,7 +242,7 @@ function openFileTab(name) {
         editorWrap.textContent = 'Loading…';
         readWorkspaceFile?.(name).then(async rec => {
             // The reader is a script that may still be downloading (or have failed earlier): wait for it, retrying a failed one.
-            const XL = (globalThis as any).XLSX ?? await (window as any).documentLibrary?.('XLSX', 'script[src*="xlsx@"]').catch(() => null);
+            const XL = (globalThis as any).XLSX ?? await (window as any).documentLibrary?.('XLSX', 'script[src*="xlsx"]').catch(() => null);
             if (!rec?.content || !XL) {
                 editorWrap.textContent = 'Spreadsheet preview unavailable.';
                 return;

@@ -3539,9 +3539,9 @@ export async function extractDocumentText(name: string, base64Content: string): 
     const bytes = _base64ToUint8(base64Content);
     const ext = _extOf(name);
     if (ext === '.pdf') {
-        const lib = await _documentLibrary('pdfjsLib', 'script[src*="pdfjs-dist@"]');
+        const lib = await _documentLibrary('pdfjsLib', 'script[src*="vendor/pdf.min"]');
         if (!lib.GlobalWorkerOptions.workerSrc)
-            lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/legacy/build/pdf.worker.min.js';
+            lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.js', document.baseURI).href;
         const task = lib.getDocument({ data: bytes, isEvalSupported: false });
         let pdf: any;
         try {
@@ -3563,11 +3563,11 @@ export async function extractDocumentText(name: string, base64Content: string): 
     if (ext === '.docx') {
         // Read word/document.xml directly (line breaks kept); mammoth is the fallback for what that cannot read.
         try { const text = docxText(bytes); if (text.trim()) return text; } catch { /* not a package we can read */ }
-        const lib = await _documentLibrary('mammoth', 'script[src*="mammoth@"]');
+        const lib = await _documentLibrary('mammoth', 'script[src*="mammoth"]');
         return (await lib.extractRawText({ arrayBuffer: bytes.buffer })).value;
     }
     if (['.xlsx', '.xls', '.ods'].includes(ext)) {
-        const lib = await _documentLibrary('XLSX', 'script[src*="xlsx@"]');
+        const lib = await _documentLibrary('XLSX', 'script[src*="xlsx"]');
         const wb = lib.read(await fixXlsxCharRefs(bytes), { type: 'array' });
         return wb.SheetNames.map(sn => `Sheet: ${sn}\n${lib.utils.sheet_to_csv(wb.Sheets[sn])}`).join('\n\n');
     }

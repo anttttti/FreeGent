@@ -6,9 +6,9 @@ FreeGent's own code is MIT licensed (see [LICENSE](LICENSE)). It builds on, load
 
 The in-browser bash-compatible shell (`shiro/`) is based on [Shiro](https://github.com/williamsharkey/shiro) by William Sharkey, which declares an MIT license in its README. FreeGent extends it with WebAssembly package support and with argument handling and output checked byte for byte against real bash (see [Code execution](docs/code-execution/index.md)).
 
-## Libraries the web app loads from a CDN
+## Libraries the web app ships or loads from a CDN
 
-Loaded at pinned versions from jsDelivr or esm.sh. The scripts and styles in `index.html` carry Subresource Integrity hashes.
+Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF.js, Turndown and SheetJS are copied unmodified into `public/vendor/` and served from the app's own origin, so opening the page contacts no third-party host for styles or scripts. The editor, jsdiff, acorn, 7-Zip and Pyodide still load at pinned versions from jsDelivr or esm.sh when used.
 
 | Library | Version | License |
 |---|---|---|
