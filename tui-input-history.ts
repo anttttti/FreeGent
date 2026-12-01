@@ -4,7 +4,7 @@
 // included. Oldest first; the position shown is n/total, the newest being total/total. Browsing starts with ↑ (the text being
 // typed is kept as the draft), ↓ past the newest gives the draft back, and editing a recalled message ends the browsing.
 import { stripInjected } from './history-util.js';
-import { isGoalPrompt } from './goal.js';
+import { isGoalPrompt, goalCommand } from './goal.js';
 
 export interface Browse { index: number; draft: string }
 
@@ -13,22 +13,29 @@ export interface Browse { index: number; draft: string }
 const SYNTHETIC_PREFIXES = ['<nudge>', '<tool_response>', '[SYSTEM', '[Files read before compaction', 'No results from "ls"', '~~~guidance'];
 const TASK_PIN = '[TASK — do not lose track of this]\n';   // llm-shared.ts: the first message, re-stated after a compaction (it IS the user's)
 
-/** The text of a typed user message, or null when the message is one the harness wrote. */
-export function typedText(m: any): string | null {
-    if (m?.role !== 'user') return null;
+/** The text of a "user" message with the injected blocks and the task pin taken off ('' for any other role). */
+function userText(m: any): string {
+    if (m?.role !== 'user') return '';
     const raw = typeof m.content === 'string' ? m.content
         : Array.isArray(m.content) ? m.content.filter((p: any) => p?.type === 'text').map((p: any) => p.text).join('\n') : '';
     let text = String(stripInjected(raw) ?? raw).trim();
     if (text.startsWith(TASK_PIN)) text = text.slice(TASK_PIN.length).trim();
+    return text;
+}
+
+/** The text of a typed user message, or null when the message is one the harness wrote. */
+export function typedText(m: any): string | null {
+    const text = userText(m);
     if (!text || SYNTHETIC_PREFIXES.some(p => text.startsWith(p)) || isGoalPrompt(text)) return null;
     return text;
 }
 
-/** The user's own messages in a chat history, oldest first, without consecutive repeats. */
+/** The user's own messages in a chat history, oldest first, without consecutive repeats. A goal's turns are not typed text, but the
+ *  `/goal …` that started it was, and is what ↑ offers again (a chat that began with one had nothing to recall after a resume). */
 export function userMessages(history: readonly any[] | null | undefined): string[] {
     const out: string[] = [];
     for (const m of history ?? []) {
-        const text = typedText(m);
+        const text = typedText(m) ?? goalCommand(userText(m));
         if (text !== null && out[out.length - 1] !== text) out.push(text);
     }
     return out;

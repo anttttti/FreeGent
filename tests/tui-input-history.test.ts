@@ -44,7 +44,7 @@ describe('only the user\'s own turns', () => {
         ];
         expect(userMessages(h)).toEqual(['fix the login bug', 'then add a test']);
     });
-    it('leaves out every turn the goal loop sends, and keeps a message that merely starts like one', () => {
+    it('offers the /goal command that started or resumed a goal, not the turns the loop sends, and keeps a message that merely starts like one', () => {
         const END = 'When the goal is fully met, finish your reply with COMPLETED. If you cannot go on without something only the user can give (a credential, a choice, a missing fact), do not guess: finish with a line "BLOCKED: <your question, one sentence>".';
         const h = [
             u('Goal: ship the report\n\nWork toward this goal until it is met. Use your tools; check the result against the goal itself, not against your own plan. ' + END),
@@ -52,8 +52,9 @@ describe('only the user\'s own turns', () => {
             u('The goal is not met yet: ship the report\n\nContinue: take the next concrete step with tools now, without restating the plan. Finish with COMPLETED only when the goal is met.'),
             u('You said the goal is complete: ship the report\n\nVerify it now against that wording: run the check, read the result, look at the files. If it is met, reply with the evidence and finish with COMPLETED. If something is missing, say what and keep working.'),
             u('Goal: I want to understand the build'),            // typed by a person
+            u('Goal: fix it\n\nThe user added:\n- keep the API\n\nWork toward this goal until it is met. Use your tools; check the result against the goal itself, not against your own plan. ' + END),
         ];
-        expect(userMessages(h)).toEqual(['Goal: I want to understand the build']);
+        expect(userMessages(h)).toEqual(['/goal ship the report', '/goal resume', 'Goal: I want to understand the build', '/goal fix it']);
     });
     it('the task re-stated after a compaction is the user\'s first message, without its pin', () => {
         expect(userMessages([u('[TASK — do not lose track of this]\nReview the source code'), u('[SYSTEM: summary]')])).toEqual(['Review the source code']);

@@ -119,6 +119,14 @@ export function isGoalPrompt(text: string): boolean {
         || (t.startsWith('You said the goal is complete: ') && t.endsWith(VERIFY_END));
 }
 
+/** What the person typed to start or resume a goal, read back from the turn the loop sent for it ('/goal <text>', '/goal resume'); null for any other message. */
+export function goalCommand(text: string): string | null {
+    const t = String(text ?? '').trim();
+    if (t.startsWith('Resuming this goal: ') && t.endsWith(ENDING)) return '/goal resume';
+    const m = t.endsWith(ENDING) ? /^Goal: ([\s\S]*?)\n\n(?:The user added:\n[\s\S]*?\n\n)?Work toward this goal until it is met\. /.exec(t) : null;
+    return m ? `/goal ${m[1]}` : null;
+}
+
 // ── The loop ─────────────────────────────────────────────────────────────────
 
 interface Run { rec: GoalRecord; host: GoalHost; stop: boolean; stopNote: string; steer: string[]; closing?: boolean; done: Promise<GoalRecord>; wake?: () => void }
