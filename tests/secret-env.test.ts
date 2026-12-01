@@ -11,8 +11,12 @@ describe('scrubEnv', () => {
         expect(Object.keys(env).sort()).toEqual(['HOME', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);
     });
     it('keeps what is not a secret: the working directory every shell exports, and look-alikes', () => {
-        const env = scrubEnv({ ...base, PWDX: 'x', SPASS: 'y', KEYBOARD: 'us', MONKEY_PATCH: '1' });
-        expect(Object.keys(env)).toEqual(expect.arrayContaining(['PWD', 'OLDPWD', 'PWDX', 'SPASS', 'KEYBOARD', 'MONKEY_PATCH']));
+        const env = scrubEnv({ ...base, PWDX: 'x', SPASS: 'y', KEYBOARD: 'us', MONKEY_PATCH: '1', HOTKEY: 'f5', SECRETARY: 'a' });
+        expect(Object.keys(env)).toEqual(expect.arrayContaining(['PWD', 'OLDPWD', 'PWDX', 'SPASS', 'KEYBOARD', 'MONKEY_PATCH', 'HOTKEY', 'SECRETARY']));
+    });
+    it('removes a secret name written as one word (exploration X09)', () => {
+        const env = scrubEnv({ ...base, DBPASSWORD: 'p', GITHUBTOKEN: 't', SLACKSECRET: 's', CSRFTOKEN: 'c' });
+        expect(Object.keys(env).sort()).toEqual(['HOME', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);
     });
     // codex R143/R144: credential formats whose name holds no secret word reached native commands and /api/execute.
     it('removes Docker registry auth and Bundler host credentials, keeps Bundler settings', () => {

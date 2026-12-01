@@ -34,3 +34,15 @@ describe('the section a step shows open', () => {
         expect(Store.shownSection(s)).toBeNull();
     });
 });
+
+describe('a truncated step', () => {
+    it('keeps the reason the WebUI badge shows (exploration Q05: markTruncated dropped it)', async () => {
+        const { makeTuiPlaceholder } = await import('../tui-placeholder.ts');
+        Store.replaceEntries([]);
+        const ph: any = makeTuiPlaceholder();
+        const t = ph.addThinkingTask({ histLen: 0 });
+        t.markTruncated('stream_stalled:idle_timeout');
+        const step = (Store.getState().entries.at(-1) as any).turn.steps[0];
+        expect([step.status, step.truncatedReason]).toEqual(['truncated', 'stream_stalled:idle_timeout']);
+    });
+});

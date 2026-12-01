@@ -327,7 +327,8 @@ function StepView({ step, turn, width }: { step: Store.StepState; turn: Store.Tu
     const tokOut = step.tokens.out != null ? `↓${step.tokens.out}` : '';
     const tok = (tokIn || tokOut) ? ' ' + [tokIn, tokOut].filter(Boolean).join(' ') : '';
     const secs  = ` ${step.elapsed.toFixed(1)}s`;
-    const header = stripControls(`  ${sym} ${label}${model}${tok}${secs}`);   // the label can carry text the model wrote (N028)
+    const why = step.status === 'truncated' && step.truncatedReason ? ` (${step.truncatedReason})` : '';
+    const header = stripControls(`  ${sym} ${label}${model}${tok}${secs}${why}`);   // the label can carry text the model wrote (N028)
     const visibleSections = SECTION_ORDER.filter(s => _hasSection(step, s));
     const shown = _openSection(step);
     // ↺ Rerun: the turn goes on from this step's model call (a tool step reruns the model call that made it), as the WebUI's step button does.

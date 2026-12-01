@@ -9,13 +9,14 @@ export function parseDotenvFile(envPath: string): void {
     try {
         if (!existsSync(envPath)) return;
         for (const line of readFileSync(envPath, 'utf-8').split('\n')) {
-            const t = line.trim();
+            const t = line.trim().replace(/^export\s+/, '');   // a file copied from a shell rc: `export KEY=value`
             if (!t || t.startsWith('#') || !t.includes('=')) continue;
             const idx = t.indexOf('=');
             const key = t.slice(0, idx).trim();
             let val = t.slice(idx + 1).trim();
-            if (val.length >= 2 && val[0] === val.at(-1) && (val[0] === '"' || val[0] === "'"))
-                val = val.slice(1, -1);
+            // "value" or 'value' with an optional trailing comment; an unquoted value ends at ` #` (as secret-egress.ts reads the same files).
+            const quoted = /^(["'])(.*)\1(?:\s+#.*)?$/.exec(val);
+            val = quoted ? quoted[2] : val.replace(/\s+#.*$/, '');
             if (key && !(key in process.env)) process.env[key] = val;
         }
     } catch { /* unreadable — silent */ }

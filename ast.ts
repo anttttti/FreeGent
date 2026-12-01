@@ -109,10 +109,10 @@ function _astQueryPython({ content, lineOf, results, wantFn, wantCls, wantImp, c
         while ((m = cls.exec(code)) !== null) results.push({ name: m[1], type: 'class', line: lineOf(m.index) });
     }
     if (wantImp) {
-        const imp1 = /^import\s+[\w,.\s]+/gm;
+        const imp1 = /^import[ \t]+[\w,. \t]+/gm;   // one line: \s also took the newline, so a block of imports came back as one entry
         while ((m = imp1.exec(code)) !== null) results.push({ name: m[0].trim(), type: 'import', line: lineOf(m.index) });
         const imp2 = /^from\s+\S+\s+import\s+.+/gm;
-        while ((m = imp2.exec(content)) !== null) results.push({ name: m[0].trim(), type: 'import', line: lineOf(m.index) });
+        while ((m = imp2.exec(code)) !== null) results.push({ name: m[0].trim(), type: 'import', line: lineOf(m.index) });
     }
     _astCallsAndRefs({ content, lineOf, results, callMatch, refMatch });
 }

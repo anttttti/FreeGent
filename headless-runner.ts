@@ -9,7 +9,7 @@
 
 import { dom, virtualConsole } from './bootstrap-jsdom.js';
 import { credentialFreeSettings } from './profile-keys.js';
-import { KEYS } from './storage-keys.js';
+import { KEYS, isChatDataKey } from './storage-keys.js';
 import { newVerification, noteStep, verdict } from './verification.js';
 import { checkChangedFiles, type ChangedFile } from './finish-summary.js';
 import { appendLedger } from './request-ledger.js';
@@ -238,6 +238,7 @@ function loadProfile(): void {
         const profile  = JSON.parse(raw);
         const settings = profile.settings ?? profile;
         for (const [k, v] of Object.entries(settings)) {
+            if (isChatDataKey(k)) continue;   // an older profile carries every chat's history (5 MB of it filled the storage quota: the run then died on its first write)
             if (typeof v === 'string')              _ls.setItem(k, v);
             else if (v !== null && v !== undefined) _ls.setItem(k, JSON.stringify(v));
         }
@@ -265,7 +266,7 @@ export function saveProfile(): void {
     const all: Record<string, string> = {};
     for (let i = 0; i < _ls.length; i++) {
         const k = _ls.key(i)!;
-        if (!k.startsWith('fg_')) continue;
+        if (!k.startsWith('fg_') || isChatDataKey(k)) continue;   // a profile is settings; the chats are in the session store (resumeSession)
         if (k === 'fg_agent_compact_tokens' && _autoCompactTokens !== null && _ls.getItem(k) === _autoCompactTokens) continue;
         all[k] = _ls.getItem(k)!;
     }

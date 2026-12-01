@@ -37,6 +37,13 @@ describe('parseDotenvFile', () => {
         expect([process.env.FG_T_A, process.env.FG_T_B, process.env.FG_T_C, process.env.FG_T_SET])
             .toEqual(['1', 'two', 'three', 'shell']);
     });
+    it('reads a line copied from a shell rc: `export`, and a trailing comment (exploration U11)', () => {
+        const f = join(mkdtempSync(join(tmpdir(), 'fg-env-')), '.env');
+        writeFileSync(f, 'export FG_T_X="bar" # note\nFG_T_Y=plain # note\nFG_T_Z="has # inside"\nFG_T_W=a#b\n');
+        parseDotenvFile(f);
+        expect([process.env.FG_T_X, process.env.FG_T_Y, process.env.FG_T_Z, process.env.FG_T_W]).toEqual(['bar', 'plain', 'has # inside', 'a#b']);
+        expect('export FG_T_X' in process.env).toBe(false);
+    });
 });
 
 describe('no hand-rolled HTML escapers', () => {

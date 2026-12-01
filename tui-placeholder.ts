@@ -12,12 +12,12 @@ function _makeStepHandle(step: Store.StepState) {
         step.elapsed = (Date.now() - step.startTime) / 1000;
     }, 200);
 
-    const _finish = (status: Store.StepStatus) => {
+    const _finish = (status: Store.StepStatus, truncatedReason?: string) => {
         if (done) return;
         done = true;
         clearInterval(timer);
         Store.flushStep(step);
-        Store.patchStep(step, { status, elapsed: (Date.now() - step.startTime) / 1000 });
+        Store.patchStep(step, { status, elapsed: (Date.now() - step.startTime) / 1000, ...(truncatedReason ? { truncatedReason } : {}) });
     };
 
     return {
@@ -30,7 +30,7 @@ function _makeStepHandle(step: Store.StepState) {
         complete:      ()                     => _finish('done'),
         abort:         ()                     => _finish('aborted'),
         markCompact:   ()                     => Store.patchStep(step, { status: 'compact' }),
-        markTruncated: (reason: string)       => _finish('truncated'),
+        markTruncated: (reason: string)       => _finish('truncated', reason),   // the WebUI badge says why; so does the step line
     };
 }
 

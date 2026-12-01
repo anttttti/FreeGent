@@ -36,6 +36,14 @@ describe('ast_query on Python (review of 3dcee09)', () => {
     it('a def inside a triple-quoted string is not a function', () => {
         expect(q(src, 'python', 'functions').map((r: any) => r.name)).toEqual(['m', 'f']);
     });
+    it('an import inside a triple-quoted string is not an import, `import` or `from … import` alike (exploration X08)', () => {
+        const s = "import os\nfrom sys import path\nDOC = '''\nimport fake\nfrom fake import x\n'''\n";
+        expect(q(s, 'python', 'imports').map((r: any) => r.name)).toEqual(['import os', 'from sys import path']);
+    });
+    it('a block of imports is one entry per line, each with its own line number', () => {
+        const r = q("import os\nimport sys, re\nfrom a import b\n\nx = 1\n", 'python', 'imports');
+        expect(r.map((x: any) => [x.line, x.name])).toEqual([[1, 'import os'], [2, 'import sys, re'], [3, 'from a import b']]);
+    });
 });
 
 describe('ast_query on C/C++', () => {

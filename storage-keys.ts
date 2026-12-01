@@ -193,6 +193,10 @@ export const chatKey = {
     ],
 } as const;
 
+/** A key that holds one chat's own data (its history, log, messages, run state, unsent draft), as the builders above write it: not a setting, so no profile carries it.
+ *  `fg_chat_autocontinue` and `fg_chat_list` do not match. */
+export const isChatDataKey = (k: string): boolean => /^fg_chat_.+_(?:gh|oh|rev|msgs|role|raw|log|run_ckpt)$|^fg_draft_./.test(k);
+
 // Checkpoint entries carry a chatId (older ones may not) so they can be counted and deleted per chat.
 export const ckptKey         = (id: string) => `fg_ckpt_${id}`;
 export const roleBodyKey     = (name: string) => `fg_role_body_${name}`;
