@@ -4,7 +4,7 @@ import { isScratchTask, isTaskPath, isLedgerPath } from '../task-status.ts';
 
 describe('task path spellings', () => {
     it('the scratch note is recognised however it is written', () => {
-        for (const p of ['fg-tasks/current.md', './fg-tasks/current.md', 'fg-tasks/./current.md', '/workspace/fg-tasks/current.md', 'fg-tasks//current.md']) expect(isScratchTask(p), p).toBe(true);
+        for (const p of ['fg-tasks/current.md', './fg-tasks/current.md', 'fg-tasks/./current.md', '/workspace/fg-tasks/current.md', 'fg-tasks//current.md', 'local/fg-tasks/current.md']) expect(isScratchTask(p), p).toBe(true);
         for (const p of ['fg-tasks/001-x.md', 'x/fg-tasks/current.md', 'fg-tasks/current.md.bak']) expect(isScratchTask(p), p).toBe(false);
     });
     it('a task file under /workspace/ is a task file; a path that leaves the folder is not', () => {

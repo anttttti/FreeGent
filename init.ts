@@ -605,11 +605,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         _msgSearchIdx = -1;
         const t = lease('msg-search', { latest: true });   // a newer keystroke supersedes this search; open/close revoke it
         if (!query.trim()) { t.finish(); results.innerHTML = ''; return; }
-        // Async: chats without a localStorage cache are read from IndexedDB.
-        const hits = (await searchMessages?.(query)) ?? [];
+        // Async: chats without a localStorage cache are read from IndexedDB. The rows of the previous query go at once: until the new ones
+        // arrive they could be chosen with the arrow keys and Enter, and open a chat that no longer matches what is typed.
+        results.innerHTML = '<div class="msg-search-empty" role="status">Searching…</div>';
+        let unreadable = 0;
+        const hits = (await searchMessages?.(query, { current: () => t.valid(), onUnreadable: (n: number) => { unreadable = n; } })) ?? [];
         if (!t.finish()) return;
         if (!hits.length) {
-            results.innerHTML = `<div class="msg-search-empty">No results for "${escapeHtml(query)}"</div>`;
+            results.innerHTML = `<div class="msg-search-empty">No results for "${escapeHtml(query)}"${unreadable ? ` (${unreadable} chat${unreadable > 1 ? 's' : ''} could not be read: try again)` : ''}</div>`;
             return;
         }
         results.innerHTML = hits.map((h: any, i: number) => `

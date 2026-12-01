@@ -117,6 +117,25 @@ describe('searchMessages', () => {
     });
 });
 
+describe('searchMessages: unreadable chats and superseded searches', () => {
+    const chats = (n: number) => localStorage.setItem('fg_chat_list', JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: `c${i}`, name: `C${i}`, createdAt: i, lastAt: i }))));
+    it('reports a chat whose history read failed instead of treating it as empty, and still searches the others', async () => {
+        chats(2);
+        window.setSessionStore({ loadHistory: async (id: string) => { if (id === 'c1') throw new Error('AbortError'); return [{ role: 'user', content: 'needle' }]; } } as any);
+        let n = 0;
+        const hits = await window.searchMessages('needle', { onUnreadable: (k: number) => { n = k; } });
+        expect(hits.map((h: any) => h.chatId)).toEqual(['c0']);
+        expect(n).toBe(1);
+    });
+    it('stops reading chats once the search is no longer current', async () => {
+        chats(5);
+        let reads = 0, cur = true;
+        window.setSessionStore({ loadHistory: async () => { reads++; cur = false; return null; } } as any);
+        await window.searchMessages('needle', { current: () => cur });
+        expect(reads).toBe(1);
+    });
+});
+
 describe('chooseHistory: a stamp, not length, says which copy is newer', () => {
     const m = (n: number, tag = 'a') => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${tag}${i}` }));
     it('a whole cache beats a longer store that has not caught up (rewind)', async () => {

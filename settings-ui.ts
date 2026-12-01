@@ -961,7 +961,10 @@ function addCustomModel() {
         entry.apiFormat = apiFormat;
     }
     const custom = getCustomModels();
-    if (custom.some(c => c.provider === provider && c.model === model)) return;
+    if (custom.some(c => c.provider === provider && c.model === model)) {
+        _setDetectStatus('new-model-detect-status', `A custom model "${model}" is already in the list: edit that row, or use another model ID.`, true);
+        return;
+    }
     custom.push(entry);
     saveCustomModels(custom);
     (document.getElementById('add-custom-model-form') as HTMLInputElement).style.display = 'none';

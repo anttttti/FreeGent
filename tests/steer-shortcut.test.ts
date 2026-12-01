@@ -43,6 +43,15 @@ describe('steerNextQueued', () => {
         expect(W.steerNextQueued('   ').did).toBe('none');
         expect(MsgQueue.size()).toBe(0);
     });
+    it('a draft with an attachment stays whole in the box instead of sending its text alone (codex N63)', () => {
+        W.setAgentStreaming(true);
+        const had = W.hasPendingAttachments;
+        W.hasPendingAttachments = () => true;
+        try {
+            expect(W.steerNextQueued('with a file').did).toBe('none');
+            expect(MsgQueue.size()).toBe(0);
+        } finally { W.hasPendingAttachments = had; }
+    });
     it('a message already steering is reported, not queued twice', () => {
         MsgQueue.enqueue('go', 'steering');
         expect(W.steerNextQueued('typed').did).toBe('queued');

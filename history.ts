@@ -245,7 +245,7 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
         return kept;
     }
 
-    if (name === 'list_files') {
+    if (name === 'list_files' && Array.isArray(result.files)) {   // an error result has no listing: it must not take the key of an empty root (codex N62)
         // Deduplicate list_files: if we already listed this exact path this turn, suppress the result.
         // Use the original requested path (result.path) as key — don't normalise, since "" and "local"
         // can return different data (IDB vs FSA) even though they share the same normalised prefix.

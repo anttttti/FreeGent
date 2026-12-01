@@ -504,7 +504,7 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
             const today = new Date().toISOString().slice(0, 10);
             const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'task';
             await withTaskCreateLock(async () => {
-                const existing = await loadTaskFiles({ strict: true });   // a task that could not be read must not read as "no tasks": the new one would go to the wrong root (review of 90df709)
+                const existing = await loadTaskFiles({ strict: true, all: true });   // every file, copies included: a hidden copy's id is taken too (codex N56). A task that could not be read must not read as "no tasks": the new one would go to the wrong root (review of 90df709)
                 if (workspaceEpoch() !== epoch) throw new Error('The project was cleared or replaced while this form was open, so nothing was saved.');
                 let nextId = Math.max(0, ...existing.map(t => Number(t.fm.id) || 0),
                     ...existing.map(t => Number((t.path.match(/\/(\d+)-/) || [])[1]) || 0)) + 1;

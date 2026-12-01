@@ -6,9 +6,11 @@
 
 import { agentListFiles, buildFileActions } from './workspace.js';
 import { NULL_TASK_HANDLE } from './render-adapter.js';
+import { SKIP_DIRS } from './skip-dirs.js';
 
-// Top-level directories that never hold the thing a user wants to preview.
-const _SKIP_DIRS = new Set(['tmp', 'temp', 'fg-tasks', 'node_modules', 'dist', 'build', 'memory', 'skills', 'rules', '__pycache__']);
+// Directories that never hold the thing a user wants to preview: the shared dependency/build/cache list (it left out venv/ and target/ here) and the
+// scratch, task and tooling folders, which the shared list does not hide from the agent.
+const _SKIP_DIRS = new Set([...SKIP_DIRS, 'tmp', 'temp', 'fg-tasks', 'memory', 'skills', 'rules']);
 const _MAX_CANDIDATES = 120;
 
 // Workspace file names worth offering as a preview: no scratch/task/tooling directories at any

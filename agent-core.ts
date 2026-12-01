@@ -1450,8 +1450,6 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
 
     // Snapshot pending attachments early — used by media routing, early-return guard, and send.
     const { images: sendImages, files: sendFiles } = getPendingAttachments();
-    // Files whose read failed while this message was being prepared: the send goes ahead without them, and says so.
-    const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
 
     // ── Media-capability routing ───────────────────────────────────────────
     // Check pending attachments before the key guard so we validate the right provider.
@@ -1581,6 +1579,9 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // Best-effort: a full localStorage (QuotaExceededError) must not abort the send.
     if (activeChatId) try { localStorage.setItem(chatKey.runCkpt(activeChatId), ckptId); } catch {}
     clearImageAttachments(); // clears both _pendingImages and _pendingFiles
+    // Files whose read failed while this message was being prepared: the send goes ahead without them, and says so. Taken here, where the send is
+    // committed: a send refused before (privacy, no key, nothing to send) leaves the notes for the next one (codex N65).
+    const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
     const _thumbsHtml = sendImages.map(img =>
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');
@@ -2102,6 +2103,8 @@ function steerNextQueued(composerText = ''): { did: 'queued' | 'composer' | 'goa
     if (!text) return { did: 'none', text };
     if (aiJob === 'goal') return steerGoal(text) ? { did: 'goal', text } : { did: 'none', text };
     if (!aiBusy()) return { did: 'none', text };   // nothing is running: Enter sends it
+    // The text-only queue cannot carry files: as with Send, the draft and its attachments stay together in the composer (codex N63).
+    if (typeof hasPendingAttachments === 'function' && hasPendingAttachments()) { warnAttachmentSendBusy(); return { did: 'none', text }; }
     MsgQueue.enqueue(text, 'steering', activeChatId);
     return { did: 'composer', text };
 }

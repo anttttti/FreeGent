@@ -389,6 +389,12 @@ describe('dev API over HTTP', () => {
             expect(out.files_deleted).toEqual(['gone.txt']);   // what `sub` held is unknown after the swap: not deleted; a real removal still is
         });
 
+        it.skipIf(process.platform === 'win32')('a FIFO the run leaves behind does not hang the reply (codex I001)', async () => {
+            const out = await run('mkfifo pipe; echo hi > out.txt', {});
+            expect(out.files_written['out.txt']).toBe('hi\n');
+            expect(out.files_written['pipe']).toBeUndefined();
+        }, 10_000);
+
         it('an empty file sent with the run exists in it', async () => {
             const out = await run('test -e pkg/__init__.py && echo HERE || echo MISSING', { 'pkg/__init__.py': '' });
             expect(out.stdout).toContain('HERE');

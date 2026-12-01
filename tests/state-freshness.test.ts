@@ -30,6 +30,15 @@ const CHANGERS: Record<string, { create: string[]; edit: string[]; remove: strin
     javascript: { create: ['javascript', 'require("fs").writeFileSync("d/new.txt", "new\\n")'], edit: ['javascript', 'const fs = require("fs"); fs.writeFileSync("d/f.txt", fs.readFileSync("d/f.txt", "utf8").replace("one", "ONE"))'], remove: ['javascript', 'require("fs").unlinkSync("d/f.txt")'] },
 };
 
+describe('a failed listing is not a listing', () => {
+    it('does not make a later empty root read "already listed" (codex N62)', () => {
+        const seen = { seenReadFiles: new Map(), seenListFiles: new Set<string>() };
+        truncateResultForHistory('list_files', { error: 'transient' }, seen);
+        const r = truncateResultForHistory('list_files', { path: '', files: [] }, seen);
+        expect(r.files).toEqual([]);
+    });
+});
+
 describe.each(BACKENDS)('$name', be => {
     beforeEach(async () => {
         await be.setup();

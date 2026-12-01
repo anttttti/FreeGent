@@ -1240,16 +1240,19 @@ function focusChatSearch() {
 
 // A chat's history for search: in memory for the active chat, else the localStorage cache,
 // else IndexedDB (only recent chats are cached — see _CACHED_CHATS).
+// A read that fails throws (twice: a failed read is often a moment, not a state), so the caller can tell "no history" from "not read".
 async function _historyForSearch(id: string): Promise<any[] | null> {
     if (id === activeChatId) { const live = getChatHistory(); if (live.length) return live; }
     const raw = localStorage.getItem(chatKey.oh(id));
     if (raw) { try { return JSON.parse(raw); } catch {} }
-    return (await sessionLoadHistory?.(id)) ?? null;
+    if (typeof sessionLoadHistoryStrict !== 'function') return (await sessionLoadHistory?.(id)) ?? null;
+    try { return await sessionLoadHistoryStrict(id); } catch { return await sessionLoadHistoryStrict(id); }
 }
 
 // Search all chat histories for messages containing `query`.
-// Returns up to 30 results sorted newest-first with an HTML excerpt snippet.
-async function searchMessages(query: string): Promise<any[]> {
+// Returns up to 30 results sorted newest-first with an HTML excerpt snippet. `opts.current` says the search is still wanted (a newer keystroke
+// ends it between two chats); `opts.onUnreadable` gets the number of chats whose history could not be read, so "No results" is not claimed for them.
+async function searchMessages(query: string, opts: { current?: () => boolean; onUnreadable?: (n: number) => void } = {}): Promise<any[]> {
     const q = query.trim();
     if (!q) return [];
     // The match and the highlight both come from one case-insensitive expression run on the original text, so offsets always refer to
@@ -1260,8 +1263,12 @@ async function searchMessages(query: string): Promise<any[]> {
     // Newest chats first, so the 30-result cap keeps the 30 most recent matches rather than the 30 first created.
     const list = [...getChatList()].sort((a: any, b: any) => (b.lastAt ?? 0) - (a.lastAt ?? 0));
     const results: any[] = [];
+    let unreadable = 0;
     for (const chat of list) {
-        const history = await _historyForSearch(chat.id);
+        if (opts.current && !opts.current()) break;
+        let history: any[] | null = null;
+        try { history = await _historyForSearch(chat.id); } catch { unreadable++; }
+        if (opts.current && !opts.current()) break;
         if (!history) continue;
         for (const msg of history) {
             const content = typeof msg.content === 'string' ? msg.content
@@ -1287,6 +1294,7 @@ async function searchMessages(query: string): Promise<any[]> {
         }
         if (results.length >= 30) break;
     }
+    if (unreadable) opts.onUnreadable?.(unreadable);
     return results;
 }
 

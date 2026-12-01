@@ -72,19 +72,15 @@ export async function playableSpeech(r: { headers: { get(n: string): string | nu
     return new Blob([pcmToWav(new Uint8Array(await blob.arrayBuffer()), num('rate', 24000), num('channels', 1)) as BlobPart], { type: 'audio/wav' });
 }
 
-function _getSttList() {
+// A stored list that is not an array (null, an object, a string) falls back to the default: the callers loop over it.
+function _voiceList(key: string, dflt: string[]): string[] {
     try {
-        const l = JSON.parse(localStorage.getItem(KEYS.VOICE_STT_LIST) || 'null');
-        return Array.isArray(l) ? renameRetiredVoiceModels(l) : ['groq|whisper-large-v3-turbo', 'browser|webspeech'];
-    } catch { return ['groq|whisper-large-v3-turbo', 'browser|webspeech']; }
+        const l = JSON.parse(localStorage.getItem(key) || 'null');
+        return Array.isArray(l) ? renameRetiredVoiceModels(l) : dflt;
+    } catch { return dflt; }
 }
-
-function _getTtsList() {
-    try {
-        return JSON.parse(localStorage.getItem(KEYS.VOICE_TTS_LIST) || 'null')
-            || ['browser|webspeech'];
-    } catch { return ['browser|webspeech']; }
-}
+const _getSttList = () => _voiceList(KEYS.VOICE_STT_LIST, ['groq|whisper-large-v3-turbo', 'browser|webspeech']);
+const _getTtsList = () => _voiceList(KEYS.VOICE_TTS_LIST, ['browser|webspeech']);
 
 // ── STT ──────────────────────────────────────────────────────────────────────
 

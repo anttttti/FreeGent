@@ -54,7 +54,7 @@ export const isLedgerPath = (path: unknown): boolean => /(?:^|\/)ledger\.md$/.te
 /** Statuses a task can have, after aliases (review, completed) are mapped; anything else is a typo the board and the runner would read differently (codex R366). */
 export const TASK_STATUSES = ['todo', 'open', 'in-progress', 'in-review', 'done', 'blocked', 'failed'];
 // fg-tasks/current.md is the scratch note a chat starts with (task-setup skill), not a board task: no gates, no duplicate check against it.
-export const isScratchTask = (path: unknown): boolean => /^fg-tasks\/current\.md$/.test(_canonPath(String(path ?? '')));
+export const isScratchTask = (path: unknown): boolean => /^(?:local\/)?fg-tasks\/current\.md$/.test(_canonPath(String(path ?? '')));
 
 // A task file written by a worker run's merge keeps the front matter it has on disk (id, title, status, depends…); only the body is the worker's. A status
 // moves through the gates only (kanbanflow set 3, vague: a worker's copy said done, the unticked box and every gate went unseen), and a copy without the `id`

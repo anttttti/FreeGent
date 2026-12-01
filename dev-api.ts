@@ -877,6 +877,7 @@ export function createDevApi(opts: DevApiOptions) {
                     // follow it outside the sandbox namespace. O_NOFOLLOW is a second line of
                     // defence against a TOCTOU race between isSymbolicLink and the open.
                     if (entry.isSymbolicLink()) { symlinked.push(relative(tmpDir!, abs).split(sep).join('/')); continue; }
+                    if (!entry.isFile()) continue;   // a FIFO left by the run blocks open() until a writer comes, and the reply never went out (codex I001); it stays in `seen`, so it is not reported deleted
                     const rel = relative(tmpDir!, abs).split(sep).join('/');
                     try {
                         const fh = await open(abs, constants.O_RDONLY | constants.O_NOFOLLOW);
