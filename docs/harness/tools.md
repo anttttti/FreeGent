@@ -16,7 +16,7 @@ Tools are the actions the agent can take. Each can be turned on or off per [mode
 | `academic_search`, `package_search`, `context7_docs` | Papers; npm and PyPI; library documentation from Context7 | off |
 | `repo_map`, `ast_query` | Compact code map; symbol queries with exact line numbers (opt-in: enable `ast_query` in the tool list) | off |
 | `run_git` | Git in the repository the dev server runs in; needs the Local sandbox | off |
-| `update_task_status` | Move a task on the board | on in Cowork only |
+| `update_task_status` | Move a task on the board | on in Chat and Cowork |
 | `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, … | Drive a text-only browser through a Playwright bridge. Command-line runs only: give `--browser-url <url>` and list the tools in `--enable-tools` | off |
 
 Tool results are truncated before they enter the history; see [Keeping tool results small](context.md#keeping-tool-results-small). [MCP servers](mcp.md) add more tools, named `mcp__<server>__<tool>`.

@@ -59,8 +59,13 @@ export const ls: Command = {
 
     // Pre-process args to handle --color[=VALUE], -1, -S, -t, -d, -F
     const processedArgs: string[] = [];
-    for (const arg of args) {
-      if (arg === '--color' || arg === '--color=always') {
+    // A cluster of short options is several options: `-1t`, `-ltr`, `-ld`. (parseArgs reads `-1…` as a number, for `head -5`, and only the standalone -S/-t/-d/-F were seen here.)
+    let reverse = false;
+    const expanded = args.flatMap(a => /^-[A-Za-z0-9]{2,}$/.test(a) ? [...a.slice(1)].map(c => '-' + c) : [a]);
+    for (const arg of expanded) {
+      if (arg === '-r') {
+        reverse = true;
+      } else if (arg === '--color' || arg === '--color=always') {
         colorMode = 'always';
       } else if (arg === '--color=auto') {
         colorMode = 'auto';
@@ -112,6 +117,7 @@ export const ls: Command = {
       } else {
         filtered.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);   // C locale: byte order
       }
+      if (reverse) filtered.reverse();
 
       // Group directories first
       if (groupDirsFirst) {

@@ -101,6 +101,7 @@ The matrix includes the generator hash and separately versioned coverage snapsho
 | `getopts` | shell parser; shiro/shell.ts | bash |  | 2 |
 | `ghashsum` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","sha256sum"] | 2 |
 | `ghead` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","head"] | 2 |
+| `git` | shell parser; shiro/shell.ts | bash |  | 0 |
 | `glob` | typescript; shiro/commands/glob.ts | bash |  | 2 |
 | `gls` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","ls"] | 2 |
 | `grep` | typescript; shiro/commands/grep.ts | bash | grep@3.12.0: grep; argv ["grep"] | 12 |

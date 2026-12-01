@@ -21,6 +21,7 @@
 import { isStaticHost } from './static-hosts.js';
 import { isCustomEndpoint } from './payload-builder.js';
 import { isLocalAddress } from './privacy.js';
+import { tuiRouted } from './proxy.js';
 
 // ── Endpoint cooldown state ──────────────────────────────────────────────────
 // Shared by all LLM callers (main loops, compaction, workers).
@@ -218,8 +219,13 @@ export function _isRateLimit(msg: string, ep?: any): boolean {
 export function _isServerError(msg: string): boolean {
     return /HTTP [45]\d\d|idle timeout|signal timed out|read operation timed out|stream error|fetch is aborted|operation was aborted|user aborted a request|failed to fetch|networkerror|load failed|connection reset|connection refused|econnreset|socket hang up|bodystreambuffer|stream.*aborted|service unavailable|bad gateway|gateway time-?out|high traffic|overloaded|temporarily unavailable|upstream connect error|no healthy upstream|error code: (?:1015|5\d\d)|connection error|request timed out|internal error|network error|net::ERR_|error in input stream|network connection was lost|software caused connection abort|fetch failed|^terminated$|^aborted$|other side closed|premature close|\bE(?:TIMEDOUT|NOTFOUND|AI_AGAIN)\b|(?:body|headers|connect) timeout error|network request failed/i.test(msg || '');
 }
+/** The request never got an HTTP answer, in any engine's words: Chrome "Failed to fetch", Firefox "NetworkError", Safari "Load failed", undici (the CLI, the TUI, headless runs)
+ *  "fetch failed", "terminated", "socket hang up", "other side closed", or an errno such as ECONNREFUSED. The one test for "it is the connection", so the browser-only
+ *  wordings that were repeated in retry.ts, llm-shared.ts and here do not drift from Node's (a down local server was retried every 5 s for the whole run). */
+export const NETWORK_ERROR_RE = /failed to fetch|networkerror|load failed|fetch failed|econnreset|econnrefused|enotfound|eai_again|etimedout|enetunreach|ehostunreach|connect timeout|socket hang up|other side closed|^terminated$|network request failed/i;
+export function isNetworkError(msg: string): boolean { return NETWORK_ERROR_RE.test(msg || '') && !/HTTP \d{3}/.test(msg || ''); }
 /** The request failed before any HTTP answer ("Load failed", "Failed to fetch"): the connection, or one blocked provider, not a model that misbehaved. */
-export function _isNoAnswer(msg: string): boolean { return /failed to fetch|networkerror|load failed/i.test(msg || '') && !/HTTP \d{3}/.test(msg || ''); }
+export function _isNoAnswer(msg: string): boolean { return isNetworkError(msg); }
 /** Models one request may rotate through on such failures before it backs off on the model it is on (a few can be one blocked provider). */
 export const NO_ANSWER_ROTATIONS = 3;
 // Consecutive HTTP 403 answers per endpoint; a success clears it.
@@ -468,7 +474,7 @@ function _customEndpoint(model: string, hintProvider: string): any {
 // CORS-capable providers through the CF Worker too — this lets the worker inject
 // its own API keys (Worker keys) from its environment when the user hasn't set a local key.
 function _staticProxy(): boolean {
-    if (window._fgHeadless) return false;
+    if (window._fgHeadless) return tuiRouted();
     try {
         return isStaticHost(window.location.hostname);
     } catch { return false; }
@@ -477,7 +483,7 @@ function _staticProxy(): boolean {
 // The hosted providers' chat-completions endpoints, or null for vllm / custom / unknown providers.
 function _hostedEndpoint(provider: string, model: string): any {
     const sp = _staticProxy();
-    const viaProxy = !window._fgHeadless;
+    const viaProxy = !window._fgHeadless || tuiRouted();
     switch (provider) {
         case 'google':      return { provider, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: getGeminiKey(), model, proxy: sp };
         case 'groq':        return { provider, url: 'https://api.groq.com/openai/v1/chat/completions',     key: getGroqKey(),       model, proxy: sp };
@@ -693,7 +699,7 @@ Object.assign(window, {
     RATE_LIMIT_COOLDOWN_MS, RATE_LIMIT_MAX_MS, RATE_LIMIT_PENALTY_MS,
     noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS,
     knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, isCacheCapable,
-    _isRateLimit, _isServerError, _isNoAnswer, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining,
+    _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining,
     oaiEndpoint, specToEndpoint, _defaultEndpoint, firstFreeEndpoint, utilityEndpoint,
     _anyFreeSpec, getRateLimitFallbackEndpoint, _switchToFreeModel, _nextRotationSpec,
     modelFriendlyName, resolveWorkerModelSpec, withEndpointSlot, singleRequestPerEndpoint,

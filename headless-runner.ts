@@ -28,7 +28,7 @@ import { NodeSqliteAdapter } from './node-sqlite-adapter.js';
 // Each property also lands on globalThis.window = dom.window, so the classic scripts
 // (evaluated in dom.window context below) can access them as free variables.
 import { createSession, setCurrentUserIntent } from './state.js';
-import './config.js';
+import { getDefaultMainModelList, getMainModelList } from './config.js';
 import './model-caps.js';
 import './ast.js';
 import './history-util.js';
@@ -217,7 +217,10 @@ function _configureHeadless(provider: any, model: any, apiKey: any, apiUrl: any,
                       params: 0, media: ['text'], tools: true, thinking: false, note: 'headless' });
         _ls.setItem('fg_custom_models', JSON.stringify(custom));
     }
-    _ls.setItem('fg_main_models', JSON.stringify([spec]));
+    // In the TUI, a startup model takes first place just like /model does. A scripted
+    // run with an explicit model still uses that model alone.
+    const ranking = dom.window._fgTui ? getMainModelList() : [];
+    _ls.setItem(KEYS.MAIN_MODELS, JSON.stringify([spec, ...ranking.filter(item => item !== spec)]));
 }
 
 // ── Profile file (fg-current-profile.json in repo root) ──────────────────────
@@ -240,8 +243,21 @@ function loadProfile(): void {
         }
         // PRIMARY_MODELS is the profile key; the runtime reads MAIN_MODELS
         const primaryModels = _ls.getItem(KEYS.PRIMARY_MODELS);
-        if (primaryModels && !_ls.getItem(KEYS.MAIN_MODELS))
+        const runtimeModels = _ls.getItem(KEYS.MAIN_MODELS);
+        if (primaryModels && !runtimeModels)
             _ls.setItem(KEYS.MAIN_MODELS, primaryModels);
+        // Older TUI launches with --model saved a singleton runtime ranking on exit.
+        // Keep that model first and recover the profile ranking or the defaults behind it.
+        if (dom.window._fgTui && runtimeModels) {
+            const saved = JSON.parse(runtimeModels);
+            const spec = Array.isArray(saved) && saved.length === 1 ? saved[0] : null;
+            if (spec && dom.window.getCustomModels().some((entry: any) =>
+                entry?.note === 'headless' && spec === `${entry.provider}|${entry.model}`) && getMainModelList().includes(spec)) {
+                const profileRanking = JSON.parse(primaryModels || 'null');
+                const ranking = Array.isArray(profileRanking) ? profileRanking : getDefaultMainModelList();
+                _ls.setItem(KEYS.MAIN_MODELS, JSON.stringify([spec, ...ranking.filter(item => item !== spec)]));
+            }
+        }
     } catch { /* file absent or malformed — silent */ }
 }
 
@@ -326,7 +342,17 @@ export function getHeadlessPrimaryModel(opts: Record<string, any> = {}): string 
  * Used by fg-tui.tsx to prepare for an interactive session before the first user message.
  */
 let _setupP: Promise<void> | null = null;
+let _setupScope: Record<string, any> | null = null;   // what the first setup fixed for this process
+// The workspace, the session store and the model are set up once per process. A later call that explicitly names another one (an embedding host that calls run()
+// twice with two workspaces) used to be answered from the first: both turns read the first workspace and went to the first model, with no word about it (codex N23).
+const _SCOPE_KEYS = ['workspaceRoot', 'sessionDbPath', 'provider', 'model', 'apiUrl'] as const;
 export function setup(opts: Record<string, any> = {}): Promise<void> {
+    if (_setupP && _setupScope) {
+        const clash = _SCOPE_KEYS.filter(k => opts[k] !== undefined && opts[k] !== '' && opts[k] !== _setupScope![k]);
+        if (clash.length) return Promise.reject(new Error(`freegent: this process is already set up (${clash.map(k => `${k} ${JSON.stringify(_setupScope![k])}`).join(', ')}); `
+            + `${clash.join(', ')} cannot change in it. Start another process for a different workspace, session store or model.`));
+    }
+    if (!_setupP) _setupScope = _parseOpts(opts);
     // A second caller waits for the first one's initialisation instead of returning while skills and roles are still loading (codex R706). A setup that threw
     // halfway (a bad --fetch-allow, an MCP server that did not answer) is not "done": a retry in the same process runs it again (codex R517).
     if (!_setupP) _setupP = _setupOnce(opts).catch(e => { _setupP = null; throw e; });

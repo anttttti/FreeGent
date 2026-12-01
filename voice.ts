@@ -216,6 +216,7 @@ function _insertVoiceText(text, owner: string | null = null) {
     const cur = (el.innerText || '').trim();
     if (typeof _setInputText === 'function') _setInputText(el, cur ? cur + ' ' + text : text);
     if (typeof autoResizeTextarea === 'function') autoResizeTextarea(el);
+    el.dispatchEvent(new Event('input', { bubbles: true }));   // as typed text: the draft is saved, and a stale suggestion goes (codex N37, N38)
     el.focus();
 }
 
@@ -278,7 +279,8 @@ async function _apiSpeak(text, key, provider, model, entryKey) {
         await audio.play();
     } catch (e) {
         console.error('[voice] TTS error:', e);
-        _releaseTtsAudio();   // a rejected play() (autoplay policy) must not keep the Blob (codex R341)
+        // Only the current request cleans up: an older one that fails late must not pause or revoke the newer reply that is playing now (codex N27).
+        if (mine === _ttsSeq) _releaseTtsAudio();   // a rejected play() (autoplay policy) must not keep the Blob (codex R341)
     }
 }
 

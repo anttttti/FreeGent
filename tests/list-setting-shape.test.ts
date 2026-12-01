@@ -145,3 +145,15 @@ describe('Sol 6.2 review of 5eadd6c: a locked key vault', () => {
         } finally { vi.doUnmock('../key-vault.ts'); localStorage.clear(); }
     });
 });
+
+describe('a profile round trip keeps the Agent settings it used to lose (codex N09)', () => {
+    beforeAll(async () => { await import('../profiles.ts'); });
+    it('retry mode, edit review and the rotation interval are applied (a key outside the profile table is ignored by Apply)', () => {
+        localStorage.clear(); vi.stubGlobal('alert', vi.fn());
+        Object.entries({ fg_retry_mode: 'fixed-5m', fg_edit_review_enabled: '1', fg_rotation_step_n: '7', fg_agent_max_rounds: '13' }).forEach(([k, v]) => localStorage.setItem(k, v));
+        const saved = Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]));   // what a saved profile holds
+        Object.entries({ fg_retry_mode: 'exponential', fg_edit_review_enabled: '0', fg_rotation_step_n: '3', fg_agent_max_rounds: '27' }).forEach(([k, v]) => localStorage.setItem(k, v));
+        W.profileApply(saved);
+        expect(['fg_retry_mode', 'fg_edit_review_enabled', 'fg_rotation_step_n', 'fg_agent_max_rounds'].map(k => localStorage.getItem(k))).toEqual(['fixed-5m', '1', '7', '13']);
+    });
+});

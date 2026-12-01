@@ -1,5 +1,5 @@
 import type { Command } from './index';
-import { readOperands } from './flags';
+import { readOperands, declusterShortOptions } from './flags';
 import { bytesToText, textToBytes } from '../utils/bytes';
 
 // GNU head: -n N / -n -N (all but the last N), -c N / -c -N, -q / -v, "==> name <==" headers for
@@ -25,7 +25,7 @@ export const head: Command = {
   async exec(ctx) {
     let count = '10', bytes = false, quiet = false, verbose = false;
     const files: string[] = [];
-    const args = ctx.args;
+    const args = declusterShortOptions(ctx.args, 'nc');
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (/^-\d+$/.test(a)) { count = a.slice(1); continue; }

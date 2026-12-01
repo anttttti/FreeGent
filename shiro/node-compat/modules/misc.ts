@@ -12,6 +12,79 @@ export interface MiscDeps {
   requireModule: (id: string, fromDir: string) => any;
 }
 
+import { createZlibModule } from './zlib';
+
+/** readline.createInterface that reads its `input` (a file stream, process.stdin): 'line' per line, 'close' at the end, `for await`, `question`. It ignored `input`, so the usual
+ *  `readline.createInterface({ input: fs.createReadStream(f) })` loop never saw a line. Without an input the old answers stay (question gives ''). */
+function createLineInterface(opts: any, promises: boolean): any {
+  const events: Record<string, Function[]> = {};
+  const emit = (ev: string, ...a: any[]) => { for (const f of [...(events[ev] || [])]) f(...a); };
+  const input = opts?.input && typeof opts.input.on === 'function' ? opts.input : null;
+  const output = opts?.output;
+  const lines: string[] = []; const waiters: Array<(l: string | null) => void> = []; const asks: Array<(l: string) => void> = [];
+  let partial = '', closed = false, ended = !input, prompt = opts?.prompt ?? '> ';
+  const decoder = new TextDecoder();
+  const deliver = (line: string) => {
+    if (asks.length) { asks.shift()!(line); return; }
+    const w = waiters.shift(); if (w) w(line); else if (events['line']?.length) emit('line', line); else lines.push(line);
+  };
+  const flushEnd = () => { if (partial) { const l = partial; partial = ''; deliver(l); } };
+  const iface: any = {
+    terminal: false, line: '',
+    on: (ev: string, fn: Function) => {
+      (events[ev] ??= []).push(fn);
+      if (ev === 'line' && lines.length) { const q = lines.splice(0); queueMicrotask(() => q.forEach(l => emit('line', l))); }
+      return iface;
+    },
+    once: (ev: string, fn: Function) => { const w: any = (...a: any[]) => { iface.off(ev, w); fn(...a); }; return iface.on(ev, w); },
+    off: (ev: string, fn: Function) => { events[ev] = (events[ev] || []).filter(f => f !== fn); return iface; },
+    addListener: (ev: string, fn: Function) => iface.on(ev, fn),
+    removeListener: (ev: string, fn: Function) => iface.off(ev, fn),
+    removeAllListeners: (ev?: string) => { if (ev) delete events[ev]; else Object.keys(events).forEach(k => delete events[k]); return iface; },
+    emit: (ev: string, ...a: any[]) => { emit(ev, ...a); return true; },
+    listenerCount: (ev: string) => (events[ev] || []).length,
+    close: () => {
+      if (closed) return; closed = true; ended = true;
+      while (waiters.length) waiters.shift()!(null);
+      emit('close');
+    },
+    question: (q: string, optsOrCb?: any, cb?: any) => {
+      const callback = typeof optsOrCb === 'function' ? optsOrCb : cb;
+      if (output?.write) output.write(q);
+      // Answered by the next line the moment it is delivered (a callback, or a promise's resolver), so the answer comes before any later 'line' event, as in Node.
+      const ask = (done: (a: string) => void) => { if (lines.length) done(lines.shift()!); else if (ended) done(''); else asks.push(done); };   // ended with nothing left: '' (Node would wait for ever)
+      if (promises) return new Promise<string>(res => ask(res));
+      ask(a => callback?.(a));
+    },
+    write: () => {}, pause: () => iface, resume: () => iface,
+    setPrompt: (p: string) => { prompt = p; }, getPrompt: () => prompt,
+    prompt: () => { if (output?.write) output.write(prompt); },
+    [Symbol.asyncIterator]() {
+      return {
+        next: (): Promise<IteratorResult<string>> => new Promise(res => {
+          if (lines.length) return res({ value: lines.shift()!, done: false });
+          if (closed || (ended && !partial)) return res({ value: undefined as any, done: true });
+          waiters.push(l => res(l === null ? { value: undefined as any, done: true } : { value: l, done: false }));
+        }),
+        return: async () => { iface.close(); return { value: undefined as any, done: true }; },
+        [Symbol.asyncIterator]() { return this; },
+      };
+    },
+  };
+  if (input) {
+    input.on('data', (chunk: any) => {
+      const text = typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+      const parts = (partial + text).split(/\r\n|\n|\r/); partial = parts.pop() ?? '';
+      for (const l of parts) deliver(l);
+    });
+    const finish = () => { if (ended) return; ended = true; flushEnd(); while (waiters.length) waiters.shift()!(null); queueMicrotask(() => iface.close()); };
+    input.on('end', finish);
+    input.on('close', finish);
+    input.on('error', (e: any) => emit('error', e));
+  }
+  return iface;
+}
+
 export function createMiscModule(name: string, deps: MiscDeps): any | null {
   const { ctx, FakeBuffer, fakeProcess, fakeConsole, getBuiltinModule, fileCache, moduleCache, requireModule } = deps;
 
@@ -95,44 +168,7 @@ export function createMiscModule(name: string, deps: MiscDeps): any | null {
     };
 
     case 'zlib':
-    case 'node:zlib': {
-      // Stub zlib using DecompressionStream/CompressionStream when possible
-      const passthrough = (data: any, cb?: Function) => {
-        if (cb) cb(null, data);
-        return data;
-      };
-      return {
-        createGunzip: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createGzip: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createDeflate: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createInflate: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        gzip: passthrough,
-        gunzip: passthrough,
-        deflate: passthrough,
-        inflate: passthrough,
-        gzipSync: (data: any) => data,
-        gunzipSync: (data: any) => data,
-        deflateSync: (data: any) => data,
-        inflateSync: (data: any) => data,
-        brotliCompressSync: (data: any) => data,
-        brotliDecompressSync: (data: any) => data,
-        createInflateRaw: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createDeflateRaw: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createBrotliCompress: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        createBrotliDecompress: () => ({ pipe: (d: any) => d, on: () => {}, once: () => {}, end: () => {} }),
-        deflateRawSync: (data: any) => data,
-        inflateRawSync: (data: any) => data,
-        Z_DEFAULT_WINDOWBITS: 15,
-        Z_NO_FLUSH: 0,
-        Z_PARTIAL_FLUSH: 1,
-        constants: {
-          Z_NO_COMPRESSION: 0, Z_BEST_SPEED: 1, Z_BEST_COMPRESSION: 9,
-          Z_DEFAULT_COMPRESSION: -1, Z_SYNC_FLUSH: 2, Z_FULL_FLUSH: 3,
-          Z_NO_FLUSH: 0, Z_PARTIAL_FLUSH: 1, Z_DEFAULT_WINDOWBITS: 15,
-          BROTLI_OPERATION_PROCESS: 0, BROTLI_OPERATION_FLUSH: 1, BROTLI_OPERATION_FINISH: 2,
-        },
-      };
-    }
+    case 'node:zlib': return createZlibModule(FakeBuffer, () => getBuiltinModule('stream'));
 
     case 'dns':
     case 'node:dns': {
@@ -431,23 +467,7 @@ export function createMiscModule(name: string, deps: MiscDeps): any | null {
         if (cb) cb();
         return true;
       },
-      createInterface: (_opts: any) => {
-        const events: Record<string, Function[]> = {};
-        const iface: any = {
-          on: (ev: string, fn: Function) => { (events[ev] ??= []).push(fn); return iface; },
-          once: (ev: string, fn: Function) => iface.on(ev, fn),
-          off: (ev: string, fn: Function) => { events[ev] = (events[ev] || []).filter(f => f !== fn); return iface; },
-          removeListener: (ev: string, fn: Function) => iface.off(ev, fn),
-          removeAllListeners: () => { Object.keys(events).forEach(k => delete events[k]); return iface; },
-          close: () => { (events['close'] || []).forEach(f => f()); },
-          question: (_q: string, cb: Function) => cb(''),
-          write: () => {},
-          setPrompt: () => {},
-          prompt: () => {},
-          [Symbol.asyncIterator]: async function*() {},
-        };
-        return iface;
-      },
+      createInterface: (opts: any) => createLineInterface(opts, false),
       Interface: class Interface {},
       emitKeypressEvents: (stream: any) => {
         // ink calls this to enable keypress events on stdin
@@ -533,18 +553,7 @@ export function createMiscModule(name: string, deps: MiscDeps): any | null {
     case 'readline/promises':
     case 'node:readline/promises': {
       const rlp: any = {
-        createInterface: (_opts: any) => {
-          const events: Record<string, Function[]> = {};
-          const iface: any = {
-            on: (ev: string, fn: Function) => { (events[ev] ??= []).push(fn); return iface; },
-            once: (ev: string, fn: Function) => iface.on(ev, fn),
-            off: (ev: string, fn: Function) => { events[ev] = (events[ev] || []).filter(f => f !== fn); return iface; },
-            close: () => { (events['close'] || []).forEach(f => f()); },
-            question: async (_q: string) => '',
-            [Symbol.asyncIterator]: async function*() {},
-          };
-          return iface;
-        },
+        createInterface: (opts: any) => createLineInterface(opts, true),
       };
       return rlp;
     }

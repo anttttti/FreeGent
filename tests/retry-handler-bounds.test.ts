@@ -2,7 +2,7 @@
 // until the task's wall clock ends; (2) a cloud endpoint that refuses with HTTP 403 repeatedly is
 // skipped for a long while when there is somewhere to go.
 import { _makeOAIRetryHandler, SAME_ENDPOINT_WAIT_LIMIT_MS } from '../retry.ts';
-import { REFUSAL_LIMIT, _isCoolingDown, recordSuccess, getCooldownRemaining } from '../model-router.ts';
+import { REFUSAL_LIMIT, _isCoolingDown, recordSuccess, getCooldownRemaining, isNetworkError } from '../model-router.ts';
 
 function handler(ep: any, extra: any = {}) {
     let cur = ep;
@@ -27,6 +27,23 @@ describe('local endpoint with nothing to rotate to', () => {
         expect(waited).toBeLessThanOrEqual(SAME_ENDPOINT_WAIT_LIMIT_MS);
         expect(waited).toBeGreaterThan(SAME_ENDPOINT_WAIT_LIMIT_MS / 2);
         expect(notes.at(-1)).toMatch(/giving up/);
+    });
+});
+
+describe('a local server that is down (undici says "fetch failed", Node errnos, not the browser wordings)', () => {
+    it('is retried with a growing wait, not every 5 s for the whole run', () => {
+        const { h } = handler({ provider: 'vllm', model: 'm-down', url: 'http://127.0.0.1:1/v1' });
+        const waits: number[] = [];
+        for (let n = 0; n < 6; n++) { const w = h(n, err('fetch failed'), 1500 * 2 ** n); if (w === false) break; waits.push(w as number); }
+        expect(waits.length).toBeGreaterThan(3);
+        expect(waits[3]).toBeGreaterThan(waits[1]);   // it was 5000 every time
+        expect(Math.max(...waits)).toBeLessThanOrEqual(60_000);
+    });
+    it('isNetworkError knows every engine\'s wording and not an HTTP answer', () => {
+        for (const m of ['fetch failed', 'Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.', 'connect ECONNREFUSED 127.0.0.1:1', 'socket hang up', 'other side closed', 'terminated'])
+            expect(isNetworkError(m), m).toBe(true);
+        for (const m of ['HTTP 500: Load failed upstream', 'HTTP 429', 'Unexpected token'])
+            expect(isNetworkError(m), m).toBe(false);
     });
 });
 

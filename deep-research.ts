@@ -127,9 +127,9 @@ ${chunk}`,
 // Fetch one page and extract passages relevant to the question. Returns '' when nothing useful.
 async function _drExtractPage(question, page) {
     let res: Record<string, any> | undefined;
-    try { res = await executeToolAsync('fetch_url', { url: page.url }); } catch { return ''; }
+    try { res = await executeToolAsync('fetch_url', { url: page.url }); } catch { page.fetchFailed = true; return ''; }
     const text = typeof res?.content === 'string' ? res.content : '';
-    if (res?.error) return '';
+    if (res?.error) { page.fetchFailed = true; return ''; }
     return extractRelevant(question, text, page.url, { label: 'research:extract' });
 }
 
@@ -194,7 +194,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
 
     const state: any = {
         question, plan: null, report: '', gaps: '', round: 0,
-        pastQueries: new Set(), visited: new Set(), sources: [],
+        pastQueries: new Set(), visited: new Set(), sources: [], snippetSources: new Set<string>(),
     };
 
     _step(`→ Research: planning "${question.slice(0, 60)}"`);
@@ -219,6 +219,10 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
         pages.forEach(p => state.visited.add(p.url));
         _step(`→ Research round ${state.round}: reading ${pages.length} sources`);
         const extracts = await Promise.all(pages.map(p => _drExtractPage(question, p)));
+        // A page whose read failed is not read for good: it was marked visited before the read, so a transient failure made every later search hit of it ineligible.
+        // It gets one more chance; a second failure stays a skip (the round budget is the bound).
+        const retried: Set<string> = state.retried ??= new Set();
+        for (const p of pages) if (p.fetchFailed && !retried.has(p.url)) { retried.add(p.url); state.visited.delete(p.url); }
 
         const findingParts = [];
         for (let i = 0; i < pages.length; i++) {
@@ -230,6 +234,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
         // Keep search snippets as fallback signal when page extraction came up empty
         const snippetBlock = results.slice(0, 8)
             .map(r => `- ${r.title} (${r.url}): ${r.snippet}`).join('\n');
+        for (const r of results.slice(0, 8)) if (r?.url) state.snippetSources.add(r.url);   // offered to the synthesis as a snippet, whether or not the page was read
         const findings = (findingParts.join('\n\n') || '(no page content extracted this round)')
             + `\n\n### Search result snippets\n${snippetBlock}`;
 
@@ -254,16 +259,20 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
     let h = 0x811c9dc5; for (const ch of question) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
     const path = `research/${new Date().toISOString().slice(0, 10)}-${slug || 'research'}-${h.toString(16).padStart(8, '0')}.md`;
     let saveError = '';
+    // A source the report may cite from its search snippet alone (the page was not read or gave nothing): counted apart from the pages that were read, not as zero sources.
+    const readSources = new Set<string>(state.sources);
+    const snippetOnly = [...state.snippetSources].filter(u => !readSources.has(u));
     try {
         await agentWriteFile(path,
-            `# ${question}\n*Deep research, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} — ${rounds} round(s), ${state.sources.length} sources${stoppedBy ? ' — INCOMPLETE: ' + stoppedBy : ''}*\n\n${state.report}\n`);
+            `# ${question}\n*Deep research, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} — ${rounds} round(s), ${state.sources.length} sources read${snippetOnly.length ? `, ${snippetOnly.length} more known from search snippets only` : ''}${stoppedBy ? ' — INCOMPLETE: ' + stoppedBy : ''}*\n\n${state.report}\n`);
     } catch (e: any) { saveError = String(e?.message ?? e).slice(0, 200); }
 
     return {
         report: state.report,
         ...(saveError ? { save_error: `The report could not be saved (${saveError}); it is in this result. Write it to a file if it should be kept.` } : { saved_to: path }),
         rounds,
-        sources: [...new Set(state.sources)],
+        sources: [...readSources],
+        ...(snippetOnly.length ? { snippet_sources: snippetOnly } : {}),
         ...(stoppedBy ? { partial: true, error_after_rounds: stoppedBy } : {}),
         note: (stoppedBy ? `Research stopped early (${stoppedBy.slice(0, 120)}); this is the report of the ${rounds} round(s) that finished. ` : '')
             + (saveError ? 'Present this report to the user (verbatim or lightly trimmed).'

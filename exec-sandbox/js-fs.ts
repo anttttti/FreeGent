@@ -90,7 +90,7 @@ export function createWorkspaceFs(sent: Record<string, WorkspaceFileData>, Buffe
     };
     const skipped = (p: string): string | null => { const n = wsName(posix.resolve(p)); return n !== null && n in left ? n : null; };
     const notCopied = (op: string, p: string): Error => makeFsError('EIO', left[skipped(p) ?? '']?.large
-        ? `EIO: '${p}' is in the workspace but cannot be given to a run (over 10 MB, or not readable as text): use bash or Python for it`
+        ? `EIO: '${p}' is in the workspace but cannot be given to a run (over 10 MB, or not readable as text): the browser sandbox's bash can read it (head, awk, sqlite3, duckdb); Python and JavaScript runs cannot`
         : `EIO: '${p}' is in the workspace but was not copied into this run (a run gets about 24 MB of the workspace, the files its code names first): name its path as a literal string in the code, or use bash or Python for it`, op, p);
     const keys = () => [...Object.keys(files).map(n => `${WORKSPACE}/${n}`), ...Object.keys(left).map(n => `${WORKSPACE}/${n}`), ...scratch.keys(), ...dirs];
     const isDir = (p: string) => {

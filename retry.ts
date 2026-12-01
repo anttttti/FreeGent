@@ -570,10 +570,12 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
             // For custom endpoints: use 5s flat for recoverable server errors (OOM/CUDA, HTTP 5xx).
             // For network-level failures (Failed to fetch / server unreachable), use exponential
             // backoff capped at 60s so a crashed local server doesn't spin at 5s forever.
-            const isFetchFail = /failed to fetch|networkerror|load failed|econnreset|connection/i.test(e.message);
+            const isFetchFail = isNetworkError(e.message) || /connection/i.test(e.message);
             // A wait the person chose (Settings → retry: Fixed 30 s / 2 min / 5 min) is the floor for a retry of the same endpoint; the 5 s flat wait is for the default (review of 75c664a).
             const _fixedMode = (() => { try { return /^fixed/.test(localStorage.getItem(KEYS.RETRY_MODE) || ''); } catch { return false; } })();
-            const delay = _fixedMode ? Math.max(d, remaining) : remaining > 0 ? remaining : (isCustom && !isFetchFail ? 5_000 : Math.min(d, 60_000));
+            // A network failure backs off (capped at 60 s) even when the flat 5 s cooldown of a custom endpoint is already set: that cooldown is for a server that answered with an error, and it used to
+            // win here every time, so a local server that was down was asked again every 5 s for the whole run.
+            const delay = _fixedMode ? Math.max(d, remaining) : isFetchFail ? Math.max(remaining, Math.min(d, 60_000)) : remaining > 0 ? remaining : (isCustom && !isFetchFail ? 5_000 : Math.min(d, 60_000));
             const bounded = _boundedWait(delay, ep, e, is429, isCustom);
             if (bounded === false) return false;
             onNote(_retryNote(ep, n, e, delay));

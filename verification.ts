@@ -20,7 +20,7 @@ import { WORKSPACE_WRITE_TOOLS } from './tool-effects.js';
 
 const WRITE_TOOLS = new Set(WORKSPACE_WRITE_TOOLS);
 // Test runners, compilers and syntax checks. A script that merely ran is not a check.
-const CHECK_RE = /\b(?:pytest|py\.test|unittest|nosetests|tox|nox|manage\.py\s+test|npm\s+(?:run\s+)?(?:test|build)|yarn\s+(?:run\s+)?(?:test|build)|pnpm\s+(?:run\s+)?(?:test|build)|go\s+test|cargo\s+(?:test|check|build)|make\s+(?:test|check)|(?:mvn|mvnw)\s+(?:-\S+\s+)*test|(?:gradle|gradlew)\s+test|ctest|jest|vitest|rspec|phpunit|py_compile|compileall|node\s+--check|tsc\b|check_page)\b/;
+const CHECK_RE = /\b(?:pytest|py\.test|unittest|nosetests|tox|nox|manage\.py\s+test|npm\s+(?:run\s+)?(?:test|build)|yarn\s+(?:run\s+)?(?:test|build)|pnpm\s+(?:run\s+)?(?:test|build)|bun\s+(?:run\s+)?(?:test|build)|deno\s+(?:test|check)|go\s+test|cargo\s+(?:test|check|build)|make\s+(?:test|check)|(?:mvn|mvnw)\s+(?:-\S+\s+)*test|(?:gradle|gradlew)\s+test|ctest|jest|vitest|rspec|phpunit|py_compile|compileall|node\s+--check|tsc\b|check_page)\b/;
 // A path that is a test, not the code under test: a tests/ or specs/ folder, test_x.py, x_test.go, x.test.ts.
 export const TEST_PATH_RE = /(^|\/)(tests?|testing|specs?)\/|(^|\/)test_|_test\.|\.test\./;
 // Collection and import failures of the environment, not of the code under test.

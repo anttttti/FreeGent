@@ -1314,6 +1314,10 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     _checkPageNeverRan = _neverRan ? _checkPageNeverRan + 1 : 0;
     if (_neverRan && _checkPageNeverRan >= 2)
         notes.push(`This is the ${_checkPageNeverRan}${_checkPageNeverRan === 2 ? 'nd' : _checkPageNeverRan === 3 ? 'rd' : 'th'} check_page call in a row where the page did not run. Calling it again will not change that. Check the code another way instead: read it, and syntax-check each script with execute_code (JavaScript: new Function(source)). Say in your final answer that the page could not be run in this browser.`);
+    // A script stuck in an endless synchronous loop looks like this too, and leaves the check frame's process busy: the next pages then "do not run" as well (reproduced: a page with
+    // `while(true){}`, then a fine one, both "did not run" until the app was reloaded). Said once, so a model looks at its own loops before it blames the browser (codex H034).
+    if (_neverRan && _checkPageNeverRan === 1)
+        notes.push('A script that never returns (for example `while (true) {}` without an exit) also ends here, and can leave the check frame busy so that later checks of good pages fail the same way until the app is reloaded. Look for such a loop in the page\'s scripts before concluding the browser is at fault.');
     const baseSummary = _neverRan
         ? 'The page did not run, so nothing was checked (no script in it reported back).'
         : !errors.length

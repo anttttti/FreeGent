@@ -398,7 +398,7 @@ describe('performWebSearch routing', () => {
     it('auto + no keys → falls back to Wikipedia', async () => {
         localStorage.setItem('fg_search_provider', 'auto');
         window.fetch
-            .mockResolvedValueOnce({ ok: true, json: async () => [null, ['Cat'], [], []] })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ query: { search: [{ title: 'Cat' }] } }) })
             .mockResolvedValueOnce({ ok: true, json: async () => ({
                 title: 'Cat', extract: 'A mammal.',
                 content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Cat' } }
@@ -449,7 +449,7 @@ describe('performWebSearch routing', () => {
 
     it('a Wikipedia search whose summaries are all empty objects is an error, not a result (codex R235)', async () => {
         window.fetch.mockReset();
-        window.fetch.mockResolvedValueOnce({ ok: true, json: async () => [null, ['Cat', 'Dog'], [], []] })
+        window.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ query: { search: [{ title: 'Cat' }, { title: 'Dog' }] } }) })
             .mockResolvedValue({ ok: true, json: async () => ({}) });
         expect((await W.wikipediaSearch('cats')).error).toMatch(/summary without title, link or text/);
     });
@@ -600,7 +600,7 @@ describe('braveSearch', () => {
 describe('wikipediaSearch', () => {
     it('returns results from Wikipedia API', async () => {
         window.fetch
-            .mockResolvedValueOnce({ ok: true, json: async () => [null, ['Cat'], [], []] })
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ query: { search: [{ title: 'Cat' }] } }) })
             .mockResolvedValueOnce({ ok: true, json: async () => ({
                 title: 'Cat', extract: 'A domestic animal.',
                 content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Cat' } }
@@ -612,7 +612,7 @@ describe('wikipediaSearch', () => {
     });
 
     it('returns empty results array when no titles found', async () => {
-        window.fetch.mockResolvedValueOnce({ ok: true, json: async () => [null, [], [], []] });
+        window.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ query: { search: [] } }) });
         const r = await W.wikipediaSearch('xyzzyquux');
         expect(r.source).toBe('Wikipedia');
         expect(r.results).toEqual([]);

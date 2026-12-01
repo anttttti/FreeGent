@@ -28,13 +28,21 @@ The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev s
 | `--api-url <url>` | Base URL of an OpenAI-compatible server |
 | `--workspace <dir>` | Project directory (default: current directory) |
 | `--role <name>` | Start with a main role (built in, or a file in the workspace's `roles/`). An unknown name is reported and the Director is used. Without it, a resumed session keeps the role it had |
+| `--privacy <level>` | `routed`, `provider` or `local`: Settings → Privacy of the WebUI ([what each level does](../privacy.md)). It is saved with the profile, and `/set fg_privacy_level <level>` changes it later. See [Privacy and the Worker](#privacy-and-the-worker) |
+| `--developer-key <key>` | The [Developer key](../models/access.md#developer-key) of a Worker you operate (`--developer_key` also works). It is not saved; the process list shows it, so prefer the `FREEWORKER_DEVELOPER_KEY` variable (also read from `.env` and the credentials file) |
 | `--prompt <text>` | Send this as the first message |
 | `--resume [id]` | Resume the most recent session that has messages, or the one with this ID |
 | `--log-file <path>` | Where to write the log (default `/tmp/fg-tui.log`) |
 
+## Privacy and the Worker
+
+By default the TUI calls the providers directly, as the CLI does: a terminal has no CORS limit, so it needs no proxy. With `--privacy routed` and a Developer key, model calls, web search and `fetch_url` go through FreeGent's Worker instead, as in the WebUI, and the Worker's own provider keys count as available models. The Worker answers a terminal only with the Developer key, so Routed without one is ignored (started with the flag, a notice says so). `provider` and `local` apply the same rules as in the WebUI: `local` refuses cloud providers, search and fetches, and keeps to models on your own network.
+
 ## Screen
 
 The status bar shows the model, whether the agent is running, throughput (`↑in ↓out`) and context usage (`ctx 4.2K/128K`, yellow at 70%, red at 90%). The event log fills the middle, and messages you send while the agent is busy appear in a queue above the input. Panels (12 rows) open below the log and close with `Esc` or the key that opened them. In the model and role panels, `↑`/`↓` move the marker and `Enter` (with an empty input line) uses the highlighted entry and closes the panel. In the Project and Settings panels `↑`/`↓` scroll.
+
+Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. Press a button’s underlined first letter to activate it. **Add** (`a`) opens search. **Pause** (`p`), **Unpause** (`u`), **Remove** (`r`), **Top** (`t`), and **Bottom** (`b`) act on the highlighted model. `Space` marks several rows to move together. **Default** (`d`) asks for confirmation before restoring the built-in ranking, clearing pauses, and resetting Worker Model and Utility Model. Press `r` to restore or `c` to cancel.
 
 ## Key bindings
 
@@ -48,7 +56,7 @@ The status bar shows the model, whether the agent is running, throughput (`↑in
 | `Alt+B` | Soft break (stop after the current step) |
 | `Alt+U` | Retry the last turn: the last message is sent again in place of the last answer |
 | `Alt+N` | New session |
-| `Alt+M` | Model panel |
+| `Alt+M` | Model Priority |
 | `Alt+R` | Role panel |
 | `Alt+A` | Agent panel |
 | `Alt+P` | Project files |
@@ -56,7 +64,9 @@ The status bar shows the model, whether the agent is running, throughput (`↑in
 | `Alt+S` | Settings |
 | `Alt+H` | Help |
 | `Ctrl+A` / `Ctrl+E` | Move to the start / end of the input line (also `Home` / `End`) |
-| `Ctrl+U` | Delete from the cursor back to the start of the line |
+| `Ctrl+U` | Cut from the cursor back to the start of the line into the clip |
+| `Ctrl+K` | Cut from the cursor to the end of the line into the clip; cuts in a row add to the same clip |
+| `Ctrl+Y` | Paste the clip at the cursor |
 | `Ctrl+X` then `Ctrl+S` | Steer now: send the first waiting message (or, with none waiting, the text in the input line) into the running work |
 
 ## Slash commands
@@ -70,7 +80,7 @@ The status bar shows the model, whether the agent is running, throughput (`↑in
 | `/rewind` | Go back before your last message: the conversation, the workspace's files (as far as a snapshot reaches: large files and `.git`, `node_modules` and build folders are left as they are) and the screen. Repeat to go back further; the last ten messages are kept |
 | `/export` | Save the chat as a Markdown file in the workspace |
 | `/resume [N]` | List this folder's previous sessions (named from their first message, with message count), or restore one. Sessions that were never used are not listed. Restoring is refused while a reply is running: wait for it or stop it first |
-| `/model [provider\|model]` | Open the model panel, or switch model |
+| `/model [provider\|model]` | Open Model Priority, or move a model to the top |
 | `/role [name]` | Open the role panel, or switch role |
 | `/set <key> [value]` | Set a setting by its key, shown next to each value in `/settings` (`/set` alone opens the panel; without a value the setting returns to its default). Other keys the WebUI stores also work, e.g. `fg_thinking_level` |
 | `/project`, `/tasks`, `/agent`, `/settings`, `/help` | Open that panel |

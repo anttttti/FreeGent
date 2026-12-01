@@ -1,23 +1,45 @@
 import { describe, it, expect } from 'vitest';
-import { createHmac as nodeHmac, createHash as nodeHash } from 'node:crypto';
+import { createHmac as nodeHmac, createHash as nodeHash, pbkdf2Sync as nodePbkdf2 } from 'node:crypto';
 import { createCryptoModule } from '../shiro/node-compat/modules/crypto';
 import { sha256 as sha256sync } from '../shiro/commands/checksums';
-import { sha1sync, fnvHash } from '../shiro/commands/jseval/crypto';
+import { sha1sync, md5sync } from '../shiro/commands/jseval/crypto';
 import { createFakeBuffer } from '../shiro/node-compat/buffer';
 
 // Night exploration N011-N013: the shell's crypto returned digests it did not compute, kept the caller's buffer instead of its bytes, and ignored fill ranges.
 const FB = createFakeBuffer();
-const c: any = createCryptoModule({ sha256sync, sha1sync, fnvHash, FakeBuffer: FB } as any);
+const c: any = createCryptoModule({ sha256sync, sha1sync, md5sync, FakeBuffer: FB } as any);
 
 describe('shell crypto', () => {
+    it('pbkdf2Sync equals Node\'s for every digest, long keys and several output blocks', () => {
+        for (const d of ['sha1', 'sha256', 'sha384', 'sha512'])
+            for (const [pw, salt, it, len] of [['password', 'salt', 1, 20], ['password', 'salt', 50, 64], ['p'.repeat(200), 'NaCl', 7, 100], ['', 'x', 3, 5]] as const)
+                expect(Buffer.from(c.pbkdf2Sync(pw, salt, it, len, d)).toString('hex'), `${d} ${it} ${len}`).toBe(nodePbkdf2(pw, salt, it, len, d).toString('hex'));
+    });
+    it('sha384 and sha512 (and their HMACs) equal Node\'s, at every padding boundary', () => {
+        for (const algo of ['sha384', 'sha512']) {
+            for (const n of [0, 1, 3, 111, 112, 119, 120, 127, 128, 129, 255, 256, 1000]) {
+                const text = 'q'.repeat(n);
+                expect(c.createHash(algo).update(text).digest('hex'), `${algo} ${n}`).toBe(nodeHash(algo).update(text).digest('hex'));
+            }
+            for (const key of ['k', 'x'.repeat(128), 'y'.repeat(300)])
+                expect(c.createHmac(algo, key).update('a message').digest('base64')).toBe(nodeHmac(algo, key).update('a message').digest('base64'));
+        }
+        expect(c.createHash('SHA-512').update('abc').digest('hex')).toBe(nodeHash('sha512').update('abc').digest('hex'));
+    });
+    it('md5 is the real MD5 (it was a 128-bit FNV hash), at every padding boundary, and randomInt stays in range', () => {
+        for (const n of [0, 1, 3, 55, 56, 63, 64, 65, 119, 120, 1000])
+            for (const enc of ['hex', 'base64'] as const)
+                expect(c.createHash('md5').update('a'.repeat(n)).digest(enc)).toBe(nodeHash('md5').update('a'.repeat(n)).digest(enc));
+        for (let i = 0; i < 200; i++) { const v = c.randomInt(3, 7); expect(v >= 3 && v < 7 && Number.isInteger(v)).toBe(true); }
+        expect(() => c.randomInt(5, 5)).toThrow(/out of range/);
+    });
     it('HMAC matches Node for short, block-sized and long keys', () => {
         for (const algo of ['sha256', 'sha1']) for (const key of ['k', 'x'.repeat(64), 'y'.repeat(200)])
             expect(c.createHmac(algo, key).update('a message').update('!').digest('hex')).toBe(nodeHmac(algo, key).update('a message!').digest('hex'));
     });
     it('refuses a digest it cannot compute instead of inventing one', () => {
-        expect(() => c.createHash('sha512')).toThrow(/not supported/);
         expect(() => c.createHash('whirlpool')).toThrow(/not supported/);   // an unknown name used to get a made-up digest (D019)
-        expect(() => c.createHmac('sha512', 'k')).toThrow(/Invalid digest/);
+        expect(() => c.createHmac('whirlpool', 'k')).toThrow(/Invalid digest/);
         expect(c.createHash('SHA256').update('abc').digest('hex')).toBe(nodeHash('sha256').update('abc').digest('hex'));
     });
     it('getHashes lists only what createHash accepts (review of 73d5912)', () => {

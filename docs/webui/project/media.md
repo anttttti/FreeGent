@@ -24,6 +24,8 @@ Text uploads are stored as UTF-8 text. UTF-16 files with a byte-order mark (Wind
 
 Preview runs the page in a sandboxed frame with an opaque origin: it cannot read your keys, chats or the app's DOM. Workspace files that the page references by relative path (images, audio, video, scripts, styles) are inlined so they load. If the page asks for an audio file that is not in the project, a short silent clip is substituted so a missing sound does not break the page.
 
+Not everything a page can do runs in the frame: `new Worker(...)` of a project file, CSS `@import`, `<script type="importmap">`, `import … with { type: "json" }`, `indexedDB` and `document.cookie` (the frame has no origin of its own) do not work, and a page that needs them looks blank or unstyled. `localStorage` and `sessionStorage` do work. A script stuck in an endless loop can leave the check frame busy, so later `check_page` calls may fail until the app is reloaded.
+
 The agent can load the same page in a hidden sandbox with `check_page`, which reports errors, failed resources and console output without opening a pane.
 
 ## Playing audio and video

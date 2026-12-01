@@ -37,3 +37,13 @@ describe('ast_query on Python (review of 3dcee09)', () => {
         expect(q(src, 'python', 'functions').map((r: any) => r.name)).toEqual(['m', 'f']);
     });
 });
+
+describe('ast_query on C/C++', () => {
+    it('finds functions across a return type on the previous line, and a run of blank lines does not take quadratic or worse time', () => {
+        const r = q('static int\nadd(int a, int b)\n{\n  return a + b;\n}\n\nvoid run() {\n  if (x) {\n  }\n}\n', 'cpp', 'symbols');
+        expect(r.map((x: any) => x.name)).toEqual(expect.arrayContaining(['add', 'run']));
+        const t = performance.now();
+        q('\n'.repeat(8000) + 'x\n', 'cpp', 'symbols');
+        expect(performance.now() - t).toBeLessThan(1000);   // 138 s with the old pattern
+    });
+});

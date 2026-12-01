@@ -828,6 +828,10 @@ const _DEFAULT_MAIN_MODELS = [
     'tokenharbor|mimo-v2.6-flash:free',                // 1M ctx; same weekly quota as DeepSeek
 ];
 
+export function getDefaultMainModelList(): string[] {
+    return [..._DEFAULT_MAIN_MODELS];
+}
+
 /** True when the saved priority list is empty by the person's choice or by the retirement of everything in it (an empty array, or only withdrawn models): then there is
  *  no default to fall back to. A list whose entries are merely unknown to the catalog is not this case (codex R88). */
 export function mainModelListIsEmptyByChoice(): boolean {
@@ -865,7 +869,7 @@ export function getMainModelList() {
             }
         } catch {}
     }
-    return [..._DEFAULT_MAIN_MODELS];
+    return getDefaultMainModelList();
 }
 function saveMainModelList(arr) {
     const deduped = [...new Set((arr || []).filter(x => typeof x === 'string' && x.length > 0))];
@@ -880,16 +884,50 @@ function saveMainModelList(arr) {
 // Settings → Model Priority → Defaults. Saved explicitly rather than removing the key: with no
 // saved list, getMainModelList() migrates a legacy fg_provider setting instead.
 function resetMainModelList() {
-    saveMainModelList([..._DEFAULT_MAIN_MODELS]);
+    saveMainModelList(getDefaultMainModelList());
     savePausedMainModels([]);
 }
 
 // Paused model lists — models kept in the table but excluded from active routing
-function getPausedMainModels() {
+export function getPausedMainModels(): string[] {
     try { const a = JSON.parse(ls(KEYS.PAUSED_MAIN, '[]')); return Array.isArray(a) ? a : []; } catch { return []; }
 }
 function savePausedMainModels(arr) {
     try { setPref(KEYS.PAUSED_MAIN, JSON.stringify(arr || [])); } catch {}
+}
+
+export function setMainModelPaused(spec: string, paused: boolean): void {
+    const list = getPausedMainModels().filter(item => item !== spec);
+    savePausedMainModels(paused ? [...list, spec] : list);
+}
+
+export function moveMainModels(specs: ReadonlySet<string>, direction: -1 | 1): void {
+    const list: string[] = getMainModelList();
+    const moving = list.filter(spec => specs.has(spec));
+    const rest = list.filter(spec => !specs.has(spec));
+    saveMainModelList(direction < 0 ? [...moving, ...rest] : [...rest, ...moving]);
+}
+
+export function removeMainModel(spec: string): void {
+    saveMainModelList(getMainModelList().filter(item => item !== spec));
+    setMainModelPaused(spec, false);
+}
+
+export function addMainModel(spec: string): void {
+    saveMainModelList([...getMainModelList(), spec]);
+    setMainModelPaused(spec, false);
+}
+
+export function addableMainModelSpecs(ranking: string[]): string[] {
+    return getAllModels().map(model => `${model.provider}|${model.model}`)
+        .filter(spec => !ranking.includes(spec) && modelChoiceUsable(spec))
+        .sort((a, b) => a.localeCompare(b));
+}
+
+export function resetModelSelections(): void {
+    resetMainModelList();
+    saveWorkerModel('');
+    saveUtilityModel('');
 }
 
 // ── CF Worker key cache ───────────────────────────────────────────────────────
@@ -1310,6 +1348,12 @@ function startPyodide() {
     worker.onerror = (e) => {
         if (pyodideWorker !== worker) return;
         clearTimeout(startTimer);
+        if (e?.reset) {   // the sandbox frame was restarted (a JS run timed out, the privacy level changed): Python starts again in the new one
+            reject(new Error('Pyodide worker was reset'));
+            _endPyodideWorker('idle', 'Restarting…', `The Python worker was restarted because ${e.message || 'the code sandbox was reset'}`);
+            try { startPyodide(); } catch {}
+            return;
+        }
         reject(new Error('Pyodide worker failed'));
         _endPyodideWorker('error', 'Worker error', `Pyodide worker failed${e?.message ? `: ${e.message}` : ''}`);
     };

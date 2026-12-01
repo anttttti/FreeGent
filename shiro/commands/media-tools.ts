@@ -19,10 +19,12 @@ async function mediaTool(ctx: CommandContext, name: 'ffmpeg' | 'ffprobe'): Promi
   const files: Record<string, Uint8Array> = {};
   const args: string[] = [];
   for (const a of ctx.args) {
-    if (!FILE_WORD.test(a) || /^\d+(\.\d+)?$/.test(a)) { args.push(a); continue; }
+    if (a.startsWith('-') || /^\d+(\.\d+)?$/.test(a)) { args.push(a); continue; }
     const abs = ctx.fs.resolvePath(a, ctx.cwd);
-    if (await isFile(ctx, abs)) files[abs.slice(1)] = await readOperandBytes(ctx, a);
-    args.push(abs);   // an input is staged under its own path; a name that does not exist yet is an output, written back to the same place
+    // An operand that is a workspace file is staged whatever its name: an extensionless `fixture` or `left=right.wav` was passed through unstaged, and ffprobe
+    // then reported an empty result with exit 0 (the suffix test below only decides which not-yet-existing words are output names).
+    if (await isFile(ctx, abs)) { files[abs.slice(1)] = await readOperandBytes(ctx, a); args.push(abs); continue; }
+    args.push(FILE_WORD.test(a) ? abs : a);   // a name that does not exist yet is an output, written back to the same place
   }
   if (!args.length) { ctx.stderr += `usage: ${name} [options] -i input [output]\n`; return 1; }
   try {
@@ -30,7 +32,7 @@ async function mediaTool(ctx: CommandContext, name: 'ffmpeg' | 'ffprobe'): Promi
     for (const [rel, bytes] of Object.entries(r.files)) await writeOut(ctx, '/' + rel, bytes);
     ctx.stdout += r.stdout ? r.stdout + '\n' : '';
     ctx.stderr += r.stderr ? r.stderr + '\n' : '';
-    return r.code;
+    return r.code < 0 ? 1 : r.code;   // the core answers -1 for a failure it already reported on stderr
   } catch (e) { return fail(ctx, name, e); }
 }
 

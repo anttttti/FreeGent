@@ -35,3 +35,21 @@ describe('suggestion errors', () => {
         expect(current.paused).toEqual([['groq|m1']]);
     });
 });
+
+// codex N37, N38: Tab with text in the composer must not replace it with a hidden suggestion; an accepted suggestion is a draft like typed text.
+describe('accepting a suggestion', () => {
+    beforeAll(() => { W._updateSendBtnVisibility = () => {}; });
+    const composer = () => { document.body.innerHTML = '<div id="agent-input" contenteditable="true"></div>'; return document.getElementById('agent-input') as HTMLElement; };
+    it('replaces an empty composer, and tells the draft saver (an input event)', () => {
+        const el = composer(); let inputs = 0; el.addEventListener('input', () => inputs++);
+        el.setAttribute('data-suggestion', 'run the tests');
+        expect(mod.acceptSuggestion()).toBe(true);
+        expect((el as any).innerText).toBe('run the tests'); expect(el.hasAttribute('data-suggestion')).toBe(false); expect(inputs).toBe(1);
+    });
+    it('leaves text that is already there alone (a recalled or dictated message), and drops the stale suggestion', () => {
+        const el = composer(); el.textContent = 'my dictated message';
+        el.setAttribute('data-suggestion', 'run the tests');
+        expect(mod.acceptSuggestion()).toBe(false);
+        expect(el.textContent).toBe('my dictated message'); expect(el.hasAttribute('data-suggestion')).toBe(false);
+    });
+});

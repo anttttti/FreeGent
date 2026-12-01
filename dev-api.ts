@@ -861,6 +861,7 @@ export function createDevApi(opts: DevApiOptions) {
             if (res.destroyed || res.writableEnded) return;   // nobody is waiting for the result
             const filesWritten: Record<string, string> = Object.create(null);
             const seen = new Set<string>();   // every file still there after the run, whatever its kind
+            const symlinked: string[] = [];   // links the walk does not follow: what a directory they replaced held is unknown, not deleted (codex H003)
             // A run that leaves a node_modules or a clone must not make the reply too big for JSON (the command's own output was lost in a 500): files past this total are listed, not copied
             // (review 2026-11-11 F07).
             const FILES_BACK_MAX = 64 * 1024 * 1024; let filesBack = 0;
@@ -875,7 +876,7 @@ export function createDevApi(opts: DevApiOptions) {
                     // to any host path (e.g. ~/.config/freegent/credentials), and readFile would
                     // follow it outside the sandbox namespace. O_NOFOLLOW is a second line of
                     // defence against a TOCTOU race between isSymbolicLink and the open.
-                    if (entry.isSymbolicLink()) continue;
+                    if (entry.isSymbolicLink()) { symlinked.push(relative(tmpDir!, abs).split(sep).join('/')); continue; }
                     const rel = relative(tmpDir!, abs).split(sep).join('/');
                     try {
                         const fh = await open(abs, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -896,7 +897,7 @@ export function createDevApi(opts: DevApiOptions) {
             await walk(tmpDir);
             // Files the run removed or renamed: the browser must not keep them.
             // A renamed file whose new name was left out of the copy-back (budget, size) must not also lose its old one: while anything was skipped, no removal is reported.
-            const filesDeleted = skipped.length ? [] : [...sent].filter(([rel]) => !seen.has(rel)).map(([, v]) => v.name);
+            const filesDeleted = skipped.length ? [] : [...sent].filter(([rel]) => !seen.has(rel) && !symlinked.some(l => rel.startsWith(l + '/'))).map(([, v]) => v.name);
             jsonSend(res, { stdout, stderr, exit_code: exitCode, files_written: filesWritten, ...(filesDeleted.length ? { files_deleted: filesDeleted } : {}), ...(skipped.length ? { files_skipped: skipped } : {}) });
         } catch (err: any) {
             jsonErr(res, 500, String(err));

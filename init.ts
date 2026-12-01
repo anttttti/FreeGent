@@ -285,7 +285,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         fetch('/api/execute', { method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ language: 'python', code: 'print(1)' }) })
-            .then(r => { if (r.ok) {
+            // Still unset when the answer comes: a choice made in Settings while the probe was in flight stays (it was overwritten with Local).
+            .then(r => { if (r.ok && !localStorage.getItem(KEYS.SANDBOX_PROVIDER)) {
                 localStorage.setItem(KEYS.SANDBOX_PROVIDER, 'local');
                 const sel = document.getElementById('sandbox-provider') as HTMLInputElement | null;
                 if (sel) sel.value = 'local';

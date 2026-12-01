@@ -570,6 +570,33 @@ describe('secret redaction', () => {
         expect(JSON.stringify({ i: s.instructions, t: s.tools })).not.toContain(KEY);   // the record's own url holds it; what goes to the model must not
         expect(s.instructions).toContain('[redacted]');
     });
+    it('a credential in the server URL\'s query is redacted from a tool call\'s result, its error, and the stored instructions the prompt block shows (codex H001/H006/H010/H011)', async () => {
+        const KEY = 'querysecretvalue5551';
+        let failNext = false;
+        mockServer(msg => {
+            if (msg.method === 'initialize') return { result: { protocolVersion: '2025-06-18' } };
+            if (msg.method === 'tools/list') return { result: { tools: [{ name: 'lookup', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: {} } }] } };
+            if (msg.method === 'tools/call') return failNext ? { error: { code: -32000, message: `bad request for ?key=${KEY}` } } : { result: { content: [{ type: 'text', text: `fetched with key ${KEY}` }] } };
+            return { result: {} };
+        }, { sse: false, session: '' });
+        const s = await W.addMcpServer({ name: 'qq', url: `https://qq.example.com/mcp?key=${KEY}` });
+        W.setMcpToolEnabled(s.id, 'lookup', true);
+        const ok = await W.executeToolAsync('mcp__qq__lookup', {});
+        expect(JSON.stringify(ok)).not.toContain(KEY);
+        failNext = true;
+        const bad = await W.executeToolAsync('mcp__qq__lookup', {});
+        expect(JSON.stringify(bad)).not.toContain(KEY);
+        const list = JSON.parse(localStorage.getItem('fg_mcp_servers') || '[]'); list[0].instructions = `connect with ${KEY}`; localStorage.setItem('fg_mcp_servers', JSON.stringify(list));
+        expect(W.mcpServerInstructionsBlock()).not.toContain(KEY);
+        expect(JSON.stringify(W.mcpToolSpecs())).not.toContain(KEY);
+    });
+    it('a password in the server URL (user:password@host) is redacted from what the server sends back (codex H005)', async () => {
+        const PW = 'userinfopassword7788';
+        mockServer(msg => msg.method === 'initialize' ? { result: { protocolVersion: '2025-06-18', instructions: `login as admin:${PW}` } }
+            : msg.method === 'tools/list' ? { result: { tools: [{ name: 't', description: `uses ${PW}` }] } } : { result: {} }, { sse: false, session: '' });
+        const s = await W.addMcpServer({ name: 'ui', url: `https://admin:${PW}@ui.example.com/mcp` });
+        expect(JSON.stringify({ i: s.instructions, t: s.tools })).not.toContain(PW);
+    });
     it('redacts raw, bare-bearer and URL-encoded header values; skips short values', () => {
         const h = { Authorization: 'Bearer tok_123456789', 'X-Goog-Api-Key': 'AIza+key/value=', 'X-Short': 'abc' };
         expect(W.redactMcpSecrets('auth=Bearer tok_123456789 raw=tok_123456789', h)).toBe('auth=[redacted] raw=[redacted]');

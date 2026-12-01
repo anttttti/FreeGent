@@ -259,3 +259,23 @@ export function targetDirectoryLast(args: string[]): string[] {
   }
   return dir === undefined ? args : [...rest, dir];
 }
+
+/** Splits a cluster of short options into its options (`-qn1` is `-q -n 1`, `-vn2 f` is `-v -n 2 f`): `valued` are the letters that take a value, from the rest of the
+ *  cluster or the next argument. A lone option, a long option and everything after `--` stay as they are. head and tail read the cluster as one unknown option. */
+export function declusterShortOptions(args: readonly string[], valued: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') { out.push(...args.slice(i)); break; }
+    if (!/^-[A-Za-z]{2,}/.test(a)) { out.push(a); continue; }
+    const body = a.slice(1);
+    let split: string[] = [];
+    for (let j = 0; j < body.length; j++) {
+      const c = body[j];
+      if (valued.includes(c)) { const rest = body.slice(j + 1); split.push('-' + c); if (rest) split.push(rest); else if (i + 1 < args.length) split.push(args[++i]); break; }
+      split.push('-' + c);
+    }
+    out.push(...split);
+  }
+  return out;
+}

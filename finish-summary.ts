@@ -13,6 +13,8 @@ async function _typescript(): Promise<any | null> {
     try { _ts = (await import('typescript' as string)).default ?? (await import('typescript' as string)); } catch { _ts = null; }
     return _ts;
 }
+/** For tests: pretend the typescript package is (null) or is not (undefined: looked up again) installed. */
+export function _setTypescriptForTest(v: any | null | undefined): void { _ts = v; }
 
 /** `null` when the file looks fine; otherwise what is wrong with it: gone, empty, or a syntax error. Only obvious breakage is reported. */
 async function problemWith(abs: string): Promise<string | null> {
@@ -70,6 +72,9 @@ export function finishLines(finish: { signal: string; stopReason: string | null;
     if (files.length) {
         const shown = files.slice(0, 20).map(f => f.problem ? `${f.path} [${f.problem}]` : f.path).join(', ');
         lines.push(`[fg-run] changed ${files.length} file${files.length === 1 ? '' : 's'}: ${shown}${files.length > 20 ? ', ...' : ''}`);
+        // Without the typescript package no JS/TS file is checked, and a clean-looking summary said nothing about that (codex N70).
+        if (_ts === null && files.some(f => !f.problem && /\.(?:[cm]?[jt]sx?)$/i.test(f.path)))
+            lines.push('[fg-run] note: the typescript package is not installed here, so changed JavaScript/TypeScript files were not checked for syntax errors');
         const bad = files.filter(f => f.problem);
         if (bad.length) lines.push(`[fg-run] WARNING: ${bad.length} changed file${bad.length === 1 ? ' is' : 's are'} broken: ${bad.map(f => f.path).join(', ')}`);
     }

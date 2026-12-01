@@ -434,6 +434,7 @@ declare global {
     var _isCoolingDown: any;
     var _isRateLimit: any;
     var _isNoAnswer: any;
+    var isNetworkError: any;
     var _isServerError: any;
     var _lcsMatrix: any;
     var _makeOAIRetryHandler: any;

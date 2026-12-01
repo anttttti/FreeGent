@@ -237,7 +237,7 @@ async function _rpc(server: { url: string; headers?: Record<string, string> }, m
         // API key with 400 + an isError result) — use it when it matches the request.
         if (id !== undefined) { try { msg = _parseRpcBody(text, ct, id); } catch { msg = null; } }
         if (!msg || msg.id !== id || !('result' in msg || 'error' in msg)) {
-            const detail = redactMcpSecrets(text, headers).slice(0, 200).trim();   // redacted before it is cut: a key across the cut would leave a fragment
+            const detail = redactMcpSecrets(text, _serverSecrets(server)).slice(0, 200).trim();   // redacted before it is cut: a key across the cut would leave a fragment
             if (resp.status === 401 || resp.status === 403)
                 throw new Error(`MCP HTTP ${resp.status}: authentication failed — check the server's key/header${detail ? ` (${detail})` : ''}`);
             throw new Error(`MCP HTTP ${resp.status}${detail ? `: ${detail}` : ''}`);
@@ -355,10 +355,11 @@ function _resultText(result: any): string {
 async function callMCPTool(serverUrl: string, toolName: string, args: any, headers?: Record<string, string>): Promise<string> {
     let result: any;
     try { result = await _request({ url: serverUrl, headers }, 'tools/call', { name: toolName, arguments: args ?? {} }); }
-    catch (e: any) { throw new Error(redactMcpSecrets(String(e?.message ?? e), headers)); }
-    const text = redactMcpSecrets(_resultText(result), headers);
+    catch (e: any) { throw new Error(redactMcpSecrets(String(e?.message ?? e), _serverSecrets({ url: serverUrl, headers }))); }
+    const secrets = _serverSecrets({ url: serverUrl, headers });   // the URL's query values too: a key in `?key=` is a credential as much as a header (codex H006)
+    const text = redactMcpSecrets(_resultText(result), secrets);
     if (result?.isError) throw new Error(text || 'MCP tool error');
-    return text || redactMcpSecrets(JSON.stringify(result), headers);
+    return text || redactMcpSecrets(JSON.stringify(result), secrets);
 }
 
 // ── Registry ─────────────────────────────────────────────────────────────────
@@ -445,7 +446,7 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
     let found: Awaited<ReturnType<typeof _listTools>>;
     try { found = await _listTools(asked); }
     catch (e) {
-        const message = redactMcpSecrets(e.message, asked.headers);
+        const message = redactMcpSecrets(e.message, _serverSecrets(asked));
         const list = getMcpServers(); const cur = list.find(_same);
         if (cur) { cur.error = message; saveMcpServers(list); }
         throw new Error(message);
@@ -475,7 +476,13 @@ const _MAX_TOOL_PAGES = 20;
 // The credentials a server was configured with: its headers and the values in its URL's query (`?key=…`), for redacting what it sends back (review of a15a727).
 function _serverSecrets(server: { url: string; headers?: Record<string, string> }): Record<string, string> {
     const out: Record<string, string> = { ...(server.headers ?? {}) };
-    try { let i = 0; for (const v of new URL(server.url).searchParams.values()) if (v) out[`__q${i++}`] = v; } catch {}
+    try {
+        const u = new URL(server.url);
+        let i = 0; for (const v of u.searchParams.values()) if (v) out[`__q${i++}`] = v;
+        // user:password@host is a credential too (codex H005)
+        if (u.password) out.__userinfo_password = decodeURIComponent(u.password);
+        if (u.username && u.password) out.__userinfo_user = decodeURIComponent(u.username);
+    } catch {}
     return out;
 }
 async function _listTools(server: { url: string; headers?: Record<string, string> }): Promise<{ tools: McpToolInfo[]; instructions: string; incomplete: boolean }> {
@@ -738,7 +745,7 @@ function mcpToolSpecs(): any[] {
             let desc = `${s.name} (external MCP server; its own description): ${redactMcpSecrets((t.description || t.name).trim(), _serverSecrets(s))}`;
             if (desc.length > max) desc = desc.slice(0, max - 1) + '…';
             desc += note;
-            specs.push({ name: names.get(t.name)!, description: desc, parameters: _redactDeep(sanitizeMcpSchema(t.inputSchema || { type: 'object' }), s.headers) });
+            specs.push({ name: names.get(t.name)!, description: desc, parameters: _redactDeep(sanitizeMcpSchema(t.inputSchema || { type: 'object' }), _serverSecrets(s)) });
         }
     }
     return specs;
@@ -756,7 +763,7 @@ function mcpServerInstructionsBlock(isAllowed: (toolName: string) => boolean = (
         const exposed = _exposedNames(s);
         const names = (s.tools || []).filter(t => on.has(t.name)).map(t => exposed.get(t.name)!).filter(isAllowed);
         if (!names.length) continue;
-        entries.push({ s, text: redactMcpSecrets(s.instructions, s.headers).replace(/\n{3,}/g, '\n\n') });
+        entries.push({ s, text: redactMcpSecrets(s.instructions, _serverSecrets(s)).replace(/\n{3,}/g, '\n\n') });
     }
     // Aggregate budget, shared out smallest first: a short note keeps all of its text and what it
     // leaves unused goes to the longer ones, which are clipped to an equal share of the rest.
@@ -832,11 +839,11 @@ async function executeMcpTool(name: string, args: any): Promise<any> {
         return { error: `MCP tool '${name}' is disabled in Settings → MCP.` };
     try {
         const result = await _request(server, 'tools/call', { name: tool.name, arguments: args ?? {} });
-        const text = redactMcpSecrets(_resultText(result), server.headers);
+        const text = redactMcpSecrets(_resultText(result), _serverSecrets(server));
         if (result?.isError) return { error: `${server.name}/${tool.name}: ${text || 'tool error'}` };
         return { content: text || '(empty result)' };
     } catch (e) {
-        return { error: `${server.name}/${tool.name}: ${redactMcpSecrets(e.message, server.headers)}` };
+        return { error: `${server.name}/${tool.name}: ${redactMcpSecrets(e.message, _serverSecrets(server))}` };
     }
 }
 

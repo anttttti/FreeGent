@@ -19,8 +19,11 @@ import * as Store from './tui-store.js';
 import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
 import { goalRunning, steerGoal } from './goal.js';
 import { forceSkillsNextTurn } from './turn-context.js';
-import { dom, PROFILE_PATH } from './headless-runner.js';
+import { dom } from './headless-runner.js';
 import { KEYS } from './storage-keys.js';
+import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainModelList, getPausedMainModels, loadCfWorkerKeys,
+    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey } from './config.js';
+import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
 import { SETTINGS_DEF, keyedFields, numberFieldError, type FieldDef } from './panel-defs.js';
@@ -52,7 +55,9 @@ function _handleMouseClick(row: number, col: number) {
 }
 
 // A clickable piece of text (a button): registers the screen cells it covers after each render, like the section labels.
-function ClickText({ label, onClick, color }: { label: string; onClick: () => void; color?: string }) {
+function ClickText({ label, onClick, color, truncate = false, mnemonic = false }: {
+    label: string; onClick: () => void; color?: string; truncate?: boolean; mnemonic?: boolean;
+}) {
     const ref = useRef<any>(null);
     const prevKey = useRef<string | null>(null);
     useEffect(() => {
@@ -67,7 +72,13 @@ function ClickText({ label, onClick, color }: { label: string; onClick: () => vo
         prevKey.current = key;
         return () => { _clickTargets.delete(key); prevKey.current = null; };
     });
-    return <Box ref={ref} marginRight={1}><Text color={color ?? 'cyan'}>{label}</Text></Box>;
+    return (
+        <Box ref={ref} marginRight={1}>
+            <Text color={color ?? 'cyan'} wrap={truncate ? 'truncate-end' : undefined}>
+                {mnemonic ? <>[<Text underline>{label[0]}</Text>{label.slice(1)}]</> : label}
+            </Text>
+        </Box>
+    );
 }
 
 // Rewind asks first (it removes the later messages and restores the files, and neither can be undone); Rerun of a turn does not, as in the WebUI.
@@ -329,7 +340,7 @@ function StepView({ step, turn, width }: { step: Store.StepState; turn: Store.Tu
                     </Box>
                 )}
             </Box>
-            {!step.collapsed && step.openSection && (
+            {!step.collapsed && step.openSection && _hasSection(step, step.openSection) && (
                 <SectionContent step={step} section={step.openSection} width={width - 4} />
             )}
         </Box>
@@ -475,7 +486,7 @@ function EventLog({ height, width, entries, scrollOffset }: { height: number; wi
         return it.kind === 'user'       ? _rowsOf(_userRows, it.text, width, '> ').length
              : it.kind === 'final-text' ? 1 + finalRows(it).length
              // An open section is a rule, up to MAX_SECTION_LINES lines and the two lines saying how many are above and below it.
-             : it.kind === 'step'       ? 1 + (it.step.openSection && !it.step.collapsed ? 3 + MAX_SECTION_LINES : 0)
+             : it.kind === 'step'       ? 1 + (it.step.openSection && _hasSection(it.step, it.step.openSection) && !it.step.collapsed ? 3 + MAX_SECTION_LINES : 0)
              : 1;
     });
     const win      = layoutWindow(heights, height, scrollOffset);
@@ -528,47 +539,151 @@ function EventLog({ height, width, entries, scrollOffset }: { height: number; wi
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
 function ModelPanel({ height }: { height: number }) {
-    const [models, setModels] = useState<string[]>([]);
-    const [paused, setPaused] = useState<string[]>([]);
-    const cursor = useStore().panelCursor;
+    const { panelCursor, confirm } = useStore();
+    const [, refresh] = useState(0);
+    const [marked, setMarked] = useState<Set<string>>(new Set());
+    const [adding, setAdding] = useState(false);
+    const [query, setQuery] = useState('');
+    const [addCursor, setAddCursor] = useState(0);
 
     useEffect(() => {
-        const refresh = () => {
-            try {
-                const list: string[] = dom.window.getMainModelList?.() ?? [];
-                setModels(list);
-                setPaused(dom.window.getPausedMainModels?.() ?? []);
-                _panelItems = { kind: 'model', items: list };
-            } catch {}
-        };
-        refresh();
-        const t = setInterval(refresh, 2000);
-        return () => { clearInterval(t); _panelItems = { kind: null, items: [] }; };
+        const timer = setInterval(() => refresh(n => n + 1), 2000);
+        return () => clearInterval(timer);
     }, []);
 
-    // Room: the panel's rows less padding (2), the three heading lines and one line saying how many are out of view.
-    const modelWin = cursorWindow(models.length, cursor, Math.max(1, height - 6));
+    const models: string[] = getMainModelList();
+    const paused = new Set(getPausedMainModels());
+    const active = getActiveMainModelList()[0];
+    const cursor = Math.min(panelCursor, Math.max(0, models.length - 1));
+    const spec = models[cursor];
+    const term = query.trim().toLowerCase();
+    const candidates = adding ? addableMainModelSpecs(models).filter(item =>
+        !term || item.toLowerCase().includes(term) || modelFriendlyName(item).toLowerCase().includes(term)) : [];
+    const candidateIndex = Math.min(addCursor, Math.max(0, candidates.length - 1));
+
+    function moveToEnd(direction: -1 | 1) {
+        if (!spec || Store.getState().confirm) return;
+        moveMainModels(marked.has(spec) ? marked : new Set([spec]), direction);
+        const updated = getMainModelList();
+        Store.movePanelCursor(updated.indexOf(spec) - Store.getState().panelCursor, updated.length);
+    }
+
+    function removeSelected() {
+        if (!spec || Store.getState().confirm) return;
+        removeMainModel(spec);
+        setMarked(previous => new Set([...previous].filter(item => item !== spec)));
+        Store.movePanelCursor(0, models.length - 1);
+    }
+
+    function togglePause() {
+        if (!spec || Store.getState().confirm) return;
+        setMainModelPaused(spec, !paused.has(spec));
+        Store.movePanelCursor(0, models.length);
+    }
+
+    function askDefaults() {
+        if (Store.getState().confirm) return;
+        Store.askConfirm({
+            text: 'Reset ranking, pauses, Worker Model and Utility Model?',
+            choices: [
+                { key: 'r', label: 'Restore defaults', run: () => {
+                    resetModelSelections();
+                    setMarked(new Set());
+                    Store.movePanelCursor(-Store.getState().panelCursor, getMainModelList().length);
+                } },
+                { key: 'c', label: 'Cancel', run: () => {} },
+            ],
+        });
+    }
+
+    function openAdd() {
+        if (Store.getState().confirm) return;
+        setQuery('');
+        setAddCursor(0);
+        setAdding(true);
+    }
+
+    function addCandidate(candidate: string | undefined) {
+        if (!candidate || Store.getState().confirm) return;
+        addMainModel(candidate);
+        const updated = getMainModelList();
+        Store.movePanelCursor(updated.indexOf(candidate) - Store.getState().panelCursor, updated.length);
+    }
+
+    const listActions = [{ label: 'Add', run: openAdd }, { label: 'Default', run: askDefaults }];
+    const rowActions = spec ? [
+        { label: 'Top', run: () => moveToEnd(-1) },
+        { label: 'Bottom', run: () => moveToEnd(1) },
+        { label: paused.has(spec) ? 'Unpause' : 'Pause', run: togglePause },
+        { label: 'Remove', run: removeSelected },
+    ] : [];
+
+    useInput((input, key) => {
+        if (confirm || Store.getState().confirm || key.ctrl || key.meta || Store.getState().activePanel !== 'model') return;
+        if (key.escape) {
+            if (adding) setAdding(false);
+            else Store.setActivePanel('model');
+            return;
+        }
+        if (key.upArrow || key.downArrow) {
+            const direction = key.upArrow ? -1 : 1;
+            if (adding) setAddCursor(Math.max(0, Math.min(candidates.length - 1, candidateIndex + direction)));
+            else Store.movePanelCursor(direction, models.length);
+            return;
+        }
+        if (adding) return; // The search field owns its text and Enter.
+        const action = [...listActions, ...rowActions].find(item => item.label[0].toLowerCase() === input.toLowerCase());
+        if (action) action.run();
+        else if (key.delete) removeSelected();
+        else if (key.return && spec) { _setModel(spec); Store.setActivePanel('model'); }
+        else if (input === ' ' && spec) setMarked(previous => {
+            const next = new Set(previous);
+            if (next.has(spec)) next.delete(spec); else next.add(spec);
+            return next;
+        });
+    });
+
+    if (adding) {
+        const visible = cursorWindow(candidates.length, candidateIndex, height - 5);
+        return (
+            <Box flexDirection="column">
+                <Text bold wrap="truncate-end">{`Add models (${candidates.length})`}</Text>
+                <Box>
+                    <Text>Search: </Text>
+                    <Box flexGrow={1}>
+                        <PromptInput modelSearch value={query} placeholder="provider or model…"
+                            onChange={value => { setQuery(value); setAddCursor(0); }} onSubmit={() => addCandidate(candidates[candidateIndex])} />
+                    </Box>
+                </Box>
+                <Text dimColor wrap="truncate-end">↑/↓ select · Enter add · Esc back</Text>
+                {candidates.length === 0 && <Text dimColor wrap="truncate-end">No matching models available to add.</Text>}
+                {candidates.slice(visible.start, visible.end).map((item, i) => (
+                    <ClickText key={item} truncate color={visible.start + i === candidateIndex ? 'yellow' : undefined}
+                        label={`${visible.start + i === candidateIndex ? '▸ ' : '  '}${stripControls(item)}`} onClick={() => addCandidate(item)} />
+                ))}
+            </Box>
+        );
+    }
+
+    const visible = cursorWindow(models.length, cursor, height - 6);
     return (
         <Box flexDirection="column">
-            <Text bold>{models.length > modelWin.end - modelWin.start ? `Primary models  (${modelWin.start + 1}–${modelWin.end} of ${models.length}, ↑/↓ move)` : 'Primary models'}</Text>
-            <Text dimColor>{`  profile: ${PROFILE_PATH}`}</Text>
-            <Text dimColor>{'  ↑/↓ choose, Enter to use it, Esc to close  •  /model <provider>|<model> for one that is not listed  •  --model flag overrides on start'}</Text>
-            {models.length === 0
-                ? <Text dimColor>  No models configured. Edit profile or use /model openai|gpt-4o</Text>
-                : models.map((m, i) => ({ m, i })).slice(modelWin.start, modelWin.end).map(({ m, i }) => {
-                    const isPaused = paused.includes(m);
-                    const [prov, ...rest] = m.split('|');
-                    return (
-                        <Text key={m}>
-                            <Text color="yellow">{i === cursor ? '▸' : ' '}</Text>
-                            <Text dimColor>{` ${i + 1}. `}</Text>
-                            <Text color="cyan">{prov}</Text>
-                            <Text>{`|${rest.join('|')}`}</Text>
-                            {isPaused && <Text color="red"> [paused]</Text>}
-                            {i === 0 && !isPaused && <Text color="green"> ←active</Text>}
-                        </Text>
-                    );
-                })}
+            <Text bold wrap="truncate-end">{models.length ? `Model Priority  (${visible.start + 1}–${visible.end} of ${models.length})` : 'Model Priority'}</Text>
+            <Box>{listActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>
+            {rowActions.length > 0 && <Box>{rowActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>}
+            <Text dimColor wrap="truncate-end">↑/↓ select · Enter use · Space mark · Esc close</Text>
+            {models.length === 0 && <Text dimColor wrap="truncate-end">No models in the ranking. Add a model or restore defaults.</Text>}
+            {models.slice(visible.start, visible.end).map((item, index) => {
+                const rank = visible.start + index;
+                const cooldown = getCooldownRemaining(item);
+                const status = paused.has(item) ? 'paused' : specBlockedByPrivacy(item) ? 'blocked by Privacy' :
+                    !specHasKey(item) ? 'no key' : cooldown ? `cooldown ${cooldown}s` : active === item ? 'active' : '';
+                const label = `${rank === cursor ? '▸' : ' '}${marked.has(item) ? '*' : ' '} ${rank + 1}. ${stripControls(item)}${status ? ` [${status}]` : ''}`;
+                return (
+                    <ClickText key={item} label={label} truncate color={rank === cursor ? 'yellow' : status === 'active' ? 'green' : undefined}
+                        onClick={() => { if (!Store.getState().confirm) Store.movePanelCursor(rank - Store.getState().panelCursor, models.length); }} />
+                );
+            })}
         </Box>
     );
 }
@@ -796,12 +911,13 @@ function SettingsPanel({ height }: { height: number }) {
 
     // The panel is a few rows high and the settings are many: ↑/↓ scroll them.
     const rows = settingsRows(vals);
-    const visible = Math.max(1, height - 5);
+    const visible = Math.max(1, height - 6);
     _panelItems = { kind: 'settings', items: rows.map((_, i) => String(i)) };
     useEffect(() => () => { _panelItems = { kind: null, items: [] }; }, []);
     return (
         <Box flexDirection="column">
             <Text bold>{`Settings  (${Math.min(cursor + 1, rows.length)}–${Math.min(rows.length, cursor + visible)} of ${rows.length}, ↑/↓ scroll)`}</Text>
+            <ClickText label="[Model Priority]" onClick={() => Store.setActivePanel('model')} />
             <Text dimColor>{'  /set <key> <value> to change  •  e.g. /set fg_temperature 0.8'}</Text>
             {rows.slice(cursor, cursor + visible)}
         </Box>
@@ -859,7 +975,7 @@ function ProjectPanel({ workspaceRoot, height }: { workspaceRoot: string; height
 
 const HELP_LINES = [
     'Keyboard shortcuts (Alt + key):',
-    '  Alt+N  new chat        Alt+M  model list',
+    '  Alt+N  new chat        Alt+M  model priority',
     '  Alt+T  tasks           Alt+A  agent info',
     '  Alt+S  settings        Alt+R  role',
     '  Alt+P  project files   Alt+H  this help',
@@ -879,7 +995,7 @@ const HELP_LINES = [
     '  /goal <text> — keep working until the goal is met',
     '  /goal resume · stop · clear · (alone: show it)',
     '  /<skill> [text] — run a skill (see /skills)',
-    '  /model <prov|model>    /role [name]',
+    '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
     '  /steer N  /queue N  /cancel N',
     '  Ctrl+X Ctrl+S — steer: send the next waiting message now',
@@ -1144,17 +1260,16 @@ function _setModel(spec: string): void {
     } catch {}
 }
 
-// The rows of the panel that is open and selectable (model or role), published by the panel so the key handler and the
+// The rows of the panel that is open and selectable, published by the panel so the key handler and the
 // composer know how many there are. ↑/↓ move the highlight, Enter on an empty composer chooses the highlighted row.
 // Settings and Project are not selectable; for them the cursor is the first visible row (↑/↓ scroll).
-let _panelItems: { kind: 'model' | 'role' | 'resume' | 'settings' | 'project' | 'help' | null; items: string[] } = { kind: null, items: [] };
+let _panelItems: { kind: 'role' | 'resume' | 'settings' | 'project' | 'help' | null; items: string[] } = { kind: null, items: [] };
 function _selectFromPanel(): boolean {
     const st = Store.getState();
-    if (!st.activePanel || _panelItems.kind !== st.activePanel || (_panelItems.kind !== 'model' && _panelItems.kind !== 'role' && _panelItems.kind !== 'resume')) return false;
+    if (!st.activePanel || _panelItems.kind !== st.activePanel || (_panelItems.kind !== 'role' && _panelItems.kind !== 'resume')) return false;
     const item = _panelItems.items[st.panelCursor];
     if (!item) return false;
-    if (_panelItems.kind === 'model') _setModel(item);
-    else if (_panelItems.kind === 'resume') void resumeChosen(item);
+    if (_panelItems.kind === 'resume') void resumeChosen(item);
     else { try { if ((globalThis as any).setMainAgentRole(item) === false) Store.addNotice(`_Unknown role \`${item}\`._`); } catch {} }
     Store.setActivePanel(st.activePanel);   // choosing closes the list (the same call that Esc and Alt+M use)
     return true;
@@ -1162,12 +1277,16 @@ function _selectFromPanel(): boolean {
 
 // The composer's text field. ink-text-input inserts whatever letter arrives, so every Alt+key shortcut (Alt+P, Alt+T, …)
 // opened its panel and also typed its letter into the message. This one ignores Alt and Ctrl combinations (the app's own
-// key handler takes those) and edits with the arrows, backspace/delete and Ctrl+A (start), Ctrl+E (end), Ctrl+U (clear).
-function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '' }: {
-    value: string; onChange: (v: string) => void; onSubmit: (v: string) => void; onSteer?: (v: string) => void; placeholder?: string;
+// key handler takes those) and edits with the arrows, backspace/delete and Ctrl+A (start), Ctrl+E (end), Ctrl+U / Ctrl+K (cut to start / end into a clip), Ctrl+Y (paste the clip).
+function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '', modelSearch = false, suspended = false }: {
+    value: string; onChange: (v: string) => void; onSubmit: (v: string) => void; onSteer?: (v: string) => void;
+    placeholder?: string; modelSearch?: boolean; suspended?: boolean;
 }) {
     // Ctrl+X then Ctrl+S (within 2 s) sends the next waiting message into the running work now (steerNextQueued).
     const chordAt = useRef(0);
+    // Ctrl+K cuts to the end of the line, Ctrl+U to its start; cuts in a row (no other key between) add to the same clip, Ctrl+Y pastes it.
+    const clip = useRef(''), killing = useRef(false);
+    const cut = (piece: string, atEnd: boolean) => { if (!piece) return; clip.current = killing.current ? (atEnd ? clip.current + piece : piece + clip.current) : piece; killing.current = true; };
     const [cursor, setCursorState] = useState(value.length);
     // The latest text and cursor, updated at once: keys that arrive faster than the screen is redrawn (typing ahead,
     // a paste, Enter right after the last letter) would otherwise each be applied to a stale copy and lose characters.
@@ -1182,16 +1301,21 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '' }: {
     }, [value]);
 
     useInput((input, key) => {
-        if (Store.getState().confirm) return;                                  // a question is open: its keys (y / n …) are not text
+        const { activePanel, confirm } = Store.getState();
+        if (suspended || confirm || (activePanel === 'model') !== modelSearch) return;
         if (key.upArrow || key.downArrow || key.tab || key.escape) return;   // the app's handler (scroll, panels, suggestion, Esc)
         const v = text.current, c = cur.current;
         // Home / End (and Ctrl+Home / Ctrl+End): start and end of the message, as Ctrl+A / Ctrl+E.
         if (key.home) { setCursor(0); return; }
         if (key.end)  { setCursor(v.length); return; }
+        const wasKilling = killing.current; killing.current = false;
         if (key.ctrl) {
+            killing.current = wasKilling && (input === 'k' || input === 'u');
             if (input === 'a') setCursor(0);
             else if (input === 'e') setCursor(v.length);
-            else if (input === 'u') edit(v.slice(c), 0);
+            else if (input === 'u') { cut(v.slice(0, c), false); edit(v.slice(c), 0); }
+            else if (input === 'k') { cut(v.slice(c), true); edit(v.slice(0, c), c); }
+            else if (input === 'y') { if (clip.current) edit(v.slice(0, c) + clip.current + v.slice(c), c + clip.current.length); }
             else if (input === 'x') chordAt.current = Date.now();
             else if (input === 's' && Date.now() - chordAt.current < 2000) { chordAt.current = 0; onSteer?.(v); }
             return;                                   // Ctrl+C and the rest belong to the app
@@ -1208,16 +1332,20 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '' }: {
         // Keys that arrive in one read (typing ahead, a pasted macro) reach Ink as one string. Ctrl+A / Ctrl+E / Ctrl+U inside it still act, in
         // order with the text around them (TUI report case 079: Ctrl+E Ctrl+U sent together left the draft in place).
         let tv = v, tc = c;
-        for (const part of input.split(/([\x01\x05\x15\x18\x13]|\x1b(?:\[[0-9;]*[HF~]|O[HF]))/)) {
+        killing.current = wasKilling;
+        for (const part of input.split(/([\x01\x05\x15\x0b\x19\x18\x13]|\x1b(?:\[[0-9;]*[HF~]|O[HF]))/)) {
             if (/^\x1b(?:\[(?:1|7)?(?:;[0-9]+)?[H~]|OH)$/.test(part)) { tc = 0; continue; }
             if (/^\x1b(?:\[(?:4|8)?(?:;[0-9]+)?[F~]|OF)$/.test(part)) { tc = tv.length; continue; }
             if (part.length > 1 && part.startsWith('\x1b') && /^\x1b(?:\[[0-9;]*[A-Za-z~]|O[A-Za-z])$/.test(part)) continue;   // another key's sequence (Delete, Insert …): never typed as text
             if (part === '\x18') chordAt.current = Date.now();
             else if (part === '\x13') { if (Date.now() - chordAt.current < 2000) { chordAt.current = 0; onSteer?.(tv); } }
-            else if (part === '\x01') tc = 0;
-            else if (part === '\x05') tc = tv.length;
-            else if (part === '\x15') { tv = tv.slice(tc); tc = 0; }
+            else if (part === '\x01') { tc = 0; killing.current = false; }
+            else if (part === '\x05') { tc = tv.length; killing.current = false; }
+            else if (part === '\x15') { cut(tv.slice(0, tc), false); tv = tv.slice(tc); tc = 0; }
+            else if (part === '\x0b') { cut(tv.slice(tc), true); tv = tv.slice(0, tc); }
+            else if (part === '\x19') { tv = tv.slice(0, tc) + clip.current + tv.slice(tc); tc += clip.current.length; killing.current = false; }
             else if (part) {
+                killing.current = false;
                 // Pasted text arrives as one chunk, line breaks included: they become spaces, and a paste never sends by itself.
                 const add = part.replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
                 if (add) { tv = tv.slice(0, tc) + add + tv.slice(tc); tc += add.length; }
@@ -1232,7 +1360,7 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '' }: {
             : <Text inverse>{' '}</Text>;
     }
     const after = cursor < value.length ? nextBoundary(value, cursor) : cursor;
-    return <Text>{value.slice(0, cursor)}<Text inverse>{cursor < value.length ? value.slice(cursor, after) : ' '}</Text>{value.slice(after)}</Text>;
+    return <Text wrap={modelSearch ? 'truncate-start' : undefined}>{value.slice(0, cursor)}<Text inverse>{cursor < value.length ? value.slice(cursor, after) : ' '}</Text>{value.slice(after)}</Text>;
 }
 
 // ↑/↓ in the composer: the open chat's earlier messages (tui-input-history.ts). One list per chat, made the first time it is needed from the
@@ -1245,10 +1373,11 @@ function _historyList(): string[] {
     return list;
 }
 
-function InputLine({ ready, running, promptSuggestion }: {
+function InputLine({ ready, running, promptSuggestion, activePanel }: {
     ready:           boolean;
     running:         boolean;
     promptSuggestion: string;
+    activePanel: string | null;
 }) {
     const [value, setValueState] = useState('');
     // The text as of the latest key, updated at once (the state follows after a redraw): the arrows read it for the draft.
@@ -1267,6 +1396,11 @@ function InputLine({ ready, running, promptSuggestion }: {
         if (!unsentRef.current || !(dom.window.getActiveMainModelList?.() ?? []).length) return;
         setValue(unsentRef.current); unsentRef.current = '';
     }, 0);
+    useEffect(() => {
+        if (activePanel || !unsentRef.current || !getActiveMainModelList().length) return;
+        setValue(unsentRef.current);
+        unsentRef.current = '';
+    }, [activePanel, setValue]);
 
     // As soon as startup completes, dispatch any message the user sent early.
     useEffect(() => {
@@ -1307,7 +1441,7 @@ function InputLine({ ready, running, promptSuggestion }: {
 
     const onSubmit = useCallback(async (text: string) => {
         const t = text.trim();
-        if (!t) { _selectFromPanel(); restoreDraftSoon(); return; }   // Enter on an empty composer chooses the highlighted model or role
+        if (!t) { _selectFromPanel(); restoreDraftSoon(); return; }
         // With no model to send to, the message used to be dropped without a word (TUI report case 008). Now it is kept aside, named in a
         // note, and put back in the box as soon as a model is available (see below), so choosing one does not mean typing it again. It is
         // kept out of the box meanwhile: typing "/model …" after it would have sent both as one message.
@@ -1361,6 +1495,7 @@ function InputLine({ ready, running, promptSuggestion }: {
 
     // Tab with empty input accepts the prompt suggestion.
     useInput((_, key) => {
+        if (Store.getState().activePanel === 'model') return;
         if (key.tab && !value && promptSuggestion) {
             setValue(promptSuggestion);
             Store.setPromptSuggestion('');
@@ -1392,9 +1527,11 @@ function InputLine({ ready, running, promptSuggestion }: {
                 <Box flexDirection="column" paddingLeft={2}>
                     <Text color="yellow">{Store.getState().confirm!.text}</Text>
                     <Box>
-                        {Store.getState().confirm!.choices.map(c => (
-                            <ClickText key={c.key} label={`[${c.key}] ${c.label}`} onClick={() => { Store.askConfirm(null); c.run(); }} color={c.key === 'n' ? undefined : 'green'} />
-                        ))}
+                        {Store.getState().confirm!.choices.map(c => {
+                            const mnemonic = c.key === c.label[0]?.toLowerCase();
+                            return <ClickText key={c.key} label={mnemonic ? c.label : `[${c.key}] ${c.label}`} mnemonic={mnemonic}
+                                onClick={() => { Store.askConfirm(null); c.run(); }} color={c.label === 'Cancel' ? undefined : 'green'} />;
+                        })}
                     </Box>
                 </Box>
             )}
@@ -1434,6 +1571,7 @@ function InputLine({ ready, running, promptSuggestion }: {
                                 onChange={onChange}
                                 onSubmit={onSubmit}
                                 onSteer={onSteer}
+                                suspended={activePanel === 'model'}
                                 placeholder={
                                     !ready      ? 'starting… (you can type now)' :
                                     running     ? 'agent running…' :
@@ -1605,6 +1743,7 @@ async function handleSlash(cmd: string) {
             }
             // Without a value the setting goes back to its default.
             if (val) _lsSet(key, val); else { try { dom.window.localStorage?.removeItem(key); } catch {} }
+            if (key === KEYS.PRIVACY_LEVEL || key === KEYS.DEV_KEY) loadCfWorkerKeys().catch(() => {});   // which Worker keys this session may use depends on both
             Store.setActivePanel('settings');
             break;
         }
@@ -1615,7 +1754,7 @@ async function handleSlash(cmd: string) {
                 : '_No skills are loaded._');
             break;
         }
-        case '/settings': Store.setActivePanel('settings'); break;
+        case '/settings': Store.setActivePanel(parts[1] === 'models' ? 'model' : 'settings'); break;
         case '/help':     Store.setActivePanel('help'); break;
         // Queue management: /steer N  /queue N  /cancel N  (1-based index)
         case '/steer': case '/queue': case '/cancel': {
@@ -1666,6 +1805,7 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
     const panelH  = state.activePanel ? PANEL_HEIGHT : 0;
     const confirmH = state.confirm ? 2 : 0;   // the question and its choices, above the input line
     const logH    = Math.max(1, rows - STATUS_HEIGHT - INPUT_HEIGHT - panelH - queueH - confirmH);
+    const modelPanelOpen = state.activePanel === 'model';
 
     useInput((input, key) => {
         // Ctrl-C: soft break if running, hard exit if idle
@@ -1677,13 +1817,19 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
         // A question is open (Rewind, Rerun from a step): its keys answer it, everything else waits.
         const pending = Store.getState().confirm;
         if (pending) {
-            if (key.escape) { Store.askConfirm(null); return; }
+            if (key.ctrl || key.meta) return;
             const choice = pending.choices.find(c => c.key === input.toLowerCase());
-            if (choice) { Store.askConfirm(null); choice.run(); }
+            // Let the other input handlers see the pending question for this keypress as well.
+            if (key.escape || choice) queueMicrotask(() => {
+                if (Store.getState().confirm !== pending) return;
+                Store.askConfirm(null);
+                choice?.run();
+            });
             return;
         }
         // Esc: close open panel, or stop generation if none open
         if (key.escape) {
+            if (modelPanelOpen) return; // the model panel can go back from its search
             if (state.activePanel) Store.setActivePanel(state.activePanel); // toggle = close
             else if (state.agentRunning) stopAgent();
             return;
@@ -1704,7 +1850,8 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
             if (input === 'b') { try { dom.window.stopAfterStep?.(); } catch {} return; }
             if (input === 'u') { void retryLast(); return; }
         }
-        // A model or role list that is open: the arrows move its highlight (Enter on an empty composer chooses the row).
+        if (modelPanelOpen) return;
+        // A selectable panel list that is open: the arrows move its highlight.
         if ((key.upArrow || key.downArrow) && state.activePanel && _panelItems.kind === state.activePanel && _panelItems.items.length) {
             Store.movePanelCursor(key.upArrow ? -1 : 1, _panelItems.items.length);
             return;
@@ -1751,6 +1898,7 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
                 ready={state.ready}
                 running={state.agentRunning}
                 promptSuggestion={state.promptSuggestion ?? ''}
+                activePanel={state.activePanel}
             />
         </Box>
     );

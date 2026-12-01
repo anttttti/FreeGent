@@ -28,8 +28,8 @@ export function parsePrivacyLevel(v: unknown): PrivacyLevel | null {
 }
 
 export function getPrivacyLevel(): PrivacyLevel {
-    // Headless runs (fg-run, benchmarks) have no page, no Worker and no saved choice: nothing to restrict.
-    try { if ((globalThis as any).window?._fgHeadless || (globalThis as any)._fgHeadless) return 'routed'; } catch {}
+    // Headless runs (fg-run, benchmarks) have no page, no Worker and no saved choice: nothing to restrict. The TUI has the choice (--privacy, /set fg_privacy_level).
+    try { if (((globalThis as any).window?._fgHeadless || (globalThis as any)._fgHeadless) && !(globalThis as any).window?._fgTui) return 'routed'; } catch {}
     try {
         const saved = parsePrivacyLevel(localStorage.getItem(PRIVACY_LEVEL_KEY));
         return saved ?? 'routed';

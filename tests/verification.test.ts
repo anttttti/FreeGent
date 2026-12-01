@@ -21,6 +21,11 @@ describe('verification states', () => {
         expect(run([[edit], [tsc(2)], [vitest], [tsc(0)]])).toBe('verified');   // the same kind passing clears it
         expect(run([[edit], [tsc(2)], [edit], [vitest]])).toBe('verified');      // a change in between starts over, as before
     });
+    it('bun test and deno test are checks like npm test (they left a passing run "unverified")', () => {
+        const ok = (code: string) => ({ name: 'execute_code', args: { code }, result: { exit_code: 0, stdout: 'ok' } });
+        for (const code of ['bun test', 'bun run test', 'deno test --allow-read', 'deno check main.ts']) expect(run([[edit], [ok(code)]]), code).toBe('verified');
+        expect(run([[edit], [ok('bun install')]])).toBe('unverified');   // not a check
+    });
     it('the kind of a check is the command that runs it, not a runner name in a comment or a quoted string (explorations W011)', () => {
         const nodeCheck = (exit_code: number) => ({ name: 'execute_code', args: { code: '# earlier: python -m unittest\nnode --check src/a.js' }, result: { exit_code, stdout: exit_code ? 'SyntaxError' : '' } });
         const unittest = { name: 'execute_code', args: { code: 'python -m unittest discover' }, result: { exit_code: 0, stdout: 'Ran 3 tests\nOK' } };

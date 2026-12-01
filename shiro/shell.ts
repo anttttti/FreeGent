@@ -54,6 +54,26 @@ class ContinueSignal { constructor(public levels: number = 1) {} }
 /** Sentinel thrown by `return [N]` inside functions */
 class ReturnSignal { constructor(public code: number = 0) {} }
 
+// A runaway `while`/`until`/`for ((;;))` must end, and it must say so: the loops stopped silently after 10,000 iterations with the loop's last status (0), so a script that
+// counted past 10,000 or read a longer file printed a short, plausible answer. Now 1,000,000 iterations or 90 s (under the sandbox call's own 120 s limit, which discards the output), whichever comes first, then a message and status 124.
+const LOOP_MAX_ITERATIONS = 1_000_000, LOOP_MAX_MS = 90_000;
+export function loopBudget(writeStderr: (s: string) => void, kind: string, maxIter = LOOP_MAX_ITERATIONS, maxMs = LOOP_MAX_MS) {
+  const start = Date.now();
+  const b = {
+    hit: false,
+    exceeded(iter: number): boolean {
+      if (b.hit) return true;
+      if (iter >= maxIter || (iter % 64 === 63 && Date.now() - start > maxMs)) {
+        b.hit = true;
+        writeStderr(`shiro: ${kind} loop stopped after ${iter} iterations and ${Math.round((Date.now() - start) / 1000)} s (the browser shell allows ${maxIter.toLocaleString('en-US')} iterations or ${maxMs / 1000} s per loop): its output is incomplete\r\n`);
+        return true;
+      }
+      return false;
+    },
+  };
+  return b;
+}
+
 export class Shell {
   private static processSubstitutionSequence = 0;
   /** Loading status is UI information, never part of a program's byte streams. */
@@ -2212,6 +2232,19 @@ export class Shell {
           stderr: '',
           shell: this,
         };
+        // Keep the order in which a command wrote to its two streams, so a merge (2>&1) or a pipe sees program order.
+        const _chunks: Array<{ err: boolean; text: string }> = []; let _outAcc = '', _errAcc = '';
+        const _track = (err: boolean) => ({
+          get: () => (err ? _errAcc : _outAcc),
+          set: (v: string) => {
+            const cur = err ? _errAcc : _outAcc;
+            if (v.startsWith(cur)) { const d = v.slice(cur.length); if (d) _chunks.push({ err, text: d }); }
+            else { for (let i = _chunks.length - 1; i >= 0; i--) if (_chunks[i].err === err) _chunks.splice(i, 1); if (v) _chunks.push({ err, text: v }); }
+            if (err) _errAcc = v; else _outAcc = v;
+          }, configurable: true, enumerable: true,
+        });
+        Object.defineProperty(ctx, 'stdout', _track(false));
+        Object.defineProperty(ctx, 'stderr', _track(true));
 
         // Shell functions (and hoisted groups) first. Their output is captured like a command's,
         // so the pipe and redirect handling below applies; piped or redirected input is
@@ -2289,7 +2322,9 @@ export class Shell {
                 }
               }
             } else {
-              stderrWriter(`shiro: command not found: ${effectiveCmdName}\r\n`);
+              // Saying what to do instead saves the retries: `git` was the missing command in 50 of 433 user chats (diff, log, status, blame; 73 tries), and the browser shell has no repository to ask.
+              const hint = effectiveCmdName === 'git' ? ' (the browser sandbox has no git and no repository history: compare two files with `diff -u a b`, undo a write with the undo_write tool; git works only in the Local sandbox via run_git)' : '';
+              stderrWriter(`shiro: command not found: ${effectiveCmdName}${hint}\r\n`);
               exitCode = 127;
               this.lastExitCode = exitCode;
               this.env['?'] = String(exitCode);
@@ -2298,8 +2333,7 @@ export class Shell {
           }
         }
 
-        if (ctx.stderr) stderrWriter(ctx.stderr.replace(/\n/g, '\r\n'));
-        if (ctx.stdout) writeStdout(ctx.stdout.replace(/\n/g, '\r\n'));
+        for (const c of _chunks) (c.err ? stderrWriter : writeStdout)(c.text.replace(/\n/g, '\r\n'));
         lastOutput = ctx.stdout;
         pipeExitCodes.push(exitCode);
 
@@ -4257,7 +4291,8 @@ export class Shell {
       // Check for sentinel-marked (quoted) glob chars
       const hasSentinel = arg.includes('\x01');
       // Check for real (unquoted) glob chars (including extglob patterns)
-      const hasGlob = !hasSentinel && (/[*?[]/.test(arg) ||
+      // A bare `[` or `]` (the test command's brackets) is not a pattern: a class needs a `]` after something. Globbing them walked the workspace on every `[ … ]`, 14× slower than `test`.
+      const hasGlob = !hasSentinel && (/[*?]|\[.+\]/.test(arg) ||
         (this.shoptopts.has('extglob') && /[?*+@!]\(/.test(arg)));
 
       if (hasGlob) {
@@ -5346,7 +5381,8 @@ export class Shell {
     }
 
     let iter = 0;
-    while (this.requestedExit === null && iter++ < 10000) {
+    const budget = loopBudget(writeStderr, 'while/until');
+    while (this.requestedExit === null && !budget.exceeded(iter++)) {
       // Expand vars in condition each iteration (loop vars like $X change)
       const expandedCond = await this.conditionText(parsed.condition, writeStderr);
       if ((await this.evalCondition(expandedCond, writeStdout, writeStderr)) !== 0) break;
@@ -5364,7 +5400,7 @@ export class Shell {
       if (savedPipeStdin === undefined) delete this.env['__PIPE_STDIN'];
       else this.env['__PIPE_STDIN'] = savedPipeStdin;
     }
-    return loopStatus;
+    return budget.hit ? 124 : loopStatus;
   }
 
   private async execUntil(
@@ -5376,7 +5412,8 @@ export class Shell {
     if (!parsed) { writeStderr('until: syntax error\r\n'); return 1; }
 
     let iter = 0;
-    while (this.requestedExit === null && iter++ < 10000) {
+    const budget = loopBudget(writeStderr, 'while/until');
+    while (this.requestedExit === null && !budget.exceeded(iter++)) {
       const expandedCond = await this.conditionText(parsed.condition, writeStderr);
       if ((await this.evalCondition(expandedCond, writeStdout, writeStderr)) === 0) break;
       try {
@@ -5387,7 +5424,7 @@ export class Shell {
         throw e;
       }
     }
-    return loopStatus;
+    return budget.hit ? 124 : loopStatus;
   }
 
   private async execFor(
@@ -5408,7 +5445,8 @@ export class Shell {
       this.evalArithmetic(init);
       // Loop
       let iter = 0;
-      while (this.requestedExit === null && iter++ < 10000) {
+      const budget = loopBudget(writeStderr, 'for ((;;))');
+      while (this.requestedExit === null && !budget.exceeded(iter++)) {
         // Evaluate test — 0 means false (stop)
         if (test && this.evalArithmetic(test) === 0) break;
         // Execute body
@@ -5422,7 +5460,7 @@ export class Shell {
         // Execute update
         if (update) this.evalArithmetic(update);
       }
-      return loopStatus;
+      return budget.hit ? 124 : loopStatus;
     }
 
     // Parse "VAR in item1 item2 item3" from condition

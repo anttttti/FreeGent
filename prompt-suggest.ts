@@ -228,6 +228,8 @@ export function acceptSuggestion(): boolean {
     const s = el.getAttribute('data-suggestion');
     if (!s) return false;
     el.removeAttribute('data-suggestion');
+    // A suggestion left over while the composer holds text (↑ recalled a message, dictation filled it) must not replace that text (codex N37).
+    if ((el.textContent ?? '').trim()) return false;
     el.innerText = s;
     try {
         const range = document.createRange();
@@ -238,6 +240,7 @@ export function acceptSuggestion(): boolean {
         sel?.addRange(range);
     } catch {}
     _updateSendBtnVisibility?.();
+    el.dispatchEvent(new Event('input', { bubbles: true }));   // as typed text: the draft is saved, so a reload keeps it (codex N38)
     return true;
 }
 

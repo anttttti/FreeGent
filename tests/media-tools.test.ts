@@ -36,6 +36,18 @@ function ctxWith(args: string[], files: Record<string, Uint8Array | string> = {}
 beforeEach(() => { ffmpegCalls.length = 0; duck.registered.length = 0; duck.queries.length = 0; duck.files.clear(); duck.opened = duck.closed = 0; });
 
 describe('ffmpeg and ffprobe commands', () => {
+    it('stage an input whatever its name: no extension, or "=" in it (they were passed unstaged and probed as an empty file, exit 0)', async () => {
+        for (const name of ['fixture', 'left=right.wav', 'a:b']) {
+            ffmpegCalls.length = 0;
+            const { ctx } = ctxWith(['-v', 'error', '-of', 'json', '-show_streams', name], { ['/work/' + name]: new Uint8Array([9]) });
+            await cmd('ffprobe').exec(ctx as any);
+            expect(ffmpegCalls[0].files, name).toEqual(['work/' + name]);
+            expect(ffmpegCalls[0].args.at(-1)).toBe('/work/' + name);
+        }
+        const { ctx } = ctxWith(['-vf', 'scale=320:-1', '-i', 'in.mp4', 'out.png'], { '/work/in.mp4': new Uint8Array([9]) });
+        await cmd('ffmpeg').exec(ctx as any);
+        expect(ffmpegCalls.at(-1).args).toEqual(['-vf', 'scale=320:-1', '-i', '/work/in.mp4', '/work/out.png']);   // a filter is not a file, an output name still becomes a path
+    });
     it('stage the input by its path, name the output by its path, and write what the run produced', async () => {
         const { ctx, store } = ctxWith(['-y', '-i', 'in.mp4', '-ar', '16000', '-t', '0.5', 'out.wav'], { '/work/in.mp4': new Uint8Array([9]) });
         expect(await cmd('ffmpeg').exec(ctx)).toBe(0);

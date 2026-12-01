@@ -20,6 +20,10 @@ const SHAPES: Record<string, string> = {
     slack:      p('xox', 'b-', '1234567890-abcdefghij'),
     aws:        p('AK', 'IA', 'ABCDEFGHIJKLMNOP'),
     brave:      p('BS', 'A', 'abcdefghijklmnopqrstuvwxyz'),
+    tokenharbor: p('thk', '_live_', 'abcdefghijklmnopqrstuvwx'),
+    vercel:     p('ai', 'g_', 'abcdefghijklmnopqrstuvwx'),
+    requesty:   p('rqs', 'ty-', 'abcdefghijklmnopqrstuvwx'),
+    nousNsk:    p('ns', 'k-', 'abcdefghijklmnopqrstuvwx'),
     jwt:        p('ey', 'JhbGciOiJIUzI1NiJ9.', 'ey', 'JzdWIiOiIxMjM0NTY3ODkwIn0.', 'abcdefghijklmnopqrstu'),
 };
 

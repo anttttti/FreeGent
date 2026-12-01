@@ -1,6 +1,6 @@
 import type { Command, CommandContext } from './index';
 import { ereToJs } from '../utils/posix-regex';
-import { fmtExp, fmtG } from '../utils/format';
+import { fmtExp, fmtG, fmtFixed } from '../utils/format';
 
 // POSIX awk (with the common mawk/gawk extensions): lexer, parser and an evaluator following awk's
 // value rules — numbers, strings and "strnums" (input that looks numeric compares as a number).
@@ -87,7 +87,7 @@ export function sprintf(fmt: string, args: Val[], toStr: (v: Val) => string = v 
         if (n < 0 || Object.is(n, -0)) { sign = '-'; n = -n; } else if (flags.includes('+')) sign = '+'; else if (flags.includes(' ')) sign = ' ';
         const p = prec ?? 6;
         if (!isFinite(n)) body = isNaN(n) ? 'nan' : 'inf';
-        else if (conv === 'f' || conv === 'F') body = n.toFixed(p);
+        else if (conv === 'f' || conv === 'F') body = fmtFixed(n, p);
         else if (conv === 'e' || conv === 'E') body = fmtExp(n, p, conv === 'E');
         else body = fmtG(n, p, flags.includes('#'), conv === 'G');
         break;

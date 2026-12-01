@@ -123,6 +123,31 @@ export class FWFileSystem extends FileSystem {
         // No actual IDB needed.
     }
 
+    // One listing of the workspace per run, kept current by this filesystem's own writes: stat() of a directory and readdir() used to ask the page for
+    // every file name each time, and writeFile() stats its parent, so a write cost O(files in the workspace) (19 ms with none, 378 ms with 1,600).
+    private _names: Set<string> | null = null;
+    private _dirIdx: Set<string> | null = null;
+    // Size and mtime the listing already carries (bytes, for every record this build wrote; not for a legacy one or an adapter that lists names only), so
+    // stat() of a file need not read the whole record just to say how big it is.
+    private _meta: Map<string, { size: number; lm: number }> | null = null;
+    resetListing(): void { this._names = null; this._dirIdx = null; this._meta = null; }
+    private async _listing(): Promise<{ names: Set<string>; dirs: Set<string>; meta: Map<string, { size: number; lm: number }> }> {
+        if (!this._names || !this._dirIdx || !this._meta) {
+            const all = await agentListFiles();
+            const names = new Set<string>(), dirs = new Set<string>(), meta = new Map<string, { size: number; lm: number }>();
+            for (const f of all as any[]) {
+                this._addName(f.name, names, dirs);
+                if (typeof f.size === 'number' && typeof f.lastModified === 'number' && !f.legacy && !f.isLocal) meta.set(f.name, { size: f.size, lm: f.lastModified });
+            }
+            this._names = names; this._dirIdx = dirs; this._meta = meta;
+        }
+        return { names: this._names, dirs: this._dirIdx, meta: this._meta };
+    }
+    private _addName(name: string, names: Set<string>, dirs: Set<string>): void {
+        names.add(name);
+        for (let k = name.indexOf('/'); k > 0; k = name.indexOf('/', k + 1)) dirs.add(name.slice(0, k));
+    }
+
     override async stat(path: string): Promise<StatResult> {
         if (devProvider.handles(path)) { const st = devProvider.stat(path); if (st) return st; }
         const wsPath = toWsPath(path);
@@ -130,14 +155,15 @@ export class FWFileSystem extends FileSystem {
             if (wsPath === '') return this.fileStat(path,'dir'); // workspace root
             // Use readWorkspaceFile directly (agentReadFile runs text extraction on binary
             // files, returning the wrong size and potentially throwing for non-doc binaries).
+            const m = (await this._listing()).meta.get(wsPath);
+            if (m) return this.fileStat(path,'file',m.size,`${m.size}:${m.lm}`);   // from the listing: no record read
             const rec = await readWorkspaceFile(wsPath);
             if (rec !== null && rec !== undefined) {
                 return this.fileStat(path,'file',_recordBytes(rec).byteLength,_digest((rec.encoding ?? '') + ':' + (rec.content ?? '')));
             }
             // Not a file — check if it is an implicit directory (has child entries)
-            const prefix = wsPath + '/';
-            const all = await agentListFiles();
-            if (all.some(f => f.name.startsWith(prefix)) || this.dirs.has(path)) {
+            const { dirs } = await this._listing();
+            if (dirs.has(wsPath) || this.dirs.has(path)) {
                 return this.fileStat(path,'dir');
             }
             throw makeError('ENOENT', `no such file or directory: ${path}`);
@@ -167,12 +193,15 @@ export class FWFileSystem extends FileSystem {
 
     override async readFile(path: string, encoding?: 'utf8'): Promise<Uint8Array | string> {
         if (devProvider.handles(path)) { const d = devProvider.readFile(path, encoding); if (d !== null) return encoding === 'utf8' && typeof d !== 'string' ? bytesToText(d) : d; throw makeError('EISDIR', `illegal operation on a directory: ${path}`); }
-        if ((await this.stat(path)).isDirectory()) throw makeError('EISDIR', `is a directory: ${path}`);
         const wsPath = toWsPath(path);
+        // The record is read first and once: stat() of a file reads the whole record as well, so asking "is it a directory?" before the read
+        // made every cat/grep/sed of a workspace file two round trips to the page (a 3,000-file `grep -r` took 7 s).
+        const rec0 = wsPath !== null && wsPath !== '' ? await readWorkspaceFile(wsPath) : null;
+        if (!rec0 && (await this.stat(path)).isDirectory()) throw makeError('EISDIR', `is a directory: ${path}`);
         if (wsPath !== null && wsPath !== '') {
             // Read the raw record so binary files (encoding='base64') return actual bytes,
             // not a text-extraction of their content.
-            const rec = await readWorkspaceFile(wsPath);
+            const rec = rec0;
             if (!rec) throw makeError('ENOENT', `no such file or directory: ${path}`);
             // As text, binary records decode with their non-UTF-8 bytes escaped (utils/bytes.ts).
             if (encoding === 'utf8') return rec.encoding === 'base64' ? bytesToText(_recordBytes(rec)) : rec.content ?? '';
@@ -197,6 +226,8 @@ export class FWFileSystem extends FileSystem {
             // base64, so the bytes come back unchanged.
             if (isTextBytes(bytes)) await agentWriteFile(wsPath, dec.decode(bytes));
             else await agentWriteFile(wsPath, bytesToBase64(bytes), 'base64');
+            if (this._names && this._dirIdx) this._addName(wsPath, this._names, this._dirIdx);
+            this._meta?.delete(wsPath);   // the new size and time are not known here: the next stat reads the record
             this.changed(path,opts?.mode);
             return;
         }
@@ -275,7 +306,12 @@ export class FWFileSystem extends FileSystem {
         return [...children].sort();
     }
 
+    // A listing taken while the operation ran (its own stat of the target) predates the removal: it is dropped again when the operation ends, or the rest of the run sees what is gone.
     override async unlink(path: string): Promise<void> {
+        try { await this._unlinkImpl(path); } finally { this.resetListing(); }
+    }
+    private async _unlinkImpl(path: string): Promise<void> {
+        this.resetListing();
         if ((await this.stat(path)).isDirectory()) throw makeError('EISDIR', `is a directory: ${path}`);
         const wsPath = toWsPath(path);
         // The folder stays when its last file goes, as in bash (the workspace keeps only files,
@@ -292,7 +328,12 @@ export class FWFileSystem extends FileSystem {
         this.metadata.delete(path);
     }
 
+    // A listing taken while the operation ran (its own stat of the target) predates the removal: it is dropped again when the operation ends, or the rest of the run sees what is gone.
     override async rmdir(path: string): Promise<void> {
+        try { await this._rmdirImpl(path); } finally { this.resetListing(); }
+    }
+    private async _rmdirImpl(path: string): Promise<void> {
+        this.resetListing();
         if (this._isVirtualDir(path)) throw makeError('EBUSY', `mount directory is busy: ${path}`);
         const entries = await this.readdir(path);
         if (entries.length > 0) throw makeError('ENOTEMPTY', `directory not empty: ${path}`);
@@ -301,7 +342,12 @@ export class FWFileSystem extends FileSystem {
         this.metadata.delete(path);
     }
 
+    // A listing taken while the operation ran (its own stat of the target) predates the removal: it is dropped again when the operation ends, or the rest of the run sees what is gone.
     override async rm(path: string, opts?: { recursive?: boolean; mode?:number; parentMode?:number }): Promise<void> {
+        try { await this._rmImpl(path, opts); } finally { this.resetListing(); }
+    }
+    private async _rmImpl(path: string, opts?: { recursive?: boolean; mode?:number; parentMode?:number }): Promise<void> {
+        this.resetListing();
         let st: StatResult;
         st = await this.stat(path);
         if (st.isDirectory()) {
@@ -315,7 +361,12 @@ export class FWFileSystem extends FileSystem {
         }
     }
 
+    // A listing taken while the operation ran (its own stat of the target) predates the removal: it is dropped again when the operation ends, or the rest of the run sees what is gone.
     override async rename(oldPath: string, newPath: string): Promise<void> {
+        try { await this._renameImpl(oldPath, newPath); } finally { this.resetListing(); }
+    }
+    private async _renameImpl(oldPath: string, newPath: string): Promise<void> {
+        this.resetListing();
         const st = await this.stat(oldPath);
         if (oldPath === newPath) return;
         if (this._isVirtualDir(oldPath) || this._isVirtualDir(newPath)) throw makeError('EBUSY', 'cannot rename a mount directory');
@@ -420,8 +471,8 @@ export class FWFileSystem extends FileSystem {
     }
 
     private async _allPaths(): Promise<string[]> {
-        const all = await agentListFiles();
-        const wsPaths = all.map(f => WORKSPACE_MOUNT + '/' + f.name);
+        const { names } = await this._listing();   // the run's one listing (every glob asked the page for the whole workspace)
+        const wsPaths = [...names].map(n => WORKSPACE_MOUNT + '/' + n);
         const memPaths = [...this.mem.keys()];
         // Add canonical dirs
         const dirs = ['/', '/tmp', '/home', '/home/user', WORKSPACE_MOUNT];

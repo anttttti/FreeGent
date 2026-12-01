@@ -48,12 +48,18 @@ async function sqlJs(): Promise<any> {
 }
 
 type Files = Record<string, Uint8Array>;
-const jsonSafe = (v: any): any => {
+export const jsonSafe = (v: any, scale?: number): any => {
   if (typeof v === 'bigint') return Number.isSafeInteger(Number(v)) ? Number(v) : v.toString();
   if (v instanceof Date) return v.toISOString();
   if (v && typeof v === 'object' && typeof v.toJSON === 'function') {   // DECIMAL and HUGEINT arrive as typed arrays whose toJSON is the quoted number
     const j = v.toJSON();
-    const t = typeof j === 'string' ? j.replace(/^"(.*)"$/, '$1') : j;
+    let t = typeof j === 'string' ? j.replace(/^"(.*)"$/, '$1') : j;
+    // A DECIMAL's JSON is its unscaled integer (1.23 as DECIMAL(5,2) is "123"): the column's scale puts the point back (codex N06), as text, so no digit is rounded away.
+    if (scale && scale > 0 && typeof t === 'string' && /^-?\d+$/.test(t)) {
+      const neg = t[0] === '-', d = (neg ? t.slice(1) : t).padStart(scale + 1, '0');
+      const out = (neg ? '-' : '') + d.slice(0, -scale) + '.' + d.slice(-scale);
+      return d.length <= 15 ? Number(out) : out;
+    }
     return typeof t === 'string' && /^-?\d+(\.\d+)?$/.test(t) && Number.isSafeInteger(Math.trunc(Number(t))) ? Number(t) : t;
   }
   return v;
@@ -73,7 +79,7 @@ onmessage=async({data})=>{const {id,op}=data;try{let out,tr=[];
   // DuckDB never fetches an extension itself: the page downloads the pinned file, checks it and registers it (op ext).
   conn.query("SET autoinstall_known_extensions=false");conn.query("SET autoload_known_extensions=false")}
  else if(op==='ext'){const key='https://extension.invalid/'+data.name;ext[key]=URL.createObjectURL(new Blob([data.bytes],{type:'application/wasm'}));conn.query("LOAD '"+key+"'")}
- else if(op==='query'){const t=conn.query(data.sql),names=t.schema.fields.map(x=>x.name);out=t.toArray().map(row=>Object.fromEntries(names.map(n=>[n,jsonSafe(row[n])])))}
+ else if(op==='query'){const t=conn.query(data.sql),names=t.schema.fields.map(x=>x.name),scales=t.schema.fields.map(x=>x.type&&typeof x.type.scale==='number'?x.type.scale:0);out=t.toArray().map(row=>Object.fromEntries(names.map((n,i)=>[n,jsonSafe(row[n],scales[i])])))}
  else if(op==='register'){try{db.dropFile(data.name)}catch{}db.registerFileBuffer(data.name,data.bytes)}
  else if(op==='read'){out=db.copyFileToBuffer(data.name);tr=[out.buffer]}
  postMessage({id,out},tr)}catch(err){postMessage({id,error:String(err&&err.message||err)})}};`;
@@ -84,11 +90,21 @@ onmessage=async({data})=>{const {id,op}=data;try{let out,tr=[];
   worker.onmessage = ({ data }) => { const p = pending.get(data.id); pending.delete(data.id); if (p) data.error ? p.rej(new Error(data.error)) : p.res(data.out); };
   worker.onerror = ev => { for (const p of pending.values()) p.rej(new Error(String(ev.message || 'duckdb worker error'))); pending.clear(); };
   const loaded = new Map<string, Promise<void>>();
+  let closed = false;
   const rpc = (msg: Record<string, any>, transfer: Transferable[] = []): Promise<any> =>
-    new Promise((res, rej) => { const id = ++n; pending.set(id, { res, rej }); worker.postMessage({ id, ...msg }, transfer); });
-  const wasm = await toolBytes(e.files.wasm);
-  const copy = wasm.slice(0);
-  await rpc({ op: 'init', arrow: await toolText(e.files.arrow), js: await toolText(e.files.js), wasm: copy }, [copy]);
+    new Promise((res, rej) => { if (closed) return rej(new Error('duckdb was closed')); const id = ++n; pending.set(id, { res, rej }); worker.postMessage({ id, ...msg }, transfer); });
+  // The Worker and its Blob URL exist from here on: a download that fails, or an init that rejects, must end them (three failed opens left three Workers and URLs, codex N20).
+  try {
+    const wasm = await toolBytes(e.files.wasm);
+    const copy = wasm.slice(0);
+    await rpc({ op: 'init', arrow: await toolText(e.files.arrow), js: await toolText(e.files.js), wasm: copy }, [copy]);
+  } catch (err) {
+    try { worker.terminate(); } catch {}
+    try { URL.revokeObjectURL(url); } catch {}
+    for (const p of pending.values()) p.rej(new Error('duckdb start failed'));
+    pending.clear();
+    throw err;
+  }
   return {
     /** Runs one statement; rows come back as plain objects (BigInt as number, or a string when it does not fit). */
     async query(sql: string): Promise<Record<string, any>[]> {
@@ -108,7 +124,13 @@ onmessage=async({data})=>{const {id,op}=data;try{let out,tr=[];
     registerFile: (name: string, bytes: Uint8Array) => { const b = bytes.slice(); return rpc({ op: 'register', name, bytes: b }, [b.buffer]); },
     /** The bytes of a file the database wrote (COPY … TO 'out.parquet'). */
     readFile: (name: string): Promise<Uint8Array> => rpc({ op: 'read', name }),
-    async close() { worker.terminate(); URL.revokeObjectURL(url); },
+    /** Ends the Worker; idempotent. Calls after it fail at once (they were queued for ever), and the next `tool("duckdb")` opens a fresh database (it got this closed one back, codex N12). */
+    async close() {
+      if (closed) return; closed = true;
+      worker.terminate(); URL.revokeObjectURL(url);
+      for (const p of pending.values()) p.rej(new Error('duckdb was closed'));
+      pending.clear();
+    },
   };
 }
 
@@ -139,13 +161,13 @@ export async function runFfmpeg(args: string[], files: Files, opts: { probe?: bo
   const coreJs = await toolText(e.files.js);
   const wasm = await toolBytes(e.files.wasm);
   const src = coreJs + `;self.onmessage=async({data})=>{const so=[],se=[];try{
-    const m=await createFFmpegCore({wasmBinary:data.wasm,print:s=>so.push(s),printErr:s=>se.push(s)});
+    const m=await createFFmpegCore({wasmBinary:data.wasm,print:s=>so.push(s),printErr:s=>se.push(s)});m.setLogger(({type,message})=>(type==='stdout'?so:se).push(message));
     const dirs=new Set();for(const n of Object.keys(data.files)){const parts=n.split('/');parts.pop();let p='';for(const d of parts){p+='/'+d;if(!dirs.has(p)){dirs.add(p);try{m.FS.mkdir(p)}catch{}}}m.FS.writeFile('/'+n,data.files[n]);}
     m.FS.chdir('/');
     const code=data.probe?m.ffprobe(...data.args):m.exec(...data.args);
     const out={},skip=new Set(['dev','proc','tmp','home','sys']);
     const walk=(dir)=>{for(const n of m.FS.readdir(dir)){if(n==='.'||n==='..')continue;const p=(dir==='/'?'':dir)+'/'+n;if(dir==='/'&&skip.has(n))continue;const st=m.FS.stat(p);if(m.FS.isDir(st.mode))walk(p);else{const b=m.FS.readFile(p);const rel=p.slice(1);const before=data.files[rel];if(!before||before.length!==b.length||before.some((x,i)=>x!==b[i]))out[rel]=b}}};
-    walk('/');postMessage({code,files:out,stdout:so.join('\\n'),stderr:se.join('\\n')},Object.values(out).map(b=>b.buffer));
+    walk('/');postMessage({code,files:out,stdout:so.join('\\n'),stderr:se.filter(l=>l!=='Aborted()').join('\\n')},Object.values(out).map(b=>b.buffer));
   }catch(err){postMessage({error:String(err&&err.message||err)+'\\n'+se.join('\\n')})}};`;
   const url = blobUrl(src, 'text/javascript');
   const worker = new Worker(url);
@@ -160,7 +182,7 @@ export async function runFfmpeg(args: string[], files: Files, opts: { probe?: bo
       worker.postMessage({ wasm: copy, args: opts.probe && !args.includes('-o') ? [...args, '-o', '__probe.txt'] : args, files, probe: !!opts.probe }, [copy]);
     }).then((r: any) => {
       const report = r.files['__probe.txt'];
-      if (report) { r.stdout = new TextDecoder().decode(report).replace(/\n$/, ''); delete r.files['__probe.txt']; r.code = 0; }   // it returns -1 even when it reported
+      if (report) { r.stdout = new TextDecoder().decode(report).replace(/\n$/, ''); delete r.files['__probe.txt']; if (r.stdout) r.code = 0; }   // it returns -1 even when it reported; an empty report is a failure (a missing file)   // it returns -1 even when it reported
       return r;
     });
   } finally { worker.terminate(); URL.revokeObjectURL(url); }
@@ -178,7 +200,11 @@ export function loadTool(name: string): Promise<any> {
         case 'xlsx':    return umd(await toolText(entry(name).files.js));
         case 'jszip':   return umd(await toolText(entry(name).files.js));
         case 'sql.js':  return sqlJs();
-        case 'duckdb':  return openDuckdb();
+        case 'duckdb': {   // the one shared by this run: closing it takes it out of the memo, so the next tool("duckdb") is a new database, not this dead one
+          const db = await openDuckdb(); const close = db.close;
+          db.close = async () => { memo.delete('duckdb'); await close(); };
+          return db;
+        }
         case 'tesseract': return tesseract();
         case 'ffmpeg':  return { run: (args: string[], files: Files = {}) => runFfmpeg(args, files), probe: (args: string[], files: Files = {}) => runFfmpeg(args, files, { probe: true }) };
         default: return entry(name);   // throws with the list

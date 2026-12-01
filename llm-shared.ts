@@ -2,7 +2,7 @@ import { workflowMode, activeChatId, activeAbortController, setPendingAgentsCont
 import { type RenderAdapter } from './render-adapter.js';
 import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse } from './retry.js';
 import { getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
-         firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, NO_ANSWER_ROTATIONS } from './model-router.js';
+         firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload, buildRequestMessages, isCustomEndpoint } from './payload-builder.js';
 import { buildOAITools } from './tool-schemas.js';
@@ -88,6 +88,7 @@ function _harnessFacts(hist: any[]): string {
     const written = new Set<string>();
     const failed = new Map<string, string>();   // path → why the last attempt did not apply
     const calls: string[] = [];
+    let omittedBefore = 0;   // paths an earlier receipt counted but did not list
     // The receipts of earlier compactions: their calls are gone from the history, and the only record left is the facts block that compaction wrote into its
     // summary message. Carried forward from there, so that a second and third compaction do not depend on the summarizer remembering them (codex R58).
     for (const m of hist) {
@@ -95,6 +96,9 @@ function _harnessFacts(hist: any[]): string {
         const at = t.indexOf('[Harness facts — authoritative]');
         if (at < 0) continue;
         const line = /Files written this session: ([^\n]*)/.exec(t.slice(at))?.[1];
+        // The "(+N more)" the earlier receipt could not list is carried on too: a later receipt dropped it, so the omission count disappeared after the second compaction (codex N32).
+        const more = line ? /\(\+(\d+) more\)\s*$/.exec(line) : null;
+        if (more) omittedBefore = Math.max(omittedBefore, +more[1]);
         if (line && line.trim() !== 'none') for (const p of line.replace(/\s*\(\+\d+ more\)\s*$/, '').split(', ')) if (p.trim()) written.add(p.trim());
     }
     const results = new Map(hist.filter((m: any) => m.role === 'tool').map((m: any) => [m.tool_call_id, String(m.content ?? '')]));
@@ -115,7 +119,7 @@ function _harnessFacts(hist: any[]): string {
     }
     const files = [...written];
     const notApplied = [...failed].filter(([p]) => !written.has(p)).slice(-10);
-    return `[Harness facts — authoritative]\nFiles written this session: ${files.slice(0, 100).join(', ') || 'none'}${files.length > 100 ? ` (+${files.length - 100} more)` : ''}${notApplied.length ? `\nWrites that did NOT apply (the file is unchanged by them): ${notApplied.map(([p, why]) => `${p} (${why})`).join('; ')}` : ''}\nLast tool calls:\n${calls.slice(-3).join('\n') || 'none'}`;
+    return `[Harness facts — authoritative]\nFiles written this session: ${files.slice(0, 100).join(', ') || 'none'}${files.length > 100 || omittedBefore ? ` (+${Math.max(0, files.length - 100) + omittedBefore} more)` : ''}${notApplied.length ? `\nWrites that did NOT apply (the file is unchanged by them): ${notApplied.map(([p, why]) => `${p} (${why})`).join('; ')}` : ''}\nLast tool calls:\n${calls.slice(-3).join('\n') || 'none'}`;
 }
 
 function _compactSummaryText(summary: string, facts: string): string {
@@ -212,8 +216,8 @@ function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = nu
             }
             if (is429 && e.retryAfterMs != null) return Math.max(e.retryAfterMs, 5_000);
             const remaining = getCooldownRemaining(key) * 1000;
-            const isFetchFail = /failed to fetch|networkerror|load failed|econnreset|connection/i.test(e.message);
-            const delay = remaining > 0 ? remaining : (isCustom && !isFetchFail ? 5_000 : Math.min(d, 60_000));
+            const isFetchFail = isNetworkError(e.message) || /connection/i.test(e.message);
+            const delay = isFetchFail ? Math.max(remaining, Math.min(d, 60_000)) : remaining > 0 ? remaining : (isCustom && !isFetchFail ? 5_000 : Math.min(d, 60_000));
             onNote(`[${key}][retry ${n + 1}: ${e.message}, waiting ${fmtDelay(delay)}]`);
             return delay;
         }
@@ -268,6 +272,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
 
     let summary: string | null = null;
     let failReason = '';
+    let _summaryCutOff = false;
     try {
         // Starting endpoint: the caller's active endpoint if not cooling (same server = warm
         // prefix cache), then first free across all providers, then whatever is configured.
@@ -301,8 +306,10 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
             msgs = [msgs[0], ...rest];
             return true;
         };
-        fit();
-        while (maxTok < 1024 && dropOldest()) fit();
+        // Fit the history to the endpoint's window: older messages go until the summary has room. Run again when a retry moves to another endpoint:
+        // a 4K fallback of a 32K endpoint was sent the same 35 messages with max_tokens -18217.
+        const fitToEndpoint = () => { fit(); while (maxTok < 1024 && dropOldest()) fit(); };
+        fitToEndpoint();
         if (maxTok < 256) throw new Error('history too large to summarize');
 
         // An input-too-long refusal (HTTP 400 "prompt is too long") is answered by dropping older messages in the handler, so it must reach it (review of fee2a3c).
@@ -339,7 +346,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
             return parsed;
         }), _makeCompactRetryHandler({
             getEp: () => ep,
-            setEp: (e: any) => { ep = e; fit(); task.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); task.setPrompt(`Compacting… [→ ${e.provider}|${e.model}]`); },
+            setEp: (e: any) => { ep = e; msgs = buildRequestMessages(_hR, e.provider ?? 'custom'); fitToEndpoint(); maxTok = Math.max(256, maxTok); task.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); task.setPrompt(`Compacting… [→ ${e.provider}|${e.model}]`); },
             onNote: (msg: string) => task.setPrompt(`Compacting… ${msg}`),
             onContextOverflow: (max: number) => {
                 maxTok = Math.max(256, Math.min(maxTok, max));
@@ -357,7 +364,10 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
         try { if (typeof metricsNote === 'function') metricsNote({ type: 'compaction', promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens }); } catch {}
         const raw = (data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '').trim();
         if (_degenerateSummary(raw)) throw new Error('no usable summary (tool-call or empty output)');
-        summary = raw;
+        // finish_reason "length": the summary ran into the output limit and ends mid-sentence. It is kept (the facts and the exact tail still follow it), but marked, so neither the
+        // model that resumes from it nor the person reading the step takes it for a complete one (codex N33).
+        _summaryCutOff = data.choices?.[0]?.finish_reason === 'length';
+        summary = _summaryCutOff ? raw + '\n[This summary was cut off at the output limit: the end of it is missing.]' : raw;
     } catch (e: any) {
         failReason = e?.message || String(e);
     }
@@ -385,7 +395,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
     sessionCompactHistory?.(activeChatId, _preCompactHistory, _newHistory);
     const afterTokens = estimateTokens(_newHistory);
     task.setPrompt(summary
-        ? `~${_fmtK(beforeTokens)} → ~${_fmtK(afterTokens)} tokens`
+        ? `~${_fmtK(beforeTokens)} → ~${_fmtK(afterTokens)} tokens${_summaryCutOff ? ' — summary cut off at the output limit' : ''}`
         : `Summary failed (${failReason.slice(0, 80)}) — kept facts + recent messages, ~${_fmtK(afterTokens)} tokens`);
     task.setOutput(body);
     task.complete();

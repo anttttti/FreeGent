@@ -129,10 +129,11 @@ export async function braveSearch(query: any): Promise<any> {
 
 export async function wikipediaSearch(query: any): Promise<{ error: string; source?: undefined; results?: undefined; } | { source: string; results: any[]; error?: undefined; }> {
     try {
-        const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=3&namespace=0&format=json&origin=*`;
+        // Full-text search, not `opensearch` (a title-prefix lookup): it returned nothing for 16 of 27 ordinary questions ("who invented the transistor"), and the no-result note then told the model to stop.
+        const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`;
         const r = await fetch(searchUrl, { signal: _searchSignal() });
         if (!r.ok) return { error: `Wikipedia HTTP ${r.status}` };
-        const [, titles] = await r.json();
+        const titles: string[] = ((await r.json())?.query?.search ?? []).map((x: any) => x.title);
         if (!titles?.length) return { source: 'Wikipedia', results: [] };
         let failedSummaries = 0, firstFailure = '';
         const summaries = await Promise.all(titles.slice(0, 3).map(async t => {

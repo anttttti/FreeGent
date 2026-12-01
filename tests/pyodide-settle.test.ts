@@ -89,6 +89,19 @@ describe('Pyodide runs settle', () => {
         await until(() => config.pyodideStatus === 'ready');
     });
 
+    it('the sandbox frame being restarted (a JS run timed out) restarts Python, it does not leave it "failed to load"', async () => {
+        await W.startPyodide();
+        await until(() => config.pyodideStatus === 'ready');
+        runs = []; calls.length = 0;
+        const p = W.runWithPyodide('print(1)');
+        await until(() => runs.length);
+        resetSandbox('timed out after 60 s — the code sandbox was restarted');   // as a JS endless loop does
+        const r = await p;
+        expect(r.exit_code).toBe(1); expect(r.stderr).toMatch(/Python worker was restarted because timed out after 60 s/);
+        await until(() => calls.filter(c => c === 'py-start').length >= 1 && config.pyodideStatus === 'ready');
+        expect(config.pyodideStatus).toBe('ready');   // it was 'error'; a later python call said "Pyodide is unavailable (it failed to load)"
+    });
+
     it('a run that finishes in time clears its limit', async () => {
         await W.startPyodide();
         runs = [];

@@ -264,6 +264,17 @@ describe('codex review of the goal loop (R1-001..004) and opencode G3/G8/G10', (
         expect(h2.prompts[0][1]).toContain('use postgres');
         expect(parseGoal(h2.file)!.steer).toBeUndefined();
     });
+    it('a note carried by a turn that failed is not lost: the retry has it, and so does a pause (codex N28)', async () => {
+        const err: GoalTurn = { text: 'network down', finishSignal: 'error' };
+        const h = host([() => { steerGoal('use postgres'); return work(); }, err, complete(), complete()]);
+        await startGoal('g', h as GoalHost)!;
+        expect(h.prompts[1][1]).toContain('use postgres');
+        expect(h.prompts[2][1]).toContain('use postgres');            // the retry after the error
+        const h2 = host([() => { steerGoal('keep the schema'); return work(); }, err, err, err]);
+        const rec = await startGoal('g', h2 as GoalHost)!;
+        expect(rec.status).toBe('paused');
+        expect(parseGoal(h2.file)!.steer).toEqual(['keep the schema']);   // saved with the pause: /goal resume sends it
+    });
     it('Clear removes the record; a failing store is reported and the goal stays', async () => {
         const h: any = host([complete(), complete()]);
         await startGoal('g', h as GoalHost)!;

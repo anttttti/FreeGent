@@ -3,10 +3,12 @@
  * Extracted from node-cmd.ts case 'crypto'.
  */
 
+import { sha512sync, sha384sync } from './sha512';
+
 export interface CryptoDeps {
   sha256sync: (data: Uint8Array) => Uint8Array;
   sha1sync: (data: Uint8Array) => Uint8Array;
-  fnvHash: (data: Uint8Array, size: number) => Uint8Array;
+  md5sync: (data: Uint8Array) => Uint8Array;
   FakeBuffer: any;
 }
 
@@ -16,7 +18,28 @@ function fillRandom(bytes: Uint8Array, start = 0, end = bytes.length): void {
 }
 
 export function createCryptoModule(deps: CryptoDeps): any {
-  const { sha256sync, sha1sync, fnvHash, FakeBuffer } = deps;
+  const { sha256sync, sha1sync, md5sync, FakeBuffer } = deps;
+  const _bytes = (v: any): Uint8Array => typeof v === 'string' ? new TextEncoder().encode(v) : ArrayBuffer.isView(v) ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : new Uint8Array(v);
+  const pbkdf2 = (password: any, salt: any, iterations: number, keylen: number, digest: string): any => {
+    const a = String(digest).toLowerCase().replace(/^sha-/, 'sha');
+    if (!['sha1', 'sha256', 'sha384', 'sha512'].includes(a)) throw Object.assign(new TypeError(`Invalid digest: ${digest}`), { code: 'ERR_CRYPTO_INVALID_DIGEST' });
+    const H = (b: Uint8Array) => (a === 'sha256' ? sha256sync(b) : a === 'sha512' ? sha512sync(b) : a === 'sha384' ? sha384sync(b) : sha1sync(b)) as Uint8Array;
+    const block = a === 'sha384' || a === 'sha512' ? 128 : 64;
+    let k = _bytes(password); if (k.length > block) k = H(k);
+    const ipad = new Uint8Array(block).fill(0x36), opad = new Uint8Array(block).fill(0x5c);
+    for (let i = 0; i < k.length; i++) { ipad[i] ^= k[i]; opad[i] ^= k[i]; }
+    const cat = (x: Uint8Array, y: Uint8Array) => { const o = new Uint8Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; };
+    const hmac = (m: Uint8Array) => H(cat(opad, H(cat(ipad, m))));
+    const hlen = H(new Uint8Array(0)).length, out = new Uint8Array(keylen), s0 = _bytes(salt);
+    for (let blk = 1, off = 0; off < keylen; blk++, off += hlen) {
+      const idx = new Uint8Array(4); new DataView(idx.buffer).setUint32(0, blk);
+      let u = hmac(cat(s0, idx)); const t = Uint8Array.from(u);
+      for (let i = 1; i < iterations; i++) { u = hmac(u); for (let j = 0; j < t.length; j++) t[j] ^= u[j]; }
+      out.set(t.subarray(0, Math.min(hlen, keylen - off)), off);
+    }
+    Object.setPrototypeOf(out, FakeBuffer.prototype);
+    return out;
+  };
 
   return {
     randomBytes: (n: number, cb?: Function) => {
@@ -27,9 +50,9 @@ export function createCryptoModule(deps: CryptoDeps): any {
       return bytes;
     },
     createHash: (algo: string) => {
-      // Only what is implemented here: sha384, sha512 and any other name get an error, not a made-up digest (day/night exploration N011, D019).
-      if (!/^(md5|sha-?1|sha-?256)$/i.test(String(algo))) throw new Error(`Digest method not supported: ${algo}`);
-      algo = algo.toLowerCase();
+      // Only what is implemented here (md5, sha1, sha256, sha384, sha512): any other name gets an error, not a made-up digest (day/night exploration N011, D019).
+      if (!/^(md5|sha-?1|sha-?256|sha-?384|sha-?512)$/i.test(String(algo))) throw new Error(`Digest method not supported: ${algo}`);
+      algo = algo.toLowerCase().replace(/^sha-/, 'sha');
       const chunks: Uint8Array[] = [];
       const hashObj: any = {
         update: (d: string | Uint8Array, encoding?: string) => {
@@ -58,8 +81,9 @@ export function createCryptoModule(deps: CryptoDeps): any {
           for (const c of chunks) { all.set(c, off); off += c.length; }
           // Real SHA-256 (synchronous implementation for PKCE etc.)
           const result = (algo === 'sha256' || algo === 'sha-256') ? sha256sync(all)
+            : algo === 'sha512' ? sha512sync(all) : algo === 'sha384' ? sha384sync(all)
             : algo === 'sha1' || algo === 'sha-1' ? sha1sync(all)
-            : fnvHash(all, algo === 'md5' ? 16 : 32);
+            : md5sync(all);
           if (enc === 'hex') return Array.from(result).map(b => b.toString(16).padStart(2, '0')).join('');
           if (enc === 'base64' || enc === 'base64url') { let s = ''; for (let i = 0; i < result.length; i++) s += String.fromCharCode(result[i]); const b64 = btoa(s); return enc === 'base64url' ? b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : b64; }
           Object.setPrototypeOf(result, FakeBuffer.prototype);
@@ -70,12 +94,13 @@ export function createCryptoModule(deps: CryptoDeps): any {
     },
     createHmac: (algo: string, key: string | Uint8Array) => {
       // A real HMAC (RFC 2104), where the old shim hashed key||data, which no verifier accepts. sha256 and sha1 only, as createHash.
-      const a = String(algo).toLowerCase();
-      if (a !== 'sha256' && a !== 'sha-256' && a !== 'sha1' && a !== 'sha-1') throw new Error(`Invalid digest: ${algo}`);
-      const H = (b: Uint8Array) => (a.endsWith('256') ? sha256sync(b) : sha1sync(b)) as Uint8Array;
+      const a = String(algo).toLowerCase().replace(/^sha-/, 'sha');
+      if (!['sha1', 'sha256', 'sha384', 'sha512'].includes(a)) throw new Error(`Invalid digest: ${algo}`);
+      const H = (b: Uint8Array) => (a === 'sha256' ? sha256sync(b) : a === 'sha512' ? sha512sync(b) : a === 'sha384' ? sha384sync(b) : sha1sync(b)) as Uint8Array;
+      const block = a === 'sha384' || a === 'sha512' ? 128 : 64;   // HMAC's block size is the hash's: 128 bytes for the 64-bit ones
       let k: Uint8Array = typeof key === "string" ? new TextEncoder().encode(key) : Uint8Array.from(key);
-      if (k.length > 64) k = H(k);
-      const ipad = new Uint8Array(64).fill(0x36), opad = new Uint8Array(64).fill(0x5c);
+      if (k.length > block) k = H(k);
+      const ipad = new Uint8Array(block).fill(0x36), opad = new Uint8Array(block).fill(0x5c);
       for (let i = 0; i < k.length; i++) { ipad[i] ^= k[i]; opad[i] ^= k[i]; }
       const inner = createCryptoModule(deps).createHash(a);
       inner.update(ipad);
@@ -87,7 +112,23 @@ export function createCryptoModule(deps: CryptoDeps): any {
       };
       return mac;
     },
+    // PBKDF2 (RFC 8018) over the HMACs above, synchronous: pbkdf2Sync(password, salt, iterations, keylen, digest); the callback form answers on the next tick.
+    pbkdf2Sync: (password: any, salt: any, iterations: number, keylen: number, digest: string) => pbkdf2(password, salt, iterations, keylen, digest),
+    pbkdf2: (password: any, salt: any, iterations: number, keylen: number, digest: any, cb?: Function) => {
+      const done = typeof digest === 'function' ? digest : cb; const dg = typeof digest === 'string' ? digest : 'sha1';
+      setTimeout(() => { try { done?.(null, pbkdf2(password, salt, iterations, keylen, dg)); } catch (e) { done?.(e); } }, 0);
+    },
     randomUUID: () => crypto.randomUUID(),
+    // randomInt([min,] max[, cb]): uniform in [min, max), by rejection so there is no modulo bias.
+    randomInt: (a: number, b?: any, c?: any) => {
+      const cb = typeof b === 'function' ? b : c, min = typeof b === 'number' ? a : 0, max = typeof b === 'number' ? b : a;
+      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max <= min) throw Object.assign(new RangeError(`The value of "max" is out of range. It must be greater than the value of "min" (${min}). Received ${max}`), { code: 'ERR_OUT_OF_RANGE' });
+      const range = max - min, buf = new Uint32Array(1), limit = Math.floor(2 ** 32 / range) * range;
+      let x; do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+      const v = min + (x % range);
+      if (cb) { setTimeout(() => cb(null, v), 0); return; }
+      return v;
+    },
     randomFillSync: (buf: ArrayBufferView, offset = 0, size?: number) => {
       const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
       size ??= u.length - offset;
@@ -110,7 +151,7 @@ export function createCryptoModule(deps: CryptoDeps): any {
       for (let i = 0; i < x.length; i++) result |= x[i] ^ y[i];
       return result === 0;
     },
-    getHashes: () => ['md5', 'sha1', 'sha256'],   // exactly what createHash accepts (a package that picks sha512 from this list threw; review of 73d5912)
+    getHashes: () => ['md5', 'sha1', 'sha256', 'sha384', 'sha512'],   // exactly what createHash accepts (a package that picks sha512 from this list threw; review of 73d5912)
     getCiphers: () => ['aes-256-cbc', 'aes-128-cbc', 'aes-256-gcm'],
     createPrivateKey: (key: any) => ({ type: 'private', export: () => key }),
     createPublicKey: (key: any) => ({ type: 'public', export: () => key }),

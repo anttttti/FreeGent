@@ -18,6 +18,7 @@ const SECRET_SHAPES: RegExp[] = [
     /\b(?:sk|gsk|xai|pplx|cfut|hf|nvapi|tvly)[-_][A-Za-z0-9_-]{16,}/g,   // OpenAI/Anthropic/OpenRouter/Groq/xAI/Perplexity/Cloudflare/HF/NVIDIA/Tavily
     /\bAIza[0-9A-Za-z_-]{30,}/g,                                          // Google
     /\bgh[pousr]_[A-Za-z0-9]{30,}/g,                                      // GitHub tokens
+    /\b(?:thk_live|aig|vck|rqsty|nsk)[-_][A-Za-z0-9_-]{16,}/g,           // TokenHarbor, Vercel, Requesty, Nous (nsk-): the other prefixes of ENV_KEY_MAP (settings-ui.ts)
     /\bgithub_pat_[A-Za-z0-9_]{30,}/g,                                    // GitHub fine-grained PAT
     /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,                                    // Slack
     /\bAKIA[0-9A-Z]{16}\b/g,                                              // AWS access key id

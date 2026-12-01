@@ -13,10 +13,11 @@ vi.mock('../workspace', () => ({
 import { getShell } from '../shiro/shell-singleton';
 
 let sh: any;
-const run = async (cmd: string) => { const r = await sh.exec(cmd); return { out: r.stdout.replace(/\r\n/g, '\n'), err: r.stderr.replace(/\r\n/g, '\n'), code: r.exitCode ?? 0 }; };
+const run = async (cmd: string) => { sh.fs.resetListing(); const r = await sh.exec(cmd);   // each call is a run of its own, which starts with a fresh listing
+    return { out: r.stdout.replace(/\r\n/g, '\n'), err: r.stderr.replace(/\r\n/g, '\n'), code: r.exitCode ?? 0 }; };
 const text = (p: string) => files.get(p)?.content;
 beforeAll(async () => { sh = await getShell(); });
-beforeEach(async () => { files.clear(); failWrite.path = ''; failWrite.del = ''; });
+beforeEach(async () => { files.clear(); failWrite.path = ''; failWrite.del = ''; sh.fs.resetListing(); });   // the mock store is edited behind the filesystem; a real run starts with a fresh listing
 
 describe('mv', () => {
     it('-n keeps an existing destination (R280)', async () => {

@@ -35,6 +35,56 @@ beforeAll(async () => {
 });
 
 describe('browser shell commands', () => {
+    it('cp -v and mkdir -v say what they did, as GNU does', async () => {
+        await run('echo x > vv.txt');
+        expect((await run('cp -v vv.txt vv2.txt')).out).toBe("'vv.txt' -> 'vv2.txt'\n");
+        expect((await run('mkdir -pv va/vb/vc')).out).toBe("mkdir: created directory 'va'\nmkdir: created directory 'va/vb'\nmkdir: created directory 'va/vb/vc'\n");
+        expect((await run('mkdir -pv va/vb/vd')).out).toBe("mkdir: created directory 'va/vb/vd'\n");   // only what is new
+        expect((await run('cp -rv va vz')).out).toContain("'va' -> 'vz'");
+        expect((await run('mkdir vq')).out).toBe('');                                                   // silent without -v
+    });
+    it('head and tail take a cluster of short options as bash does (-qn1, -vn1, -qc3)', async () => {
+        await run('printf "a1\\na2\\n" > hc1.txt; printf "b1\\nb2\\n" > hc2.txt');
+        expect((await run('head -qn1 hc1.txt hc2.txt')).out).toBe('a1\nb1\n');
+        expect((await run('tail -qn1 hc1.txt hc2.txt')).out).toBe('a2\nb2\n');
+        expect((await run('head -vn1 hc1.txt')).out).toBe('==> hc1.txt <==\na1\n');
+        expect((await run('head -qc2 hc1.txt hc2.txt')).out).toBe('a1b1');
+        expect((await run('head -n1 hc1.txt')).out).toBe('a1\n');          // unchanged forms
+        expect((await run('head -q -n1 hc1.txt hc2.txt')).out).toBe('a1\nb1\n');
+    });
+    it('while, until and C-style for run past 10,000 iterations (they stopped there silently, exit 0)', async () => {
+        const r = await run('n=0; while [ $n -lt 12000 ]; do n=$((n+1)); done; echo $n; for ((i=0;i<11000;i++)); do :; done; echo $i; k=0; until [ $k -ge 10500 ]; do k=$((k+1)); done; echo $k');
+        expect(r.out).toBe('12000\n11000\n10500\n'); expect(r.code).toBe(0);
+    });
+    it('a runaway loop is stopped with a message, not silently (loopBudget)', async () => {
+        const { loopBudget } = await import('../shiro/shell');
+        let err = ''; const b = loopBudget(s => { err += s; }, 'while/until', 100);
+        let i = 0; while (!b.exceeded(i++)) { /* loop */ }
+        expect(i).toBe(101); expect(b.hit).toBe(true); expect(err).toMatch(/while\/until loop stopped after 100 iterations .*allows 100 iterations or 90 s.*incomplete/);
+        const t = loopBudget(() => {}, 'for', 1e9, -1);   // a time budget already spent: caught at the next multiple of 64
+        let j = 0; while (!t.exceeded(j++)) { /* loop */ } expect(j).toBe(64);
+    });
+    it('a missing git says what to use instead; other missing commands keep the bare message', async () => {
+        const g = await run('git status');
+        expect(g.code).toBe(127); expect(g.err).toMatch(/^shiro: command not found: git \(.*no git.*diff -u.*undo_write.*run_git\)/);
+        expect((await run('nosuchcmd')).err).toBe('shiro: command not found: nosuchcmd\n');
+    });
+    it('ls reads a cluster of short options as several: -1r, -1t, -ltr, -ld', async () => {
+        await run('mkdir -p lsd/sub; echo aaaa > lsd/a; echo b > lsd/b; touch lsd/c');
+        expect((await run('ls -1r lsd')).out).toBe('sub\nc\nb\na\n');
+        expect((await run('ls -1S lsd | head -1')).out).toBe('a\n');
+        expect((await run('ls -lr lsd | tail -1 | grep -c " a$"')).out.trim()).toBe('1');
+        expect((await run('ls -ld lsd')).out).toMatch(/^d.* lsd\n$/);
+        expect((await run('ls -1t lsd')).code).toBe(0);
+    });
+    it('awk/printf round an exact tie to even and print big %f in full, as C does', async () => {
+        expect((await run(`awk 'BEGIN{printf "%.1f %.0f %.0f %.2f %.0e %.0f %.0f\\n", 2.25, 2.5, 3.5, 0.125, 2.5, 0.5, 1e21}'`)).out)
+            .toBe('2.2 2 4 0.12 2e+00 0 1000000000000000000000\n');
+    });
+    it('yes gives enough lines for `yes | head -n 100000`, and stays bounded for a long string', async () => {
+        expect((await run('yes | head -n 100000 | wc -l')).out.trim()).toBe('100000');
+        expect((await run('yes "$(head -c 9000 /dev/urandom | base64 -w0 | head -c 9000)" | wc -c')).out.trim().length).toBeLessThanOrEqual(7);
+    });
     it('matches Bash help synopsis and malformed bzip2 stdin diagnostics', async () => {
         expect(await run('help -s cd')).toEqual({out:'cd: cd [-L|[-P [-e]] [-@]] [dir]\n',err:'',code:0});
         expect(await run('printf invalid | bzip2 -dc')).toEqual({out:'',err:'bzip2: (stdin) is not a bzip2 file.\n',code:2});

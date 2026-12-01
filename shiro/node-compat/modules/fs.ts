@@ -106,6 +106,23 @@ function parentCheck(ctx: CommandContext, fileCache: Map<string, string>, homeDi
   };
 }
 
+/** fs.cp / cpSync / promises.cp: a file, or a directory tree with `recursive`, copied byte for byte (the calls were silent no-ops: the auto-stub answered them). */
+async function copyTree(ctx: CommandContext, src: string, dst: string, opts: any, userSrc: string): Promise<void> {
+  const st = await ctx.fs.lstat(src);
+  if (st.isDirectory()) {
+    if (!opts?.recursive) throw fsError('ERR_FS_EISDIR', `Recursive option is required to copy a directory: cp returned EISDIR (${userSrc} is a directory (not copied))`, 'cp', userSrc);
+    await ctx.fs.mkdir(dst, { recursive: true });
+    for (const name of await ctx.fs.readdir(src)) await copyTree(ctx, src + '/' + name, dst + '/' + name, opts, userSrc + '/' + name);
+    return;
+  }
+  if (opts?.force === false || opts?.errorOnExist) {
+    if (await ctx.fs.exists(dst)) { if (opts?.errorOnExist) throw fsError('EEXIST', `EEXIST: file already exists, cp '${dst}'`, 'cp', dst); if (opts?.force === false) return; }
+  }
+  const data = await ctx.fs.readFile(src);
+  await ctx.fs.mkdir(dst.slice(0, dst.lastIndexOf('/')) || '/', { recursive: true });
+  await ctx.fs.writeFile(dst, data as any);
+}
+
 export function createFsModule(deps: FsDeps): any {
   const { ctx, fileCache, fileMtimes, pendingPromises, tickSyncOps, FakeBuffer, getBuiltinModule, homeDir } = deps;
   const { removePathFromCaches } = createRemovalHelpers(ctx, fileCache, fileMtimes);
@@ -221,6 +238,7 @@ export function createFsModule(deps: FsDeps): any {
     readdirSync: (p: string, opts?: any) => {
       tickSyncOps();
       const resolved = ctx.fs.resolvePath(p, ctx.cwd);
+      if (fileCache.has(resolved) && !fileCache.has(resolved + '/.') && ![...fileCache.keys()].some(k => k.startsWith(resolved + '/'))) throw fsError('ENOTDIR', `ENOTDIR: not a directory, scandir '${p}'`, 'scandir', p);
       const prefix = resolved === '/' ? '/' : resolved + '/';
       const entries = new Set<string>();
       const dirSet = new Set<string>();
@@ -300,6 +318,8 @@ export function createFsModule(deps: FsDeps): any {
     },
     mkdirSync: (p: string, opts?: any) => {
       const resolved = ctx.fs.resolvePath(p, ctx.cwd);
+      // As Node: without `recursive`, an existing path is EEXIST, thrown here where the script can catch it (the queued mkdir failed later, uncatchably, as a bare "file exists").
+      if (!opts?.recursive && fsShim.existsSync(p)) throw fsError('EEXIST', `EEXIST: file already exists, mkdir '${p}'`, 'mkdir', p);
       // Mark directory in fileCache so existsSync/statSync can find it
       // Use a sentinel value to distinguish from files
       if (opts?.recursive) {
@@ -332,6 +352,22 @@ export function createFsModule(deps: FsDeps): any {
       } else {
         pendingPromises.push(queueFsOperation(pendingPromises, () => ctx.fs.readFile(srcRes, 'utf8').then((data: any) => ctx.fs.writeFile(dstRes, data))));
       }
+    },
+    cpSync: (src: string, dst: string, opts?: any) => {
+      // Built from the sync primitives above, so the run's own later reads (readdirSync, existsSync) already see the copy.
+      if (!fsShim.existsSync(src)) throw fsError('ENOENT', `ENOENT: no such file or directory, cp '${src}'`, 'cp', src);
+      if (fsShim.statSync(src).isDirectory()) {
+        if (!opts?.recursive) throw fsError('ERR_FS_EISDIR', `Recursive option is required to copy a directory: cp returned EISDIR (${src} is a directory (not copied))`, 'cp', src);
+        fsShim.mkdirSync(dst, { recursive: true });
+        for (const name of fsShim.readdirSync(src)) fsShim.cpSync(src + '/' + name, dst + '/' + name, opts);
+      } else {
+        if ((opts?.force === false || opts?.errorOnExist) && fsShim.existsSync(dst)) { if (opts?.errorOnExist) throw fsError('EEXIST', `EEXIST: file already exists, cp '${dst}'`, 'cp', dst); return; }
+        fsShim.copyFileSync(src, dst);
+      }
+    },
+    cp: (src: string, dst: string, optsOrCb?: any, cb?: any) => {
+      const callback = typeof optsOrCb === 'function' ? optsOrCb : cb, opts = typeof optsOrCb === 'function' ? undefined : optsOrCb;
+      copyTree(ctx, ctx.fs.resolvePath(src, ctx.cwd), ctx.fs.resolvePath(dst, ctx.cwd), opts, src).then(() => callback?.(null), (e: any) => callback?.(e));
     },
     renameSync: (oldP: string, newP: string) => {
       const oldRes = ctx.fs.resolvePath(oldP, ctx.cwd);
@@ -895,106 +931,8 @@ export function createFsModule(deps: FsDeps): any {
       // No-op
     },
     // Async promises API
-    promises: {
-      readFile: async (p: string | number, opts?: any) => {
-        const resolved = typeof p === 'number'
-          ? ((globalThis as any).__shiroFds?.[p]?.path || ctx.fs.resolvePath(String(p), ctx.cwd))
-          : ctx.fs.resolvePath(String(p), ctx.cwd);
-        const encoding = typeof opts === 'string' ? opts : opts?.encoding;
-        // Check fileCache first (may have data from writeFileSync not yet flushed)
-        const cached = fileCache.get(resolved);
-        if (cached !== undefined) return asRead(cached, encoding);
-        const data = await ctx.fs.readFile(resolved);
-        return asRead(typeof data === 'string' ? data : bytesToText(data), encoding);
-      },
-      writeFile: async (p: string, data: any) => {
-        const resolved = ctx.fs.resolvePath(p, ctx.cwd);
-        requireParent(resolved, p);
-        const content = typeof data === 'string' ? data : bytesToText(data);
-        fileCache.set(resolved, content); // Keep fileCache in sync for readFileSync/renameSync
-        fileMtimes.set(resolved, Date.now());
-        await ctx.fs.writeFile(resolved, content);
-      },
-      readdir: async (p: string, opts?: any) => {
-        const resolved = ctx.fs.resolvePath(p, ctx.cwd);
-        // Merge fileCache + Shiro FS cache + IDB entries
-        const prefix = resolved === '/' ? '/' : resolved + '/';
-        const cacheEntries = new Set<string>();
-        const cacheDirSet = new Set<string>();
-        for (const key of fileCache.keys()) {
-          if (key.startsWith(prefix)) {
-            const rest = key.slice(prefix.length);
-            const first = rest.split('/')[0];
-            if (first && first !== '.') { cacheEntries.add(first); if (rest.includes('/')) cacheDirSet.add(first); }
-          }
-        }
-        const fsCached = ctx.fs.readdirCached(resolved);
-        if (fsCached) for (const e of fsCached) cacheEntries.add(e);
-        try { const idb = await ctx.fs.readdir(resolved); for (const e of idb) cacheEntries.add(e); } catch {}
-        // Handle recursive option
-        if (opts?.recursive) {
-          const allEntries: string[] = [];
-          const collectRecursive = (dir: string, rel: string) => {
-            const dirPrefix = dir === '/' ? '/' : dir + '/';
-            const immediateEntries = new Set<string>();
-            const immediateDirs = new Set<string>();
-            for (const key of fileCache.keys()) {
-              if (key.startsWith(dirPrefix)) {
-                const rest = key.slice(dirPrefix.length);
-                const first = rest.split('/')[0];
-                if (first && first !== '.') {
-                  immediateEntries.add(first);
-                  if (rest.includes('/')) immediateDirs.add(first);
-                }
-              }
-            }
-            const fsCachedR = ctx.fs.readdirCached(dir);
-            if (fsCachedR) for (const e of fsCachedR) immediateEntries.add(e);
-            for (const name of [...immediateEntries].sort()) {
-              const entryRel = rel ? rel + '/' + name : name;
-              allEntries.push(entryRel);
-              if (immediateDirs.has(name)) {
-                collectRecursive(dir + '/' + name, entryRel);
-              }
-            }
-          };
-          collectRecursive(resolved, '');
-          return allEntries;
-        }
-        const entries = [...cacheEntries].sort();
-        if (opts?.withFileTypes) {
-          return entries.map(name => {
-            const childPath = resolved + '/' + name;
-            const childIsDir = cacheDirSet.has(name) || fileCache.has(childPath + '/.') || [...fileCache.keys()].some(k => k.startsWith(childPath + '/')) || ctx.fs.readdirCached(childPath) !== undefined;
-            return { name, isFile: () => !childIsDir, isDirectory: () => childIsDir, isSymbolicLink: () => false, isBlockDevice: () => false, isCharacterDevice: () => false, isFIFO: () => false, isSocket: () => false };
-          });
-        }
-        return entries;
-      },
-      stat: async (p: string) => {
-        const resolved = ctx.fs.resolvePath(p, ctx.cwd);
-        const isFile = fileCache.has(resolved) || ctx.fs.readCached(resolved) !== undefined;
-        const isDir = fileCache.has(resolved + '/.') || [...fileCache.keys()].some(k => k.startsWith(resolved + '/')) || ctx.fs.readdirCached(resolved) !== undefined;
-        if (isFile || isDir) {
-          const mtime = new Date(fileMtimes.get(resolved) || Date.now());
-          const size = isFile ? (fileCache.get(resolved) || '').length : 0;
-          return { isFile: () => isFile && !isDir, isDirectory: () => isDir, isSymbolicLink: () => false, isBlockDevice: () => false, isCharacterDevice: () => false, isFIFO: () => false, isSocket: () => false, size, mtime, ctime: mtime, atime: mtime, birthtime: mtime, mtimeMs: mtime.getTime(), ctimeMs: mtime.getTime(), atimeMs: mtime.getTime(), birthtimeMs: mtime.getTime(), dev: 0, ino: 0, nlink: 1, uid: 1000, gid: 1000, rdev: 0, blksize: 4096, blocks: Math.ceil(size / 512), mode: isDir ? 0o40755 : 0o100644 };
-        }
-        return ctx.fs.stat(resolved);
-      },
-      mkdir: async (p: string, opts?: any) => ctx.fs.mkdir(ctx.fs.resolvePath(p, ctx.cwd), opts),
-      unlink: async (p: string) => { const r = ctx.fs.resolvePath(p, ctx.cwd); fileCache.delete(r); fileMtimes.delete(r); return ctx.fs.unlink(r); },
-      rm: async (p: string, opts?: any) => {
-        const resolved = ctx.fs.resolvePath(p, ctx.cwd);
-        removePathFromCaches(resolved, !!opts?.recursive);
-      },
-      access: async (p: string) => {
-        const resolved = ctx.fs.resolvePath(p, ctx.cwd);
-        if (fileCache.has(resolved) || fileCache.has(resolved + '/.') || [...fileCache.keys()].some(k => k.startsWith(resolved + '/')) || ctx.fs.readCached(resolved) !== undefined || ctx.fs.readdirCached(resolved) !== undefined) return;
-        const exists = await ctx.fs.exists(resolved);
-        if (!exists) throw fsError('ENOENT', `ENOENT: no such file or directory, access '${p}'`, 'access', p);
-      },
-    },
+    // The same object as require('fs/promises'): a second, shorter copy here lacked copyFile, rename, appendFile, lstat, mkdtemp and others (fs.promises.copyFile was not a function).
+    get promises() { return (fsShim as any)._promises ??= createFsPromisesModule(deps); },
   };
   // realpath and realpath.native need special handling (function with properties)
   const realpathFn: any = (p: string, optsOrCb?: any, cb?: any) => {
@@ -1181,6 +1119,7 @@ export function createFsPromisesModule(deps: FsDeps): any {
       } else moveSkippedMeta(fileMtimes, fileCache, oldRes, newRes);
       await ctx.fs.rename(oldRes, newRes);
     },
+    cp: async (src: string, dst: string, opts?: any) => copyTree(ctx, ctx.fs.resolvePath(src, ctx.cwd), ctx.fs.resolvePath(dst, ctx.cwd), opts, src),
     copyFile: async (src: string, dst: string) => {
       requireParent(ctx.fs.resolvePath(dst, ctx.cwd), dst, 'copyfile');
       const data = await ctx.fs.readFile(ctx.fs.resolvePath(src, ctx.cwd));

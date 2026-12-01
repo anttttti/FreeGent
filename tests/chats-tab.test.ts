@@ -84,4 +84,17 @@ describe('Chats tab', () => {
         expect(visible()).toBe(1);
         expect(document.activeElement).toBe(input());
     });
+
+    it('reads a card\'s workspace-snapshot summary when the card comes into view, not on every redraw (codex N10)', async () => {
+        const observed: Element[] = []; let fire: ((isIntersecting: boolean) => void)[] = [];
+        (globalThis as any).IntersectionObserver = class { cb: any; constructor(cb: any) { this.cb = cb; fire.push((v: boolean) => this.cb([{ isIntersecting: v }])); } observe(el: Element) { observed.push(el); } disconnect() {} };
+        let infoCalls = 0; W.getChatSnapshotInfo = async () => { infoCalls++; return null; };
+        try {
+            W.renderChatsDropdown();
+            await new Promise(r => setTimeout(r, 30));
+            expect(observed.length).toBe(2); expect(infoCalls).toBe(0);     // two cards drawn, no snapshot read yet
+            fire[0](true); await new Promise(r => setTimeout(r, 30));
+            expect(infoCalls).toBe(1);                                       // only the card that became visible
+        } finally { delete (globalThis as any).IntersectionObserver; delete W.getChatSnapshotInfo; }
+    });
 });

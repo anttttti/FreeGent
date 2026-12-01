@@ -60,6 +60,7 @@ export async function getShell(): Promise<Shell> {
  */
 export async function newShell(): Promise<Shell> {
     const base = await getShell();
+    (base.fs as FWFileSystem).resetListing();   // the workspace may have changed since the last run
     const shell = new Shell(base.fs, base.commands);
     shell.cwd = WORKSPACE_MOUNT;
     shell.env['PWD'] = WORKSPACE_MOUNT;

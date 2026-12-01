@@ -2,6 +2,7 @@
 // cannot be called with "no key", a picked model without a key gives way to the next usable one in the list (the
 // choice itself is kept), and Defaults resets the priority list and both selections.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { addMainModel, getDefaultMainModelList, moveMainModels, removeMainModel, setMainModelPaused } from '../config.ts';
 
 const W = window as any;
 beforeAll(async () => {
@@ -10,7 +11,7 @@ beforeAll(async () => {
     document.body.insertAdjacentHTML('beforeend', '<div id="worker-model-selector"></div><div id="utility-model-selector"></div><div id="main-model-list"></div>');
 });
 afterEach(() => {
-    for (const k of ['fg_groq_key', 'fg_kilo_key', 'fg_worker_model', 'fg_utility_model', 'fg_main_models', 'fg_privacy_level']) localStorage.removeItem(k);
+    for (const k of ['fg_groq_key', 'fg_kilo_key', 'fg_worker_model', 'fg_utility_model', 'fg_main_models', 'fg_paused_main', 'fg_custom_models', 'fg_privacy_level']) localStorage.removeItem(k);
 });
 
 const list = () => W.textModelChoices() as string[];
@@ -70,14 +71,34 @@ describe('model selections', () => {
         expect(values.every((v: string) => W.modelChoiceUsable(v))).toBe(true);
     });
 
-    it('Defaults resets the priority list, Worker Model and Utility Model', () => {
+    it('Defaults restores the priority list, resumes paused models and resets the selection overrides', () => {
+        const custom = { provider: 'custom', model: 'priority-fixture' };
+        const spec = `${custom.provider}|${custom.model}`;
+        localStorage.setItem('fg_custom_models', JSON.stringify([custom]));
         localStorage.setItem('fg_worker_model', 'priority');
         localStorage.setItem('fg_utility_model', 'none');
-        localStorage.setItem('fg_main_models', JSON.stringify([firstOf('groq')]));
+        localStorage.setItem('fg_main_models', JSON.stringify([spec]));
+        setMainModelPaused(spec, true);
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         try { W.resetModelPriorityDefaults(); } finally { confirm.mockRestore(); }
         expect(W.getWorkerModel()).toBe('');
         expect(localStorage.getItem('fg_utility_model')).toBe('');
-        expect(W.getMainModelList()).not.toEqual([firstOf('groq')]);
+        expect(W.getMainModelList()).toEqual(getDefaultMainModelList());
+        expect(W.getPausedMainModels()).toEqual([]);
+        expect(W.getCustomModels()).toContainEqual(custom);
+    });
+
+    it('moves marked models in rank order, and clears a removed model’s pause before re-adding it', () => {
+        const [a, b, c] = getDefaultMainModelList();
+        localStorage.setItem('fg_main_models', JSON.stringify([a, b, c]));
+        moveMainModels(new Set([c, a]), 1);
+        expect(W.getMainModelList()).toEqual([b, a, c]);
+        setMainModelPaused(a, true);
+        removeMainModel(a);
+        expect(W.getMainModelList()).toEqual([b, c]);
+        expect(W.getPausedMainModels()).toEqual([]);
+        addMainModel(a);
+        addMainModel(a);
+        expect(W.getMainModelList()).toEqual([b, c, a]);
     });
 });

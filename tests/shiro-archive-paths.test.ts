@@ -16,7 +16,8 @@ import { memberPath } from '../shiro/utils/archive-path';
 const py = (code: string): Buffer => execFileSync('python3', ['-c', code], { maxBuffer: 1 << 24 });
 const hasPy = spawnSync('python3', ['--version']).status === 0;
 let sh: any;
-const run = async (cmd: string) => { const r = await sh.exec(cmd); return { out: r.stdout.replace(/\r\n/g, '\n'), err: r.stderr.replace(/\r\n/g, '\n'), code: r.exitCode ?? 0 }; };
+const run = async (cmd: string) => { sh.fs.resetListing(); const r = await sh.exec(cmd);   // each call is a run of its own, which starts with a fresh listing
+    return { out: r.stdout.replace(/\r\n/g, '\n'), err: r.stderr.replace(/\r\n/g, '\n'), code: r.exitCode ?? 0 }; };
 const put = (name: string, b: Buffer) => files.set(name, { content: b.toString('base64'), encoding: 'base64' });
 
 describe('memberPath', () => {
@@ -134,8 +135,10 @@ describe('zip / unzip edge cases', () => {
     it('zip -m -u removes only the files it put in (R294)', async () => {
         for (const k of [...files.keys()]) files.delete(k);
         files.set('u/old.txt', { content: 'old', encoding: null });
+        sh.fs.resetListing();   // the store is edited behind the filesystem here; a real run starts with newShell(), which resets it
         await run('cd /workspace/u && zip -q arch.zip old.txt');
         files.set('u/new.txt', { content: 'new', encoding: null });
+        sh.fs.resetListing();
         await run('cd /workspace/u && zip -q -m -u arch.zip old.txt new.txt');
         expect(files.has('u/old.txt')).toBe(true);   // not newer than its archived copy: skipped, so kept
         expect(files.has('u/new.txt')).toBe(false);

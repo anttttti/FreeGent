@@ -13,6 +13,8 @@ describe('ledgerLine', () => {
         expect(ledgerLine({ type: 'compaction', promptTokens: 40000 }, t)?.purpose).toBe('compaction');
         expect(ledgerLine({ type: 'cut_off', responseTokens: 2000 }, t)).toMatchObject({ purpose: 'discarded', kept: false, responseTokens: 2000 });
         expect(ledgerLine({ type: 'request_failed' }, t)).toMatchObject({ purpose: 'failed', kept: false });
+        expect(ledgerLine({ type: 'request_failed' }, t)).not.toHaveProperty('preFlight');
+        expect(ledgerLine({ type: 'request_failed', preFlight: true }, t)).toMatchObject({ purpose: 'failed', preFlight: true });   // refused locally: the provider never saw it (codex N02)
     });
     it('ignores records that are not requests and omits fields the server did not report', () => {
         expect(ledgerLine({ type: 'history_snapshot' }, t)).toBeNull();

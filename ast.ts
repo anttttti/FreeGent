@@ -259,7 +259,8 @@ function _astQueryKotlin({ content, lineOf, results, wantFn, wantCls, wantImp, c
 function _astQueryCCpp({ content, lineOf, results, wantFn, wantCls, wantImp, callMatch, refMatch }: AstCtx): void {
     let m: RegExpExecArray | null;
     if (wantFn) {
-        const fn = /^[\w:*&<>\s]+\s+(\w+)\s*\([^)]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{/gm;
+        // Tokens separated by \s+ (a class that holds \s followed by \s+ was cubic on a run of blank lines: 8,000 of them took 138 s).
+        const fn = /^[ \t]*(?:[\w:*&<>]+\s+)+(\w+)\s*\([^)]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{/gm;
         while ((m = fn.exec(content)) !== null) {
             if (!['if','while','for','switch','try','catch','else'].includes(m[1]))
                 results.push({ name: m[1], type: 'function', line: lineOf(m.index) });

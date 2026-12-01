@@ -49,3 +49,40 @@ describe('deep research ranking counts distinct queries', () => {
         expect(r).toEqual([{ url: 'x', title: 'T', snippet: 'evidence', hits: 2 }]);
     });
 });
+
+// codex N25: a page whose first read failed was marked visited before the read, so the same source in a later search result was skipped for ever.
+describe('deep research retries a source whose read failed', () => {
+    it('reads the page again when a later round finds it, once; a page that keeps failing is not retried again', async () => {
+        const { runDeepResearch } = await import('../deep-research.ts');
+        const G = globalThis as any; const fetches: string[] = [];
+        G.activePlaceholder = null; G.validateOutput = undefined;
+        G.callLLMComplete = async (_p: string, { label }: any) => label === 'research:plan' ? '{"sub_questions":["a"],"key_topics":["t"],"success_criteria":"s"}'
+            : label === 'research:queries' ? JSON.stringify(['query ' + Math.random()])
+            : label === 'research:extract' ? 'The page says something relevant to the goal.' : 'Report body.\nGAPS: still open';
+        G.executeToolAsync = async (tool: string, a: any) => {
+            if (tool === 'web_search') return { results: [{ url: 'http://flaky.test/a', title: 'flaky', snippet: 's' }, { url: 'http://dead.test/b', title: 'dead', snippet: 's' }] };
+            fetches.push(a.url);
+            if (a.url.includes('dead')) return { error: 'HTTP 500' };
+            return fetches.filter(u => u === a.url).length === 1 ? { error: 'HTTP 503' } : { content: 'x'.repeat(400) };
+        };
+        await runDeepResearch('what is it', { max_rounds: 4 });
+        expect(fetches.filter(u => u.includes('flaky')).length).toBe(2);    // failed once, read again, then it is a source and is not read a third time
+        expect(fetches.filter(u => u.includes('dead')).length).toBe(2);     // one more chance, then a skip
+    });
+});
+
+// codex N26: a report built from search snippets alone listed zero sources.
+describe('deep research counts snippet-only sources apart', () => {
+    it('a page that could not be read is still a source of the report, listed as snippet-only, and the saved header says so', async () => {
+        const { runDeepResearch } = await import('../deep-research.ts');
+        const G = globalThis as any; const written: string[] = [];
+        G.activePlaceholder = null; G.validateOutput = undefined; G.agentWriteFile = async (_p: string, c: string) => { written.push(c); };
+        G.callLLMComplete = async (_p: string, { label }: any) => label === 'research:plan' ? '{"sub_questions":["a"],"key_topics":["t"],"success_criteria":"s"}'
+            : label === 'research:queries' ? '["query one"]' : label === 'research:extract' ? 'relevant text' : 'Report citing http://only.test/snippet.\nGAPS: none';
+        G.executeToolAsync = async (tool: string) => tool === 'web_search' ? { results: [{ url: 'http://only.test/snippet', title: 'T', snippet: 'a useful snippet' }] } : { error: 'HTTP 403' };
+        const r = await runDeepResearch('what is it', { max_rounds: 2 });
+        expect(r.sources).toEqual([]);
+        expect(r.snippet_sources).toEqual(['http://only.test/snippet']);
+        expect(written[0]).toMatch(/0 sources read, 1 more known from search snippets only/);
+    });
+});

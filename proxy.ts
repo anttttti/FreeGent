@@ -8,7 +8,7 @@
 //           refuse, and the user's MCP credentials must not go through a shared proxy. On a static
 //           host or headless it is '' (direct fetch), which is a deliberate policy, not an omission.
 import { isStaticHost } from './static-hosts.js';
-import { getPrivacyLevel, privacyBlockReason, proxiedTarget, proxiedTargets, PRIVACY_LABELS } from './privacy.js';
+import { getPrivacyLevel, parsePrivacyLevel, privacyBlockReason, proxiedTarget, proxiedTargets, PRIVACY_LABELS } from './privacy.js';
 
 export const DEFAULT_CF_WORKER = 'https://proxy.freegent.ai';
 type ProxyKind = 'get' | 'post' | 'local';
@@ -19,8 +19,8 @@ export function resolveProxy(kind: ProxyKind, manual = ''): string {
     const restricted = getPrivacyLevel() !== 'routed';
     if (restricted) manual = '';
     if (kind !== 'local' && manual) return kind === 'post' ? manual.replace(/\/$/, '') : manual;
-    // Headless (fg-run, benchmarks) has no local server and no CORS: fetch directly.
-    if ((window as any)._fgHeadless) return '';
+    // Headless (fg-run, benchmarks) has no local server and no CORS: fetch directly. The TUI at Routed with a Developer key goes through the Worker, as the WebUI does.
+    if ((window as any)._fgHeadless) return kind !== 'local' && tuiRouted() ? DEFAULT_CF_WORKER : '';
     try {
         if (isStaticHost(window.location.hostname)) return kind === 'local' || restricted ? '' : DEFAULT_CF_WORKER;
         // Same-origin /api/proxy also covers LAN-IP access (https://192.168.1.28:5000), avoiding CORS.
@@ -49,6 +49,13 @@ export function getDevKey(): string {
     } catch { return ''; }
 }
 
+/** The TUI with Privacy set to Routed (--privacy, /set fg_privacy_level) and a Developer key: its requests go through the Worker, as in the WebUI.
+ *  Unset, or without the key, it calls the providers directly like every headless run: the Worker serves FreeGent's own pages, and a terminal has no
+ *  Turnstile session to show it for the keyless calls. */
+export function tuiRouted(): boolean {
+    try { return !!(window as any)._fgTui && parsePrivacyLevel(localStorage.getItem('fg_privacy_level')) === 'routed' && !!getDevKey(); } catch { return false; }
+}
+
 // Requests to the CF Worker carry the saved Developer key, if any.
 export function installPassHeader(): void {
     const _origFetch = window.fetch;
@@ -59,6 +66,8 @@ export function installPassHeader(): void {
             if (pass && typeof url === 'string' && isDefaultWorkerUrl(url)) {
                 const headers = new Headers(init?.headers ?? (typeof input === 'object' ? input.headers : undefined));
                 headers.set('X-FG-Dev-Key', pass);
+                // The Worker answers only FreeGent's own origins, and a terminal sends none: with the key it presents itself as the hosted site (a browser ignores this header).
+                if ((window as any)._fgTui) headers.set('Origin', 'https://freegent.ai');
                 return _origFetch.call(window, input, { ...init, headers });
             }
         } catch {}

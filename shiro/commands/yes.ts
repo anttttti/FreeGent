@@ -11,15 +11,10 @@ export const yes: Command = {
     // Default to "y" if no argument provided
     const output = positional.length > 0 ? positional.join(" ") : "y";
 
-    // In a browser environment, we can't output infinitely
-    // Instead, output a reasonable number of lines (1000)
-    // Real shells would have to handle Ctrl+C to stop this
-    const lines: string[] = [];
-    const maxLines = 1000;
-
-    for (let i = 0; i < maxLines; i++) {
-      lines.push(output);
-    }
+    // The output is buffered whole (a pipeline cannot be stopped by its reader), so it is bounded: 1,000,000 lines or 4 MB, whichever is first.
+    // 1,000 lines made `yes | head -n 100000 | wc -l` print 1000.
+    const maxLines = Math.min(1_000_000, Math.floor(4_000_000 / (output.length + 1)) || 1);
+    const lines: string[] = new Array(maxLines).fill(output);
 
     ctx.stdout += lines.join("\n") + "\n";
     return 0;

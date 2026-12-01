@@ -19,7 +19,7 @@ The built-in task guidance (the `task-setup` and `execution-workflow` skills) kn
 
 ## The board
 
-The Tasks tab shows the files as a board with columns **To do, In progress, Review, Done**. `todo`, `open` and `blocked` tasks sit in To do. Moving a task between columns changes its `status`, and the agent can do the same with `update_task_status` (available in [Cowork mode](chats/modes.md)).
+The Tasks tab shows the files as a board with columns **To do, In progress, Review, Done**. `todo`, `open` and `blocked` tasks sit in To do. Moving a task between columns changes its `status`, and the agent can do the same with `update_task_status` (on in Chat and Cowork modes, see [modes](chats/modes.md)).
 
 ## Running tasks
 

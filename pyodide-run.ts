@@ -9,6 +9,7 @@ import { imageMimeOfName, DISPLAY_LIBS_RE as _DISPLAY_LIBS } from './mime.js';
 import { concatBytes, sameBytes, bytesToBase64, base64ToBytes, isTextBytes, bytesToText } from './shiro/utils/bytes.js';
 import { withRuntimeLock } from './shiro/runtime-lock.js';
 import { snapshotRuntimeFiles, clearRuntimeDir } from './shiro/runtime-filesystem.js';
+import { THREADS_SHIM_PY } from './pyodide-threads-shim.js';
 
 type RunResult = {
     stdout: string;
@@ -267,12 +268,15 @@ def _is_local(name):
                 }
             }
 
+            out.length = 0;   // what the package loaders printed ("Loading numpy", "No new packages to load") is not the program's output
             // Force Agg backend before pyplot loads — wasm_backend requires `document` which
             // doesn't exist in a web worker, causing an ImportError at plt.subplots() time.
             // Run on its own so the program's line numbers stay its own.
             if (/\bimport\s+matplotlib\b|from\s+matplotlib\b/.test(code))
                 await py.runPythonAsync('import matplotlib\nmatplotlib.use("Agg")');
 
+            // Pyodide cannot start threads: programs that use them run their work inline (see pyodide-threads-shim.ts). Only when the code mentions them.
+            if (/\b(?:threading|concurrent\.futures|multiprocessing|ThreadPool)\b/.test(code)) await py.runPythonAsync(THREADS_SHIM_PY);
             await py.runPythonAsync(RUNNER);
             const exec = py.globals.get('_fg_exec');
             try { exit_code = await exec(code); }

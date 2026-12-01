@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newVerification, noteStep, verdict } from '../verification.ts';
-import { checkChangedFiles, finishLines } from '../finish-summary.ts';
+import { checkChangedFiles, finishLines, _setTypescriptForTest } from '../finish-summary.ts';
 
 const call = (name: string, args: any, result: any = { ok: true }) => ({ name, args, result });
 
@@ -129,5 +129,23 @@ describe('finishLines', () => {
     });
     it('a timed-out run says so', () => {
         expect(finishLines(fin('stopped', { timedOut: true }), [])[0]).toContain('stopped (time limit)');
+    });
+});
+
+describe('a run without the typescript package (codex N70)', () => {
+    it('says that changed JS/TS files were not syntax-checked, instead of listing them as clean', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'fg-fin-'));
+        try {
+            writeFileSync(join(root, 'a.ts'), 'const x = ;\n');
+            _setTypescriptForTest(null);
+            const files = await checkChangedFiles(root, ['a.ts']);
+            expect(files[0].problem).toBeNull();                                   // nothing could be said about it
+            const lines = finishLines({ signal: 'complete', stopReason: null, timedOut: false, verification: 'unverified' }, files);
+            expect(lines.join('\n')).toMatch(/typescript package is not installed.*not checked for syntax errors/);
+            _setTypescriptForTest(undefined);                                      // installed: the same file is reported broken, and no note
+            const again = await checkChangedFiles(root, ['a.ts']);
+            expect(again[0].problem).toMatch(/syntax error/);
+            expect(finishLines({ signal: 'complete', stopReason: null, timedOut: false, verification: 'unverified' }, again).join('\n')).not.toMatch(/not installed/);
+        } finally { _setTypescriptForTest(undefined); rmSync(root, { recursive: true, force: true }); }
     });
 });

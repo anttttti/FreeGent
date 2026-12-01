@@ -154,7 +154,9 @@ async function loadChatLog(chatId: string | null): Promise<void> {
 // Per-chat numbers for the Chats tab: user turns and the models that answered (with step counts).
 async function getChatStats(chatId: string): Promise<{ turns: number; models: { model: string; steps: number }[] }> {
     const hist = (await _chatHistoryFor(chatId)) ?? [];
-    const turns = hist.filter((m: any) => m?.role === 'user').length;
+    // The user's own sends: a framework nudge or a text-format tool result is a user-role message too (55% of the user rows in a sample of headless chats began with <nudge>),
+    // while a message with images or files has array content and is a real turn.
+    const turns = hist.filter((m: any) => m?.role === 'user' && !(typeof m.content === 'string' && (m.content.startsWith('<nudge>') || m.content.startsWith('<tool_response>')))).length;
     const counts = new Map<string, number>();
     try {
         for (const e of await _loadPersistedLog(chatId)) {

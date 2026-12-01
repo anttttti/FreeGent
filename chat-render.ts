@@ -946,6 +946,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
     // Replaced by the authoritative renderMarkdown() call in finalize().
     let _previewText   = '';
     let _previewTimer: ReturnType<typeof setTimeout> | null = null;
+    let _previewDelay = 150;
     let _previewEl: HTMLDivElement | null = null;
     // The handle returned by addThinkingTask() — the only one whose 'output' tokens
     // should accumulate into _previewText. Workers use addToolStep() handles and must
@@ -1234,8 +1235,10 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                 // Worker handles must not contribute here; their tokens go to step columns.
                 if (type === 'output' && text && handle === _mainThinkHandle) {
                     _previewText += text;
-                    if (_previewTimer) clearTimeout(_previewTimer);
-                    _previewTimer = setTimeout(_refreshStreamPreview, 150);
+                    // A throttle, not a debounce: the timer was reset by every token, so a stream whose tokens come less than 150 ms apart (all of them) never
+                    // drew its preview until it ended: an empty bubble for the whole reply (0 updates in 150 tokens at 30 ms, nothing for 18 s at 120 ms).
+                    // The wait grows with what a render cost (4x, up to 1.5 s), so a long reply cannot use the page's whole time re-parsing itself.
+                    if (!_previewTimer) _previewTimer = setTimeout(() => { _previewTimer = null; const t0 = performance.now(); _refreshStreamPreview(); _previewDelay = Math.min(1500, Math.max(150, 4 * (performance.now() - t0))); }, _previewDelay);
                 }
                 if (!_scrollRafPending) {
                     _scrollRafPending = true;

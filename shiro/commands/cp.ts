@@ -41,16 +41,21 @@ export const cp: Command = {
       return 1;
     }
 
+    // -v: one line per file or directory copied, in the paths as the person would write them (relative to the working directory).
+    const verbose = !!(flags.v || flags.verbose);
+    const show = (p: string) => p.startsWith(ctx.cwd + '/') ? p.slice(ctx.cwd.length + 1) : p;
     async function copyFile(src: string, dst: string): Promise<void> {
       if ((flags.n || flags['no-clobber']) && await ctx.fs.exists(dst)) return;
       const why = await cannotCreate(ctx.fs, dst);
       if (why) throw new Error(`cannot create regular file '${dst === dest ? destArg : dst}': ${why}`);
       const content = await ctx.fs.readFile(src);
       await ctx.fs.writeFile(dst, content);
+      if (verbose) ctx.stdout += `'${show(src)}' -> '${show(dst)}'\n`;
     }
 
     async function copyDir(src: string, dst: string): Promise<void> {
       await ctx.fs.mkdir(dst, { recursive: true });
+      if (verbose) ctx.stdout += `'${show(src)}' -> '${show(dst)}'\n`;
       const entries = await readdirEntries(ctx.fs, src);
       for (const entry of entries) {
         const srcChild = src + "/" + entry.name;

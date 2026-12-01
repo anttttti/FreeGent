@@ -1,3 +1,4 @@
+import { md5 } from '../hashsum';
 // Synchronous hash implementations (Web Crypto is async-only, but Node's createHash is sync)
 
 export function sha1sync(data: Uint8Array): Uint8Array {
@@ -32,16 +33,8 @@ export function sha1sync(data: Uint8Array): Uint8Array {
   return out;
 }
 
-export function fnvHash(data: Uint8Array, len: number): Uint8Array {
-  let h0 = 0x811c9dc5 >>> 0, h1 = 0x6c62272e >>> 0;
-  for (let i = 0; i < data.length; i++) {
-    h0 = (h0 ^ data[i]) >>> 0; h0 = Math.imul(h0, 0x01000193) >>> 0;
-    h1 = (h1 ^ data[i]) >>> 0; h1 = Math.imul(h1, 0x01000193) >>> 0;
-  }
-  const result = new Uint8Array(len);
-  const dv = new DataView(result.buffer);
-  dv.setUint32(0, h0); dv.setUint32(4, h1);
-  dv.setUint32(8, h0 ^ 0xa5a5a5a5); dv.setUint32(12, h1 ^ 0x5a5a5a5a);
-  if (len > 16) { dv.setUint32(16, h0 ^ h1); for (let i = 20; i < len; i += 4) if (i + 3 < len) dv.setUint32(i, h0 + i); }
-  return result;
+/** The real MD5 digest (the one md5sum uses). createHash('md5') answered with a 128-bit FNV hash, so every md5 a script printed was wrong. */
+export function md5sync(data: Uint8Array): Uint8Array {
+  const hex = md5(data);
+  return Uint8Array.from({ length: 16 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
 }

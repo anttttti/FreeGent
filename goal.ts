@@ -172,6 +172,9 @@ async function _loop(r: Run, resuming: boolean): Promise<GoalRecord> {
             let t: GoalTurn;
             try { t = await host.runTurn(prompt, { kind, visible }); }
             catch (e: any) { t = { text: String(e?.message ?? e), finishSignal: 'error' }; }
+            // A turn that failed or was stopped did not (reliably) deliver the notes it carried: they go back to the front of the queue, so the retry, or a /goal resume, still has them.
+            // (A host that fails after it already sent the prompt may repeat the guidance once.)
+            if (t.finishSignal === 'error' || t.finishSignal === 'stopped') r.steer.unshift(...notes);
 
             if (r.stop) break;
             const signal = t.finishSignal;

@@ -11,6 +11,42 @@
 const isUtf16 = (e?: string) => /^(utf-?16le|ucs-?2)$/i.test(e ?? '');
 const utf16Bytes = (s: string) => { const b = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b[2 * i] = c & 255; b[2 * i + 1] = c >> 8; } return b; };
 
+// Node's numeric accessors (read/write of 8, 16, 32 and 64 bit integers, floats, doubles and 1–6 byte integers, both byte orders), from one table over a DataView with Node's
+// ERR_OUT_OF_RANGE for a bad offset. Only a few were written by hand (the writers of little-endian integers, `writeUInt32LE`, were missing: 41 of Node's 52).
+function installNumericAccessors(proto: any): void {
+  const range = (b: any, off: any, size: number) => {
+    if (typeof off !== 'number' || !Number.isInteger(off) || off < 0 || off + size > b.length) {
+      const e: any = new RangeError(`The value of "offset" is out of range. It must be an integer >= 0 and <= ${b.length - size}. Received ${off}`);
+      e.code = 'ERR_OUT_OF_RANGE'; throw e;
+    }
+  };
+  const view = (b: any) => new DataView(b.buffer, b.byteOffset, b.length);
+  const kinds: Array<[string, number, string]> = [['UInt8', 1, 'Uint8'], ['Int8', 1, 'Int8'], ['UInt16', 2, 'Uint16'], ['Int16', 2, 'Int16'], ['UInt32', 4, 'Uint32'], ['Int32', 4, 'Int32'],
+    ['Float', 4, 'Float32'], ['Double', 8, 'Float64'], ['BigUInt64', 8, 'BigUint64'], ['BigInt64', 8, 'BigInt64']];
+  for (const [name, size, dv] of kinds) for (const end of size === 1 ? [''] : ['LE', 'BE']) {
+    const le = end === 'LE', r = `read${name}${end}`, w = `write${name}${end}`;
+    proto[r] = function (this: any, off = 0) { range(this, off, size); return (view(this) as any)[`get${dv}`](off, le); };
+    proto[w] = function (this: any, v: any, off = 0) { range(this, off, size); (view(this) as any)[`set${dv}`](off, v, le); return off + size; };
+    if (name.includes('UInt')) { proto[r.replace('UInt', 'Uint')] = proto[r]; proto[w.replace('UInt', 'Uint')] = proto[w]; }
+  }
+  for (const [name, signed] of [['UInt', false], ['Int', true]] as const) for (const end of ['LE', 'BE']) {
+    const le = end === 'LE';
+    const rd = function (this: any, off: number, n: number) {
+      range(this, off, n); if (!(n >= 1 && n <= 6)) throw new RangeError('The value of "byteLength" is out of range. It must be >= 1 and <= 6.');
+      let v = 0; for (let i = 0; i < n; i++) v = v * 256 + this[le ? off + n - 1 - i : off + i];
+      return signed && v >= 2 ** (8 * n - 1) ? v - 2 ** (8 * n) : v;
+    };
+    const wr = function (this: any, v: number, off: number, n: number) {
+      range(this, off, n); if (!(n >= 1 && n <= 6)) throw new RangeError('The value of "byteLength" is out of range. It must be >= 1 and <= 6.');
+      let x = v < 0 ? v + 2 ** (8 * n) : v;
+      for (let i = 0; i < n; i++) { this[le ? off + i : off + n - 1 - i] = x % 256; x = Math.floor(x / 256); }
+      return off + n;
+    };
+    proto[`read${name}${end}`] = rd; proto[`write${name}${end}`] = wr;
+    if (!signed) { proto[`readUint${end}`] = rd; proto[`writeUint${end}`] = wr; }
+  }
+}
+
 export function createFakeBuffer(): any {
   function FakeBuffer(arg?: any, encodingOrOffset?: any, _length?: any): any {
     if (typeof arg === 'number') {
@@ -73,7 +109,29 @@ export function createFakeBuffer(): any {
   FakeBuffer.prototype.replace = function(search: any, replacement: any) { return this.toString().replace(search, replacement); };
   FakeBuffer.prototype.startsWith = function(s: string) { return this.toString().startsWith(s); };
   FakeBuffer.prototype.endsWith = function(s: string) { return this.toString().endsWith(s); };
-  FakeBuffer.prototype.includes = function(s: any) { if (typeof s === 'string') return this.toString().includes(s); return Uint8Array.prototype.includes.call(this, s); };
+  // indexOf / lastIndexOf / includes with a string or Buffer search the bytes, as Node does (a string argument gave -1 from Uint8Array's indexOf, and includes() searched a UTF-8 decoding).
+  const needle = (v: any, enc?: string): Uint8Array | null => typeof v === 'string' ? Uint8Array.from(FakeBuffer.from(v, enc)) : v instanceof Uint8Array ? v : typeof v === 'number' ? Uint8Array.of(v & 255) : null;
+  const find = (self: any, v: any, from: any, enc: any, last: boolean): number => {
+    if (typeof from === 'string') { enc = from; from = undefined; }
+    const n = needle(v, enc); if (!n) throw Object.assign(new TypeError('The "value" argument must be one of type number or string or an instance of Buffer or Uint8Array.'), { code: 'ERR_INVALID_ARG_TYPE' });
+    const len = self.length; let start = from === undefined || from === null || Number.isNaN(+from) ? (last ? len : 0) : Math.trunc(+from);
+    if (start < 0) start = Math.max(len + start, last ? -1 : 0);
+    if (n.length === 0) return Math.min(start, len);
+    for (let i = last ? Math.min(start, len - n.length) : start; last ? i >= 0 : i <= len - n.length; last ? i-- : i++) {
+      let j = 0; while (j < n.length && self[i + j] === n[j]) j++;
+      if (j === n.length) return i;
+    }
+    return -1;
+  };
+  FakeBuffer.prototype.indexOf = function(v: any, from?: any, enc?: any) { return find(this, v, from, enc, false); };
+  FakeBuffer.prototype.lastIndexOf = function(v: any, from?: any, enc?: any) { return find(this, v, from, enc, true); };
+  FakeBuffer.prototype.includes = function(v: any, from?: any, enc?: any) { return find(this, v, from, enc, false) !== -1; };
+  // console.log(buf) and util.inspect(buf) print `<Buffer 68 69>`, not the class name and a decimal array.
+  FakeBuffer.prototype[Symbol.for('nodejs.util.inspect.custom')] = function() {
+    const n = Math.min(this.length, 50);
+    let hex = ''; for (let i = 0; i < n; i++) hex += ' ' + this[i].toString(16).padStart(2, '0');
+    return `<Buffer ${hex.slice(1)}${this.length > 50 ? ` ... ${this.length - 50} more byte${this.length - 50 > 1 ? 's' : ''}` : ''}>`;
+  };
   FakeBuffer.prototype.equals = function(other: Uint8Array) {
     if (this.length !== other.length) return false;
     for (let i = 0; i < this.length; i++) if (this[i] !== other[i]) return false;
@@ -87,17 +145,7 @@ export function createFakeBuffer(): any {
     }
     return this.length < other.length ? -1 : this.length > other.length ? 1 : 0;
   };
-  FakeBuffer.prototype.readUInt8 = function(offset: number) { return this[offset]; };
-  FakeBuffer.prototype.readUInt16BE = function(offset: number) { return (this[offset] << 8) | this[offset + 1]; };
-  FakeBuffer.prototype.readUInt16LE = function(offset: number) { return this[offset] | (this[offset + 1] << 8); };
-  FakeBuffer.prototype.readUInt32BE = function(offset: number) { return ((this[offset] << 24) | (this[offset+1] << 16) | (this[offset+2] << 8) | this[offset+3]) >>> 0; };
-  FakeBuffer.prototype.readUInt32LE = function(offset: number) { return (this[offset] | (this[offset+1] << 8) | (this[offset+2] << 16) | (this[offset+3] << 24)) >>> 0; };
-  FakeBuffer.prototype.readInt8 = function(offset: number) { return this[offset] > 127 ? this[offset] - 256 : this[offset]; };
-  FakeBuffer.prototype.readInt16BE = function(offset: number) { const v = (this[offset] << 8) | this[offset + 1]; return v > 32767 ? v - 65536 : v; };
-  FakeBuffer.prototype.readInt32BE = function(offset: number) { return (this[offset] << 24) | (this[offset+1] << 16) | (this[offset+2] << 8) | this[offset+3]; };
-  FakeBuffer.prototype.writeUInt8 = function(value: number, offset: number) { this[offset] = value & 0xff; return offset + 1; };
-  FakeBuffer.prototype.writeUInt16BE = function(value: number, offset: number) { this[offset] = (value >> 8) & 0xff; this[offset+1] = value & 0xff; return offset + 2; };
-  FakeBuffer.prototype.writeUInt32BE = function(value: number, offset: number) { this[offset] = (value >> 24) & 0xff; this[offset+1] = (value >> 16) & 0xff; this[offset+2] = (value >> 8) & 0xff; this[offset+3] = value & 0xff; return offset + 4; };
+  installNumericAccessors(FakeBuffer.prototype);
   FakeBuffer.prototype.slice = function(start?: number, end?: number) {
     const sliced = this.subarray(start, end);
     Object.setPrototypeOf(sliced, FakeBuffer.prototype);
@@ -140,9 +188,14 @@ export function createFakeBuffer(): any {
     Object.setPrototypeOf(bytes, FakeBuffer.prototype);
     return bytes;
   };
-  FakeBuffer.alloc = (size: number, fill?: any) => {
+  FakeBuffer.alloc = (size: number, fill?: any, encoding?: string) => {
     const bytes = new Uint8Array(size);
-    if (fill !== undefined) bytes.fill(typeof fill === 'number' ? fill : 0);
+    // A string or Buffer fill repeats its bytes (Buffer.alloc(3, 'ab') is 61 62 61); it was zeros.
+    if (typeof fill === 'number') bytes.fill(fill & 255);
+    else if (typeof fill === 'string' || ArrayBuffer.isView(fill)) {
+      const pat: ArrayLike<number> = typeof fill === 'string' ? Uint8Array.from(FakeBuffer.from(fill, encoding)) : new Uint8Array(fill.buffer, fill.byteOffset, fill.byteLength);
+      if (pat.length) for (let i = 0; i < size; i++) bytes[i] = pat[i % pat.length];
+    }
     Object.setPrototypeOf(bytes, FakeBuffer.prototype);
     return bytes;
   };

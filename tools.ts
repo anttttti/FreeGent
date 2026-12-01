@@ -862,6 +862,7 @@ function _bestRegion(lines: string[], oldText: string): { start: number; end: nu
 
 async function _handleAstQuery(args: any) {
     try {
+        if (typeof args.path !== 'string' || !args.path) return { error: 'ast_query: missing required argument "path". Use: ast_query({"path": "src/app.js", "query": "symbols"})' };
         const content = await agentReadFile(args.path).catch(() => null);
         if (content === null) return { error: `ast_query: file not found: ${args.path}` };
         const lang = _rmLang(args.path);
@@ -1672,6 +1673,12 @@ async function _handleReadFile(args, context) {
         const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN;
         return Number.isFinite(n) && n >= 1 ? Math.floor(n) : undefined;
     };
+    // A line number that was sent but is not one ("908, 1024", "abc") used to be dropped and the whole file came back with no word about it (27x the intended range).
+    for (const k of ['start_line', 'end_line'] as const) {
+        const raw = args[k];
+        if (raw !== undefined && raw !== null && raw !== '' && _lineNo(raw) === undefined)
+            return { error: `read_file: ${k} ${JSON.stringify(raw)} is not a line number. Send whole numbers, e.g. {"path": "${args.path}", "start_line": 908, "end_line": 1024}.` };
+    }
     args.start_line = _lineNo(args.start_line);
     args.end_line   = _lineNo(args.end_line);
     // offset/limit is the read convention of other harnesses; both were ignored and the whole file came back (F03: 20 KB per such call).

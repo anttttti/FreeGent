@@ -29,6 +29,22 @@ export function globPatternToRegex(pattern: string, base: string, caseInsensitiv
     } else if (ch === '.') {
       regex += '\\.';
       i++;
+    } else if (ch === '[') {
+      // A bracket class: [abc], [a-z], [!x] / [^x], [[:digit:]]; a `]` right after the opening (or after the `!`) is a member. Without a closing `]` the `[` is a plain character.
+      // These were escaped to literals, so `ls [ab]*.txt` and `rm file[0-9].txt` matched nothing.
+      let j = i + 1;
+      const neg = fullPattern[j] === '!' || fullPattern[j] === '^'; if (neg) j++;
+      const bodyStart = j; if (fullPattern[j] === ']') j++;
+      while (j < fullPattern.length && fullPattern[j] !== ']') {
+        if (fullPattern[j] === '[' && fullPattern[j + 1] === ':') { const e = fullPattern.indexOf(':]', j + 2); if (e > 0) { j = e + 2; continue; } }
+        j++;
+      }
+      if (j < fullPattern.length) {
+        const POSIX: Record<string, string> = { alpha: 'a-zA-Z', digit: '0-9', alnum: 'a-zA-Z0-9', upper: 'A-Z', lower: 'a-z', space: '\\s', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f', word: '\\w' };
+        const body = fullPattern.slice(bodyStart, j).replace(/\[:([a-z]+):\]/g, '\u0001$1\u0002').replace(/\\/g, '\\\\').replace(/\]/g, '\\]').replace(/\[/g, '\\[').replace(/\^/g, '\\^').replace(/\u0001([a-z]+)\u0002/g, (_m, n) => POSIX[n] ?? '');
+        regex += '(?!/)[' + (neg ? '^' : '') + body + ']';
+        i = j + 1;
+      } else { regex += '\\['; i++; }
     } else if (ch === '{') {
       // Handle brace expansion like {ts,tsx}
       const close = fullPattern.indexOf('}', i);

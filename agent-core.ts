@@ -454,8 +454,8 @@ function _showSideBySideDiff(filename: string, oldContent: string, newContent: s
 function _openChangedFile(f: { name: string; op: string; content?: string | null; oldContent?: string }): boolean {
     if (f.op === 'modify') { _showSideBySideDiff(f.name, f.oldContent ?? '', f.content ?? ''); return false; }
     if (f.op === 'add') {
-        const fname = f.name.startsWith('local/') ? f.name.slice(6) : f.name;
-        if (typeof openFileTab === 'function') openFileTab(fname);
+        // The exact name, "local/…" included, as the file list opens it: stripped, a Local Folder file opened the Workspace file of the same name when there was one (codex N24).
+        if (typeof openFileTab === 'function') openFileTab(f.name);
         return true;
     }
     return false;

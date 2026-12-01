@@ -384,6 +384,11 @@ describe('dev API over HTTP', () => {
             expect(out.files_written['keep.txt']).toBeUndefined();
         });
 
+        it('a directory the run replaced by a symlink is not reported as deleted file by file (codex H003)', async () => {
+            const out = await run('rm -rf sub && ln -s /tmp sub; rm gone.txt', { 'sub/a.txt': 'a', 'sub/b.txt': 'b', 'gone.txt': 'g', 'keep.txt': 'k' });
+            expect(out.files_deleted).toEqual(['gone.txt']);   // what `sub` held is unknown after the swap: not deleted; a real removal still is
+        });
+
         it('an empty file sent with the run exists in it', async () => {
             const out = await run('test -e pkg/__init__.py && echo HERE || echo MISSING', { 'pkg/__init__.py': '' });
             expect(out.stdout).toContain('HERE');

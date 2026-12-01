@@ -26,6 +26,14 @@ describe('read_file inverted range', () => {
         expect(r.content.split('\n')[0]).toBe('line 201');
         expect(r.note).toMatch(/end_line \(200\) was before start_line \(201\)/);
     });
+    it('a start_line that is not a line number is refused with the accepted form, not read as "no range"', async () => {
+        for (const bad of ['908, 1024', 'abc', {}]) {
+            const r = await W.executeToolAsync('read_file', { path: 'f.py', start_line: bad });
+            expect(r.error).toMatch(/start_line .* is not a line number/);
+            expect(r.content).toBeUndefined();
+        }
+        expect((await W.executeToolAsync('read_file', { path: 'f.py', start_line: '10', end_line: '12' })).error).toBeUndefined();   // numeric strings stay accepted
+    });
     it('a start past the end of the file still says so', async () => {
         const r = await W.executeToolAsync('read_file', { path: 'f.py', start_line: 1300, end_line: 446 });
         expect(r.error).toBeUndefined();

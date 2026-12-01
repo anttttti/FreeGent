@@ -79,7 +79,7 @@ callLLMComplete(prompt, { temperature, maxTokens, endpoint, label }, handle)
 - Thinking fields for custom endpoints follow the thinking level (`_thinkingFields` in `payload-builder.ts`): `off` sends `chat_template_kwargs: { enable_thinking: false }` so thinking tokens cannot consume the budget silently; a non-off level sends `enable_thinking: true` (and raises `max_tokens`); `default` sends no thinking field at all.
 
 Convenience wrappers (both delegate to `callLLMComplete`):
-- `callMainModelText(prompt, opts)` — active main model; used by qa.js, chat-state.js.
+- `callMainModelText(prompt, opts)` — active main model; used by qa.ts, chat-state.ts.
 - `callWorkerModelText(prompt, opts, handle)` — resolves `getWorkerModel()` first.
 
 ### Streaming agentic loops (llm-loops.ts) — the only exception
@@ -93,7 +93,7 @@ These manage their own streaming fetch because token-by-token display and mid-st
 - Step-output validation (pseudo tool calls, missing state line, narration, user-directed
   questions) runs through the shared three-band engine in `step-validator.ts`.
 
-### Retry infrastructure (llm-shared.js)
+### Retry infrastructure (llm-shared.ts)
 
 - `withRetry(fn, onRetry, maxAttempts, isTransientOverride)` — core retry loop.
 - `_makeOAIRetryHandler({getEp, setEp, onNote, onContextOverflow, ...})` — handles 429s, server errors, model rotation, context overflow for OAI calls.
@@ -132,7 +132,7 @@ Every LLM step in the UI is represented by a handle with these methods:
 
 `activePlaceholder.addToolStep(labels)` returns an array of handles. Labels starting with `worker:` render as `[N] Role · Jobname`; others fall through to pattern matching in `friendlyLabel` (`step-label.ts`).
 
-## File routing (workspace.js)
+## File routing (workspace.ts)
 
 - `local/<name>` — File System Access API (real filesystem). Requires directory grant.
 - Bare `<name>` — IndexedDB workspace.
@@ -142,7 +142,7 @@ Every LLM step in the UI is represented by a handle with these methods:
 
 ### Storage
 
-Skills live in `skills/<name>/SKILL.md` (workspace or `local/`) or as entries in `BUILTIN_SKILLS` in `skills.js`. File skills are reloaded automatically when a `skills/*` path is written.
+Skills live in `skills/<name>/SKILL.md` (workspace or `local/`) or as entries in `BUILTIN_SKILLS` in `skills.ts`. File skills are reloaded automatically when a `skills/*` path is written.
 
 ### SKILL.md frontmatter schema
 
@@ -192,7 +192,7 @@ Everything after the frontmatter is the skill body — injected verbatim into th
 
 **Injection location**: always-on (`activeSkills`) bodies stay in the system prompt (stable prefix, cache-friendly). Keyword/filetype/lifecycle-triggered bodies are prepended to the user message as a `~~~guidance … ~~~` block via `buildTriggeredGuidance()` (`<active_guidance>` only survives as a strip pattern for old chats). Reactive guidance is injected inline as a nudge. A shared context budget caps total injected text.
 
-Role injection (`workers.js` → `_roleSkillBodies(roleName)`): skills with a matching `roles` value are concatenated into worker system prompts via `buildWorkerSystemPrompt()`, independently of `currentTurnSkills`.
+Role injection (`workers.ts` → `_roleSkillBodies(roleName)`): skills with a matching `roles` value are concatenated into worker system prompts via `buildWorkerSystemPrompt()`, independently of `currentTurnSkills`.
 
 `currentTurnToolExtras` — parallel set for keyword-triggered **tool groups** (e.g. `context7` adds two tools to the active tool list for that turn only).
 
@@ -200,23 +200,23 @@ Role injection (`workers.js` → `_roleSkillBodies(roleName)`): skills with a ma
 1. Create `skills/<name>/SKILL.md` with the frontmatter above and a skill body
 2. Add `name` to `Skills` tab in the UI to make it toggleable (it auto-appears via `loadSkills()`)
 3. If the skill needs a tool that doesn't exist yet: follow **Add a tool** first
-4. If activation should require a setting flag: add a `requires: fg_<key>` line and ensure the key is set in `settings-ui.js`
+4. If activation should require a setting flag: add a `requires: fg_<key>` line and ensure the key is set in `settings-ui.ts`
 5. Test: send a message containing one of the trigger terms and confirm `currentTurnSkills` includes the name (a triggered skill's body is in the user message's `~~~guidance` block, not the system prompt: check the request in browser devtools)
 
 ## Key files
 
 - `state.ts` — the ~21 shared mutable vars + setters + globalThis bridge
 - `config.ts` — settings getters (`ls(key, default)` with read cache), model catalog, `ALL_TOOL_NAMES`
-- `tool-schemas.ts` — `TOOLS_SPEC`, `activeTools()`, `execToolSpec()` (split out of tools.js)
+- `tool-schemas.ts` — `TOOLS_SPEC`, `activeTools()`, `execToolSpec()` (split out of tools.ts)
 - `tools.ts` — `executeToolAsync()` dispatch + tool implementations, edit/patch/approval helpers
-- `system-prompt.ts` — `buildSystemPrompt()` (split out of tools.js)
+- `system-prompt.ts` — `buildSystemPrompt()` (split out of tools.ts)
 - `skill-guidance.ts` — trigger evaluation, `buildTriggeredGuidance()`, `reactiveSkillGuidance()`, `completionGateGuidance()`
 - `step-validator.ts` — three-band output validation engine + `AGENT_TOOL_NAMES` canonical list
 - `llm-loops.ts` — `runTurn()`, `_handleTurnState()`, `_runToolCalls()`, `_STEP_CHECKS`, nudge helpers, `truncateResultForHistory()`
 - `llm-shared.ts` — `withRetry()`, retry handlers, compaction, `specToEndpoint()`, `oaiEndpoint()`
 - `workers.ts` — `callLLMComplete()`, `executeWorkers()`, `runWorkerTurn()`, roles, diff/merge utils
 - `agent-core.ts` — `agentSend` entry point, checkpoint system, per-turn skill/tool trigger evaluation, Agent→Director handover
-- `search-providers.ts` — web-search backends (split out of tools.js)
+- `search-providers.ts` — web-search backends (split out of tools.ts)
 - `mcp.ts` — MCP client (Streamable HTTP) + server registry (`fg_mcp_servers`): discovery, `mcp__<server>__<tool>` specs appended in `activeTools()`, dispatch via `executeMcpTool`, standard library (`MCP_LIBRARY`). Servers' `instructions` go into the system prompt in full ("## MCP servers", only for servers with an enabled tool the role can call). Settings → MCP tab lives in `settings-ui.ts`
 - `chat-render.ts` — `createTask()` stepbox rendering; `step-label.ts` — `friendlyLabel()` label → display name
 - `settings-ui.ts` — settings form, `updateActiveModelDisplay()`, `applyHdrReasoning()`

@@ -6,7 +6,7 @@
 
 import { _ASSIGNS_LOCATION_RE, _scriptGlobals } from './script-globals';
 import type { CommandContext } from '../commands/index';
-import { sha1sync, fnvHash } from '../commands/jseval/crypto';
+import { sha1sync, md5sync } from '../commands/jseval/crypto';
 import { sha256 as sha256sync } from '../commands/checksums';
 import { ProcessExitError } from '../commands/jseval/utils';
 import { inspect } from 'node-inspect-extracted';
@@ -24,7 +24,7 @@ import { createOsModule } from './modules/os';
 import { createEventsModule } from './modules/events';
 import { createUrlModule } from './modules/url';
 import { createUtilModule } from './modules/util';
-import { createFsModule, createFsPromisesModule } from './modules/fs';
+import { createFsModule } from './modules/fs';
 import { createChildProcessModule } from './modules/child-process';
 import { createStreamModule } from './modules/stream';
 import { createCryptoModule } from './modules/crypto';
@@ -56,6 +56,7 @@ export async function executeNodeScript(
     } else {
       const errStr = msg || 'Unknown error';
       _nodeStderrBuf?.push(`UnhandledPromiseRejection: ${errStr}`);
+      _st.exitCode = 1;   // as Node: an unhandled rejection fails the process (it printed the message and exited 0, so a failed script looked like a success)
       event.preventDefault();
     }
   };
@@ -121,7 +122,7 @@ export async function executeNodeScript(
         case 'fs':
         case 'node:fs': return createFsModule({ ctx, fileCache, fileMtimes, pendingPromises, tickSyncOps, FakeBuffer, getBuiltinModule, homeDir });
         case 'fs/promises':
-        case 'node:fs/promises': return createFsPromisesModule({ ctx, fileCache, fileMtimes, pendingPromises, tickSyncOps, FakeBuffer, getBuiltinModule, homeDir });
+        case 'node:fs/promises': return getBuiltinModule('fs').promises;   // one object, as in Node: fs.promises === require('fs/promises')
         case 'child_process':
         case 'node:child_process': return createChildProcessModule({ ctx, fileCache, fileMtimes, pendingPromises, FakeBuffer });
         case 'os':
@@ -133,13 +134,13 @@ export async function executeNodeScript(
         case 'url':
         case 'node:url': return createUrlModule();
         case 'stream':
-        case 'node:stream': return createStreamModule();
+        case 'node:stream': return createStreamModule((s, enc) => FakeBuffer.from(s, enc));
         case 'stream/promises':
-        case 'node:stream/promises': return createStreamModule().promises;
+        case 'node:stream/promises': return getBuiltinModule('stream').promises;
         case 'stream/consumers':
-        case 'node:stream/consumers': return createStreamModule().consumers;
+        case 'node:stream/consumers': return getBuiltinModule('stream').consumers;
         case 'crypto':
-        case 'node:crypto': return createCryptoModule({ sha256sync, sha1sync, fnvHash, FakeBuffer });
+        case 'node:crypto': return createCryptoModule({ sha256sync, sha1sync, md5sync, FakeBuffer });
         case 'http':
         case 'node:http': return createHttpModule({ ctx, fakeConsole, getBuiltinModule });
         case 'https':
@@ -218,7 +219,22 @@ export async function executeNodeScript(
     const fakeExports = fakeModule.exports;
 
     // Create require function for the entry script
-    const entryRequire = (moduleName: string) => requireModule(moduleName, entryDirname);
+    const entryRequire: any = (moduleName: string) => requireModule(moduleName, entryDirname);
+    // require.resolve(name): the built-in's name, or the path of the file require would load (relative, absolute, or a package under node_modules); MODULE_NOT_FOUND otherwise.
+    entryRequire.resolve = (name: string) => {
+      if (getBuiltinModule(name) !== null) return name;
+      const exists = (f: string) => (fileCache.has(f) || fileMtimes.has(f)) && !fileCache.has(f + '/.');   // a directory is not a module file
+      const tryFile = (base: string): string | null => {
+        for (const c of [base, base + '.js', base + '.json', base + '.cjs', base + '.mjs', base + '/index.js', base + '/index.json']) if (exists(c)) return c;
+        try { const pkg = JSON.parse(fileCache.get(base + '/package.json') ?? ''); if (pkg.main) { const m = tryFile(ctx.fs.resolvePath(pkg.main, base)); if (m) return m; } } catch {}
+        return null;
+      };
+      let hit: string | null = null;
+      if (/^\.{0,2}\//.test(name) || name === '.' || name === '..') hit = tryFile(ctx.fs.resolvePath(name, entryDirname));
+      else for (let d = entryDirname; d && !hit; d = d.slice(0, d.lastIndexOf('/'))) { hit = tryFile(`${d === '/' ? '' : d}/node_modules/${name}`); if (!d || d === '/') break; }
+      if (hit) return hit;
+      throw Object.assign(new Error(`Cannot find module '${name}'`), { code: 'MODULE_NOT_FOUND' });
+    };
 
     // Dynamic import() shim
     const dynamicImport = async (moduleName: string) => {
@@ -258,7 +274,10 @@ export async function executeNodeScript(
           // process.exit() in a timer ends the run through the exit state it set; thrown on, it was an uncaught error in the app's page
           // (kanbanflow set 3: `setTimeout(() => { …; process.exit(0); }, ms)` in a model's test, 2 of 5 runs of a 14-task board).
           try { if (typeof fn === 'function') fn(...args); }
-          catch (e: any) { if (!e?._isProcessExit) throw e; }
+          catch (e: any) {
+            if (e?._isProcessExit) { /* the exit state is set */ }
+            else { stderrBuf.push((e?.stack || e?.message || String(e)) + '\n'); _st.exitCode = 1; }   // Node: an uncaught error in a timer prints and fails the run; here it was lost to the page's error handler, exit 0
+          }
           finally {
             _activeTimers--;
             // The awaiting code continues in a microtask and may start the next timer: look again after the microtasks ran
@@ -362,6 +381,9 @@ export async function executeNodeScript(
         }
       }
     }
+
+    // A rejection nobody handled is reported by the browser after the current task: without this pause a script that had already printed something finished first, and its failure was never seen.
+    if (hasFinishedOutput && !_st.exitCalled && !scriptTimedOut) await new Promise(r => _prevST(r, 15));
 
     // A script that ran to the end fires 'exit' too (process.exit() did it already): `process.on("exit", c => …)` printed nothing
     if (!_st.exitCalled && processEvents['exit']?.length) {

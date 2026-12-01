@@ -52,9 +52,11 @@ async function loadTaskFiles({ strict = false, all = false }: { strict?: boolean
 }
 
 let taskPreviewEditor: any = null;
+let _previewSeq = 0;   // the newest preview request: a slower earlier one must not destroy the editor of the card opened since (codex N04)
 async function previewTask(path) {
     const previewEl = document.getElementById('task-preview');
     if (!previewEl) return;
+    const mine = ++_previewSeq;
 
     previewEl.classList.add('active');
     // Built from DOM nodes: the path comes from workspace files, which an import, the agent or the
@@ -70,7 +72,7 @@ async function previewTask(path) {
     closeBtn.style.cssText = 'font-size:10px; padding:1px 6px;';
     closeBtn.textContent = '✕ Close';
     closeBtn.title = 'Close this task preview';
-    closeBtn.onclick = () => previewEl.classList.remove('active');
+    closeBtn.onclick = () => { _previewSeq++; previewEl.classList.remove('active'); taskPreviewEditor?.destroy(); taskPreviewEditor = null; };   // a read still pending is now stale
     header.append(nameEl, closeBtn);
     const body = document.createElement('div');
     body.className = 'task-preview-body';
@@ -78,9 +80,13 @@ async function previewTask(path) {
 
     try {
         const content = await agentReadFile(path);
+        if (mine !== _previewSeq) return;
         taskPreviewEditor?.destroy();
-        taskPreviewEditor = await createEditor(body, path, content, { readOnly: true });
+        const editor = await createEditor(body, path, content, { readOnly: true });
+        if (mine !== _previewSeq) { editor?.destroy?.(); return; }   // another card was opened while the editor was being made
+        taskPreviewEditor = editor;
     } catch (e) {
+        if (mine !== _previewSeq) return;
         const err = document.createElement('div');
         err.className = 'workspace-empty';
         err.textContent = `Error loading preview: ${e.message}`;
@@ -205,6 +211,18 @@ function makeKanbanCard(task) {
         card.appendChild(badge);
     }
 
+    // Keyboard and screen readers (codex N03): the card is focusable and Enter or Space opens the preview, and each icon control says what it does to which task (they were four
+    // symbols repeated on every card). Enter or Space on the card itself; the icon buttons keep their own keys.
+    card.tabIndex = 0;
+    card.setAttribute('role', 'group');   // not a button: it holds buttons
+    card.setAttribute('aria-label', `Task: ${taskName}. Press Enter to preview it.`);
+    card.addEventListener('keydown', e => {
+        if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); previewTask(task.path); }
+    });
+    for (const b of card.querySelectorAll('button')) {
+        const what = (b.title || '').split(/[:.(]/)[0].trim();
+        if (what) b.setAttribute('aria-label', `${what}: ${taskName}`);
+    }
     return card;
 }
 
@@ -607,4 +625,4 @@ async function syncLedgerWithTaskFiles() {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { openAddTaskDialog, openEditTaskDialog, moveTaskToColumn, loadTaskFiles, refreshTasks, syncLedgerWithTaskFiles });
+Object.assign(window, { previewTask, openAddTaskDialog, openEditTaskDialog, moveTaskToColumn, loadTaskFiles, refreshTasks, syncLedgerWithTaskFiles });

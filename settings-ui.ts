@@ -6,7 +6,7 @@ import { setPref, onPrefChange } from './prefs.js';
 import { getDevKey, DEV_KEY_LS } from './proxy.js';
 import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PRIVACY_HELP } from './privacy.js';
 import { rangeOf } from './settings-defs.js';
-import { specBlockedByPrivacy, samplingRangeError, pyodideStatus } from './config.js';
+import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, samplingRangeError, pyodideStatus } from './config.js';
 import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
 import { clearAllCooldowns } from './model-router.js';
 import { fmtDelay } from './retry.js';
@@ -1394,10 +1394,8 @@ function _renderPriorityList(containerId, list) {
     }
     // Only models that can be called now: a key of the user's own, a Worker key (Developer key or guest quota) or none
     // needed, and allowed by Settings → Privacy. Worker keys arrive after startup and re-render this list.
-    const _addModels = getAllModels()
-        .filter(m => !list.includes(`${m.provider}|${m.model}`) && _choiceUsable(`${m.provider}|${m.model}`))
-        .sort((a, b) => `${a.provider}|${a.model}`.localeCompare(`${b.provider}|${b.model}`))
-        .map(m => ({ value: `${m.provider}|${m.model}`, label: modelFriendlyName(`${m.provider}|${m.model}`) }));
+    const _addModels = addableMainModelSpecs(list)
+        .map(value => ({ value, label: modelFriendlyName(value) }));
     html += `</div>
 <div style="margin-top:6px">
   <div class="model-combo" id="${containerId}-add-combo"
@@ -1416,10 +1414,7 @@ function _renderPriorityList(containerId, list) {
 }
 
 function _togglePauseItem(key) {
-    const paused = getPausedMainModels();
-    const idx = paused.indexOf(key);
-    if (idx === -1) paused.push(key); else paused.splice(idx, 1);
-    savePausedMainModels(paused);
+    setMainModelPaused(key, !getPausedMainModels().includes(key));
     renderMainModelList();
     updateActiveModelDisplay();
 }
@@ -1682,9 +1677,7 @@ export function formatModelRankLine(n: number, g: ModelRankGroup): string {
 
 function resetModelPriorityDefaults() {
     if (!confirm('Restore the default model selections? The Model Priority list is replaced by the default list, paused models are resumed, and Worker Model and Utility Model go back to Default.')) return;
-    resetMainModelList();
-    saveWorkerModel('');
-    saveUtilityModel('');
+    resetModelSelections();
     _prioritySelected.clear();
     renderMainModelList();
     renderWorkerModelSelector();
@@ -1933,7 +1926,7 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
      style="flex:1"
      data-options="${escapeHtml(JSON.stringify(allOpts))}"
      data-onselect="${onselect}">
-  <input type="text" class="settings-input model-combo-input" autocomplete="off"
+  <input type="text" class="settings-input model-combo-input" autocomplete="off" aria-label="${comboId.startsWith('utility') ? 'Utility model' : 'Worker model'}"
     value="${escapeHtml(labelOf(effective))}"
     oninput="_comboFilter('${comboId}')"
     onfocus="_comboOpen('${comboId}')"
@@ -1970,21 +1963,16 @@ function renderUtilityModelSelector() {
 function _movePriorityItem(containerId, idx, dir) {
     const list = getMainModelList();
     if (idx < 0 || idx >= list.length) return;
-    const moving = _prioritySelected.size > 1 && _prioritySelected.has(list[idx])
-        ? list.filter(k => _prioritySelected.has(k))
-        : [list[idx]];
-    const rest = list.filter(k => !moving.includes(k));
-    saveMainModelList(dir < 0 ? [...moving, ...rest] : [...rest, ...moving]);
+    const moving = _prioritySelected.size > 1 && _prioritySelected.has(list[idx]) ? _prioritySelected : new Set<string>([list[idx]]);
+    moveMainModels(moving, dir);
     renderMainModelList();
     updateActiveModelDisplay();
 }
 
 function _removePriorityItem(containerId, idx) {
-    const list = getMainModelList();
-    const key = list[idx];
-    list.splice(idx, 1);
-    saveMainModelList(list);
-    savePausedMainModels(getPausedMainModels().filter(k => k !== key));
+    const key = getMainModelList()[idx];
+    if (!key) return;
+    removeMainModel(key);
     renderMainModelList();
     updateActiveModelDisplay();
 }
@@ -1993,14 +1981,7 @@ function _addPriorityItem(containerId) {
     const sel = (document.getElementById(`${containerId}-add-sel`) as HTMLInputElement);
     const key = sel?.value;
     if (!key) return;
-    const list = getMainModelList();
-    if (!list.includes(key)) list.push(key);
-    saveMainModelList(list);
-    // Unpause: adding a model explicitly should make it active immediately.
-    if (typeof savePausedMainModels === 'function' && typeof getPausedMainModels === 'function') {
-        const paused = getPausedMainModels().filter((k: string) => k !== key);
-        savePausedMainModels(paused);
-    }
+    addMainModel(key);
     renderMainModelList();
     updateActiveModelDisplay();
 }
@@ -2354,15 +2335,7 @@ function _comboAddItem(comboId: string, value: string): void {
     // Save the current search query — renderMainModelList() will replace the combo element.
     const input = combo.querySelector('.model-combo-input') as HTMLInputElement;
     const savedQuery = input?.value ?? '';
-    // Add to the main model list (if not already present).
-    const list = getMainModelList();
-    if (!list.includes(value)) list.push(value);
-    saveMainModelList(list);
-    // Unpause: adding a model explicitly should make it active, not stay paused.
-    if (typeof savePausedMainModels === 'function' && typeof getPausedMainModels === 'function') {
-        const paused = getPausedMainModels().filter((k: string) => k !== value);
-        savePausedMainModels(paused);
-    }
+    addMainModel(value);
     // Re-render the priority list (replaces the combo element with a fresh one).
     renderMainModelList();
     updateActiveModelDisplay();

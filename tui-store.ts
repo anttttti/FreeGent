@@ -255,7 +255,7 @@ export function addStep(turn: TurnState, label: string, rerun?: { histLen: numbe
         _buf: { thinking: '', output: '' },
         status: 'running', truncatedReason: null,
         startTime: Date.now(), elapsed: 0,
-        openSection: null, collapsed: false,
+        openSection: 'Output', collapsed: false,   // each step's output shows open by default
         histLen: rerun?.histLen ?? null, anchor: null,
     };
     step.anchor = rerun ? (rerun.anchor ?? step) : null;

@@ -243,4 +243,14 @@ describe('browser chat flow on the Session-backed history', () => {
         expect((await W.getChatStats(id)).models).toEqual([{ model: 'm-one', steps: 2 }]);
     });
 
+
+    it('Chats tab turn count: the user\'s sends, not framework nudges or text tool results; a message with an image counts (codex N14)', async () => {
+        W.setChatHistory([
+            { role: 'user', content: 'first request' }, { role: 'assistant', content: 'ok' },
+            { role: 'user', content: '<nudge>Keep going.</nudge>' }, { role: 'user', content: '<tool_response>{"ok":true}</tool_response>' },
+            { role: 'user', content: [{ type: 'text', text: 'see this' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] },
+        ]);
+        expect((await W.getChatStats(W.activeChatId)).turns).toBe(2);
+    });
+
 });

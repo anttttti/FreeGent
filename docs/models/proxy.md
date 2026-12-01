@@ -6,7 +6,7 @@ Browsers block most direct calls to model APIs (CORS), and some providers also r
 |---|---|
 | `freegent.ai`, `*.github.io`, `*.pages.dev` | The hosted Cloudflare Worker at `proxy.freegent.ai`, for every provider call |
 | A local dev server (`localhost`, or a LAN address) | The server's own `/api/proxy`, for providers that block browsers (NVIDIA, Kilo), custom endpoints and web fetches. Gemini, Groq, OpenRouter and Nous are called directly. |
-| The CLI or TUI | Direct, no proxy (there is no CORS outside a browser) |
+| The CLI or TUI | Direct, no proxy (there is no CORS outside a browser). The TUI started with `--privacy routed` and a Developer key goes through the Worker, see [TUI](../local/tui.md#privacy-and-the-worker) |
 
 If you fill in **Settings → Privacy → CORS Proxy / CF Worker URL**, that Worker is used instead of the default.
 

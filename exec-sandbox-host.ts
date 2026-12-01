@@ -204,11 +204,13 @@ export function resetSandbox(reason = 'the code sandbox was reset', errorName = 
     pending.clear();
     abandoned.clear();
     abandonedBash.clear();
-    for (const l of eventListeners.get('py-error') ?? []) l(reason);
     frame?.remove();
     frame = null;
     ready = null;
     window.removeEventListener('message', _onMessage);
+    // Last, with the frame gone: the Python worker lived in it, so this is a restart, not a worker failure (it was reported as one, and one endless JS loop left Python
+    // "unavailable (it failed to load)" for the session). The listener starts a new worker, which needs the new frame, so the old state must be cleared first.
+    for (const l of [...(eventListeners.get('py-reset') ?? [])]) l(reason);   // a copy: the listener starts a worker, which adds a listener
 }
 
 // One call ends early (Stop, its own timeout). The frame is shared, so only that call is rejected, and the others keep running. The
@@ -275,10 +277,11 @@ export function createSandboxedPyodideWorker(): { postMessage(msg: any): void; o
     const handle: any = { onmessage: null, onerror: null };
     const offMsg = _on('py', data => handle.onmessage?.({ data }));
     const offErr = _on('py-error', message => handle.onerror?.({ message }));
+    const offReset = _on('py-reset', message => handle.onerror?.({ message, reset: true }));
     const started = sandboxCall('py-start').catch(err => { handle.onerror?.({ message: String(err?.message ?? err) }); });
     handle.postMessage = (msg: any) => { void started.then(() => sandboxCall('py-post', { msg })).catch(err => handle.onerror?.({ message: String(err?.message ?? err) })); };
     // Sent at once, not after `started`: a replacement worker's py-start is issued right after this, and the frame must see the stop first
     // (chained, the stop arrived second and ended the new worker, so Python never became ready again after Stop).
-    handle.terminate = () => { offMsg(); offErr(); void sandboxCall('py-stop').catch(() => {}); };
+    handle.terminate = () => { offMsg(); offErr(); offReset(); void sandboxCall('py-stop').catch(() => {}); };
     return handle;
 }

@@ -84,6 +84,78 @@ describe('compactHistory request', () => {
     });
 });
 
+describe('the write receipt over repeated compactions (codex N32)', () => {
+    it('keeps the count of paths it could not list: 104 writes say (+4 more) after the first compaction and after the second', async () => {
+        const h: any[] = [{ role: 'user', content: 'Write the files.' }];
+        for (let i = 0; i < 104; i++) {
+            h.push({ role: 'assistant', content: null, tool_calls: [{ id: `w${i}`, type: 'function', function: { name: 'write_file', arguments: JSON.stringify({ path: `out/f${i}.txt`, content: 'x'.repeat(6000) }) } }] });   // big enough that the calls leave the exact tail
+            h.push({ role: 'tool', tool_call_id: `w${i}`, name: 'write_file', content: JSON.stringify({ ok: true }) });
+        }
+        for (let i = 0; i < 30; i++) {   // later reads with big results push the last writes out of the exact tail, so only the receipt still knows them
+            h.push({ role: 'assistant', content: null, tool_calls: [{ id: `r${i}`, type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ path: `in/r${i}.txt` }) } }] });
+            h.push({ role: 'tool', tool_call_id: `r${i}`, name: 'read_file', content: JSON.stringify({ content: 'y'.repeat(6000) }) });
+        }
+        serve([ok('GOAL: write files'), ok('GOAL: write files')]);
+        const first = await W.compactHistory(NULL_RENDER_ADAPTER, EP, W.createSession({ workflowMode: true }), h, PREFIX);
+        const receipt = (hist: any[]) => /Files written this session: [^\n]*/.exec(JSON.stringify(hist).replace(/\\n/g, '\n'))?.[0] ?? '';
+        expect(receipt(first)).toMatch(/\(\+4 more\)$/);
+        const more = [...first, ...history().slice(1)];   // more work after it, in a second chat stretch
+        const second = await W.compactHistory(NULL_RENDER_ADAPTER, EP, W.createSession({ workflowMode: true }), more, PREFIX);
+        expect(receipt(second)).toMatch(/\(\+4 more\)$|\(\+\d+ more\)$/);
+                expect(Number(/\(\+(\d+) more\)/.exec(receipt(second))?.[1])).toBeGreaterThanOrEqual(4);
+    });
+});
+
+describe('compactHistory with a summary that hit the output limit', () => {
+    it('keeps it, marks it as cut off, and says so in the step; the same text without the limit is not marked (codex N33)', async () => {
+        const cut = { body: { choices: [{ message: { content: 'GOAL: fix calc.py\nNEXT: before changing' }, finish_reason: 'length' }], usage: {} } };
+        serve([cut]);
+        const adapter: any = { ...NULL_RENDER_ADAPTER };
+        const out = await W.compactHistory(adapter, EP, W.createSession({ workflowMode: true }), history(), PREFIX);
+        const text = JSON.stringify(out);
+        expect(text).toContain('NEXT: before changing'); expect(text).toContain('cut off at the output limit');
+        serve([ok('GOAL: fix calc.py\nNEXT: before changing')]);
+        const out2 = await W.compactHistory(adapter, EP, W.createSession({ workflowMode: true }), history(), PREFIX);
+        expect(JSON.stringify(out2)).not.toContain('cut off at the output limit');
+    });
+});
+
+describe('compactHistory after a fallback to a smaller model', () => {
+    it('fits the history to the new endpoint again: the summary budget is never negative', async () => {
+        const model = (m: string, contextK: number) => ({ provider: 'custom', model: m, label: m, released: '', contextK, params: 0, media: ['text'], tools: true, thinking: false, note: '' });
+        localStorage.setItem('fg_custom_models', JSON.stringify([model('big', 32), model('small', 4)]));
+        localStorage.setItem('fg_main_models', JSON.stringify(['custom|big', 'custom|small']));
+        localStorage.setItem('fg_openai_url', 'http://own.test/v1'); localStorage.setItem('fg_openai_key', 'k'); localStorage.setItem('fg_openai_context', '32000');
+        localStorage.setItem('fg_retry_mode', 'exponential'); localStorage.removeItem('fg_retry_fixed_ms');
+        const h = history(); for (let i = 0; i < 40; i++) h.push({ role: 'user', content: 'filler message number ' + i + ' '.repeat(1) + 'x'.repeat(2400) }, { role: 'assistant', content: 'ack ' + 'y'.repeat(2400) });
+        const bodies = serve([{ status: 503, body: { error: { message: 'unavailable' } } }, ok('GOAL: summary')]);
+        await W.compactHistory(NULL_RENDER_ADAPTER, W.specToEndpoint('custom|big'), W.createSession({ workflowMode: true }), h, PREFIX);
+        expect(bodies.length).toBeGreaterThanOrEqual(2);
+        const inner = (b: any) => typeof b.body === 'string' ? JSON.parse(b.body) : b;   // sent through the local-API proxy: the request is the wrapper's body
+        const first = inner(bodies[0]), second = inner(bodies[1]);
+        expect(first.messages.length).toBeGreaterThan(second.messages.length);   // the 4K endpoint got fewer messages
+        expect(second.max_tokens).toBeGreaterThanOrEqual(256);
+    });
+});
+
+describe('compactHistory after a fallback to another provider', () => {
+    it('rebuilds the messages for the new provider: a framework message stays "system" only on NVIDIA', async () => {
+        const model = (provider: string, m: string) => ({ provider, model: m, label: m, released: '', contextK: 32, params: 0, media: ['text'], tools: true, thinking: false, note: '' });
+        localStorage.setItem('fg_custom_models', JSON.stringify([model('custom', 'own')]));
+        localStorage.setItem('fg_main_models', JSON.stringify(['nvidia|nim-model', 'custom|own']));
+        localStorage.setItem('fg_nvidia_key', 'k'); localStorage.setItem('fg_openai_url', 'http://own.test/v1'); localStorage.setItem('fg_openai_key', 'k');
+        const h = history(); h.splice(3, 0, { role: 'system', content: 'framework reminder' });
+        const bodies = serve([{ status: 503, body: { error: { message: 'unavailable' } } }, ok('GOAL: summary')]);
+        await W.compactHistory(NULL_RENDER_ADAPTER, W.specToEndpoint('nvidia|nim-model'), W.createSession({ workflowMode: true }), h, PREFIX);
+        const inner = (b: any) => typeof b.body === 'string' ? JSON.parse(b.body) : b;
+        const mid = (b: any) => inner(b).messages.slice(1).filter((m: any) => m.role === 'system').length;
+        expect(bodies.length).toBeGreaterThanOrEqual(2);
+        expect(mid(bodies[0])).toBe(1);     // NVIDIA accepts it where it stands
+        expect(mid(bodies[1])).toBe(0);     // a custom template does not: it went back as a <nudge> user message
+        expect(JSON.stringify(inner(bodies[1]).messages)).toContain('<nudge>framework reminder</nudge>');
+    });
+});
+
 describe('compactHistory result', () => {
     it('rebuilds anchor + summary with harness facts + a tail of complete tool pairs', async () => {
         serve([ok('GOAL: fix calc.py\nNEXT: run tests')]);

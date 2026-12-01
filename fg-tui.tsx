@@ -10,6 +10,10 @@ import './tui-env.js';
 import { detectProviderEnv, loadDotenv } from './dotenv.js';
 import { setup, dom, saveProfile, listWorkspaceSessions, resumeSession } from './headless-runner.js';
 import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
+import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
+import { parsePrivacyLevel } from './privacy.js';
+import { loadCfWorkerKeys } from './config.js';
+import { KEYS } from './storage-keys.js';
 export { listWorkspaceSessions, resumeSession };
 import { makeTuiPlaceholder } from './tui-placeholder.js';
 import * as Store from './tui-store.js';
@@ -25,6 +29,7 @@ import { logAppend, defaultLogPath } from './safe-log.js';
 import { aiBusy, setAiJob, activeChatId, setSoftStopPending, setActiveAbortController, setAgentStreaming, activeAbortController } from './state.js';
 import { setChatHistory, getChatHistory } from './chat-history.js';
 import { stripInjected } from './history-util.js';
+import { typedText } from './tui-input-history.js';
 import { _stripTerminal } from './turn-protocol.js';
 import React from 'react';
 import { render } from 'ink';
@@ -104,6 +109,30 @@ const opts = {
 
 // --prompt "text": send one message immediately after the TUI boots.
 const initialPrompt = _flag('--prompt');
+
+// --privacy routed|provider|local is Settings → Privacy of the WebUI; --developer-key (or --developer_key) is its Developer key. Routed with the
+// key sends the requests through the Worker (proxy.ts tuiRouted). Both are set in main() after setup(), so they beat the saved profile.
+const _privacyArg = _flag('--privacy');
+const _privacy    = parsePrivacyLevel(_privacyArg) ?? '';
+const _devKey     = _flag('--developer-key') || _flag('--developer_key');
+if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes routed, provider or local, not "${_privacyArg}".\n`); process.exit(2); }
+if (args.includes('--developer-key') || args.includes('--developer_key'))
+    process.stderr.write('freegent: --developer-key puts the key in the process list where other users of this machine can read it; prefer the FREEWORKER_DEVELOPER_KEY variable (also in ./.env or ~/.config/freegent/credentials).\n');
+dom.window._fgTui = true;   // before setup(): the privacy level is the saved one in the TUI (privacy.ts), not always Routed as in other headless runs
+
+// The privacy level and the Developer key, then what the WebUI installs at load: the Developer key header and the privacy guard on fetch, and the
+// Worker's key list when the requests go through it. The code calls the bare fetch, which in Node is not the DOM window's.
+function _applyRouting(): void {
+    const ls = dom.window.localStorage;
+    if (_privacy) ls.setItem(KEYS.PRIVACY_LEVEL, _privacy);
+    if (_devKey)  ls.setItem(KEYS.DEV_KEY, _devKey);
+    installPassHeader();
+    installPrivacyGuard();
+    globalThis.fetch = (dom.window as any).fetch;
+    if (_privacy === 'routed' && !tuiRouted())
+        Store.addNotice('_Privacy is Routed, but without a Developer key the Worker will not serve a terminal: requests go to the providers directly. Start with `--developer-key` or `FREEWORKER_DEVELOPER_KEY`._');
+    loadCfWorkerKeys().catch(() => {});   // not awaited, as in the page: a slow Worker must not hold up the first screen
+}
 
 // Install the TUI placeholder factory persistently — every call to
 // createResponsePlaceholder() from llm-loops will produce a TUI handle
@@ -374,9 +403,10 @@ export async function retryLast(): Promise<void> {
     if (isTurnBusy()) { Store.addNotice('_A reply is still running — stop it (Ctrl+C or /stop) before retrying._'); return; }
     const history = getChatHistory();
     let idx = history.length - 1;
-    const textOf = (c: any): string => typeof c === 'string' ? c : Array.isArray(c) ? c.map((p: any) => p?.text ?? '').join('') : '';
-    while (idx >= 0 && !(history[idx]?.role === 'user' && !/^\s*<nudge>|^\[TASK/.test(textOf(history[idx].content)))) idx--;
-    const text = idx >= 0 ? stripInjected(textOf(history[idx].content)) : '';
+    // The message the person typed, by the same test the screen and ↑/↓ use: a text-format tool result, a compaction note or a /goal turn is a "user" message in
+    // the history too, and /retry sent the tool result as if it were the request (codex N17).
+    while (idx >= 0 && typedText(history[idx]) === null) idx--;
+    const text = idx >= 0 ? (typedText(history[idx]) ?? '') : '';
     if (!text) { Store.addNotice('_Nothing to retry._'); return; }
     setChatHistory(history.slice(0, idx));   // the message and everything the model answered to it
     Store.dropFromLastUser();
@@ -503,10 +533,13 @@ async function main() {
     // leaks to stdout during setup.)
     await setup(opts);
     _t('main:after_setup');
+    _applyRouting();
+    _t('main:after_routing');
 
     // Non-blocking warmup: prime the KV prefix cache for cache-capable endpoints.
     // Fires in the background — never awaited, never delays render or first user interaction.
-    _doTUIWarmup().catch(() => {});
+    // Not with --prompt: the first message is sent at once and primes the cache itself; the warmup request went out beside it, outside the endpoint queue (codex N18).
+    if (!initialPrompt) _doTUIWarmup().catch(() => {});
 
     // --resume <id> restored its history inside setup(); put it on the screen as well.
     if (_resumeId) showRestoredConversation();

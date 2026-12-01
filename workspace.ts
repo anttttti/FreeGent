@@ -39,7 +39,7 @@ export interface WorkspaceAdapter {
 let _wa: WorkspaceAdapter | null = null; // injected adapter (Node.js/headless only; null → IndexedDB/FSA)
 
 const DB_NAME    = 'FreeGentDB';
-const DB_VERSION = 5;
+const DB_VERSION = 6;   // 6: the 'meta' index on files (size, lastModified), so a listing need not read every file's content
 const STORE      = 'files';
 const HDL_STORE  = 'handles';
 const CKPT_STORE = 'checkpoints';
@@ -155,8 +155,8 @@ async function initDB() {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
             const d = req.result;
-            if (!d.objectStoreNames.contains(STORE))
-                d.createObjectStore(STORE, { keyPath: 'name' });
+            const files = d.objectStoreNames.contains(STORE) ? req.transaction!.objectStore(STORE) : d.createObjectStore(STORE, { keyPath: 'name' });
+            if (!files.indexNames.contains('meta')) files.createIndex('meta', ['size', 'lastModified']);
             if (!d.objectStoreNames.contains(HDL_STORE))
                 d.createObjectStore(HDL_STORE, { keyPath: 'id' });
             if (!d.objectStoreNames.contains(CKPT_STORE))
@@ -244,19 +244,34 @@ async function writeWorkspaceFile(name, content, lastModified = null, encoding =
 // held in a JS reference, so earlier records are eligible for GC as the cursor advances.
 async function listWorkspaceFilesMetaOnly() {
     await ensureDB();
+    // Names from getAllKeys and (size, lastModified) from the 'meta' index's key cursor: neither reads a file's content. The plain cursor this replaces
+    // loaded every record's whole value, so a listing cost the size of the workspace: 0.5 s per shell command at 3,000 x 20 KB, against 30 ms now.
+    // Records without the fields (legacy, or written without a size) are not in the index and are read whole, as before.
     return new Promise<any>((resolve, reject) => {
-        const meta: any[] = [];
-        const req = db.transaction(STORE, 'readonly').objectStore(STORE).openCursor();
-        req.onsuccess = () => {
-            const cursor = req.result;
-            if (!cursor) { resolve(meta); return; }
-            const r = cursor.value;
-            // r.size is populated for records written after this change; fall back to
-            // content.length for legacy records (one-time cost, disappears after next write).
-            meta.push({ name: r.name, size: r.size ?? (r.content?.length ?? 0), lastModified: r.lastModified });
-            cursor.continue();
+        const tx = db.transaction(STORE, 'readonly');
+        const st = tx.objectStore(STORE);
+        const meta = new Map<string, { size: number; lastModified: any }>();
+        let names: string[] = [];
+        const keysReq = st.getAllKeys();
+        keysReq.onsuccess = () => { names = keysReq.result as string[]; };
+        const idxReq = st.index('meta').openKeyCursor();
+        idxReq.onsuccess = () => {
+            const c = idxReq.result;
+            if (c) { meta.set(c.primaryKey as string, { size: (c.key as any)[0], lastModified: (c.key as any)[1] }); c.continue(); return; }
+            const out: any[] = []; const legacy: string[] = [];
+            for (const n of names) { const m = meta.get(n); if (m) out.push({ name: n, size: m.size, lastModified: m.lastModified }); else legacy.push(n); }
+            if (!legacy.length) { resolve(out); return; }
+            let left = legacy.length;
+            const done = () => resolve(out.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0));   // as the plain cursor listed them, by name
+            for (const n of legacy) {
+                const g = st.get(n);
+                g.onsuccess = () => { const r = g.result; if (r) out.push({ name: r.name, size: r.size ?? (r.content?.length ?? 0), lastModified: r.lastModified, legacy: true }); if (--left === 0) done(); };
+                g.onerror = () => reject(g.error);
+            }
         };
-        req.onerror = () => reject(req.error);
+        idxReq.onerror = () => reject(idxReq.error);
+        keysReq.onerror = () => reject(keysReq.error);
+        tx.onerror = () => reject(tx.error);
     });
 }
 
@@ -576,21 +591,24 @@ async function deleteCheckpointData(chatId) {
 
 async function cleanupDanglingCheckpoints(validChatIds) {
     await ensureDB();
-    const all = await new Promise<any>((resolve, reject) => {
-        const req = db.transaction(CKPT_STORE, 'readonly').objectStore(CKPT_STORE).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror   = () => reject(req.error);
-    });
     const valid    = new Set(validChatIds);
     // An empty id list means the chat list was not loaded (or failed to load), not that every chat
     // was deleted: there is always at least the current chat. Never purge on it.
     if (!valid.size) return;
-    const dangling = all.filter(r => !valid.has(r.chatId));
+    // Keys only (`<chatId>/<ckptId>`): the whole-store getAll() this replaces pulled every chat's file contents into memory once per run
+    // (the reason _getCkptsForChat reads one key range). A key belongs to a live chat when some prefix of it up to a "/" is a live chat id.
+    const keys = await new Promise<string[]>((resolve, reject) => {
+        const req = db.transaction(CKPT_STORE, 'readonly').objectStore(CKPT_STORE).getAllKeys();
+        req.onsuccess = () => resolve((req.result || []) as string[]);
+        req.onerror   = () => reject(req.error);
+    });
+    const owned = (key: string): boolean => { for (let i = key.indexOf('/'); i > 0; i = key.indexOf('/', i + 1)) if (valid.has(key.slice(0, i))) return true; return false; };
+    const dangling = keys.filter(k => !owned(String(k)));
     if (!dangling.length) return;
     console.warn(`[checkpoints] Removing ${dangling.length} dangling snapshot record(s) from deleted chats`);   // housekeeping, not a failure
     const tx    = db.transaction(CKPT_STORE, 'readwrite');
     const store = tx.objectStore(CKPT_STORE);
-    for (const r of dangling) store.delete(r.id);
+    for (const k of dangling) store.delete(k);
     await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
 }
 
@@ -828,7 +846,7 @@ export async function agentListFiles() {
     const fsaNames = fsaHandle ? (await listFsaFiles()).filter(n => !n.endsWith('/')) : [];
     return [
         // IDB files without local/ prefix → shown in Workspace column
-        ...wsFiles.filter(f => !f.name.startsWith('local/')).map(f => ({ name: f.name, size: f.size, lastModified: f.lastModified })),
+        ...wsFiles.filter(f => !f.name.startsWith('local/')).map(f => ({ name: f.name, size: f.size, lastModified: f.lastModified, ...(f.legacy ? { legacy: true } : {}) })),
         // IDB files with local/ prefix (imported snapshot) → shown in Local Folder column when no FSA
         ...(!fsaHandle ? wsFiles.filter(f => f.name.startsWith('local/')).map(f => ({ name: f.name, size: f.size, lastModified: f.lastModified, isLocal: true, snapshot: true })) : []),   // snapshot: IndexedDB records, not the live folder: a run reads them from the records, with their own encoding (review of d385ad1)
         // Live-synced FSA files → shown in Local Folder column

@@ -893,6 +893,17 @@ async function _fillChatCard(chatId: string, detail: HTMLElement, snaps: HTMLEle
         detail.textContent = `${stats.turns} turn${stats.turns === 1 ? '' : 's'}  ·  Models: ${models}`;
         detail.title = 'Turns = messages you sent. Models lists each model used with its number of LLM steps.';
     } catch { detail.textContent = 'Details unavailable'; }
+    // The snapshot summary replays the first and last workspace copy of the chat (full deltas): for 320 chats that was 40 MB read on every redraw of the list. It is read when the
+    // card comes into view, as the details are only worth reading for cards a person can see (codex N10).
+    if (typeof IntersectionObserver === 'function' && snaps.isConnected !== false) {
+        const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { io.disconnect(); void _fillChatSnapshots(chatId, snaps); } });
+        io.observe(snaps);
+        return;
+    }
+    await _fillChatSnapshots(chatId, snaps);
+}
+
+async function _fillChatSnapshots(chatId: string, snaps: HTMLElement) {
     try {
         const info = typeof getChatSnapshotInfo === 'function' ? await getChatSnapshotInfo(chatId) : null;
         if (!info) { snaps.textContent = 'No workspace snapshots for this chat.'; return; }
