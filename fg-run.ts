@@ -31,7 +31,8 @@ const _VALUE_FLAGS = new Set(['--api-key', '--api-url', '--browser-url', '--comp
     '--enable-tools', '--fetch-allow', '--write-allow', '--llm', '--log', '--main-role', '--max-rounds', '--mcp-config', '--model', '--prompt', '--provider',
     '--reply-channel-hint', '--retry-fixed-ms', '--retry-mode', '--sidecar-dir', '--task', '--task-file', '--temperature', '--thinking-level',
     '--timeout', '--workflow', '--workspace']);
-const _OPTION_NAMES = new Set([..._VALUE_FLAGS, '--help', '-h', '--no-log', '--print-model', '--no-tools', '-p', '--print']);
+const _OPTION_NAMES = new Set([..._VALUE_FLAGS, '--help', '-h', '--no-log', '--print-model', '--no-tools', '-p', '--print',
+    '--yolo', '--dangerously-skip-permissions']);   // accepted for scripts written for other agents: this form never asks anyway
 // `-p [text]` / `--print [text]` (the `freegent -p` pipeline form): run the agent on the text and the piped input, print only the answer.
 // The text is optional because the input may come entirely from stdin; it is taken out of `args` here so the option checks below never see it.
 let printMode = false, printText = '';

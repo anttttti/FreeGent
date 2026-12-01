@@ -30,6 +30,7 @@ The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev s
 | `--role <name>` | Start with a main role (built in, or a file in the workspace's `roles/`). An unknown name is reported and the Director is used. Without it, a resumed session keeps the role it had |
 | `--privacy <level>` | `routed`, `provider` or `local`: Settings → Privacy of the WebUI ([what each level does](../privacy.md)). It is saved with the profile, and `/set fg_privacy_level <level>` changes it later. See [Privacy and the Worker](#privacy-and-the-worker) |
 | `--developer-key <key>` | The [Developer key](../models/access.md#developer-key) of a Worker you operate (`--developer_key` also works). It is not saved; the process list shows it, so prefer the `FREEWORKER_DEVELOPER_KEY` variable (also read from `.env` and the credentials file) |
+| `--yolo`, `--dangerously-skip-permissions` | No tool asks first for this run (the [Tool approval](#tool-approval) level is not changed or saved); `/approval <level>` makes them ask again |
 | `--prompt <text>` | Send this as the first message |
 | `--resume [id]` | Resume the most recent session that has messages, or the one with this ID |
 | `--log-file <path>` | Where to write the log (default `/tmp/fg-tui.log`) |
@@ -37,6 +38,10 @@ The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev s
 ## Privacy and the Worker
 
 By default the TUI calls the providers directly, as the CLI does: a terminal has no CORS limit, so it needs no proxy. With `--privacy routed` and a Developer key, model calls, web search and `fetch_url` go through FreeGent's Worker instead, as in the WebUI, and the Worker's own provider keys count as available models. The Worker answers a terminal only with the Developer key, so Routed without one is ignored (started with the flag, a notice says so). `provider` and `local` apply the same rules as in the WebUI: `local` refuses cloud providers, search and fetches, and keeps to models on your own network.
+
+## Tool approval
+
+The TUI asks before a tool the **Tool approval** setting covers (`/approval`, or Settings → Agent). The levels are the WebUI's: `off` asks nothing, `high` asks before host commands, `delete_file` and code runs, and `all` asks before every write, host command and browser action. `default` follows the sandbox (`high` when code runs on your computer unisolated, `off` otherwise). The question shows what the call will do, above the input line: **y** allows it once, **s** allows that tool for the rest of the session, **n**, **Esc** or **Ctrl+C** denies it (the model is told the call was denied). Several calls at once are asked one after the other, and Stop answers the open one with a denial. `--yolo` (or `--dangerously-skip-permissions`, the name other coding agents use) skips every question for one run. The command-line form (`freegent -p`, `fg-run`) has nobody to ask and allows everything; it accepts both flags so scripts written for other agents still run.
 
 ## Screen
 
@@ -83,6 +88,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. Press
 | `/model [provider\|model]` | Open Model Priority, or move a model to the top |
 | `/role [name]` | Open the role panel, or switch role |
 | `/set <key> [value]` | Set a setting by its key, shown next to each value in `/settings` (`/set` alone opens the panel; without a value the setting returns to its default). Other keys the WebUI stores also work, e.g. `fg_thinking_level` |
+| `/approval [off\|high\|all\|default]` | Show or set when a tool asks first (see [Tool approval](#tool-approval)) |
 | `/project`, `/tasks`, `/agent`, `/settings`, `/help` | Open that panel |
 | `/skills` | List the skills you can run with `/<name>`, with their descriptions |
 | `/<skill> [text]` | Run a skill: its guidance is added to that turn |

@@ -53,6 +53,8 @@ export interface TurnState {
     done:        boolean;
     finalText:   string | null;
     startTime:   number;
+    /** When the reply finished (ms); unset while it runs and for a turn read back from a resumed session, whose messages carry no time. */
+    endTime?:    number;
     /** A notice from the TUI itself ("Resumed session", a refusal, an export path): shown, never part of the conversation or its export. */
     local?:      boolean;
     /** Set for a turn started by a message the user sent: it gets the Rewind and Rerun buttons. */
@@ -63,6 +65,8 @@ export interface TurnState {
 export interface Confirm {
     text:    string;
     choices: Array<{ key: string; label: string; run: () => void }>;
+    /** Esc or Ctrl+C closed the question without a choice. */
+    onCancel?: () => void;
 }
 
 export type Entry =
@@ -161,7 +165,7 @@ export function truncateFromStep(turn: TurnState, step: StepState): void {
     const i = turn.steps.indexOf(step);
     if (i < 0) return;
     turn.steps.splice(i);
-    turn.done = false; turn.finalText = null; turn.collapsed = false;
+    turn.done = false; turn.endTime = undefined; turn.finalText = null; turn.collapsed = false;
     const at = _state.entries.findIndex(e => e.type === 'turn' && e.turn === turn);
     if (at >= 0) _state.entries.splice(at + 1);
     _notify();
@@ -187,6 +191,26 @@ export function lastOriginTurn(): TurnState | null {
 }
 
 export function askConfirm(c: Confirm | null): void { _state.confirm = c; _notify(); }
+
+/** Stop or New Chat answered a tool-approval question: take it off the screen (any other question stays). */
+export function dismissToolApproval(): void { if (_state.confirm?.onCancel) askConfirm(null); }
+
+/** The tool-approval question: Allow once (y), Allow for the session (s), Deny (n, Esc or Ctrl+C). The summary is one line: the prompt has one row. */
+export function askToolApproval(req: { toolName: string; summary: string }): Promise<'once' | 'session' | 'deny'> {
+    const one = req.summary.replace(/\s+/g, ' ').trim();
+    return new Promise(resolve => {
+        const answer = (a: 'once' | 'session' | 'deny') => () => resolve(a);
+        askConfirm({
+            text: `Allow ${one.length > 160 ? one.slice(0, 159) + '…' : one}?`,
+            choices: [
+                { key: 'y', label: 'Allow once', run: answer('once') },
+                { key: 's', label: `Allow ${req.toolName} for this session`, run: answer('session') },
+                { key: 'n', label: 'Deny', run: answer('deny') },
+            ],
+            onCancel: answer('deny'),
+        });
+    });
+}
 
 /** A local notice: shown like a reply, but not part of the conversation (it is left out of /export). */
 export function addNotice(text: string): void {
@@ -294,11 +318,15 @@ export function patchStep(step: StepState, patch: Partial<StepState>): void {
     _notify();
 }
 
+/** Local time as HH:MM. */
+export const clockTime = (ms: number): string => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
 /** Close a turn entry. Whether the agent is still working is not decided here (see syncRunning): a local notice, a
  *  resumed-session list or a finished /compact used to switch the status to ready while a reply was still running,
  *  and the next message then started a second turn on the same session (TUI report cases 038, 054, 082). */
 export function finalizeTurn(turn: TurnState, text: string): void {
     turn.done     = true;
+    turn.endTime  = Date.now();
     turn.finalText = text;
     syncRunning();
     _notify();

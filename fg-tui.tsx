@@ -35,6 +35,7 @@ import React from 'react';
 import { render } from 'ink';
 import { Transform } from 'node:stream';
 import { TuiApp } from './tui-app.js';
+import { setApprovalHandler } from './tools.js';
 
 // ── Mouse support ─────────────────────────────────────────────────────────────
 // X10 mouse protocol: ESC [ ? 1000 h enables click events.
@@ -122,6 +123,11 @@ dom.window._fgTui = true;   // before setup(): the privacy level is the saved on
 
 // The privacy level and the Developer key, then what the WebUI installs at load: the Developer key header and the privacy guard on fetch, and the
 // Worker's key list when the requests go through it. The code calls the bare fetch, which in Node is not the DOM window's.
+// The terminal asks before a tool the Tool approval setting covers (/approval, Settings → Agent): without this handler nothing here asks.
+// --yolo or --dangerously-skip-permissions (as in other coding agents) answers every question with Allow for this run; `/approval <level>` ends that.
+(dom.window as any)._fgYolo = args.includes('--yolo') || args.includes('--dangerously-skip-permissions');
+setApprovalHandler(req => (dom.window as any)._fgYolo ? Promise.resolve('once') : Store.askToolApproval(req), Store.dismissToolApproval);
+
 function _applyRouting(): void {
     const ls = dom.window.localStorage;
     if (_privacy) ls.setItem(KEYS.PRIVACY_LEVEL, _privacy);
@@ -534,6 +540,7 @@ async function main() {
     await setup(opts);
     _t('main:after_setup');
     _applyRouting();
+    if ((dom.window as any)._fgYolo) Store.addNotice('_Permissions are skipped for this run (`--yolo`): no tool asks first. `/approval high` or `/approval all` makes them ask again._');
     _t('main:after_routing');
 
     // Non-blocking warmup: prime the KV prefix cache for cache-capable endpoints.

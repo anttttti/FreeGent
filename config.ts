@@ -440,7 +440,7 @@ function getIntentValidation() { return ls(KEYS.INTENT_VALIDATION, 'heuristic');
 // 'off' | 'high' | 'all'. Unset, it follows the sandbox: code that runs on the host unisolated
 // (the 'local' provider → /api/execute without bubblewrap, as the user) asks first; browser
 // sandboxes and an isolated /api/execute don't. __FG_SERVER_INFO comes from the dev server.
-function getToolApproval() {
+export function getToolApproval() {
     const hostUnisolated = getSandboxProvider() === 'local'
         && !(typeof window !== 'undefined' && (window as any).__FG_SERVER_INFO?.execIsolated);
     const stored = ls('fg_tool_approval', hostUnisolated ? 'high' : 'off');

@@ -592,6 +592,7 @@ async function _drainApprovalQueue() {
 }
 
 function _showApprovalToast(toolName: string, summary: string, key: string = toolName): Promise<boolean> {
+    if (_approvalHandler) return _askApprovalHandler(toolName, summary, key);
     const toast   = document.getElementById('tool-approval-toast');
     const label   = document.getElementById('tool-approval-label');
     const sesName = document.getElementById('tool-approval-session-name');
@@ -605,6 +606,24 @@ function _showApprovalToast(toolName: string, summary: string, key: string = too
 }
 
 let _currentApprovalResolve: ((v: boolean) => void) | null = null;
+
+// A host without the WebUI's toast (the TUI) asks through a handler it registers: one question at a time (the queue above), answered once, for the
+// session (the same grant the toast's checkbox gives) or denied. Without a handler and without the toast nothing asks: a headless run is allowed everything.
+export type ApprovalAnswer = 'once' | 'session' | 'deny';
+let _approvalHandler: ((req: { toolName: string; summary: string; key: string }) => Promise<ApprovalAnswer>) | null = null;
+let _approvalDismiss: (() => void) | null = null;
+export function setApprovalHandler(handler: typeof _approvalHandler, dismiss: (() => void) | null = null): void { _approvalHandler = handler; _approvalDismiss = dismiss; }
+function _askApprovalHandler(toolName: string, summary: string, key: string): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+        _currentApprovalResolve = resolve;
+        _approvalHandler!({ toolName, summary, key }).catch((): ApprovalAnswer => 'deny').then(answer => {
+            if (_currentApprovalResolve !== resolve) return;   // Stop or New Chat answered it already
+            _currentApprovalResolve = null;
+            if (answer === 'session') _toolApprovalSession.add(key);
+            resolve(answer !== 'deny');
+        });
+    });
+}
 
 // After Stop / New Chat the batch that was running may still ask for its next tool (calls in one response run one after
 // another): that ask must be refused, not shown (codex campaign 4: a second approval appeared after Stop). The next turn reopens it.
@@ -637,7 +656,7 @@ export function approvalSummary(toolName: string, args: any): string {
 }
 
 export function requestToolApproval(toolName, args) {
-    if (!document.getElementById('tool-approval-toast')) return Promise.resolve(true);
+    if (!_approvalHandler && !document.getElementById('tool-approval-toast')) return Promise.resolve(true);
     if (_approvalsGated) return Promise.resolve(false);
     const summary = approvalSummary(toolName, args);
     const key = _approvalKey(toolName, args);
@@ -666,6 +685,7 @@ export function cancelPendingApprovals(): void {
     const toast = document.getElementById('tool-approval-toast');
     if (toast) toast.style.display = 'none';
     if (_currentApprovalResolve) { _currentApprovalResolve(false); _currentApprovalResolve = null; }
+    try { _approvalDismiss?.(); } catch {}
 }
 
 window.resolveToolApproval = resolveToolApproval;

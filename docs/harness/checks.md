@@ -29,7 +29,7 @@ Independent of the setting above: when the agent reads a credential file (`.env`
 
 ## Approval and safety
 
-**Settings → Agent → Tool approval** has three levels. A prompt offers Allow, Deny, and "Allow all *tool* calls this session".
+**Settings → Agent → Tool approval** has three levels. A prompt offers Allow, Deny, and "Allow all *tool* calls this session". The TUI asks the same way (y, s, n; [Tool approval](../local/tui.md#tool-approval)); the command-line form allows everything.
 
 | Level | Asks before |
 |---|---|

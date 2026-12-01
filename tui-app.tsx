@@ -22,7 +22,7 @@ import { forceSkillsNextTurn } from './turn-context.js';
 import { dom } from './headless-runner.js';
 import { KEYS } from './storage-keys.js';
 import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainModelList, getPausedMainModels, loadCfWorkerKeys,
-    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey } from './config.js';
+    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval } from './config.js';
 import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
@@ -171,7 +171,7 @@ function TurnHeader({ turn, turnIndex }: { turn: Store.TurnState; turnIndex: num
     return (
         <Box ref={ref}>
             <Text dimColor bold>
-                {turn.collapsed ? '▶' : '▼'}{` Turn ${turnIndex}${elapsed}`}
+                {turn.collapsed ? '▶' : '▼'}{` Turn ${turnIndex}${elapsed}${turn.done && turn.endTime ? ` ${Store.clockTime(turn.endTime)}` : ''}`}
             </Text>
             {!turn.done && <Text color="yellow"> (running)</Text>}
             {canAct && (
@@ -1005,6 +1005,7 @@ const HELP_LINES = [
     '  /<skill> [text] — run a skill (see /skills)',
     '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
+    '  /approval [off|high|all|default]   when a tool asks first',
     '  /steer N  /queue N  /cancel N',
     '  Ctrl+X Ctrl+S — steer: send the next waiting message now',
 ];
@@ -1237,7 +1238,7 @@ const SLASH_COMMANDS = [
     '/clear', '/quit', '/exit', '/stop', '/break', '/retry', '/rerun', '/rewind', '/compact',
     '/export', '/resume', '/goal',
     '/project', '/tasks', '/agent', '/model', '/role',
-    '/set', '/skills', '/settings', '/help',
+    '/set', '/approval', '/skills', '/settings', '/help',
     '/steer', '/queue', '/cancel',
 ];
 
@@ -1755,6 +1756,16 @@ async function handleSlash(cmd: string) {
             Store.setActivePanel('settings');
             break;
         }
+        case '/approval': {   // the Tool approval level: off, high (host commands and deletes), all (every write)
+            const level = (parts[1] ?? '').toLowerCase();
+            if (level && !['off', 'high', 'all', 'default'].includes(level)) { Store.addNotice('_`/approval` takes off, high, all or default._'); break; }
+            if (level) (dom.window as any)._fgYolo = false;   // an explicit level ends --yolo
+            if (level === 'default') { try { dom.window.localStorage?.removeItem(KEYS.TOOL_APPROVAL); } catch {} }
+            else if (level) _lsSet(KEYS.TOOL_APPROVAL, level);
+            const now = (dom.window as any)._fgYolo ? 'skipped' : getToolApproval();
+            Store.addNotice(`_Tool approval: **${now}**${level ? '' : ' (`/approval off|high|all|default` changes it)'}. ${now === 'skipped' ? 'No tool asks first (`--yolo`).' : now === 'off' ? 'No tool asks first.' : now === 'high' ? 'Host commands, deletes and code runs ask first.' : 'Every write, host command and browser action asks first.'} At a question: y once, s for the session, n or Esc denies._`);
+            break;
+        }
         case '/skills': {   // the skills `/<skill>` can run, with their descriptions
             const list = [...((dom.window as any).skillsRegistry?.values?.() ?? [])] as any[];
             Store.addNotice(list.length
@@ -1818,6 +1829,8 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
     useInput((input, key) => {
         // Ctrl-C: soft break if running, hard exit if idle
         if (key.ctrl && input === 'c') {
+            const asking = Store.getState().confirm;
+            if (asking?.onCancel) { Store.askConfirm(null); asking.onCancel(); }   // a tool waiting for approval is denied, so the step can end
             if (state.agentRunning) { try { dom.window.stopAfterStep?.(); } catch {} }
             else exit();
             return;
@@ -1831,7 +1844,7 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
             if (key.escape || choice) queueMicrotask(() => {
                 if (Store.getState().confirm !== pending) return;
                 Store.askConfirm(null);
-                choice?.run();
+                if (choice) choice.run(); else pending.onCancel?.();
             });
             return;
         }
