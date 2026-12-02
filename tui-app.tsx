@@ -677,7 +677,10 @@ function ModelPanel({ height }: { height: number }) {
     return (
         <Box flexDirection="column">
             <Text bold wrap="truncate-end">{models.length ? `Model Priority  (${visible.start + 1}–${visible.end} of ${models.length})` : 'Model Priority'}</Text>
-            <Box>{listActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>
+            <Box>
+                {listActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}
+                <Text dimColor wrap="truncate-end">Press a button’s first letter</Text>
+            </Box>
             {rowActions.length > 0 && <Box>{rowActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>}
             <Text dimColor wrap="truncate-end">↑/↓ select · Enter use · Space mark · Esc close</Text>
             {models.length === 0 && <Text dimColor wrap="truncate-end">No models in the ranking. Add a model or restore defaults.</Text>}
@@ -924,9 +927,9 @@ function SettingsPanel({ height }: { height: number }) {
     useEffect(() => () => { _panelItems = { kind: null, items: [] }; }, []);
     return (
         <Box flexDirection="column">
-            <Text bold>{`Settings  (${Math.min(cursor + 1, rows.length)}–${Math.min(rows.length, cursor + visible)} of ${rows.length}, ↑/↓ scroll)`}</Text>
-            <ClickText label="[Model Priority]" onClick={() => Store.setActivePanel('model')} />
-            <Text dimColor>{'  /set <key> <value> to change  •  e.g. /set fg_temperature 0.8'}</Text>
+            <Text bold wrap="truncate-end">{`Settings  (${Math.min(cursor + 1, rows.length)}–${Math.min(rows.length, cursor + visible)} of ${rows.length}, ↑/↓ scroll)`}</Text>
+            <ClickText label="Model Priority" onClick={() => Store.setActivePanel('model')} mnemonic />
+            <Text dimColor wrap="truncate-end">{'  /set <key> <value> to change  •  e.g. /set fg_temperature 0.8'}</Text>
             {rows.slice(cursor, cursor + visible)}
         </Box>
     );
@@ -1330,6 +1333,10 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '', mod
             return;                                   // Ctrl+C and the rest belong to the app
         }
         if (key.meta) return;                         // Alt+key shortcuts: not text
+        if (activePanel === 'settings' && !v && input.toLowerCase() === 'm') {
+            Store.setActivePanel('model');
+            return;
+        }
         if (key.return) { onSubmit(v); return; }
         if (key.leftArrow)  { setCursor(prevBoundary(v, c)); return; }
         if (key.rightArrow) { setCursor(nextBoundary(v, c)); return; }

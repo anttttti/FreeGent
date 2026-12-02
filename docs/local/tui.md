@@ -47,7 +47,7 @@ The TUI asks before a tool the **Tool approval** setting covers (`/approval`, or
 
 The status bar shows the model, whether the agent is running, throughput (`↑in ↓out`) and context usage (`ctx 4.2K/128K`, yellow at 70%, red at 90%). The event log fills the middle, and messages you send while the agent is busy appear in a queue above the input. Panels (12 rows) open below the log and close with `Esc` or the key that opened them. In the model and role panels, `↑`/`↓` move the marker and `Enter` (with an empty input line) uses the highlighted entry and closes the panel. In the Project and Settings panels `↑`/`↓` scroll.
 
-Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. Press a button’s underlined first letter to activate it. **Add** (`a`) opens search. **Pause** (`p`), **Unpause** (`u`), **Remove** (`r`), **Top** (`t`), and **Bottom** (`b`) act on the highlighted model. `Space` marks several rows to move together. **Default** (`d`) asks for confirmation before restoring the built-in ranking, clearing pauses, and resetting Worker Model and Utility Model. Press `r` to restore or `c` to cancel.
+Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Settings, press `m` when the message input is empty. Press a button’s underlined first letter to activate it. **Add** (`a`) opens search. **Pause** (`p`), **Unpause** (`u`), **Remove** (`r`), **Top** (`t`), and **Bottom** (`b`) act on the highlighted model. `Space` marks several rows to move together. **Default** (`d`) asks for confirmation before restoring the built-in ranking, clearing pauses, and resetting Worker Model and Utility Model. Press `r` to restore or `c` to cancel.
 
 ## Key bindings
 
