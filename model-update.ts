@@ -277,8 +277,7 @@ async function _fetchMoonmathModels(): Promise<FetchResult> {
 // pricing below, because ids that were free once (perplexity/sonar, ling-3.0-flash-sante) are
 // priced now and must not be accepted just for being on this list.
 const _VERCEL_FREE_IDS = [
-    'reflection/beam-free',
-    'reflection/beam',
+    'reflection/beam-contributor',   // $0 under contributor terms (Reflection may train on prompts); beam-free ended and beam is priced since 2026-12-03
     'nvidia/nemotron-3.5-lightning-free',   // in the catalog: left off this list, a fallback discovery proposed its removal unprobed (Sol 6.2 review of 9608c36)
     'recursive/flint-v1.0',   // in the catalog: left off this list, the fallback proposed its removal (Codex review of 865c5b8)
 ];
@@ -440,7 +439,7 @@ const _NVIDIA_EXCL = new RegExp(
     // Non-chat capabilities
     'embed|guard|safety|whisper|retriev|translat|nvclip|neva-22b|deplot|kosmos|/vila|' +
     'detect|calibrat|reward|nemotron-parse|riva-|starcoder|codellama|phi-3-vision|' +
-    'recurrentgemma|fuyu-8b|diffusiongemma|muse-glimmer|' +
+    'recurrentgemma|fuyu-8b|diffusiongemma|muse-glimmer|gliner|' +
     // Old / deprecated model generations
     'jamba-1\\.5|sea-lion|dbrx|deepseek-coder-6\\.7b|codegemma|' +
     'granite-3\\.0-|granite-34b|granite-8b-code|palmyra|arctic-embed|' +

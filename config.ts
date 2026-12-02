@@ -506,16 +506,13 @@ const MODEL_CATALOG = [
     { provider:'openrouter', model:'google/gemma-4-31b-it:free',                         label:'Gemma 4 31B (free)',           released:'2026-04', contextK:262,  params:31,   media:['text','image'],                tools:true,  thinking:true, rpm:20,  rpd:50,   note:'Google Gemma 4 31B; 262K context; free via OpenRouter' },
     { provider:'openrouter', model:'google/gemma-4-26b-a4b-it:free',                     label:'Gemma 4 MoE 27B (free)',       released:'2026-04', contextK:262,  params:25.2,   media:['text','image'],                tools:true,  thinking:true, rpm:20,  rpd:50,   note:'Google Gemma 4 MoE (3.8B active); 262K context; free via OpenRouter' },
     { provider:'openrouter', model:'recursive/flint-v1.0:free',                         label:'Flint v1.0 (free)',             released:'2026-10', contextK:262,  params:40,   media:['text'],                        tools:true,  thinking:false, rpm:20,  rpd:50,   note:'40B MoE (2.5B active); 262K ctx; built for coding agents; tool call verified 2026-10-23 (via Kilo); free via OpenRouter' },
-    { provider:'openrouter', model:'inclusionai/ling-3.2-flash:free', label:'Ling 3.2 Flash (free)', released:'2026-11', contextK:1000, params:null, media:['text'], tools:true, thinking:false, rpm:20, rpd:50, note:'Ling 3.2 Flash; free via OpenRouter; added 2026-11-18 from the provider list, not yet run through the long-chat test' },
     { provider:'openrouter', model:'baidu/ernie-5.5-flash-preview:free', label:'ERNIE 5.5 Flash Preview (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, rpm:20, rpd:50, note:'Baidu ERNIE 5.5 Flash Preview; free via OpenRouter; added 2026-11-18 from the provider list, not yet run through the long-chat test (the Kilo route scored 89.8%)' },
-    { provider:'openrouter', model:'particle-ai/particle-1:free', label:'Particle-1 (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, rpm:20, rpd:50, note:'Particle AI Particle-1; free via OpenRouter; added 2026-11-18 from the provider list, not yet run through the long-chat test' },
     { provider:'openrouter', model:'liquid/lfm-3-1.7b:free', label:'LFM3 1.7B (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, rpm:20, rpd:50, note:'Liquid LFM3 1.7B (small model); free via OpenRouter; added 2026-11-18 from the provider list, not yet run through the long-chat test' },
     // ── Nous Portal ───────────────────────────────────────────────────────────
     // https://portal.nousresearch.com/models — 300+ models; rotating free tier (50 RPM / 500K TPM).
     // Free-model catalog rotates monthly; check portal for current availability.
     { provider:'nous', model:'stepfun/step-3.7-flash:free',          label:'Step 3.7 Flash (free)',        released:'2026-05', contextK:262, params:196, media:['text','image','video'], tools:true, thinking:true,  note:'196B MoE; 262K ctx; multimodal text/image/video; agent efficiency, coding, search; mandatory thinking; free via Nous Portal' },
     { provider:'nous', model:'upstage/solar-mini4:free',      label:'Solar Mini 4 (free)',          released:'2026-09', contextK:524, params:35,  media:['text'],                 tools:true, thinking:true,  note:'35B MoE (3B active); 524K ctx; built for agentic use; free via Nous Portal' },
-    { provider:'nous', model:'tencent/hy4-flash:free', label:'Hy4 Flash (free)', released:'2026-11', contextK:1048, params:null, media:['text'], tools:true, thinking:true, note:'Tencent Hy4 Flash; 1M ctx; tool call verified 2026-11-18; long-chat test 2026-11-18: 27 of 27 microtasks in one conversation, stopped by the Nous hourly cap at 174K, 104 tok/s; free via Nous Portal' },
     // ── TokenHarbor ───────────────────────────────────────────────────────────
     // https://tokenharbor.ai/models — unified multi-provider gateway; API key prefix: thk_live_
     // cooldownMs: 7-day flat cooldown on rate-limit/quota errors for free-tier weekly limits.
@@ -528,21 +525,18 @@ const MODEL_CATALOG = [
     { provider:'kilo', model:'nvidia/nemotron-3-ultra-550b-a55b:free',        label:'Nemotron 3 Ultra 550B (free)',     released:'2026-06', contextK:1000, params:550, media:['text'],        tools:true, thinking:true,  note:'550B MoE (45B active); 1M ctx; deep reasoning; free via Kilo' },
     { provider:'kilo', model:'nvidia/nemotron-3.5-lightning:free',              label:'Nemotron 3.5 Lightning (free)',    released:'2026-08', contextK:1000, params:30,  media:['text'],        tools:true, thinking:true, note:'30B MoE (3B active); 1M ctx; fast; free via Kilo' },
     { provider:'kilo', model:'nvidia/nemotron-3.5-super-vl:free',               label:'Nemotron 3.5 Super VL (free)',     released:'2026-10', contextK:1000, params:120, media:['text','image'], tools:true, thinking:true, note:'120B MoE; 1M ctx; tool call verified 2026-10-17; free via Kilo' },
-    { provider:'kilo', model:'reflection/beam-free',                            label:'Beam 1.0 (free)',                  released:'2026-10', contextK:1048, params:501, media:['text'],        tools:true, thinking:true, note:'Reflection Beam 1.0; 501B MoE (23B active); 1M ctx; tool call verified 2026-10-29; long-chat test: 88% of microtasks, 150 tok/s, Kilo\'s free limit stopped the second conversation at 210K; the provider may retain prompts and outputs; free via Kilo' },
     { provider:'kilo', model:'stealth/glyph-cluster',                           label:'Glyph Cluster (stealth, free)',    released:'2026-10', contextK:256,  params:null, media:['text'],        tools:true, thinking:true, note:'Anonymous early-access model; tool call verified 2026-10-17; the provider may retain prompts and outputs' },
     { provider:'kilo', model:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label:'Nemotron 3 Nano Omni 30B (free)', released:'2026-04', contextK:256, params:30, media:['text','image'], tools:true, thinking:true,  note:'30B MoE (3B active); 256K ctx; omni reasoning; free via Kilo' },
     { provider:'kilo', model:'baidu/ernie-5.5-flash-preview:free', label:'ERNIE 5.5 Flash Preview (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, note:'Baidu ERNIE 5.5 Flash Preview; long-chat test 2026-11-15: 89.8% of microtasks, 245K in all three conversations, 131 tok/s; a single probe on 2026-11-18 answered in prose without a tool call; free via Kilo' },
-    { provider:'kilo', model:'particle-ai/particle-1:free', label:'Particle-1 (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, note:'Particle AI Particle-1; tool call verified 2026-11-18; long-chat test 2026-11-15 stopped by the quota at 34K after one task; free via Kilo' },
     { provider:'kilo', model:'liquid/lfm-3-1.7b:free', label:'LFM3 1.7B (free)', released:'2026-11', contextK:256, params:null, media:['text'], tools:true, thinking:false, note:'Liquid LFM3 1.7B (small model); tool call verified 2026-11-18; not yet run through the long-chat test; free via Kilo' },
 
     // ── Vercel AI Gateway ──────────────────────────────────────────────────────
     // https://vercel.com/ai-gateway — OAI-compatible gateway; API key required for inference.
     // Free ($0/token) models; the public /models list tags them "free" (the updater probes known ids if it omits them).
     // Every request, $0 models included, needs a positive credit balance on the account (402 otherwise, 2026-10-29).
-    // Beam needs the reasoning of every earlier reply sent back (payload-builder modelNeedsReasoningEcho).
-    // Model IDs use provider/model format (e.g. reflection/beam-free).
-    { provider:'vercel', model:'reflection/beam-free',                 label:'Beam 1.0 (free)',              released:'2026-10', contextK:1048, params:501,  media:['text'],        tools:true,  thinking:true,  note:'Reflection Beam 1.0; 501B MoE (23B active); 1M ctx; $0/token; needs every earlier reply\'s reasoning sent back (payload-builder modelNeedsReasoningEcho); long-chat test 2026-10-29: 93% of microtasks, 250K in all three conversations, 148 tok/s' },
-    { provider:'vercel', model:'reflection/beam',                      label:'Beam 1.0 ($0)',                released:'2026-10', contextK:1048, params:501,  media:['text'],        tools:true,  thinking:true,  note:'Reflection Beam 1.0 under its plain ID, also $0/token on Vercel (listed next to beam-free, 2026-11-01); 501B MoE (23B active); 1M ctx; needs every earlier reply\'s reasoning sent back (payload-builder modelNeedsReasoningEcho); long-chat test 2026-11-01: 93% of microtasks, 250K in all three conversations, 152 tok/s' },
+    // Beam 1.0 (beam-free, beam) needed the reasoning of every earlier reply sent back (payload-builder modelNeedsReasoningEcho); beam-contributor did not ask for it in two ladder runs (2026-12-03).
+    // Model IDs use provider/model format (e.g. reflection/beam-contributor).
+    { provider:'vercel', model:'reflection/beam-contributor',          label:'Beam 1.0 Contributor ($0)',    released:'2026-12', contextK:1048, params:501,  media:['text'],        tools:true,  thinking:true,  note:'Reflection Beam 1.0; 501B MoE (23B active); 1M ctx; $0/token on Vercel under contributor terms: Reflection may use prompts and outputs to improve its models; tool call verified 2026-12-03; long-chat test 2026-12-03: 86.0% of microtasks (80 of 93; one conversation lost its coding, 0 of 8, on a slow route) and 98.0% (97 of 99) on the rerun, 250K in all six conversations, 149-153 tok/s' },
     { provider:'vercel', model:'recursive/flint-v1.0',                    label:'Flint v1.0 ($0)',              released:'2026-10', contextK:262,  params:40,   media:['text'],        tools:true,  thinking:false, note:'40B MoE (2.5B active); 262K ctx; $0/token on Vercel; tool call verified 2026-11-18; long-chat test 2026-11-18: 72.8% of microtasks, 246K in all three conversations, 67 tok/s' },
     { provider:'vercel', model:'nvidia/nemotron-3.5-lightning-free',   label:'Nemotron 3.5 Lightning (free)', released:'2026-08', contextK:1000, params:30,   media:['text'],        tools:true,  thinking:true,  note:'30B MoE (3B active); $0/token; tool call verified 2026-10-17' },
 
@@ -555,7 +549,6 @@ const MODEL_CATALOG = [
     // images checked with a random code (Gemma 4 rejects images here, HTTP 400).
     { provider:'requesty', model:'nvidia/nemotron-3-ultra-550b-a55b', label:'Nemotron Ultra 550B (Requesty)', released:'2026-06', contextK:1000, params:550, media:['text'], tools:true, thinking:true, note:'550B MoE (55B active); 1M context. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
     { provider:'requesty', model:'nvidia/nemotron-3.5-lightning-30b-a3b', label:'Nemotron 3.5 Lightning (Requesty)', released:'2026-08', contextK:1000, params:30, media:['text'], tools:true, thinking:true, note:'30B MoE (3B active); 1M context. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
-    { provider:'requesty', model:'nvidia/muse-glimmer-30b', label:'Muse Glimmer 30B (Requesty)', released:'2026-08', contextK:131, params:30, media:['text','image'], tools:true, thinking:true, note:'Meta multimodal 30B; 131K context; image reading verified 2026-11-01. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
     { provider:'requesty', model:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label:'Nemotron 3 Nano Omni (Requesty)', released:'2026-06', contextK:131, params:30, media:['text','image'], tools:true, thinking:true, note:'30B MoE (3B active); 131K context; image reading verified 2026-11-01. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
     { provider:'requesty', model:'google/gemma-4-31b-it', label:'Gemma 4 31B (Requesty)', released:'2026-04', contextK:262, params:31, media:['text'], tools:true, thinking:false, note:'256K context, 8K output; images rejected on this route (HTTP 400, 2026-11-01). Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5).' },
 ];
@@ -754,6 +747,17 @@ export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
     'requesty|novita/ling-3.1-flash',            // HTTP 404 "no longer available" (2026-11-27)
     'nous|meituan/longcat-2.5:free',             // HTTP 404 "no longer available" (2026-11-27)
     'nous|qwen/qwen4-max:free',                  // HTTP 404 "free period has ended" (2026-11-27)
+    'vercel|reflection/beam-free',               // HTTP 404 "free tier has ended" (2026-12-03)
+    'vercel|reflection/beam',                    // priced on Vercel since 2026-12-03 ($0.125 in / $0.40 out per M tokens): a saved selection would send billable requests to a route chosen as free
+    'kilo|reflection/beam-free',                 // HTTP 404 "model does not exist"; Kilo lists only beam-contributor (HTTP 402 "paid model") now (2026-12-03)
+    'openrouter|inclusionai/ling-3.2-flash:free', // HTTP 404 "no longer available on OpenRouter: no provider serves this model" (2026-12-03)
+    'openrouter|particle-ai/particle-1:free',    // HTTP 404 "unavailable for free"; the paid slug particle-ai/particle-1 replaces it (2026-12-03)
+    'kilo|particle-ai/particle-1:free',          // HTTP 404 "model does not exist" (2026-12-03)
+    'nous|tencent/hy4-flash:free',               // HTTP 404 "free period has ended"; tencent/hy4-flash is priced now (2026-12-03)
+    'requesty|nvidia/muse-glimmer-30b',          // HTTP 404 "no longer available" (2026-12-03)
+    'openrouter|scaledown/toolcall:free',        // not a chat model: it only returns one tool call and never text (2026-12-03)
+    'kilo|scaledown/toolcall:free',              // not a chat model, as on OpenRouter (2026-12-03)
+    'vercel|scaledown/toolcall',                 // not a chat model, as on OpenRouter (2026-12-03)
 ]);
 // A model of a removed provider is retired like a withdrawn one: a list that holds only those is empty by retirement, not a list to repair with the default endpoint (4a71646#2).
 function isBlacklistedModel(spec: string): boolean { return FREE_MODEL_BLACKLIST.has(spec) || _REMOVED_PROVIDERS.has(String(spec).split('|')[0]); }
@@ -800,25 +804,24 @@ function getAllModels() {
 // withdrawn on 2026-11-17 or 18 (404 on Kilo and Nous, not listed on OpenRouter): no stealth model is in the list now.
 // Gemma 4 is not here: it is the utility model, and would share its quota.
 const _DEFAULT_MAIN_MODELS = [
-    // Ordered by the long-chat test (model ladder, bench/results/modelladder/convo-latest.md, 2026-11-01): share of microtasks solved,
-    // context held before a quota stopped it, speed; one model's providers sit together, so a quota stop moves to the same model
-    // elsewhere. Beam 95% / 93% on Vercel (beam-free / beam, 152-192 tok/s; 119M tokens in 70 min with no limit), 88% on Kilo; DeepSeek V4.1 Flash 92% on TokenHarbor and MoonMath (MoonMath's daily
-    // allowance held about 2M tokens); GLM 5.3 Flash 97% on NVIDIA (250K three times, 36 tok/s); Step 5 90%; Nemotron 3.5 Super VL
-    // 88% / 87% / 79% on NVIDIA / OpenRouter / Kilo; MiMo V2.6 Flash 82%. Crouton Alpha (92% on Kilo, 90% on Nous) and Nous's Beam 1.0 free id
-    // (404 "free period has ended", 2026-11-18) left the list. Ling 3.1 Flash (88% on Kilo, 78% on Vercel) left the list on 2026-11-05:
-    // Kilo no longer lists its free snapshot and Vercel prices it ($0.30/$0.90 per M tokens).
-    // ERNIE 5.5 Flash Preview joined on 2026-11-20, between Step 5 (90.1%) and the Nemotron entries (87.6%). Nous Hy4 Flash (27 of 27, stopped at 174K) waits for its other two conversations.
-    // 2026-11-23: MoonMath's GLM 5.3 Flash left the list (403 "not available for this API key"; MoonMath serves glm-5.3 now, accepted but not yet probed because the daily credits were used up).
-    // TokenHarbor answered 429 (weekly allowance, back on 24 Nov 04:23 UTC) and MoonMath DeepSeek 402 (daily credits): both stay.
+    // Ordered by the long-chat test (model ladder, bench/results/modelladder/convo-latest.md): share of microtasks solved, context held before a
+    // quota stopped it, speed; one model's providers sit together, so a quota stop moves to the same model elsewhere.
+    // 2026-12-03: Beam's free routes ended (Vercel and Kilo beam-free: 404; Vercel beam: priced, $0.125/$0.40 per M tokens). Vercel's beam-contributor is the
+    // same Beam at $0, free under contributor terms (Reflection may use prompts and outputs to improve its models): 86.0% and 98.0% in two runs (the 86% run lost
+    // the coding of its 50K-start conversation, 0 of 8, on a slow route; the rerun solved 10 of 10), 250K in all six conversations, 149-153 tok/s, no limit seen in 146M tokens.
+    // It is third, behind DeepSeek: pooled 92.2% is level with DeepSeek's 92.3%, the routes that keep prompts private go first, and when TokenHarbor (429) and MoonMath (402)
+    // are refused the request reaches it at once.
+    // DeepSeek V4.1 Flash 92% on TokenHarbor and MoonMath (MoonMath's daily allowance held about 2M tokens); GLM 5.3 Flash 97% on NVIDIA (250K three times, 36 tok/s);
+    // Step 5 90%; ERNIE 5.5 Flash Preview 89.8% on Kilo; Nemotron 3.5 Super VL 88% / 87% / 79% on NVIDIA / OpenRouter / Kilo; MiMo V2.6 Flash 82%.
+    // Left the list: Crouton Alpha (withdrawn 2026-11-18), Ling 3.1 Flash (priced, 2026-11-05), MoonMath's GLM 5.3 Flash (403, 2026-11-23; glm-5.3 is accepted, not yet probed).
+    // On 2026-12-03 TokenHarbor answered 429 (weekly allowance, back 8 Dec 04:23 UTC), MoonMath 402 (credits used up) and Nous Step 3.7 Flash 429 (at capacity): all three stay.
     // Not here: Nemotron 3 Ultra (69% on Kilo, 81% on NVIDIA at 28 tok/s), Requesty's routes (shared free budget that
     // stayed refused for over an hour; Ling 74.5% there), Dots 3 Note (garbled <dots_function_call> tool calls), stealth models
     // (withdrawn without notice), Ornith 1.5 (no longer free on Nous, 2026-11-05).
-    'vercel|reflection/beam-free',                     // 501B MoE, 1M ctx; $0, but Vercel needs a credit balance on the account (95%, 192 tok/s)
-    'vercel|reflection/beam',                          // same Beam under its plain ID, also $0 (93%, 152 tok/s); no shared limit seen after 119M tokens
-    'kilo|reflection/beam-free',                       // same Beam, Kilo's free quota
     'tokenharbor|deepseek-v4.1-flash:free',            // weekly quota
     'moonmath|deepseek-v4.1-flash',                    // daily Free-plan allowance (about 2M tokens)
-    'nvidia|z-ai/glm-5.3-flash',                       // NIM free credits; slow (36 tok/s)
+    'vercel|reflection/beam-contributor',              // 501B MoE, 1M ctx; $0 but Reflection may train on prompts; Vercel needs a credit balance on the account (92% in two runs, 150 tok/s)
+    'nvidia|z-ai/glm-5.3-flash',                      // NIM free credits; slow (36 tok/s)
     'nvidia|stepfun-ai/step-5-preview',                // NIM free credits; slow (22 tok/s)
     'kilo|baidu/ernie-5.5-flash-preview:free',         // Kilo's free quota; 89.8% (97 of 108), held the context ceiling in all three conversations, 131 tok/s (2026-11-19)
     'nous|stepfun/step-3.7-flash:free',                // 198B MoE, fast reasoning; Nous's hourly token cap
