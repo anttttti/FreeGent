@@ -579,6 +579,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
         const task = toolTasks?.[i];
         task?.setPrompt(JSON.stringify({ tool: name, args }, null, 2));
         onStart?.(name, args, i);
+        const _toolT0 = Date.now();   // the step log records how long each call took
         let result;
         let _rereadNote: string | null = null;
         if (blockedTools?.has(name)) {
@@ -752,7 +753,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
         task?.setOutput(JSON.stringify(result, null, 2));
         task?.complete();
         onResult?.(name, args, result);
-        return { name, args, result };
+        return { name, args, result, ms: Date.now() - _toolT0 };
     };
     // Calls in one response run together only when all of them are reads. With a write, a command
     // or a delegation among them they run one after another in the order written: run together, a
@@ -2008,8 +2009,10 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             content: message.content ?? null,
             ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
         });
-        const { usage, _maxTokens, ...msg } = message as any;
+        const { usage, _maxTokens, _latencyMs, _ttftMs, ...msg } = message as any;
         _lastMaxTokensSent = _maxTokens ?? 0;
+        // How the request went, for the turn log: total and first-token time, why it ended (finish_reason stays on the message for the checks).
+        const _reqMeta = { latencyMs: _latencyMs, ttftMs: _ttftMs, finishReason: (msg as any).finish_reason ?? null };
         // Capture raw content for hallucinated-call detection before _stripThinking removes it.
         if (typeof msg.content === 'string') msg.content = _stripThinking(msg.content) || null;
         // Event log append: the sole write of the assistant message (a fn-tag model's request
@@ -2080,7 +2083,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 step, model: ep.model, provider: ep.provider ?? getProvider(),
                 promptTokens: usage?.prompt_tokens, responseTokens: usage?.completion_tokens,
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
-                response: textContent, toolCalls: [], loopDetected: false,
+                response: textContent, toolCalls: [], loopDetected: false, ..._reqMeta,
                 ..._loggedSystemPrompt(),
                 lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
             });
@@ -2221,8 +2224,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             promptTokens: usage?.prompt_tokens, responseTokens: usage?.completion_tokens,
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
             response: textContent,
-            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result })),
-            loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5,
+            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !r.result?.error })),
+            loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5, ..._reqMeta,
             ..._loggedSystemPrompt(),
             lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
         });
@@ -2705,8 +2708,11 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     if (!forWorker) _lastMainRequest = { system: sysPrompt, tools: payload.tools ?? null, messages: payload.messages.slice(1) };
     // Wrap onChunk to timestamp each received token — used by the suspension recovery
     // discriminator in init.ts (_lastStreamChunkAt <= _hiddenAtMs → stream died = suspend).
+    const _reqT0 = Date.now();
+    let _firstChunkAt = 0;
     const _timestampedOnChunk = (chunk: string, ...rest: any[]) => {
         _lastStreamChunkAt = Date.now();
+        if (!_firstChunkAt) _firstChunkAt = _lastStreamChunkAt;
         window._lastStreamChunkAt = _lastStreamChunkAt;
         onChunk(chunk, ...rest);
     };
@@ -2783,6 +2789,8 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     // The max_tokens actually sent: truncation checks compare completion_tokens against it,
     // because streamed vLLM responses report finish_reason "tool_calls" even when cut off.
     result._maxTokens = effectiveMaxTokens;
+    result._latencyMs = Date.now() - _reqT0;
+    result._ttftMs = _firstChunkAt ? _firstChunkAt - _reqT0 : null;
     repairToolCallIds(result.tool_calls);   // one id per call (codex R335)
     return result;
 }

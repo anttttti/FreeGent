@@ -1,9 +1,9 @@
 // hermes C10: the transcript log is private to the user and never written through a symlink.
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, symlinkSync, statSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, symlinkSync, statSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { logAppend, defaultLogPath } from '../safe-log.ts';
+import { logAppend, defaultLogPath, rotateLog } from '../safe-log.ts';
 
 const dirs: string[] = [];
 const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'fg-log-')); dirs.push(d); return d; };
@@ -29,5 +29,18 @@ describe('defaultLogPath', () => {
         expect(p).not.toBe('/tmp/fg-tui.log');
         expect(p.endsWith('fg-tui.log')).toBe(true);
         expect(existsSync(p.replace(/\/fg-tui\.log$/, ''))).toBe(true);
+    });
+});
+
+describe('rotateLog', () => {
+    it('moves a run\'s log aside, keeps only the newest five and ignores an empty or missing file', async () => {
+        const d = tmp(), p = join(d, 'fg-tui.log');
+        rotateLog(p);                                           // missing: nothing happens
+        for (let i = 0; i < 7; i++) { logAppend(p, `run ${i}\n`); rotateLog(p); await new Promise(r => setTimeout(r, 5)); }
+        rotateLog(p);                                           // the file is gone or empty: still nothing
+        const kept = readdirSync(d).filter(n => n.startsWith('fg-tui.log.')).sort();
+        expect(existsSync(p)).toBe(false);
+        expect(kept.length).toBe(5);
+        expect(kept.map(n => readFileSync(join(d, n), 'utf8').trim())).toEqual(['run 2', 'run 3', 'run 4', 'run 5', 'run 6']);
     });
 });

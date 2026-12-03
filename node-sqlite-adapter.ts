@@ -7,6 +7,7 @@
 // better-sqlite3 — this repo has zero native deps today, and the same adapter also has
 // to work inside arbitrary Docker task containers (see node-fs-adapter.js's DockerFsAdapter).
 import { mkdir } from 'node:fs/promises';
+import { chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { SESSION_SCHEMA_SQL } from './session-schema.js';
 import type { SessionStoreAdapter } from './session-store.js';
@@ -39,8 +40,12 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             db.exec('PRAGMA foreign_keys = ON');   // the schema's ON DELETE CASCADE needs it; Node's default depends on its version (codex R884)
             db.exec('PRAGMA journal_mode = WAL');
             db.exec(SESSION_SCHEMA_SQL);
+            // Stores made before the turn log had `meta` (latency, time to first token, finish reason as JSON) get the column.
+            if (!db.prepare('PRAGMA table_info(turn_log)').all().some((c: any) => c.name === 'meta')) db.exec('ALTER TABLE turn_log ADD COLUMN meta TEXT');
         } catch (e) { try { db.close(); } catch {} throw e; }   // a handle whose setup failed is not a usable store (codex R882)
         this._db = db;
+        // Whole conversations: private to the user whatever the umask was when an older version created the file (the -wal and -shm files follow the database's mode).
+        try { chmodSync(this._dbPath, 0o600); } catch {}
     }
 
     async _ensure() { if (!this._db) await this._ready; return this._db; }
@@ -187,8 +192,8 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
         const db = await this._ensure();
         db.prepare(`
             INSERT INTO turn_log(ts, chat_id, chat_name, type, name, round, model, provider, prompt,
-                prompt_tokens, response_tokens, response, tool_calls, system_prompt_snippet, last_user_message, loop_detected)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                prompt_tokens, response_tokens, response, tool_calls, system_prompt_snippet, last_user_message, loop_detected, meta)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             record?.ts ?? new Date().toISOString(),
             record?.chatId ?? null,
@@ -206,6 +211,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             record?.systemPrompt ?? null,
             record?.lastUserMessage ?? null,
             record?.loopDetected ? 1 : 0,
+            (record?.latencyMs ?? record?.ttftMs ?? record?.finishReason) !== undefined ? JSON.stringify({ latencyMs: record.latencyMs ?? null, ttftMs: record.ttftMs ?? null, finishReason: record.finishReason ?? null }) : null,
         );
     }
 

@@ -1,5 +1,5 @@
 // tests/dev-log.test.ts — developer logging: off without a Developer key, batched POST /errlog with the session id, task log.
-import { devLogEntry, flushDevLog, sendTaskLog, describeDevice, SESSION_ID, _resetDevLogForTest, _devLogQueueForTest } from '../dev-log.js';
+import { installDevLog, devLogEntry, flushDevLog, sendTaskLog, describeDevice, SESSION_ID, _resetDevLogForTest, _devLogQueueForTest } from '../dev-log.js';
 
 describe('dev-log', () => {
     let f: any;
@@ -32,6 +32,17 @@ describe('dev-log', () => {
         localStorage.setItem('fg_search_proxy', v);
         devLogEntry('error', 'console', 'boom');
         expect(_devLogQueueForTest()).toHaveLength(1);
+    });
+
+    it('a stylesheet or script that fails to load is logged with its URL; a data: URL and an ordinary element error are not', () => {
+        localStorage.setItem('fg_dev_key', 'k1');
+        installDevLog();
+        const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = 'https://cdn.example.test/x.css'; document.head.appendChild(link);
+        link.dispatchEvent(new Event('error'));
+        const img = document.createElement('img'); img.src = 'data:image/png;base64,AAAA'; document.body.appendChild(img);
+        img.dispatchEvent(new Event('error'));
+        document.body.appendChild(document.createElement('div')).dispatchEvent(new Event('error'));
+        expect(_devLogQueueForTest().map(e => [e.source, e.text])).toEqual([['resource', 'link failed to load: https://cdn.example.test/x.css']]);
     });
 
     it('batches entries with the session id and the key, and counts repeats', async () => {

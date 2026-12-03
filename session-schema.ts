@@ -111,7 +111,8 @@ CREATE TABLE IF NOT EXISTS turn_log (
   tool_calls             TEXT,
   system_prompt_snippet  TEXT,
   last_user_message      TEXT,
-  loop_detected          INTEGER NOT NULL DEFAULT 0
+  loop_detected          INTEGER NOT NULL DEFAULT 0,
+  meta                   TEXT   -- JSON: latencyMs, ttftMs, finishReason of the request
 );
 CREATE INDEX IF NOT EXISTS idx_turn_log_chat_ts ON turn_log(chat_id, ts);
 

@@ -37,6 +37,9 @@ type ConvoLogEntry = {
     systemPrompt?: string;
     lastUserMessage?: string;
     loopDetected?: boolean;
+    latencyMs?: number;          // request start to the full reply
+    ttftMs?: number | null;      // request start to the first streamed chunk (null: nothing streamed)
+    finishReason?: string | null;
     history?: unknown[];
     // classify_tools entries
     selected?: string[] | null;

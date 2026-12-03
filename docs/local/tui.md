@@ -33,7 +33,7 @@ The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev s
 | `--yolo`, `--dangerously-skip-permissions` | No tool asks first for this run (the [Tool approval](#tool-approval) level is not changed or saved); `/approval <level>` makes them ask again |
 | `--prompt <text>` | Send this as the first message |
 | `--resume [id]` | Resume the most recent session that has messages, or the one with this ID |
-| `--log-file <path>` | Where to write the log (default `/tmp/fg-tui.log`) |
+| `--log-file <path>` | Where to write the log (default `~/.freegent/fg-tui.log`, private to the user). Each start moves the previous log to `fg-tui.log.<time>` and keeps the last five; warnings and errors carry a `level`, crashes leave their stack, and a quiet heartbeat is written once a minute |
 
 ## Privacy and the Worker
 

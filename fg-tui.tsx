@@ -25,7 +25,7 @@ import { rmSync } from 'node:fs';
 import { startGoal, resumeGoal, stopGoal, loadGoal, clearGoal, describeGoal, parseGoalCommand, GOAL_PATH, type GoalHost } from './goal.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { startLoopWatch, stallAnnouncer } from './loop-watch.js';
-import { logAppend, defaultLogPath } from './safe-log.js';
+import { logAppend, defaultLogPath, rotateLog } from './safe-log.js';
 import { aiBusy, setAiJob, activeChatId, setSoftStopPending, setActiveAbortController, setAgentStreaming, activeAbortController } from './state.js';
 import { setChatHistory, getChatHistory } from './chat-history.js';
 import { stripInjected } from './history-util.js';
@@ -514,13 +514,19 @@ async function main() {
     // Redirect console output to log file immediately — before Ink or setup,
     // so nothing from module initialisation leaks to stdout/stderr.
     const appendFileSync = (p: string, line: string, _enc?: string) => logAppend(p, line);   // never through a symlink, private to the user (hermes C10)
-    const _log = (...a: any[]) =>
-        appendFileSync(opts.logFile, JSON.stringify({ ts: new Date().toISOString(), msg: a.join(' ') }) + '\n', 'utf8');
-    console.log   = _log;
-    console.info  = _log;
-    console.debug = _log;
-    console.warn  = _log;
-    console.error = _log;
+    rotateLog(opts.logFile);   // this run's log starts empty; the last five runs' stay beside it
+    // Warnings and errors carry a level (the same field headless runs write), so they can be told from the rest without reading every line.
+    const _log = (level?: 'warn' | 'error') => (...a: any[]) =>
+        appendFileSync(opts.logFile, JSON.stringify({ ts: new Date().toISOString(), ...(level ? { level } : {}), msg: a.join(' ') }) + '\n', 'utf8');
+    console.log   = _log();
+    console.info  = _log();
+    console.debug = _log();
+    console.warn  = _log('warn');
+    console.error = _log('error');
+    // A crash or an unhandled rejection leaves its stack in the log (the monitor only observes: the process still ends as it did).
+    process.on('uncaughtExceptionMonitor', (e: any, origin: string) => {
+        try { appendFileSync(opts.logFile, JSON.stringify({ ts: new Date().toISOString(), level: 'error', origin, msg: String(e?.stack ?? e).slice(0, 4000) }) + '\n', 'utf8'); } catch {}
+    });
 
     // Coarse wall-clock timer for the fg-tui.tsx side of startup.
     const _t0 = Date.now();
@@ -596,7 +602,7 @@ async function main() {
         const now = Date.now();
         const gap = now - _hbLast;
         _hbLast = now;
-        if (gap <= 400 && ++_hbTick % 50 !== 0) return;
+        if (gap <= 400 && ++_hbTick % 300 !== 0) return;   // a quiet beat once a minute; a late one (stall) is always logged
         try { appendFileSync(opts.logFile,
             JSON.stringify({ timing: { step: 'heartbeat', ms: now - _t0, gap } }) + '\n', 'utf8'); } catch {}
     }, 200);

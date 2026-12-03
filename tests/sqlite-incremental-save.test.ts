@@ -1,7 +1,7 @@
 // A save of the chat's history writes only from the first message that differs (it used to delete and insert all of them: 40-120 ms of blocked
 // event loop for a 2-6 MB conversation, many times per turn).
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, chmodSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const { DatabaseSync } = (process as any).getBuiltinModule('node:sqlite');
@@ -113,3 +113,25 @@ describe('deleteChat (codex R608, R609)', () => {
     });
 });
 
+
+describe('turn log', () => {
+    it('keeps request latency, first-token time and finish reason in `meta`, in a new store and in one made before the column', async () => {
+        const { path, a, peek } = setup();
+        await a.logTurn({ chatId: 'c1', model: 'm', response: 'ok', latencyMs: 1200, ttftMs: 300, finishReason: 'stop' });
+        await a.logTurn({ chatId: 'c1', model: 'm', response: 'no timing' });
+        const row = (peek().prepare('SELECT meta FROM turn_log ORDER BY id').all() as any[]).map(r => r.meta);
+        expect(JSON.parse(row[0])).toEqual({ latencyMs: 1200, ttftMs: 300, finishReason: 'stop' });
+        expect(row[1]).toBeNull();
+        await a.close();
+        const old = peek(); old.exec('ALTER TABLE turn_log DROP COLUMN meta'); old.close();    // a store from before the column
+        const b = new NodeSqliteAdapter(path);
+        await b.logTurn({ chatId: 'c1', model: 'm', response: 'again', latencyMs: 5 });
+        expect((peek().prepare('SELECT meta FROM turn_log ORDER BY id DESC LIMIT 1').get() as any).meta).toContain('"latencyMs":5');
+    });
+    it('makes an existing world-readable store private to the user', async () => {
+        const d = mkdtempSync(join(tmpdir(), 'fg-sql-')); dirs.push(d);
+        const path = join(d, 's.db'); writeFileSync(path, ''); chmodSync(path, 0o644);
+        const a = new NodeSqliteAdapter(path); await a.syncChatList([]);
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+    });
+});

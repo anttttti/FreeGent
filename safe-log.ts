@@ -4,7 +4,7 @@
 // plant a symlink there first (the transcript was then appended to any file the victim could write: ~/.bashrc, authorized_keys), and the file
 // was created with the umask, readable by every local user (hermes C10). Now: a per-user directory, a refusal to follow a symlink at the end of
 // the path, and mode 0600.
-import { openSync, writeSync, closeSync, constants, mkdirSync, lstatSync } from 'node:fs';
+import { openSync, writeSync, closeSync, constants, mkdirSync, lstatSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 
@@ -14,6 +14,17 @@ const OWN_ONLY = 0o600;
 export function logAppend(path: string, line: string, _encoding?: string): void {
     const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, OWN_ONLY);
     try { writeSync(fd, line); } finally { closeSync(fd); }
+}
+
+/** Start a new log: a non-empty `path` becomes `path.<UTC time>` and only the newest `keep` of those stay, so a run's log is there after the next ones. Never throws. */
+export function rotateLog(path: string, keep = 5): void {
+    try {
+        if (lstatSync(path).size === 0) return;
+        renameSync(path, `${path}.${new Date().toISOString().replace(/[:.]/g, '-')}`);
+        const dir = dirname(path), base = `${path.slice(dir.length + 1)}.`;
+        const old = readdirSync(dir).filter(n => n.startsWith(base) && /^\d{4}-/.test(n.slice(base.length))).sort();
+        for (const n of old.slice(0, Math.max(0, old.length - keep))) unlinkSync(join(dir, n));
+    } catch {}
 }
 
 function ownedDir(dir: string): boolean {

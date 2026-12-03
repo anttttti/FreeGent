@@ -406,8 +406,8 @@ describe('_runToolCalls — shared tool execution (Issue 8 slice 2)', () => {
         const tasks = mkTasks(2);
         const out = await window._runToolCalls(norm, tasks, { forWorker: false });
         expect(out).toEqual([
-            { name: 'a', args: { x: 1 }, result: { ok: 'a:1' } },
-            { name: 'b', args: { x: 2 }, result: { ok: 'b:2' } },
+            { name: 'a', args: { x: 1 }, result: { ok: 'a:1' }, ms: expect.any(Number) },   // ms: how long the call took, for the step log
+            { name: 'b', args: { x: 2 }, result: { ok: 'b:2' }, ms: expect.any(Number) },
         ]);
         expect(tasks[0].complete).toHaveBeenCalled();
         expect(tasks[1].setOutput).toHaveBeenCalled();

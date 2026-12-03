@@ -132,6 +132,13 @@ export function installDevLog(): void {
     window.addEventListener('error', (e: ErrorEvent) => {
         devLogEntry('error', 'window.onerror', `${e.message}${e.filename ? ` (${e.filename}:${e.lineno}:${e.colno})` : ''}${e.error?.stack ? '\n' + e.error.stack : ''}`);
     });
+    // A stylesheet, script, font or image that did not load fires `error` on its element and does not bubble: only a capturing listener sees it
+    // (a blocked KaTeX stylesheet was in the console of every session and in no upload).
+    window.addEventListener('error', (e: Event) => {
+        const t = e.target as (HTMLElement & { src?: string; href?: string }) | null;
+        const url = t && t !== (window as unknown) ? (t.src || t.href || '') : '';
+        if (url && !/^(?:data|blob):/i.test(url)) devLogEntry('error', 'resource', `${t!.tagName.toLowerCase()} failed to load: ${url}`);
+    }, true);
     window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
         devLogEntry('error', 'unhandledrejection', _stringify(e.reason));
     });
