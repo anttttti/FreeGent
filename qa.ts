@@ -2,7 +2,7 @@
 // Depends on: config.js, tools.js, workers.js, tasks.js
 
 
-import { canonTaskStatus, TASK_DIRS, isScratchTask, taskIdOf, taskRootOf } from './task-status.js';
+import { canonTaskStatus, TASK_DIRS, isScratchTask, taskIdOf, taskRootOf, dependencyTasks } from './task-status.js';
 import { isScratchPath, rootPageOf, _fpHash } from './detectors.js';
 import { buildFrontmatter, splitFrontmatter, setFrontmatterFields } from './frontmatter.js';
 import { validateOutput, judgeDecision } from './step-validator.js';
@@ -203,14 +203,11 @@ async function gate_dependency_check(taskPath, content) {
     try { allTasks = await loadTaskFiles({ strict: true, all: true }); }
     catch (e: any) { return { blocks: true, reason: `Cannot check the dependencies (${depends.map(d => '#' + d).join(', ')}): ${e?.message ?? e}. Try the status change again.` }; }
     // Two files can share an id (imported or agent-written): the dependency is met only when every one of them is done, whatever order they load in (codex R373).
-    // `depends: 5` names the task `id: 005`: numeric ids compare as numbers, as the runner's selector does (review of 0e6582a).
-    const idKey = (x: any) => { const v = String(x ?? '').trim(); return /^\d+$/.test(v) ? String(parseInt(v, 10)) : v; };
-    const byId     = new Map<string, any[]>();
-    for (const t of allTasks) { const k = idKey(taskIdOf(t)); byId.set(k, [...(byId.get(k) ?? []), t]); }
+    // `depends: 5` names the task `id: 005`, in this task's own root first (dependencyTasks, shared with the runner's selector: review of 0e6582a, codex A06).
     const blocking = [];
 
     for (const dep of depends) {
-        const found: any[] = byId.get(idKey(dep)) ?? [];
+        const found: any[] = dependencyTasks(dep, { path: taskPath }, allTasks);
         if (!found.length) { blocking.push(`#${dep} (not found)`); continue; }
         for (const dt of found) {
             const s = (dt.fm.status || 'todo').toLowerCase();
@@ -804,7 +801,7 @@ const _taskStartPageErrors = new Map<string, string[]>();
 // Only the volatile parts are blanked (line and column, long numbers such as timestamps and ports): a `/v1` that became `/v2` is a different error (review of 0e6582a).
 const _errKey = (e: string) => e.replace(/\(line \d+:\d+[^)]*\)/g, '').replace(/:\d+(?::\d+)?\b/g, ':#').replace(/\bline \d+/gi, 'line #').replace(/\d{5,}/g, '#').trim();
 async function _rootPageErrors(root: '' | 'local/' = ''): Promise<{ page: string; errors: string[] } | null> {
-    if (!getQaTestRunner() || typeof runPageCheck !== 'function' || runtime.hasNativeExec) return null;
+    if (!getQaPageCheck() || typeof runPageCheck !== 'function' || runtime.hasNativeExec) return null;   // the page check's own setting: the baseline serves gate_page_check, not the test runner (commit review of 6a177bf)
     const names = ((await agentListFiles()) || []).map((f: any) => f?.name).filter(Boolean) as string[];
     const page = _rootPageIn(names, root);
     if (!page) return null;

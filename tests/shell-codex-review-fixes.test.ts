@@ -21,6 +21,11 @@ describe('shell fixes from the Codex review', () => {
         const ok = await sh.exec('mkdir d; mv -t d s.txt; ls d');
         expect(ok.stdout).toContain('s.txt');
     });
+    it('-t at the end of a cluster names the target directory too (cp -rt DIR, mv -vtDIR; commit review of e49098b)', async () => {
+        const sh = await getShell();
+        const r = await sh.exec('mkdir d e; echo S > s.txt; echo T > t.txt; cp -rt d s.txt; mv -vte t.txt >/dev/null; cat d/s.txt e/t.txt; ls');
+        expect(r.stdout.replace(/\r/g, '')).toBe('S\nT\nd\ne\ns.txt\n');   // copied into d, moved into e (t.txt is gone from here)
+    });
     it('an empty-array expansion inside single quotes stays text', async () => {
         const sh = await getShell();
         const r = await sh.exec("printf '%s\\n' 'prefix \"${arr[@]}\" suffix'");

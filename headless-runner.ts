@@ -685,9 +685,10 @@ export async function listWorkspaceSessions(): Promise<
         // Every launch starts a session; those never used hold nothing to resume and would be picked first.
         const info = await Promise.all(mine.map(async s => {
             try {
-                const users = ((await _sessionAdapter!.loadHistory(s.id)) ?? []).filter((m: any) => m.role === 'user');
-                const first = users.find((m: any) => typeof m.content === 'string' && !m.content.startsWith('<'))?.content ?? users[0]?.content;
-                return { messages: users.length, firstMessage: typeof first === 'string' ? first.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
+                // What the person wrote, as the resumed transcript shows it: not the workspace block, a nudge or a text-format tool result the harness added (codex M17).
+                const { writtenText } = await import('./tui-input-history.js');
+                const written = ((await _sessionAdapter!.loadHistory(s.id)) ?? []).filter((m: any) => m.role === 'user').map(writtenText).filter((t): t is string => t !== null);
+                return { messages: written.length, firstMessage: written[0] ? written[0].replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
             } catch { return { messages: 0, firstMessage: '' }; }
         }));
         return mine.map((s, i) => ({ ...s, ...info[i] })).filter(s => s.messages > 0);

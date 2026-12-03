@@ -1,4 +1,4 @@
-import { KEYS, renameRetiredVoiceModels } from './storage-keys.js';
+import { KEYS, voiceListOf } from './storage-keys.js';
 import { keyVaultNames } from './key-vault.js';
 import { escapeHtml, jsArg } from './html-escape.js';
 import { turnSoundEnabled } from './turn-sound.js';
@@ -54,7 +54,7 @@ const _VOICE_TTS_CATALOG = [
 ];
 
 function _getVoiceList(storageKey, defaultList) {
-    try { const l = JSON.parse(localStorage.getItem(storageKey) || 'null'); return Array.isArray(l) ? renameRetiredVoiceModels(l) : defaultList; }
+    try { return voiceListOf(JSON.parse(localStorage.getItem(storageKey) || 'null'), defaultList); }
     catch { return defaultList; }
 }
 

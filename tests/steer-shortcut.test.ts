@@ -70,7 +70,7 @@ describe('another chat\'s queued message', () => {
         MsgQueue.clear(); MsgQueue.enqueue('for A', 'queued', 'A');
         expect(W.steerNextQueued('typed')).toEqual({ did: 'composer', text: 'typed' });   // A's row is not promoted; the box text is B's own steer
         expect(MsgQueue.getAll().find(m => m.text === 'for A')?.mode).toBe('queued');
-        expect(ac.signal.aborted).toBe(false);   // A's head ahead of it keeps B's steer parked, as dispatch does
+        expect(ac.signal.aborted).toBe(true);    // B's steer is the first message of the open chat: A's parked one ahead of it no longer holds it back, in dispatch or here (codex M11, M12)
     });
     it('a steering message of the open chat still stops its turn', async () => {
         const st = await import('../state.ts');

@@ -60,3 +60,19 @@ describe('live and rebuilt replies come from the same builders', () => {
         expect(turn.slice(0, 600)).toContain('buildResponseActionRow(responseEl)');
     });
 });
+
+describe('redrawing a saved chat with auto-speak on (codex M26)', () => {
+    it('reads nothing aloud: the tool summary row is not a new answer', async () => {
+        await import('../voice.ts');
+        const spoken: string[] = [];
+        localStorage.setItem('fg_voice_tts_auto', '1'); localStorage.setItem('fg_voice_tts_list', JSON.stringify(['browser|default']));
+        W.SpeechSynthesisUtterance = function (this: any, t: string) { this.text = t; };
+        W.speechSynthesis = { speak: (u: any) => spoken.push(u.text), cancel() {}, getVoices: () => [] };
+        draw([{ role: 'user', content: 'read it' },
+            { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"path":"voice-summary-marker.txt"}' } }] },
+            { role: 'tool', tool_call_id: 'c1', content: '{"content":"x"}' },
+            { role: 'assistant', content: 'The archived answer.' }]);
+        expect(document.querySelectorAll('.has-speak-btn').length).toBeGreaterThan(0);   // the buttons are there
+        expect(spoken).toEqual([]);                                                        // and nothing was spoken
+    });
+});

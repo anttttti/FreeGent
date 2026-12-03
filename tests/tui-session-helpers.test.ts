@@ -20,11 +20,13 @@ describe('entriesFromHistory (resume shows the conversation, cases 007, 021)', (
     ];
     it('one user entry per user message and one answer per exchange; harness lines are left out', () => {
         const e = Store.entriesFromHistory(history, clean);
-        expect(e.map(x => x.type)).toEqual(['user', 'turn', 'user']);
+        expect(e.map(x => x.type)).toEqual(['user', 'turn', 'user', 'turn']);
         expect((e[0] as any).text).toBe('First question');
         expect((e[1] as any).turn.finalText).toBe('First answer.');
         expect((e[1] as any).turn.done).toBe(true);
         expect((e[2] as any).text).toBe('Second question');
+        // The stopped exchange has no answer and still its turn, with the message to rewind to (without it /rewind and Rerun took the exchange before).
+        expect([(e[3] as any).turn.finalText, (e[3] as any).turn.origin.text, (e[3] as any).turn.origin.historyLen]).toEqual([null, 'Second question', 5]);
     });
     it('the text of a step that called tools is not the answer: an exchange that stopped on a tool call shows none', () => {
         const stopped = [
@@ -34,8 +36,17 @@ describe('entriesFromHistory (resume shows the conversation, cases 007, 021)', (
             { role: 'assistant', content: '(earlier reasoning not kept)<|constrain|><|end|>assistant to=run_workers', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'run_workers', arguments: '{}' } }] },
         ];
         const e = Store.entriesFromHistory(stopped, clean);
-        expect(e.map(x => x.type)).toEqual(['user', 'turn', 'user']);
+        expect(e.map(x => x.type)).toEqual(['user', 'turn', 'user', 'turn']);
         expect((e[1] as any).turn.finalText).toBe('A1');
+        expect((e[3] as any).turn.finalText).toBeNull();
+    });
+    it('the resume picker shows the local date and time, on the clock of the turn header (codex M16)', () => {
+        const was = process.env.TZ; process.env.TZ = 'Pacific/Auckland';
+        try {
+            const ts = Date.UTC(2026, 11, 1, 20, 45);   // 2026-12-01 20:45 UTC is 09:45 the next day in Auckland (NZDT)
+            expect(Store.localDateTime(ts)).toBe('2026-12-02 09:45');
+            expect(Store.localDateTime(ts).slice(11)).toBe(Store.clockTime(ts));
+        } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
     });
     it('an empty history is an empty screen', () => expect(Store.entriesFromHistory([], clean)).toEqual([]));
     it('local notices are marked and replaceEntries swaps the screen', () => {
@@ -44,7 +55,7 @@ describe('entriesFromHistory (resume shows the conversation, cases 007, 021)', (
         const t = Store.getState().entries[0] as any;
         expect(t.turn.local).toBe(true);
         Store.replaceEntries(Store.entriesFromHistory(history, clean));
-        expect(Store.getState().entries).toHaveLength(3);
+        expect(Store.getState().entries).toHaveLength(4);
     });
 });
 

@@ -66,7 +66,7 @@ let _metricsWriter: ((record: object) => void) | null = null;
 export function setMetricsWriter(fn: ((record: object) => void) | null): void { _metricsWriter = fn; }
 /** Report a model request that is not a main-loop step (a worker's request) to the run's metrics
  *  only: it is counted, not added to the conversation log. No-op outside a headless run. */
-export function metricsNote(record: { type: string; promptTokens?: number; responseTokens?: number; cachedTokens?: number; error?: string; attempt?: number; preFlight?: boolean }): void {
+export function metricsNote(record: { type: string; promptTokens?: number; responseTokens?: number; cachedTokens?: number; kept?: boolean; error?: string; attempt?: number; preFlight?: boolean }): void {
     try { _metricsWriter?.(record); } catch {}
 }
 
@@ -348,6 +348,8 @@ async function exportChatMarkdown(id) {
     const history: any[] = (await _chatHistoryFor(id)) ?? [];
 
     const lines: string[] = [`# ${meta?.name ?? 'Chat'}\n`];
+    // The text of a message whose content is a string or a list of parts (an imported file can hold the list form for an assistant too: `trim` on it ended the download, codex M20).
+    const textOf = (c: any): string => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(p => p?.type === 'text').map(p => p.text).join('\n') : '';
     for (const msg of history) {
         if (msg.role === 'system') {
             const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
@@ -355,22 +357,19 @@ async function exportChatMarkdown(id) {
             continue;
         }
         if (msg.role === 'user') {
-            const content = typeof msg.content === 'string'
-                ? msg.content
-                : (Array.isArray(msg.content)
-                    ? msg.content.filter(p => p.type === 'text').map(p => p.text).join('\n')
-                    : JSON.stringify(msg.content));
+            const content = typeof msg.content === 'string' || Array.isArray(msg.content) ? textOf(msg.content) : JSON.stringify(msg.content);
             lines.push(`## User\n\n${content}\n`);
         } else if (msg.role === 'assistant') {
+            const text = textOf(msg.content);
             if (msg.tool_calls?.length) {
                 const names = msg.tool_calls.map((tc: any) => tc.function?.name ?? '?').join(', ');
-                if (msg.content?.trim()) {
-                    lines.push(`## Assistant\n\n${msg.content}\n\n> *(tool calls: ${names})*\n`);
+                if (text.trim()) {
+                    lines.push(`## Assistant\n\n${text}\n\n> *(tool calls: ${names})*\n`);
                 } else {
                     lines.push(`## Assistant\n\n> *(tool calls: ${names})*\n`);
                 }
-            } else if (msg.content?.trim()) {
-                lines.push(`## Assistant\n\n${msg.content}\n`);
+            } else if (text.trim()) {
+                lines.push(`## Assistant\n\n${text}\n`);
             }
         }
         // role='tool' results are omitted — they are verbose and not human-readable

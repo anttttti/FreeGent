@@ -30,12 +30,14 @@ export function typedText(m: any): string | null {
     return text;
 }
 
-/** The user's own messages in a chat history, oldest first, without consecutive repeats. A goal's turns are not typed text, but the
- *  `/goal …` that started it was, and is what ↑ offers again (a chat that began with one had nothing to recall after a resume). */
+/** What a person wrote in a user message: the typed text, or the `/goal …` that started a goal (a goal's own turns are not typed text); null for anything the harness wrote. */
+export const writtenText = (m: any): string | null => typedText(m) ?? goalCommand(userText(m));
+
+/** The user's own messages in a chat history, oldest first, without consecutive repeats. A chat that began with a `/goal …` has it to recall (↑) after a resume. */
 export function userMessages(history: readonly any[] | null | undefined): string[] {
     const out: string[] = [];
     for (const m of history ?? []) {
-        const text = typedText(m) ?? goalCommand(userText(m));
+        const text = writtenText(m);
         if (text !== null && out[out.length - 1] !== text) out.push(text);
     }
     return out;

@@ -1032,7 +1032,7 @@ function HelpPanel({ height }: { height: number }) {
 // composer opens the highlighted one, Esc closes. Starting without --resume is a new chat as always.
 type SessionRow = { id: string; name: string; lastAt: number; messages: number; firstMessage: string };
 let _resumeRows = new Map<string, SessionRow>();
-const _sessionDate = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
+const _sessionDate = (ts: number) => Store.localDateTime(ts);
 function ResumePanel({ height }: { height: number }) {
     const [rows, setRows] = useState<SessionRow[] | null>(null);
     const cursor = useStore().panelCursor;

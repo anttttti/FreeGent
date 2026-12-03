@@ -29,3 +29,20 @@ describe('dequeue while the lease holder is being asked', () => {
         vi.useRealTimers(); MsgQueue.clear();
     });
 });
+
+describe('a message parked for another chat (codex M11, M12)', () => {
+    it('does not hold back this chat\'s messages behind it, and a steering message of this chat still interrupts', async () => {
+        W.setActiveChatId('chatB');
+        lease.acquire.mockReturnValue(true);
+        MsgQueue.enqueue('for A', 'queued', 'chatA');
+        MsgQueue.enqueue('for B', 'queued', 'chatB');
+        await W._processQueue();
+        expect(MsgQueue.getAll().map(m => m.text)).toEqual(['for A']);          // B's message ran; A's stays parked
+        const ctrl = new AbortController();
+        W.setActiveAbortController(ctrl); W.setAgentStreaming(true);
+        MsgQueue.enqueue('steer B', 'steering', 'chatB');
+        expect(ctrl.signal.aborted).toBe(true);                                   // not blocked by the parked head
+        W.setAgentStreaming(false); MsgQueue.clear(); W.setActiveChatId(null);
+        vi.useRealTimers();
+    });
+});

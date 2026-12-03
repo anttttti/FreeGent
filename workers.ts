@@ -1311,6 +1311,8 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                     onRequest: p => handle.setRequest(JSON.stringify(p, null, 2)),
                 });
                 if (!_streaming.trim() && _sawThinking && _pass === 0) {
+                    // The first request was paid for and its reasoning is thrown away: it is a ledger row of its own, discarded (codex M03).
+                    try { metricsNote?.({ type: 'cut_off', promptTokens: (_data as any)?.usage?.prompt_tokens, responseTokens: (_data as any)?.usage?.completion_tokens }); } catch {}
                     _tokens = maxTokens + _REASONING_ROOM;
                     continue;
                 }
@@ -1354,6 +1356,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                 model: ep.model, provider: ep.provider,
                 prompt: prompt.length > 500 ? prompt.slice(0, 497) + '…' : prompt, response: result,
                 promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens,
+                cachedTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003, codex M04)
             });
         }
     } catch (e) {

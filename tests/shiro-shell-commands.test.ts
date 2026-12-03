@@ -76,6 +76,8 @@ describe('browser shell commands', () => {
         expect((await run('ls -lr lsd | tail -1 | grep -c " a$"')).out.trim()).toBe('1');
         expect((await run('ls -ld lsd')).out).toMatch(/^d.* lsd\n$/);
         expect((await run('ls -1t lsd')).code).toBe(0);
+        await run('echo x > lsd/-ltr; echo y > lsd/-t');
+        expect((await run('(cd lsd && ls -- -ltr -t)')).out).toBe('-ltr\n-t\n');   // after `--` they are files (a cluster, an option letter), not options
     });
     it('awk/printf round an exact tie to even and print big %f in full, as C does', async () => {
         expect((await run(`awk 'BEGIN{printf "%.1f %.0f %.0f %.2f %.0e %.0f %.0f\\n", 2.25, 2.5, 3.5, 0.125, 2.5, 0.5, 1e21}'`)).out)

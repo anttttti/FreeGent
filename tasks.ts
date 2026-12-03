@@ -4,7 +4,7 @@
 import { splitFrontmatter, parseFmLines, setFmLines, buildFrontmatter } from './frontmatter.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { lease } from './lease.js';
-import { canonTaskStatus, columnOfStatus, dedupeTasksByTitle, isTaskPath, isLedgerPath, isScratchTask, newTaskRoot } from './task-status.js';
+import { canonTaskStatus, columnOfStatus, dedupeTasksByTitle, isTaskFile, newTaskRoot } from './task-status.js';
 
 function parseLastLogEntry(content) {
     const logIdx = content.search(/^## Log/im);
@@ -23,7 +23,7 @@ async function loadTaskFiles({ strict = false, all = false }: { strict?: boolean
         const files = await agentListFiles();
         await Promise.all(
             files
-                .filter(f => isTaskPath(f.name) && f.name.endsWith('.md') && !isLedgerPath(f.name) && !isScratchTask(f.name))
+                .filter(f => isTaskFile(f.name))
                 .map(async f => {
                     let content: string;
                     try {
@@ -250,12 +250,13 @@ function parseTaskForEdit(content: string) {
     const fm: Record<string, string> = parseFmLines(fmLines);
     const critIdx = body.search(/^## Acceptance Criteria[ \t]*$/im);
     const head = critIdx === -1 ? body : body.slice(0, critIdx);
-    let rest = '';
+    let rest = '', critBlock = '';
     const criteria: { text: string; checked: boolean }[] = [];
     if (critIdx !== -1) {
         const after = body.slice(critIdx).replace(/^.*\n?/, '');
         const next = after.search(/^## /m);
         const block = next === -1 ? after : after.slice(0, next);
+        critBlock = block === '' || block.endsWith('\n') ? block : block + '\n';   // as written: the dialog lists only the bullet lines, so a save that did not edit them puts this back
         rest = next === -1 ? '' : after.slice(next);
         for (const l of block.split('\n')) {
             const cm = l.match(/^\s*[-*]\s*(?:\[([ xX])\]\s*)?(.*\S)\s*$/);
@@ -278,7 +279,7 @@ function parseTaskForEdit(content: string) {
     }
     const h = head.match(/^# (.*)$/m);
     const desc = head.replace(/^# .*\n?/m, '').trim();
-    return { fmLines, fm, heading: h ? h[1] : '', desc, criteria, attachments, rest };
+    return { fmLines, fm, heading: h ? h[1] : '', desc, criteria, critBlock, attachments, rest };
 }
 
 function attachmentsBlock(paths: string[]): string {
@@ -484,8 +485,10 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
                     priority: $('atd-priority').value === curPrio && latest.fm.priority ? latest.fm.priority : $('atd-priority').value,
                     updated: new Date().toISOString().slice(0, 10),
                 });
+                // Criteria this form did not edit keep their exact text: rebuilding from the bullet lines flattened nesting and dropped prose, evidence notes and numbered items (codex A04).
+                const critEdited = JSON.stringify(typedCriteria) !== JSON.stringify(parsed.criteria.map(c => c.text));
                 const out = `---\n${lines.join('\n')}\n---\n# ${titleOut}\n${descOut}\n## Acceptance Criteria\n`
-                    + crit.map(c => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '')
+                    + (critEdited ? crit.map(c => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '') : latest.critBlock)
                     + attachmentsBlock(attachedOut)
                     + (latest.rest || '## Log\n');
                 await agentWriteFile(opts.path, out, null, { epoch });

@@ -273,6 +273,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
     let summary: string | null = null;
     let failReason = '';
     let _summaryCutOff = false;
+    let _compactUsage: { promptTokens?: number; responseTokens?: number; cachedTokens?: number } | null = null;
     try {
         // Starting endpoint: the caller's active endpoint if not cooling (same server = warm
         // prefix cache), then first free across all providers, then whatever is configured.
@@ -360,8 +361,8 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
             },
         }), 20, _compactIsTransient);
 
-        // The summary request is a model request like any other; it was in no token total.
-        try { if (typeof metricsNote === 'function') metricsNote({ type: 'compaction', promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens }); } catch {}
+        // The summary request is a model request like any other; it was in no token total. It is noted once its outcome is known (below): the ledger says whether the summary was kept.
+        _compactUsage = { promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens, cachedTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens };
         const raw = (data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '').trim();
         if (_degenerateSummary(raw)) throw new Error('no usable summary (tool-call or empty output)');
         // finish_reason "length": the summary ran into the output limit and ends mid-sentence. It is kept (the facts and the exact tail still follow it), but marked, so neither the
@@ -374,7 +375,9 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
 
     // Stopped while summarising: nothing was compacted, and no new generation is written for a summary nobody applies
     // (TUI report case 055 saved a cancelled compaction's late summary as a success).
-    if (_sig?.aborted) { task.setPrompt('Compaction stopped'); task.complete(); return _hR; }
+    const _noteCompaction = (kept: boolean) => { try { if (_compactUsage && typeof metricsNote === 'function') metricsNote({ type: 'compaction', ..._compactUsage, kept }); } catch {} };
+    if (_sig?.aborted) { _noteCompaction(false); task.setPrompt('Compaction stopped'); task.complete(); return _hR; }
+    _noteCompaction(summary !== null);   // an empty or unusable summary is replaced by the failure stub below: the request was paid for, its output not used
 
     // Rebuild: anchor + summary (or failure stub) + verbatim tail.
     const _preCompactHistory = [..._hR];

@@ -993,8 +993,8 @@ window._htmlToMarkdown = _htmlToMarkdown;
 const _queuedHere = (m?: { chatId?: string | null } | null): boolean => !m?.chatId || !activeChatId || m.chatId === activeChatId;
 MsgQueue.subscribe(() => {
     _renderQueuePanel();
-    const head = MsgQueue.peek();
-    if (agentStreaming && head?.mode === 'steering' && _queuedHere(head)) {
+    const head = MsgQueue.peekWhere(_queuedHere);
+    if (agentStreaming && head?.mode === 'steering') {
         setSoftStopPending(true);
         activeAbortController?.abort();
     }
@@ -1064,10 +1064,9 @@ async function _processQueue(): Promise<void> {
     if ((window as any).__fgTabOutdated) return;   // as in agentSend: the turn could not be saved; the message stays in the queue panel
     // A background job (Autopilot, /goal, init) owns the chat between its turns: a queued message is not its turn. It waits; the job processes the queue when it lets go (codex R112).
     if (aiJob || _leasePing) return;
-    const head = MsgQueue.peek();
+    // A message belongs to the chat it was written in; with another chat open it stays parked instead of becoming a request there (codex R114), and it does not hold back this chat's messages behind it (codex M11).
+    const head = MsgQueue.peekWhere(_queuedHere);
     if (!head) return;
-    // A message belongs to the chat it was written in; with another chat open it stays parked instead of becoming a request there (codex R114).
-    if (!_queuedHere(head)) return;
     // The same cross-tab rule as a direct Send: a turn in a chat another tab is running would overwrite its history. The message stays queued and is tried again (codex R113).
     const leaseChat = activeChatId as string | null;
     // Only one attempt waits on the ping: a second one would resume with the head already taken and release the lease of the turn the first started.
@@ -1075,8 +1074,8 @@ async function _processQueue(): Promise<void> {
     if (!leased) { _leasePing = true; try { leased = !(await chatLeaseHolderAlive(leaseChat)) && acquireChatLease(leaseChat); } finally { _leasePing = false; } }
     if (!leased) { setTimeout(() => _processQueue(), 3000); return; }
     // The ping above waits: the chat may have changed or the head been cancelled meanwhile. The lease is of the chat the head was read for.
-    if (activeChatId !== leaseChat || MsgQueue.peek() !== head) { releaseChatLease(leaseChat); setTimeout(() => _processQueue(), 0); return; }
-    const msg = MsgQueue.shift();
+    if (activeChatId !== leaseChat || MsgQueue.peekWhere(_queuedHere) !== head) { releaseChatLease(leaseChat); setTimeout(() => _processQueue(), 0); return; }
+    const msg = MsgQueue.take(head.id);
     if (!msg) { releaseChatLease(leaseChat); return; }
     // A steer-interrupt sets softStopPending=true to abort the current turn; clear it so the
     // dequeued message actually runs instead of hitting the loop-entry guard in runTurn.

@@ -2,7 +2,7 @@
 // Depends on: config.js, workers.js, state.js (aiBusy, setAiJob, activeChatId).
 import { activeChatId, aiBusy, setAiJob } from './state.js';
 import { redactSecrets, storedSecretValues } from './convo-log.js';
-import { isTaskPath, dedupeTasksByTitle, taskRootOf } from './task-status.js';
+import { isTaskFile, dedupeTasksByTitle, taskRootOf } from './task-status.js';
 
 export async function runPostTurnAgents(): Promise<void> {
     if (getAgentReviewLogs()) {
@@ -139,7 +139,14 @@ async function _saveLogAndCreateReviewTask() {
 
 
 // `root`: the ledger of one root, from that root's task files only (`local/` for an attached Local Folder): a workspace ledger with the folder's tasks in it, and a stale folder ledger, was the result of one table for both (review of de28506).
-export async function rebuildLedger(root: '' | 'local/' = ''): Promise<void> {
+export function rebuildLedger(root: '' | 'local/' = ''): Promise<void> {
+    // One rebuild at a time per root: two that interleave (read, a status change, the second rebuild's write, then the first one's write) let the older table overwrite the newer (codex A07).
+    const run = (_ledgerRebuilds[root] ?? Promise.resolve()).then(() => _rebuildLedgerNow(root));
+    _ledgerRebuilds[root] = run.catch(() => {});   // a failed rebuild does not stop the next
+    return run;
+}
+const _ledgerRebuilds: Record<string, Promise<void>> = {};
+async function _rebuildLedgerNow(root: '' | 'local/'): Promise<void> {
     const LEDGER = `${root}fg-tasks/ledger.md`;
     const isMissing = (e: any) => /not found|ENOENT|no such file|does not exist/i.test(String(e?.message ?? e));
     let files: Array<{ name: string; size?: number; lastModified?: number; isLocal?: boolean }>;
@@ -149,7 +156,7 @@ export async function rebuildLedger(root: '' | 'local/' = ''): Promise<void> {
     // as the board does (codex R117). The older numbered-file regex left out local/fg-tasks/ and unnumbered tasks and included the retired tasks/ folders.
     const taskPaths = (files || [])
         .map(f => (typeof f === 'string' ? f : f.name) || '')
-        .filter(n => isTaskPath(n) && /\.md$/i.test(n) && !n.endsWith('/ledger.md') && taskRootOf(n) === root)
+        .filter(n => isTaskFile(n) && taskRootOf(n) === root)
         .sort();
 
     if (!taskPaths.length) {

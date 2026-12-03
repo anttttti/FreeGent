@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
 import { pcmToWav, playableSpeech } from '../voice.ts';
-import { renameRetiredVoiceModels } from '../storage-keys.ts';
+import { renameRetiredVoiceModels, voiceListOf } from '../storage-keys.ts';
 
 // jsdom's Blob has no arrayBuffer(); browsers do.
 beforeAll(() => { vi.stubGlobal('Blob', NodeBlob); });
@@ -29,5 +29,12 @@ describe('retired voice models', () => {
     it('are replaced in a saved list, once', () => {
         expect(renameRetiredVoiceModels(['groq|distil-whisper-large-v3-en', 'groq|whisper-large-v3-turbo', 'openrouter|qwen/qwen3-asr-flash', 'browser|webspeech']))
             .toEqual(['groq|whisper-large-v3-turbo', 'openrouter|qwen/qwen3-asr-1.7b', 'browser|webspeech']);
+    });
+    it('a saved speech list is read the same by the microphone and the Settings editor: strings kept in order, others dropped, an empty list stays empty (codex M27)', () => {
+        const dflt = ['browser|webspeech'];
+        expect(voiceListOf([null, 'groq|distil-whisper-large-v3-en', 5, 'browser|webspeech'], dflt)).toEqual(['groq|whisper-large-v3-turbo', 'browser|webspeech']);
+        expect(voiceListOf([], dflt)).toEqual([]);
+        expect(voiceListOf(null, dflt)).toBe(dflt);
+        expect(voiceListOf({ 0: 'x' }, dflt)).toBe(dflt);
     });
 });

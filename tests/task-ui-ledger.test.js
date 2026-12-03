@@ -241,6 +241,45 @@ describe('concurrent task edits and creation (codex 331-339)', () => {
         const out = files['fg-tasks/001-first.md'];
         expect(out).toContain('c.txt'); expect(out).toContain('b.txt'); expect(out).not.toContain('- a.txt');
     });
+    it('changing only the title keeps the criteria block exactly: nesting, prose, evidence note and numbered item (codex A04)', async () => {
+        const crit = '- [x] checked requirement\n  - [ ] nested unchecked requirement\nThe criteria need the build to pass.\n- evidence: ran `npm test`, 12 passed\n1. ordered item\n';
+        files['fg-tasks/001-first.md'] = base('', crit);
+        await edit();
+        document.getElementById('atd-title').value = 'First, renamed';
+        document.getElementById('atd-ok').click();
+        await vi.waitFor(() => expect(document.getElementById('atd-ok')).toBeNull());
+        const out = files['fg-tasks/001-first.md'];
+        expect(out).toContain('title: First, renamed');
+        expect(out).toContain('## Acceptance Criteria\n' + crit + '## Log');
+    });
+    it('the board and the ledger list the same task files: a scratch current.md is in neither, an uppercase .MD is in both (codex A05)', async () => {
+        files['fg-tasks/001-first.md'] = base();
+        files['fg-tasks/current.md'] = base().replace('id: 001', 'id: 090').replace(/First/g, 'Scratch note');
+        files['fg-tasks/009-upper.MD'] = base().replace('id: 001', 'id: 009').replace(/First/g, 'Upper case');
+        await W.syncLedgerWithTaskFiles();
+        await W.refreshTasks();
+        const ledger = ledgerRows().map(r => r.join(' '));
+        expect(ledger.some(r => /Upper case/.test(r))).toBe(true);
+        expect(ledger.some(r => /Scratch note/.test(r))).toBe(false);
+        const board = [...document.querySelectorAll('.kanban-card')].map(c => c.textContent).join('\n');
+        expect(board).toMatch(/Upper case/); expect(board).not.toMatch(/Scratch note/);
+    });
+    it('a rebuild that read an older status cannot overwrite the newer rebuild\'s table (codex A07)', async () => {
+        files['fg-tasks/001-first.md'] = base();
+        const read = W.agentReadFile; let held = false, release;
+        const gate = new Promise(r => { release = r; });
+        W.agentReadFile = async (p, ...a) => { const c = await read(p, ...a); if (p === 'fg-tasks/001-first.md' && !held) { held = true; await gate; } return c; };
+        try {
+            const first = W.rebuildLedger('');                       // reads the task as open, then waits
+            await new Promise(r => setTimeout(r, 10));
+            files['fg-tasks/001-first.md'] = base().replace('status: open', 'status: done');
+            const second = W.rebuildLedger('');
+            await new Promise(r => setTimeout(r, 10));
+            release();
+            await Promise.all([first, second]);
+        } finally { W.agentReadFile = read; }
+        expect(ledgerRows()[0].join(' ')).toMatch(/\bdone\b/);
+    });
     it('a criterion added elsewhere survives this form\'s own addition (338)', async () => {
         files['fg-tasks/001-first.md'] = base('', '- [ ] one\n');
         await edit();

@@ -270,6 +270,18 @@ describe('page-check gate', () => {
         expect((await W.transitionTask(u, 'done')).transitioned).toBe(false);
         expect((await W.transitionTask(u, 'done')).transitioned).toBe(false);
     });
+    it('the start-of-task baseline follows the page check setting, not the test runner\'s (commit review of 6a177bf)', async () => {
+        localStorage.setItem('fg_qa_test_runner', 'false');
+        const stamps = { 'index.html': 1 };
+        files['index.html'] = '<p>x</p>';
+        W.agentListFiles = async () => Object.keys(files).map(name => ({ name, lastModified: stamps[name] ?? 0 }));
+        W.runPageCheck = async (p) => ({ path: p, loaded: true, summary: 'err', errors: [{ text: 'TypeError: Failed to fetch https://api.example.invalid/v1', count: 1 }] });
+        const t = 'fg-tasks/013-footer.md'; files[t] = task('013');
+        await W.transitionTask(t, 'in-progress');
+        stamps['index.html'] = 2;
+        expect((await W.transitionTask(t, 'done')).transitioned).toBe(false);
+        expect((await W.transitionTask(t, 'done')).unverified.join(' ')).toMatch(/already there when the task started/);
+    });
     it('a fourth error beyond the three shown, or a changed URL, is not inherited (review of 0e6582a)', async () => {
         const stamps = { 'index.html': 1 };
         files['index.html'] = '<p>x</p>';

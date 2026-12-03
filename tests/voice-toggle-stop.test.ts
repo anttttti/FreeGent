@@ -18,6 +18,15 @@ describe('voice input toggle', () => {
         made[1].onend?.();
     });
 
+    it('a saved list with an entry that is not a string skips it instead of failing on the press (commit review of 674ef5a)', async () => {
+        localStorage.setItem('fg_voice_stt_list', JSON.stringify([null, 5, 'browser|webspeech']));
+        const made: any[] = [];
+        (window as any).SpeechRecognition = function (this: any) { this.start = vi.fn(); this.stop = vi.fn(() => this.onend?.()); made.push(this); };
+        await (window as any).toggleVoiceInput();
+        expect(made).toHaveLength(1);
+        made[0].onend?.();
+    });
+
     it('a second press during the permission prompt releases the stream when it arrives', async () => {
         localStorage.setItem('fg_voice_stt_list', JSON.stringify(['groq|whisper-large-v3-turbo']));
         localStorage.setItem('fg_groq_key', 'k');
@@ -46,6 +55,26 @@ describe('voice input toggle', () => {
             made[0].onresult({ results: [[{ transcript: 'hello there' }]] });
             expect(document.getElementById('mic-notice')?.textContent ?? '').toMatch(/another chat/);
             made[0].onend?.();
+        } finally { (window as any).activeChatId = prev; }
+    });
+
+    it('a microphone permission granted after a switch to another chat starts no recording there (codex M25)', async () => {
+        localStorage.setItem('fg_voice_stt_list', JSON.stringify(['groq|whisper-large-v3-turbo']));
+        localStorage.setItem('fg_groq_key', 'k');
+        document.body.innerHTML = '<div id="agent-input" contenteditable="true"></div><div id="mic-notice"></div>';
+        const track = { stop: vi.fn() }; let grant!: (s: any) => void;
+        (navigator as any).mediaDevices = { getUserMedia: vi.fn(() => new Promise(r => { grant = r; })) };
+        const MR = vi.fn(); (window as any).MediaRecorder = (globalThis as any).MediaRecorder = MR;
+        const prev = (window as any).activeChatId;
+        (window as any).activeChatId = 'chat-a';
+        try {
+            const pending = (window as any).toggleVoiceInput();
+            (window as any).activeChatId = 'chat-b';   // switched while the permission prompt was open
+            grant({ getTracks: () => [track] });
+            await pending;
+            expect(MR).not.toHaveBeenCalled();
+            expect(track.stop).toHaveBeenCalled();
+            expect(document.getElementById('mic-notice')?.textContent ?? '').toMatch(/chat changed/);
         } finally { (window as any).activeChatId = prev; }
     });
 

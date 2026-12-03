@@ -243,7 +243,8 @@ export function entriesFromHistory(history: any[], clean: { user: (s: string) =>
     let answer: string | null = null;
     let origin: TurnOrigin | undefined;
     const flush = () => {
-        if (answer) {
+        // An exchange with no answer (stopped, or ended on a tool call) is still the exchange of its message: without its turn /rewind and Rerun took the one before it (commit review of 3e6e465).
+        if (answer || origin) {
             const turn: TurnState = { id: _nextId++, steps: [], systemSteps: [], collapsed: false, done: true, finalText: answer, startTime: Date.now(), origin };
             out.push({ type: 'turn', turn });
         }
@@ -320,6 +321,8 @@ export function patchStep(step: StepState, patch: Partial<StepState>): void {
 
 /** Local time as HH:MM. */
 export const clockTime = (ms: number): string => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Local date and time as YYYY-MM-DD HH:MM: the resume picker's column, on the same clock as the turn header (it showed UTC, codex M16). */
+export const localDateTime = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${clockTime(ms)}`; };
 
 /** Close a turn entry. Whether the agent is still working is not decided here (see syncRunning): a local notice, a
  *  resumed-session list or a finished /compact used to switch the status to ready while a reply was still running,

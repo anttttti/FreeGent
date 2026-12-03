@@ -13,6 +13,9 @@ describe('ledgerLine', () => {
         expect(ledgerLine({ type: 'compaction', promptTokens: 40000 }, t)?.purpose).toBe('compaction');
         expect(ledgerLine({ type: 'cut_off', responseTokens: 2000 }, t)).toMatchObject({ purpose: 'discarded', kept: false, responseTokens: 2000 });
         expect(ledgerLine({ type: 'request_failed' }, t)).toMatchObject({ purpose: 'failed', kept: false });
+        // codex M05: a compaction whose summary was discarded (empty, or the run was stopped) was paid for and not kept; one that was used is kept
+        expect(ledgerLine({ type: 'compaction', promptTokens: 101, responseTokens: 15, kept: false }, t)).toMatchObject({ purpose: 'compaction', kept: false, promptTokens: 101 });
+        expect(ledgerLine({ type: 'compaction', promptTokens: 101, responseTokens: 15 }, t)).toMatchObject({ purpose: 'compaction', kept: true });
         expect(ledgerLine({ type: 'request_failed' }, t)).not.toHaveProperty('preFlight');
         expect(ledgerLine({ type: 'request_failed', preFlight: true }, t)).toMatchObject({ purpose: 'failed', preFlight: true });   // refused locally: the provider never saw it (codex N02)
     });

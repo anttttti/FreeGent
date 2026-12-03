@@ -18,7 +18,8 @@ export function ledgerLine(record: any, now: () => string = () => new Date().toI
     if (record.type === 'history_snapshot' || record.type === 'history_final') return null;
     const purpose = record.type ? (PURPOSE[record.type] ?? null) : 'main';
     if (!purpose) return null;
-    const line: LedgerLine = { ts: now(), purpose, kept: purpose !== 'discarded' && purpose !== 'failed' };
+    // `kept` follows what became of the output: a compaction summary that was empty or whose run was stopped is a request that was paid for and not used (codex M05).
+    const line: LedgerLine = { ts: now(), purpose, kept: record.kept === false ? false : purpose !== 'discarded' && purpose !== 'failed' };
     if (typeof record.promptTokens === 'number') line.promptTokens = record.promptTokens;
     if (typeof record.responseTokens === 'number') line.responseTokens = record.responseTokens;
     if (typeof record.cachedTokens === 'number') line.cachedTokens = record.cachedTokens;   // a reported 0 stays, so a log can tell it from no report (Y003)

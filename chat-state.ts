@@ -626,6 +626,12 @@ function clearChatStorage(id) {
 }
 
 function renderHistoryFallback() {
+    // Rows redrawn from saved history are not new answers: auto-speak must not read the last one aloud (codex M26).
+    const w = window as any;
+    w._noAutoSpeak = true;
+    try { _renderHistoryFallback(); } finally { w._noAutoSpeak = false; }
+}
+function _renderHistoryFallback() {
     const msgs = getMessagesEl();
     if (!msgs) return;
     const notice = document.createElement('div');
@@ -1141,6 +1147,7 @@ async function switchToChat(id, force = false) {
     // this switchToChat is now stale — don't touch UI or state further.
     if (activeChatId !== id) return;
     (window as any).refreshGoalStatus?.();   // a /goal left over from an earlier visit is shown (paused) in the chat that is now open
+    setTimeout(() => (window as any)._processQueue?.(), 0);   // a message parked for this chat while another was open can run now (codex M11)
     if (!restored && loaded) renderHistoryFallback();
     updateChatNameBar();
     updateRailRecentChats();

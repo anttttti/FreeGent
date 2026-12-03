@@ -208,6 +208,9 @@ const _RETIRED_VOICE_MODELS: Record<string, string> = {
     'openrouter|qwen/qwen3-asr-flash': 'openrouter|qwen/qwen3-asr-1.7b',
 };
 export const renameRetiredVoiceModels = (list: string[]): string[] => [...new Set(list.map(k => _RETIRED_VOICE_MODELS[k] ?? k))];
+/** A saved speech list as the microphone, the speaker and the Settings editor read it: a value that is not an array (null, an object) is the default; an entry that is not a string is dropped, the rest keep their order (an empty list stays empty); retired models are renamed (codex M27). */
+export const voiceListOf = (saved: unknown, dflt: string[]): string[] =>
+    Array.isArray(saved) ? renameRetiredVoiceModels(saved.filter((x): x is string => typeof x === 'string')) : dflt;
 export const voiceApivKey    = (entryKey: string) => `fg_voice_apiv_${entryKey}`;
 
 // sessionStorage keys (page-lifetime only, not persisted across reloads)

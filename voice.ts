@@ -1,5 +1,5 @@
 // voice.js — FreeGent: speech input (STT) and speech output (TTS)
-import { KEYS, voiceApivKey, renameRetiredVoiceModels } from './storage-keys.js';
+import { KEYS, voiceApivKey, voiceListOf } from './storage-keys.js';
 
 let _mediaRecorder: MediaRecorder | null = null;
 let _speechRec: any        = null;    // the running Web Speech recognizer, so the mic button can stop it (codex R342)
@@ -72,12 +72,8 @@ export async function playableSpeech(r: { headers: { get(n: string): string | nu
     return new Blob([pcmToWav(new Uint8Array(await blob.arrayBuffer()), num('rate', 24000), num('channels', 1)) as BlobPart], { type: 'audio/wav' });
 }
 
-// A stored list that is not an array (null, an object, a string) falls back to the default: the callers loop over it.
 function _voiceList(key: string, dflt: string[]): string[] {
-    try {
-        const l = JSON.parse(localStorage.getItem(key) || 'null');
-        return Array.isArray(l) ? renameRetiredVoiceModels(l) : dflt;
-    } catch { return dflt; }
+    try { return voiceListOf(JSON.parse(localStorage.getItem(key) || 'null'), dflt); } catch { return dflt; }
 }
 const _getSttList = () => _voiceList(KEYS.VOICE_STT_LIST, ['groq|whisper-large-v3-turbo', 'browser|webspeech']);
 const _getTtsList = () => _voiceList(KEYS.VOICE_TTS_LIST, ['browser|webspeech']);
@@ -124,13 +120,14 @@ async function toggleVoiceInput() {
 
 async function _startMediaRecorder(key, provider, model) {
     let stream: MediaStream;
+    const owner = _activeChat();   // the chat the dictation was started in: taken at the click, before the permission prompt (codex R481, M25)
     _micPending = true; _micCancelled = false;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch (e) { console.error('[voice] mic access denied:', e); _micNotice(_micErrorText(e)); return; }
     finally { _micPending = false; }
     if (_micCancelled) { _micCancelled = false; stream.getTracks().forEach(t => t.stop()); return; }   // stopped while the permission prompt was open
+    if (owner && _activeChat() && owner !== _activeChat()) { stream.getTracks().forEach(t => t.stop()); _micNotice('The chat changed while the microphone permission was open, so the recording was not started.'); return; }
 
-    const owner = _activeChat();   // the chat the recording was made in (codex R481)
     // This recording's own recorder and chunks: a stop event can arrive after the next recording has started, and must neither read its chunks
     // nor clear its indicator (explorations Y010, R618).
     let rec: MediaRecorder;
@@ -315,7 +312,7 @@ function addVoiceButtons() {
         div.classList.add('has-speak-btn');
         if (answer) spoken.push(answer);
     });
-    if (spoken.length && localStorage.getItem(KEYS.VOICE_TTS_AUTO) === '1') speakText(spoken[spoken.length - 1]);
+    if (spoken.length && localStorage.getItem(KEYS.VOICE_TTS_AUTO) === '1' && !(window as any)._noAutoSpeak) speakText(spoken[spoken.length - 1]);   // not while a saved chat is redrawn (codex M26)
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).

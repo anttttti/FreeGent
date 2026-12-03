@@ -77,6 +77,16 @@ export function dropChat(chatId: string): void {
 /** Put back, ahead of anything queued since, messages a failed replacement had cleared. */
 export function restore(msgs: readonly QueuedMsg[]): void { if (msgs.length) { _queue.unshift(...msgs); _notify(); } }
 export function peek(): QueuedMsg | undefined           { return _queue[0]; }
+/** The first message that satisfies `eligible`: a message parked for another chat must not hold back the ones behind it that can run now (codex M11). */
+export function peekWhere(eligible: (m: QueuedMsg) => boolean): QueuedMsg | undefined { return _queue.find(eligible); }
+/** Remove and return the message with this id (the one `peekWhere` chose), whatever its place. */
+export function take(id: string): QueuedMsg | undefined {
+    const i = _queue.findIndex(m => m.id === id);
+    if (i === -1) return undefined;
+    const [msg] = _queue.splice(i, 1);
+    _notify();
+    return msg;
+}
 export function getAll(): readonly QueuedMsg[]          { return [..._queue]; }
 export function size(): number                          { return _queue.length; }
 

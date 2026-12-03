@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { userMessages, record, step, position, type Browse } from '../tui-input-history.ts';
+import { userMessages, writtenText, record, step, position, type Browse } from '../tui-input-history.ts';
 
 describe('what the list holds', () => {
     it('is the user messages of a chat, oldest first, without what the harness injected', () => {
@@ -19,6 +19,16 @@ describe('what the list holds', () => {
         ];
         expect(userMessages(h)).toEqual(['first question', 'second', 'third']);
         expect(userMessages(null)).toEqual([]);
+    });
+    it('writtenText is what the resume picker counts and previews: each typed message, none of the harness lines (codex M17)', () => {
+        const users = [
+            { role: 'user', content: '<workspace_files>\n1 file:\nA.md\n</workspace_files>\nfirst question' },
+            { role: 'user', content: '<nudge>keep going</nudge>' },
+            { role: 'user', content: '<tool_response>{"ok":true}</tool_response>' },
+            { role: 'user', content: 'first question' },                 // a repeat counts: it was sent twice
+        ];
+        expect(users.map(writtenText).filter(t => t !== null)).toEqual(['first question', 'first question']);
+        expect(writtenText({ role: 'user', content: '<nudge>only a nudge</nudge>' })).toBeNull();
     });
     it('a submitted line is added once, not twice in a row, and empty ones not at all', () => {
         const l = ['a'];

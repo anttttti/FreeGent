@@ -424,6 +424,8 @@ function openFileTab(name) {
                             });
                             const made = await ft._editorLoading;
                             ft._editorLoading = null;
+                            // Closed while it loaded: the close handler saw no editor, so the one that arrives is destroyed here, as on the ordinary open path (codex A10).
+                            if (fileTabs.get(name) !== ft) { if (made && made !== ft.editor) { try { made.destroy?.(); } catch {} } return; }
                             if (!ft.editor) ft.editor = made;
                             if (!ft.editor) saveBtn.style.display = 'none';
                         }

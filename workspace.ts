@@ -8,7 +8,7 @@ import { pptxSlides, odfText, docxText, fixXlsxCharRefs } from './office-text.js
 import { decodeTextBytes } from './text-decode.js';
 import { bytesToBase64, base64ToBytes } from './shiro/utils/bytes.js';
 import { gunzipSync } from './inflate.js';
-import { taskTitleKey, isTaskPath, isScratchTask } from './task-status.js';
+import { taskTitleKey, isTaskPath, isTaskFile } from './task-status.js';
 import { clearChatHistory } from './chat-history.js';
 import { tryMerge } from './diff-utils.js';
 import { CloudSyncClient, sha256Hex, cloudSlug, pool, type CloudFile, type CloudManifest } from './cloud-sync.js';
@@ -1666,7 +1666,7 @@ function _refuseGitMetadata(path: string, op: string): void {
 // working a task): refuse it and point at the original so the agent continues that one.
 async function _refuseDuplicateTask(path: string, content: any): Promise<void> {
     // The task folders are task-status.ts's (fg-tasks/, local/fg-tasks/) and any .md file there with a title is a task, numbered name or not, as for the board (codex R118).
-    if (typeof content !== 'string' || !isTaskPath(path) || !/\.md$/i.test(path) || path.endsWith('/ledger.md') || isScratchTask(path)) return;
+    if (typeof content !== 'string' || !isTaskFile(path)) return;
     if (typeof loadTaskFiles !== 'function' || typeof parseFrontmatter !== 'function') return;
     const key = taskTitleKey(parseFrontmatter(content).title);
     if (!key) return;
@@ -3525,7 +3525,7 @@ async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector:
     if (!script) throw new Error(`${name} document reader could not load; check the connection and attach again`);
     await new Promise<void>((resolve, reject) => {
         const clean = () => { clearTimeout(timer); script.removeEventListener('load', loaded); script.removeEventListener('error', failed); };
-        const loaded = () => { clean(); value() ? resolve() : reject(new Error(`${name} document reader is unavailable`)); };
+        const loaded = () => { clean(); if (value()) resolve(); else { script!.dataset.loadFailed = '1'; reject(new Error(`${name} document reader is unavailable`)); } };   // marked failed like a download error, so the next attach fetches it again instead of waiting for a load that already fired (codex M02)
         const failed = () => { clean(); script!.dataset.loadFailed = '1'; reject(new Error(`${name} document reader could not load; check the connection and attach again`)); };
         const timer = setTimeout(() => { clean(); reject(new Error(`${name} document reader did not load within 20 seconds`)); }, 20_000);
         script.addEventListener('load', loaded, { once: true });

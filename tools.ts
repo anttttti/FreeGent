@@ -25,7 +25,7 @@ import { omittedFileWriteMessage, omittedFileDeleteMessage, namesFile, EXEC_COPY
 import { bytesToBase64, isTextBytes } from './shiro/utils/bytes.js';
 import { DISPLAY_LIBS_RE, UNREADABLE_BINARY_RE } from './mime.js';
 import { combineSignals } from './abort.js';
-import { isTaskPath, isScratchTask, canonTaskStatus, isLedgerPath, TASK_STATUSES, keepTaskFrontMatter } from './task-status.js';
+import { isTaskPath, isTaskFile, isScratchTask, canonTaskStatus, isLedgerPath, TASK_STATUSES, keepTaskFrontMatter } from './task-status.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { rootPageOf, destructiveGitReason, pseudoToolInShell, doubledBackslashGrowth, overEscapedRegexLiterals, escapedLineBreaks, unescapeOnce } from './detectors.js';
 import { _knownToolNames } from './model-caps.js';
@@ -562,7 +562,7 @@ async function _ivLog(name, args, check) {
     } catch {}
 }
 
-// context = { snapshot: Map, staging: Map } for workers, null for main agent
+// context = { snapshot: LazySnapshot (workers.ts; get() is async), staging: Map } for workers, null for main agent
 
 // ── Tool approval ──────────────────────────────────────────────────────────
 
@@ -1927,7 +1927,7 @@ async function _handleWriteFile(args, context) {
         if (doubled >= 2) wfResult.escape_warning = `This write added ${doubled} doubled backslashes (a \\d or \\n where the previous version of the file had \d or \n). If you meant a regex escape or a newline inside a string, the text was over-escaped: read the file back and fix those places.`;
         Object.assign(wfResult, lineBreakNote);
         // A task file with no criteria makes the completeness and review gates vacuous (kanbanflow 2026-11-08: 5 of 28 planning turns).
-        if (isTaskPath(args.path) && !isScratchTask(args.path) && /\.md$/i.test(args.path) && !/\/ledger\.md$/.test(args.path) && !/^## Acceptance Criteria[ \t]*$/im.test(String(args.content)))
+        if (isTaskFile(args.path) && !/^## Acceptance Criteria[ \t]*$/im.test(String(args.content)))
             wfResult.note = 'This task has no "## Acceptance Criteria" list, so nothing can check it is done. Add the list (- [ ] items) to the file.';
         return _withSyntaxError(wfResult, synErr, context);
     } catch (e) { return { error: e.message }; }
@@ -1996,7 +1996,7 @@ async function _assistReplaceLines(args: any, original: string, lines: string[],
 // A task file's status moves through update_task_status, which runs the gates; a tool that edits the file must not move it (write_file and
 // replace_in_file both did: kanbanflow, `status: in-progress` -> `done` by an edit, past every gate). null when the edit leaves the status alone.
 function _statusChangeError(tool: string, path: string, previous: string, next: string): string | null {
-    if (!isTaskPath(path) || isScratchTask(path) || /\/ledger\.md$/.test(path) || !/\.md$/i.test(path)) return null;
+    if (!isTaskFile(path)) return null;
     const from = canonTaskStatus(parseFrontmatter(previous).status), to = canonTaskStatus(parseFrontmatter(String(next)).status);
     return from === to ? null : `${tool}: this would change the status of ${path} from ${from} to ${to}. Keep its status line as it is and set the status with update_task_status; to redo a finished task, call it with the new status.`;
 }

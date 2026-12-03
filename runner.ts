@@ -2,7 +2,7 @@
 // Depends on: config.js, qa.js, tasks.js, chat-state.js, agent-core.js, state.js
 import { setWorkflowMode, _clearHistory, setAiJob, aiBusy } from './state.js';
 import { enabledTools, coworkEnabledTools } from './config.js';
-import { canonTaskStatus, taskIdOf } from './task-status.js';
+import { canonTaskStatus, dependencyTasks } from './task-status.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { tabDiedInToolCall, spendAutoRecovery } from './page-check-guard.js';
 import * as MsgQueue from './msg-queue.js';
@@ -434,14 +434,11 @@ function _unverifiedDone(tasks: Task[]): string {
 // The dependencies (`depends: 003, 005` in the task file) that are not done yet. The selector took the lowest id and the start gate then refused a task
 // whose dependency had a higher id; it was deferred for the whole run, never retried when the dependency finished, and the tasks behind it were refused
 // in turn until "5 consecutive failures" paused the run with six of ten tasks open (kanbanflow set 2, depends10).
-const _idKey = (x: any) => { const s = String(x ?? '').trim(); return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s; };
 export function _unmetDeps(t: Task, tasks: Task[]): string[] {
     const deps = String(t.fm.depends ?? '').split(/[\s,]+/).filter(Boolean);
     if (!deps.length) return [];
-    // Two files can share an id: as in the start gate (qa.ts), the dependency is met only when every one of them is done, whatever order they load in.
-    const byId = new Map<string, Task[]>();
-    for (const x of tasks) { const k = _idKey(taskIdOf(x)); byId.set(k, [...(byId.get(k) ?? []), x]); }
-    return deps.filter(d => { const dts = byId.get(_idKey(d)); return !dts || dts.some(dt => canonTaskStatus(dt.fm.status) !== 'done'); });
+    // The same lookup as the start gate (qa.ts): the task's own root first, and every file that shares the id must be done.
+    return deps.filter(d => { const dts = dependencyTasks(d, t, tasks); return !dts.length || dts.some(dt => canonTaskStatus(dt.fm.status) !== 'done'); });
 }
 
 const _MISSING_FILE_RE = /\b(?:not found|missing|does not exist|doesn't exist|no such file|cannot find|can't find|could not find|not present|absent)\b/i;

@@ -397,7 +397,7 @@ describe('dev API over HTTP', () => {
         });
 
         it.skipIf(process.platform === 'win32')('a FIFO the run leaves behind does not hang the reply (codex I001)', async () => {
-            const out = await run('mkfifo pipe; echo hi > out.txt', {});
+            const out = await run('mkfifo pipe && echo hi > out.txt', {});   // && : without a FIFO there is no out.txt, so the test cannot pass on a run that never made one
             expect(out.files_written['out.txt']).toBe('hi\n');
             expect(out.files_written['pipe']).toBeUndefined();
         }, 10_000);

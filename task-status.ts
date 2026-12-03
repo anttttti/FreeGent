@@ -55,17 +55,27 @@ export const isLedgerPath = (path: unknown): boolean => /(?:^|\/)ledger\.md$/.te
 export const TASK_STATUSES = ['todo', 'open', 'in-progress', 'in-review', 'done', 'blocked', 'failed'];
 // fg-tasks/current.md is the scratch note a chat starts with (task-setup skill), not a board task: no gates, no duplicate check against it.
 export const isScratchTask = (path: unknown): boolean => /^(?:local\/)?fg-tasks\/current\.md$/.test(_canonPath(String(path ?? '')));
+/** A task file: an .md (either case) in a task folder that is neither the ledger nor the chat's scratch note. The one rule of the board, the ledger and the write guards; the board and the ledger once disagreed about a scratch or uppercase file (codex A05). */
+export const isTaskFile = (path: unknown): boolean => isTaskPath(path) && /\.md$/i.test(String(path)) && !isLedgerPath(path) && !isScratchTask(path);
 
 // A task file written by a worker run's merge keeps the front matter it has on disk (id, title, status, depends…); only the body is the worker's. A status
 // moves through the gates only (kanbanflow set 3, vague: a worker's copy said done, the unticked box and every gate went unseen), and a copy without the `id`
 // line took the task out of every dependency lookup ("#005 needs #004" with #004 done, the board stopped with two tasks open).
 const _FM_BLOCK = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;   // an opening `---` may be followed by spaces, as the shared parser reads it (review of dde5141)
 export function keepTaskFrontMatter(path: string, previous: string | null, next: string): string {
-    if (previous === null || !isTaskPath(path) || isScratchTask(path) || /\/ledger\.md$/.test(path) || !/\.md$/i.test(path)) return next;
+    if (previous === null || !isTaskFile(path)) return next;
     const was = _FM_BLOCK.exec(previous)?.[0];
     if (!was) return next;
     return (was.endsWith('\n') ? was : was + '\n') + next.replace(_FM_BLOCK, '');
 }
 
 // A task's id: the front matter's, else the number its file name starts with (a file whose `id:` line was lost is still #004 to the tasks that depend on it).
+/** The task files a `depends:` entry names, for the start gate (qa.ts) and the runner (runner.ts) alike. Ids compare as numbers (`5` is `005`). Two attached roots number their tasks on their own, so a bare id means
+ *  the dependent task's own root when that has it, and another root's task only when its own has none (codex A06). Files that share an id are all returned: the dependency is met when every one is done. */
+export function dependencyTasks<T extends { path: string; fm?: any }>(dep: string, task: { path: string }, tasks: T[]): T[] {
+    const key = (x: unknown) => { const v = String(x ?? '').trim(); return /^\d+$/.test(v) ? String(parseInt(v, 10)) : v; };
+    const named = tasks.filter(t => key(taskIdOf(t)) === key(dep));
+    const own = named.filter(t => taskRootOf(t.path) === taskRootOf(task.path));
+    return own.length ? own : named;
+}
 export const taskIdOf = (t: { path?: string; fm?: any }): string => String(t.fm?.id ?? '').trim() || (String(t.path ?? '').match(/\/(\d+)-[^/]*$/) || [])[1] || '';

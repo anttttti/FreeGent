@@ -122,3 +122,19 @@ describe('reload with unsaved edits (382/383)', () => {
     });
 });
 
+
+describe('closing a Markdown tab while its editor loads (codex A10)', () => {
+    it('the editor that arrives after the close is destroyed', async () => {
+        files['m.md'] = '# Title';
+        let destroyed = 0, arrive!: () => void;
+        W.createEditor = () => new Promise(r => { arrive = () => r({ state: { doc: { toString: () => '# Title' } }, destroy() { destroyed++; }, dispatch() {} }); });
+        W.openFileTab('m.md');
+        const toggle = () => [...document.querySelectorAll('button')].find(b => /Edit/.test(b.textContent || '')) as HTMLElement | undefined;
+        await vi.waitFor(() => expect(toggle()).toBeTruthy());
+        toggle()!.click();                                  // starts the lazy editor
+        await vi.waitFor(() => expect(arrive).toBeTypeOf('function'));
+        W.closeFileTab('m.md');
+        arrive(); await new Promise(r => setTimeout(r, 20));
+        expect(destroyed).toBe(1);
+    });
+});
