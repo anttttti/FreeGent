@@ -1312,7 +1312,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                 });
                 if (!_streaming.trim() && _sawThinking && _pass === 0) {
                     // The first request was paid for and its reasoning is thrown away: it is a ledger row of its own, discarded (codex M03).
-                    try { metricsNote?.({ type: 'cut_off', promptTokens: (_data as any)?.usage?.prompt_tokens, responseTokens: (_data as any)?.usage?.completion_tokens }); } catch {}
+                    { const u = (_data as any)?.usage; try { metricsNote?.({ type: 'cut_off', promptTokens: u?.prompt_tokens, responseTokens: u?.completion_tokens, cachedTokens: u?.prompt_tokens_details?.cached_tokens ?? u?.cached_tokens }); } catch {} }
                     _tokens = maxTokens + _REASONING_ROOM;
                     continue;
                 }

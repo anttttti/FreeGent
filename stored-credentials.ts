@@ -15,23 +15,36 @@ import { keyVaultValues, KEY_VAULT_LS } from './key-vault.js';
 const STRUCTURED = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
 
 /** Credential values held inside one structured setting. */
+/** What a saved URL carries that must not be echoed: the password, user:password, a token alone in the user part (https://TOKEN@host), and a key in the
+ *  query (?key=…, ?api_key=…, ?access_token=…) named by the same rule as saved settings (opencode ODR-05, exploration I025, I026, I028). */
+function _urlSecrets(raw: string): string[] {
+    const out: string[] = [];
+    try {
+        const u = new URL(raw);
+        if (u.password) {
+            out.push(decodeURIComponent(u.password));
+            if (u.username) out.push(decodeURIComponent(u.username) + ':' + decodeURIComponent(u.password));
+        } else if (u.username) out.push(decodeURIComponent(u.username));
+        for (const [k, v] of u.searchParams) if (v && isCredentialKey(k)) out.push(v);
+    } catch {}
+    return out;
+}
+
 function _structuredValues(name: string, raw: string | null): string[] {
     if (!raw) return [];
     const out: string[] = [];
     try {
         if (name === 'fg_mcp_servers') {
-            for (const s of JSON.parse(raw) || []) for (const v of Object.values(s?.headers || {})) if (v) out.push(String(v));
-        } else if (name === 'fg_custom_models') {
-            for (const m of JSON.parse(raw) || []) for (const f of ['key', 'apiKey']) if (m?.[f]) out.push(String(m[f]));
-        } else {
-            const u = new URL(raw);
-            if (u.password) {
-                out.push(decodeURIComponent(u.password));
-                if (u.username) out.push(decodeURIComponent(u.username) + ':' + decodeURIComponent(u.password));
+            for (const s of JSON.parse(raw) || []) {
+                for (const v of Object.values(s?.headers || {})) if (v) out.push(String(v));
+                if (typeof s?.url === 'string') out.push(..._urlSecrets(s.url));
             }
-            // A key in the query (?key=…, ?api_key=…, ?access_token=…), named by the same rule as saved settings (opencode ODR-05).
-            for (const [k, v] of u.searchParams) if (v && isCredentialKey(k)) out.push(v);
-        }
+        } else if (name === 'fg_custom_models') {
+            for (const m of JSON.parse(raw) || []) {
+                for (const f of ['key', 'apiKey']) if (m?.[f]) out.push(String(m[f]));
+                for (const f of ['url', 'baseUrl']) if (typeof m?.[f] === 'string') out.push(..._urlSecrets(m[f]));
+            }
+        } else out.push(..._urlSecrets(raw));
     } catch {}
     return out;
 }

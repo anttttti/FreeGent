@@ -186,7 +186,7 @@ async function _rebuildLedgerNow(root: '' | 'local/'): Promise<void> {
         const id       = String(fm.id || path.match(/(\d+)/)?.[1] || '?').padStart(3, '0');
         const status   = (fm.status   || 'open').slice(0, 12).padEnd(12);
         const priority = (fm.priority || '—').slice(0, 8).padEnd(8);
-        const title    = (fm.title    || path.split('/').pop()!.replace(/^\d+-/, '').replace(/\.md$/, '')).slice(0, 80);
+        const title    = (fm.title    || path.split('/').pop()!.replace(/^\d+-/, '').replace(/\.md$/, '')).replace(/\s+/g, ' ').slice(0, 80).replace(/\|/g, '\\|');   // a `|` in a title ended its table cell (exploration AG004, I027)
         return `| ${id} | ${status} | ${priority} | ${title} |`;
     });
     if (!rows.length) return;

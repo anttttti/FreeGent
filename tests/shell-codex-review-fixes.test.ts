@@ -21,6 +21,11 @@ describe('shell fixes from the Codex review', () => {
         const ok = await sh.exec('mkdir d; mv -t d s.txt; ls d');
         expect(ok.stdout).toContain('s.txt');
     });
+    it('a target directory whose name starts with a dash is still the value of -t (Codex review of 7200042)', async () => {
+        const sh = await getShell();
+        const r = await sh.exec('mkdir ./-data; echo S > f; mv -t -data -- f; ls ./-data; ls');
+        expect(r.stdout.replace(/\r/g, '')).toBe('f\n-data\n');
+    });
     it('-t at the end of a cluster names the target directory too (cp -rt DIR, mv -vtDIR; commit review of e49098b)', async () => {
         const sh = await getShell();
         const r = await sh.exec('mkdir d e; echo S > s.txt; echo T > t.txt; cp -rt d s.txt; mv -vte t.txt >/dev/null; cat d/s.txt e/t.txt; ls');

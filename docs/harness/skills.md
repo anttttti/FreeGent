@@ -16,7 +16,7 @@ Triggers are checked at the start of each turn, and some fire in the middle of a
 
 | Trigger | Fires when |
 |---|---|
-| `trigger` | A whole-word match of a keyword in your message (`sql` does not match `mysql`). Letters of the Latin alphabet, digits and `_` make a word; any other character, a Greek or Japanese letter too, separates words, so a keyword also matches inside text written without spaces |
+| `trigger` | A whole-word match of a keyword in your message (`sql` does not match `mysql`). The ASCII letters, digits and `_` make a word; any other character, `é` or a Greek or Japanese letter too, separates words, so a keyword also matches inside text written without spaces |
 | `trigger_on_filetype` | The message mentions, or the project contains, a file with this extension |
 | `trigger_on_media` | The message has an attachment of this type: image, audio, video, pdf or file |
 | `trigger_on_message_pattern` | A regular expression matches the message |

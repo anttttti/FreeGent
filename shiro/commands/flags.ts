@@ -250,13 +250,15 @@ export async function cannotCreate(fs: { exists(p: string): Promise<boolean>; st
 /** `-t DIR`, `-tDIR`, `--target-directory=DIR`, also at the end of a cluster (`-rt DIR`, `-vtDIR`): the directory moves to the end, where the operand parser expects it. */
 export function targetDirectoryLast(args: string[]): string[] {
   const rest: string[] = []; let dir: string | undefined;
-  const src = declusterShortOptions(args, 't');
-  for (let i = 0; i < src.length; i++) {
-    const a = src[i];
-    if (a === '--') { rest.push(...src.slice(i)); break; }
-    if (a === '-t' || a === '--target-directory') { dir = src[++i]; continue; }
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') { rest.push(...args.slice(i)); break; }
+    if (a === '--target-directory') { dir = args[++i]; continue; }
     if (a.startsWith('--target-directory=')) { dir = a.slice(19); continue; }
-    if (/^-t.+/.test(a) && !a.startsWith('--')) { dir = a.slice(2); continue; }
+    // The first `t` of a cluster takes the rest of it, or the next argument, as its value (`-t DIR`, `-tDIR`, `-rt DIR`, `-vtDIR`); the letters before it are options.
+    // The value is taken as it is: `-t -data` names a directory `-data`, which is not a cluster.
+    const c = /^-([A-SU-Za-su-z]*)t(.*)$/.exec(a);
+    if (c && !a.startsWith('--')) { if (c[1]) rest.push('-' + c[1]); dir = c[2] || args[++i]; continue; }
     rest.push(a);
   }
   return dir === undefined ? args : [...rest, dir];

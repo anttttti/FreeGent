@@ -24,6 +24,12 @@ describe('planWorkspaceCopy', () => {
         const byName = planWorkspaceCopy(recs, 'const f = "IMG_2249.jpeg"', 1000, 100);
         expect(byName.send[0].name).toBe('attachments/1795-ab/IMG_2249.jpeg');
     });
+    it('counts the files named by path first: a small file named only by a shared file name does not use up what they leave (exploration N100)', () => {
+        const recs = [rec('docs/readme.md', 60, null), rec('src/readme.md', 60, null), rec('data/big.csv', 90, null)];
+        const r = planWorkspaceCopy(recs, 'open("data/big.csv"); open("readme.md")', 1000, 100);
+        expect(r.send.map(x => x.name)).toEqual(['data/big.csv']);                          // the path-named file is sent and counted; the two ambiguous readme.md do not fit what is left
+        expect([...r.omitted.keys()].sort()).toEqual(['docs/readme.md', 'src/readme.md']);
+    });
     it('never sends a file over the single-file limit, named or not', () => {
         const r = planWorkspaceCopy([rec('huge.bin', 2000)], 'huge.bin', 1000, 10_000);
         expect(r.send).toEqual([]);

@@ -242,7 +242,7 @@ describe('concurrent task edits and creation (codex 331-339)', () => {
         expect(out).toContain('c.txt'); expect(out).toContain('b.txt'); expect(out).not.toContain('- a.txt');
     });
     it('changing only the title keeps the criteria block exactly: nesting, prose, evidence note and numbered item (codex A04)', async () => {
-        const crit = '- [x] checked requirement\n  - [ ] nested unchecked requirement\nThe criteria need the build to pass.\n- evidence: ran `npm test`, 12 passed\n1. ordered item\n';
+        const crit = '- [x] checked requirement\n  - [ ] nested unchecked requirement\n- [x] *Required* behavior\nThe criteria need the build to pass.\n- evidence: ran `npm test`, 12 passed\n1. ordered item\n';
         files['fg-tasks/001-first.md'] = base('', crit);
         await edit();
         document.getElementById('atd-title').value = 'First, renamed';
@@ -279,6 +279,15 @@ describe('concurrent task edits and creation (codex 331-339)', () => {
             await Promise.all([first, second]);
         } finally { W.agentReadFile = read; }
         expect(ledgerRows()[0].join(' ')).toMatch(/\bdone\b/);
+    });
+    it('a title with a pipe stays in its table cell, and tasks without front matter sort by their file number (exploration I027, I029)', async () => {
+        files['fg-tasks/003-third.md'] = '# Third\nno front matter\n## Acceptance Criteria\n- [ ] x\n';
+        files['fg-tasks/001-first.md'] = base().replace('title: First', 'title: Fix a | b');
+        files['fg-tasks/002-second.md'] = '# Second\nno front matter\n## Acceptance Criteria\n- [ ] y\n';
+        await W.syncLedgerWithTaskFiles();
+        expect(files['fg-tasks/ledger.md']).toMatch(/^\| 001 \| open +\| High +\| Fix a \\\| b \|$/m);
+        const order = (await W.loadTaskFiles()).map(t => t.path.split('/').pop());
+        expect(order).toEqual(['001-first.md', '002-second.md', '003-third.md']);
     });
     it('a criterion added elsewhere survives this form\'s own addition (338)', async () => {
         files['fg-tasks/001-first.md'] = base('', '- [ ] one\n');

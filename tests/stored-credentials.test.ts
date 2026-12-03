@@ -28,6 +28,17 @@ describe('credential list', () => {
     });
 });
 
+describe('credentials inside saved URLs (exploration I025, I026, I028)', () => {
+    it('are listed for an MCP server, a custom model and a URL setting: a key in the query, a password, a token alone in the user part', () => {
+        localStorage.setItem('fg_mcp_servers', JSON.stringify([{ id: 'a', url: 'https://user:opaque-mcp-pass@mcp.example/x?api_key=opaque-mcp-query&page=2' }]));
+        localStorage.setItem('fg_custom_models', JSON.stringify([{ provider: 'custom', model: 'm', url: 'https://llm.example/v1?access_token=opaque-model-query' }]));
+        localStorage.setItem('fg_search_proxy', 'https://opaque-user-token@proxy.example/path');
+        const vals = storedCredentialValues();
+        for (const v of ['opaque-mcp-pass', 'user:opaque-mcp-pass', 'opaque-mcp-query', 'opaque-model-query', 'opaque-user-token']) expect(vals).toContain(v);
+        expect(vals).not.toContain('2');   // a query value that is not named like a credential
+    });
+});
+
 describe('provider error text', () => {
     const echo = `Invalid API key: ${ODD} (also ${GROQ})`;
     beforeEach(() => localStorage.setItem('fg_moonmath_key', ODD));

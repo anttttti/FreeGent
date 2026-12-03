@@ -4,7 +4,7 @@
 import { splitFrontmatter, parseFmLines, setFmLines, buildFrontmatter } from './frontmatter.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { lease } from './lease.js';
-import { canonTaskStatus, columnOfStatus, dedupeTasksByTitle, isTaskFile, newTaskRoot } from './task-status.js';
+import { canonTaskStatus, columnOfStatus, dedupeTasksByTitle, isTaskFile, newTaskRoot, taskIdOf } from './task-status.js';
 
 function parseLastLogEntry(content) {
     const logIdx = content.search(/^## Log/im);
@@ -46,7 +46,7 @@ async function loadTaskFiles({ strict = false, all = false }: { strict?: boolean
     } catch (e) {
         if (strict) throw e;
     }
-    tasks.sort((a, b) => (Number(a.fm.id) || 0) - (Number(b.fm.id) || 0));
+    tasks.sort((a, b) => (Number(taskIdOf(a)) || 0) - (Number(taskIdOf(b)) || 0));   // taskIdOf: the file name's number when the front matter has no id (exploration AG005, I029)
     // A copy of a task (same title) is not a second task: Autopilot once wrote one while working.
     return all ? tasks : dedupeTasksByTitle(tasks);
 }
@@ -486,7 +486,7 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
                     updated: new Date().toISOString().slice(0, 10),
                 });
                 // Criteria this form did not edit keep their exact text: rebuilding from the bullet lines flattened nesting and dropped prose, evidence notes and numbered items (codex A04).
-                const critEdited = JSON.stringify(typedCriteria) !== JSON.stringify(parsed.criteria.map(c => c.text));
+                const critEdited = $('atd-criteria').value !== parsed.criteria.map(c => c.text).join('\n');   // the raw box against what it was filled with: a criterion that starts with `*` or `-` is changed by stripBullet (Codex review of 7200042)
                 const out = `---\n${lines.join('\n')}\n---\n# ${titleOut}\n${descOut}\n## Acceptance Criteria\n`
                     + (critEdited ? crit.map(c => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '') : latest.critBlock)
                     + attachmentsBlock(attachedOut)

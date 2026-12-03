@@ -30,12 +30,12 @@ describe('callLLMComplete — reasoning-only replies', () => {
         setMetricsWriter(r => rows.push(r));
         try {
             W.fetch = makeReplayFetch([
-                { content: '<thought>Target: five words.', usage: { prompt_tokens: 210, completion_tokens: 40 } },
+                { content: '<thought>Target: five words.', usage: { prompt_tokens: 210, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 200 } } },
                 { content: '<thought>Five words.</thought>Hello, how are you today?', usage: { prompt_tokens: 225, completion_tokens: 9 } },
             ]);
             await W.callLLMComplete('Say hello in five words.', { maxTokens: 40, maxAttempts: 1, endpoint: FAKE_EP }, NULL_TASK_HANDLE);
         } finally { setMetricsWriter(null); }
-        expect(rows.filter(r => r.type === 'cut_off').map(r => [r.promptTokens, r.responseTokens])).toEqual([[210, 40]]);
+        expect(rows.filter(r => r.type === 'cut_off').map(r => [r.promptTokens, r.responseTokens, r.cachedTokens])).toEqual([[210, 40, 200]]);
     });
 
     it('does not retry an empty reply without reasoning (provider swallowed the request)', async () => {

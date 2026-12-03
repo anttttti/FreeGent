@@ -10,7 +10,7 @@ import { installDevLog, sendTaskLog } from './dev-log.js';
 import { takePageCheckCrash, describePageCheckCrash, takeToolCrash, describeToolCrash, spendAutoRecovery } from './page-check-guard.js';
 import { buildRedactedChatJson } from './convo-log.js';
 import { KEYS, chatKey } from './storage-keys.js';
-import { escapeHtml } from './html-escape.js';
+import { escapeHtml, jsArg } from './html-escape.js';
 import { lease, revokeLeases } from './lease.js';
 import { guestModeOn, getCfKeysDiagnostics, cfWorkerKeysSettled } from './config.js';
 import { storedCredentialValues } from './stored-credentials.js';
@@ -616,8 +616,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         results.innerHTML = hits.map((h: any, i: number) => `
-            <div class="msg-search-result" role="option" data-chat-id="${h.chatId}" data-idx="${i}"
-                 onclick="msgSearchSelect('${h.chatId}')" tabindex="-1">
+            <div class="msg-search-result" role="option" data-chat-id="${escapeHtml(h.chatId)}" data-idx="${i}"
+                 onclick="msgSearchSelect(${jsArg(h.chatId)})" tabindex="-1">
                 <div class="msg-search-result-chat">${escapeHtml(h.chatName)}</div>
                 <div class="msg-search-result-role">${escapeHtml(h.role)}</div>
                 <div class="msg-search-result-excerpt">${h.excerptHtml}</div>

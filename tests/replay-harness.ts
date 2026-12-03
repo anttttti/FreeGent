@@ -20,7 +20,7 @@ export interface ScriptedStep {
         type?:    string;
         function: { name: string; arguments: string };
     }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
+    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 }
 
 // A fake endpoint that routes through the OAI path without a local proxy.
@@ -63,6 +63,7 @@ export function makeReplayFetch(steps: ScriptedStep[], opts: ReplayFetchOptions 
                 usage:   {
                     prompt_tokens:     step.usage?.prompt_tokens     ?? 50,
                     completion_tokens: step.usage?.completion_tokens ?? 20,
+                    ...(step.usage?.prompt_tokens_details && { prompt_tokens_details: step.usage.prompt_tokens_details }),
                 },
             }),
         };

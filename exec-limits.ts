@@ -62,7 +62,8 @@ export function planWorkspaceCopy<T extends { name?: string; content?: unknown; 
     const sameName = new Map<string, number>();
     for (const c of cand) sameName.set(nameOf(c.r), (sameName.get(nameOf(c.r)) ?? 0) + 1);
     for (const c of cand) if (c.named && !c.sure && (sameName.get(nameOf(c.r)) ?? 0) === 1) c.sure = true;   // a name that is the file's alone says which file is meant
-    cand.sort((a, b) => a.named === b.named ? a.len - b.len : a.named ? -1 : 1);
+    // Files the code names by path (sure) are sent whatever the budget, so they are counted first: the others then fit what is left of it (exploration N100).
+    cand.sort((a, b) => a.sure !== b.sure ? (a.sure ? -1 : 1) : a.named === b.named ? a.len - b.len : a.named ? -1 : 1);
     const send: T[] = [];
     let used = 0;
     for (const c of cand) {

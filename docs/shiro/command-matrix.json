@@ -10230,7 +10230,7 @@
     "shiro/commands/false.ts": "4ecd89d893e1c03bd5c37ebff3602d0e13dd91b87fe19142c8e4d9b59769040e",
     "shiro/commands/file.ts": "1ab37f8fc395e1b8f6808c9316b5d6d8bc67d7d569e5476f8ed3b5ab564a5a69",
     "shiro/commands/find.ts": "b33dfa0f75d9f370d005519d62fe090fd9c95fac440f4cfa58581e9ac5dae068",
-    "shiro/commands/flags.ts": "a01a88df7a1406584bdc9ecd541b2a4616396994ab6d6a2dd8e64effee013846",
+    "shiro/commands/flags.ts": "6ecda2a2ec8ed0d8212c98a05b9038bd2961f28008b410f22546615345301750",
     "shiro/commands/fmt.ts": "c8e7cfeeb12ada39d4844a84fea4a61b6e71f2f47e14320efa522dfc2ac19135",
     "shiro/commands/fold.ts": "199ef7773207f5404ecee818e4b6d01c0eb4a5f6e26c6c7d372a22253a18dbc5",
     "shiro/commands/for.ts": "12d142c7b87d18579a6642fea546e2ac7f13e6a595ceed8a694bf3e7a419b69a",
