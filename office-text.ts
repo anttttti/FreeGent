@@ -8,6 +8,9 @@ import { escapeHtml } from './html-escape.js';
 const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
 const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 
+/** The most any one entry inflates to, whatever its header declares (a 10 MB bomb declares gigabytes); also the xlsx rewrite's whole-archive limit. */
+const ZIP_ENTRY_MAX_BYTES = 256 * 1024 * 1024;
+
 /** An entry's inflater, with the uncompressed size the central directory declares for it (ZIP64's 0xFFFFFFFF: unknown). */
 export type ZipEntry = (() => Uint8Array) & { size: number };
 /** Entries of a ZIP archive by name; each value inflates on demand, to no more than its declared size. Throws on a non-ZIP input. */
@@ -28,7 +31,7 @@ export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
             const start = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
             const data = bytes.subarray(start, start + csize);
             if (method === 0) return data;
-            if (method === 8) return inflateRaw(data, 0, usize === 0xffffffff ? Infinity : usize);
+            if (method === 8) return inflateRaw(data, 0, Math.min(usize, ZIP_ENTRY_MAX_BYTES));
             throw new Error(`Unsupported ZIP compression (${method}) for ${name}`);
         }, { size: usize }));
         p += 46 + nameLen + extraLen + commentLen;
@@ -152,13 +155,12 @@ export function odfText(bytes: Uint8Array): string {
 // Only the string and sheet parts are read; the other members are inflated only when the workbook is rewritten, and not at all when
 // the archive declares more than this in total (codex R306: every member was inflated and held, a small file could expand without bound).
 // Past the budget the workbook goes to SheetJS as it is, with those characters as SheetJS reads them.
-const XLSX_REWRITE_MAX_BYTES = 256 * 1024 * 1024;
 export async function fixXlsxCharRefs(bytes: Uint8Array): Promise<Uint8Array> {
     try {
         const zip = readZip(bytes);
         let total = 0;
         for (const get of zip.values()) total += get.size;
-        if (total > XLSX_REWRITE_MAX_BYTES) return bytes;
+        if (total > ZIP_ENTRY_MAX_BYTES) return bytes;
         // Any spelling of a reference to a character past U+FFFF, leading zeros included (the pinned SheetJS reads it as a BMP character): the value decides,
         // not the number of digits; a part is rewritten only when a reference really changed (explorations U009).
         const astral = /&#(?:x([0-9a-fA-F]{1,24})|(\d{1,24}));/g;

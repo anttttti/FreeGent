@@ -109,6 +109,10 @@ describe('sanitizeMcpSchema', () => {
         const out = W.sanitizeMcpSchema({ type: 'object', properties: { x: { $ref: '#/%24defs%2FType' } }, $defs: { Type: { type: 'string', description: 'T' } } });
         expect(out.properties.x.type).toBe('string');
     });
+    it('a required name that is only an inherited key of the properties object ("constructor") is dropped', () => {
+        const out = sanitizeMcpSchema({ type: 'object', properties: { a: { type: 'string' } }, required: ['a', 'constructor', 'toString'] });
+        expect(out.required).toEqual(['a']);
+    });
     it('keeps a property named __proto__ as an own key, so required still matches properties (codex R340)', () => {
         const input = JSON.parse('{"type":"object","properties":{"__proto__":{"type":"string"},"a":{"type":"string"}},"required":["__proto__"]}');
         const out = W.sanitizeMcpSchema(input);

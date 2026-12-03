@@ -186,9 +186,9 @@ export async function changedSince(root: string, before: Marks, after: Marks): P
     // The operation moved HEAD (a commit, a checkout, a pull). A file it wrote and committed is clean in both snapshots; the commit's own file list
     // finds it. A file that was already changed before and is the same now was only recorded by the commit, not written by it.
     const h0 = before.get(HEAD_KEY), h1 = after.get(HEAD_KEY);
-    if (h0 !== undefined && h1 !== undefined && h0 !== h1 && h0 !== '' && h1 !== '') {
+    if (h0 !== undefined && h1 !== undefined && h0 !== h1 && h1 !== '') {   // h0 '' is a repository with no commit yet: its first commit lists everything it holds
         const cdup = await _cdup(root);
-        const r = cdup === null ? null : await _git(root, ['diff', '--name-only', '-z', '--no-renames', h0, h1, '--', '.'], GIT_STATUS_MAX_ENTRIES, GIT_DEADLINE_MS);
+        const r = cdup === null ? null : await _git(root, h0 === '' ? ['ls-tree', '-r', '--name-only', '-z', '--full-name', h1, '--', '.'] : ['diff', '--name-only', '-z', '--no-renames', h0, h1, '--', '.'], GIT_STATUS_MAX_ENTRIES, GIT_DEADLINE_MS);
         if (cdup !== null && r?.ok) {
             const top = resolve(root, cdup);
             for (const path of r.out.split('\0').filter(Boolean)) {

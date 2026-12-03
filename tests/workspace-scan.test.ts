@@ -113,6 +113,11 @@ describe('codex R14-001: a write that is committed inside the operation', () => 
         appendFileSync(join(d, 'b.txt'), 'dirty first');
         expect(await written(d, () => { git(d, 'commit', '-qam', 'record only'); })).toEqual([]);
     });
+    it('the first commit of a new repository still reports the files it wrote (HEAD does not exist before it)', async () => {
+        const d = tmp(); git(d, 'init', '-q');
+        writeFileSync(join(d, 'old.txt'), 'already there');
+        expect(await written(d, () => { writeFileSync(join(d, 'made.txt'), 'm'); git(d, 'add', '-A'); git(d, 'commit', '-qm', 'first'); })).toEqual(['made.txt']);
+    });
     it('a deletion that is committed is not a written file', async () => {
         const d = repo();
         expect(await written(d, () => { rmSync(join(d, 'b.txt')); git(d, 'commit', '-qam', 'rm'); })).toEqual([]);
