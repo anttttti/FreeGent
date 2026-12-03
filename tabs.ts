@@ -160,8 +160,11 @@ function openFileTab(name) {
             const outcome = await exclusive(async () => {
                 // Saving a buffer must not silently undo a newer write (the agent's, or another tab's): when the
                 // stored file no longer matches what this tab opened, the user decides.
-                const current = await agentReadFile(name).catch(() => null);
+                // A file that is gone is written again; a read that failed for another reason (a storage error) says nothing about what is stored, so nothing is written over it (codex A08).
+                let current: string | null = null, unreadable: unknown = null;
+                try { current = await agentReadFile(name); } catch (e) { if (!/not found/i.test(String((e as any)?.message ?? e))) unreadable = e; }
                 if (fileTabs.get(name) !== ft || workspaceEpoch() !== ft.epoch) return 'stale';
+                if (unreadable) throw unreadable;
                 if (typeof current === 'string' && !_sameText(current, ft.savedContent) && !_sameText(current, content)) {
                     if (!confirm(`"${name}" was changed since you opened it (by the agent or another tab).\n\nOK overwrites it with the version in this editor; Cancel keeps the newer file and leaves your edits in the editor.`)) {
                         saveBtn.textContent = '⚠ File changed';

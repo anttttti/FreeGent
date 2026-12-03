@@ -127,6 +127,14 @@ describe('searchMessages: unreadable chats and superseded searches', () => {
         expect(hits.map((h: any) => h.chatId)).toEqual(['c0']);
         expect(n).toBe(1);
     });
+    it('a cached history of the wrong shape is read from the store, and an entry that is not a message is skipped (codex A22)', async () => {
+        chats(2);
+        localStorage.setItem('fg_chat_c1_oh', '{"messages":[]}');
+        localStorage.setItem('fg_chat_c0_oh', JSON.stringify([null, { role: 'user', content: [null, { type: 'text', text: 'needle' }] }]));
+        window.setSessionStore({ loadHistory: async () => [{ role: 'user', content: 'needle from the store' }] } as any);
+        const hits = await window.searchMessages('needle');
+        expect(hits.map((h: any) => h.chatId).sort()).toEqual(['c0', 'c1']);
+    });
     it('stops reading chats once the search is no longer current', async () => {
         chats(5);
         let reads = 0, cur = true;

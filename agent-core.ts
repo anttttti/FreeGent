@@ -582,7 +582,7 @@ async function rerunCheckpoint(ckptId: string, checkpointRow: HTMLElement): Prom
     const { userText } = ckpt;
     const sourceChat = activeChatId;   // the rerun belongs to this chat for as long as it takes to load the attachments
     const { images, files, unavailable } = await _checkpointAttachments(ckptId, ckpt);
-    if (activeChatId !== sourceChat || aiBusy()) { console.warn('[rerun] the open chat changed while the attachments loaded; nothing was changed'); return; }
+    if (activeChatId !== sourceChat || aiBusy()) { console.warn('[rerun] dropped: the open chat changed or an AI task started while the attachments loaded; nothing was changed'); return; }
     if (unavailable && !confirm('The files attached to this message could not be loaded.\n\nOK reruns it with the text only; Cancel changes nothing.')) return;
     if (!userText && !images.length && !files.length) { console.warn('[checkpoint] no message content in checkpoint:', ckptId); return; }
     if (!await applyCheckpoint(ckptId)) return;
@@ -1578,10 +1578,11 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // Mark this run as in-progress; cleared on completion so only crashed/aborted runs leave it set.
     // Best-effort: a full localStorage (QuotaExceededError) must not abort the send.
     if (activeChatId) try { localStorage.setItem(chatKey.runCkpt(activeChatId), ckptId); } catch {}
-    clearImageAttachments(); // clears both _pendingImages and _pendingFiles
     // Files whose read failed while this message was being prepared: the send goes ahead without them, and says so. Taken here, where the send is
-    // committed: a send refused before (privacy, no key, nothing to send) leaves the notes for the next one (codex N65).
+    // committed: a send refused before (privacy, no key, nothing to send) leaves the notes for the next one (codex N65). Before the composer is emptied,
+    // which drops the notes of this chat: taken after it they were always empty (commit review of 674ef5a, issue 1).
     const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
+    clearImageAttachments(); // clears both _pendingImages and _pendingFiles
     const _thumbsHtml = sendImages.map(img =>
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');

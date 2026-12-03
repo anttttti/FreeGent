@@ -123,8 +123,11 @@ export function createCryptoModule(deps: CryptoDeps): any {
     randomInt: (a: number, b?: any, c?: any) => {
       const cb = typeof b === 'function' ? b : c, min = typeof b === 'number' ? a : 0, max = typeof b === 'number' ? b : a;
       if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max <= min) throw Object.assign(new RangeError(`The value of "max" is out of range. It must be greater than the value of "min" (${min}). Received ${max}`), { code: 'ERR_OUT_OF_RANGE' });
-      const range = max - min, buf = new Uint32Array(1), limit = Math.floor(2 ** 32 / range) * range;
-      let x; do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+      // As Node: a range up to 2**48 (a range above 2**32 made `limit` 0, so no draw was ever accepted and the call never returned, commit review of 0223ba6).
+      const range = max - min;
+      if (range >= 2 ** 48) throw Object.assign(new RangeError(`The value of "max - min" is out of range. It must be <= ${2 ** 48 - 1}. Received ${range}`), { code: 'ERR_OUT_OF_RANGE' });
+      const span = range > 2 ** 32 ? 2 ** 48 : 2 ** 32, buf = new Uint32Array(2), limit = Math.floor(span / range) * range;
+      let x; do { crypto.getRandomValues(buf); x = span === 2 ** 48 ? (buf[1] & 0xffff) * 2 ** 32 + buf[0] : buf[0]; } while (x >= limit);
       const v = min + (x % range);
       if (cb) { setTimeout(() => cb(null, v), 0); return; }
       return v;

@@ -131,7 +131,10 @@ export function assistLocate(lines: string[], oldString: string, newString: stri
         const index = new Map<string, number[]>();
         ft.forEach((t, i) => { if (t.length >= 4) (index.get(t) ?? index.set(t, []).get(t)!).push(i); });
         const starts = new Set<number>();
-        oldT.forEach((t, j) => { if (t.length >= 4) for (const i of index.get(t) ?? []) if (starts.size < 100) starts.add(Math.max(0, i - j)); });
+        // Rarest line first: a boilerplate line (`return null;`) found a hundred times must not use up the cap before the unique line that says where the edit is.
+        const rarity = (j: number) => index.get(oldT[j])?.length ?? 0;
+        for (const j of oldT.map((_, j) => j).sort((a, b) => rarity(a) - rarity(b)))
+            if (oldT[j].length >= 4) for (const i of index.get(oldT[j]) ?? []) if (starts.size < 100) starts.add(Math.max(0, i - j));
         let best: C | null = null;
         for (const st0 of starts) {
             const w0 = Math.max(0, st0 - 3), w1 = Math.min(ft.length, st0 + k + 3);

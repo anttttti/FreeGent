@@ -23,7 +23,7 @@ Triggers are checked at the start of each turn, and some fire in the middle of a
 | `trigger_on_event` | `session-start` (first message) or `task-start` (a task-completion request) |
 | `trigger_on_tool` | A tool ran and its result contains a string or satisfies a comparison, for example `execute_code=>exit_code!=0` |
 | `trigger_on_failure` | N failures of a kind (`http_error`, `tool_error`) in one turn |
-| `trigger_on_repeat`, `trigger_on_history_tool`, `trigger_on_turn`, `trigger_on_file_present`, `trigger_on_completion` | A tool repeats N times, a tool appears in the history, the first turn, a path exists, or the model declares the work completed or blocked |
+| `trigger_on_repeat`, `trigger_on_history_tool`, `trigger_on_turn`, `trigger_on_file_present`, `trigger_on_completion` | A tool repeats N times, a tool appears in the history, the first turn, a path exists (a file matches only itself; a directory ending in `/` matches what is under it), or the model declares the work completed or blocked |
 
 A skill can also be restricted: `exclude_roles` stops it for given main roles, `requires_tools` skips it when a tool it needs is disabled, and `roles` injects its body into the prompts of workers with those roles regardless of triggers.
 

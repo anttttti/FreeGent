@@ -32,6 +32,9 @@ describe('shell crypto', () => {
                 expect(c.createHash('md5').update('a'.repeat(n)).digest(enc)).toBe(nodeHash('md5').update('a'.repeat(n)).digest(enc));
         for (let i = 0; i < 200; i++) { const v = c.randomInt(3, 7); expect(v >= 3 && v < 7 && Number.isInteger(v)).toBe(true); }
         expect(() => c.randomInt(5, 5)).toThrow(/out of range/);
+        for (let i = 0; i < 50; i++) { const v = c.randomInt(1e10); expect(v >= 0 && v < 1e10 && Number.isInteger(v)).toBe(true); }   // a range above 2**32 used to loop for ever
+        expect(Math.max(...Array.from({ length: 200 }, () => c.randomInt(2 ** 40)))).toBeGreaterThan(2 ** 32);   // and uses the whole range
+        expect(() => c.randomInt(2 ** 48)).toThrow(/out of range/);
     });
     it('HMAC matches Node for short, block-sized and long keys', () => {
         for (const algo of ['sha256', 'sha1']) for (const key of ['k', 'x'.repeat(64), 'y'.repeat(200)])

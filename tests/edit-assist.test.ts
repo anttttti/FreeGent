@@ -71,6 +71,16 @@ describe('edit_assist', () => {
         expect(assistLocate(lines, 'a = compute(3)\nb = a + 1', 'a = compute(3)\nb = a + 2')).toBeNull();
     });
 
+    it('finds the region by its rare line when the first line of old_string is boilerplate found over a hundred times', () => {
+        const lines: string[] = [];
+        for (let n = 0; n < 120; n++) lines.push(`function f${n}() {`, `    const v${n} = ${n};`, '    return null;', `    use(v${n});`, '}', '');
+        const at = lines.length;
+        lines.push('function target() {', '    const prep = 1;', '    return null;', '    const UNIQUE_ANCHOR = 42;', '    log(UNIQUE_ANCHOR);', '}');
+        const hit = assistLocate(lines, '    return null;\n    const UNIQUE_ANCHOR = 42\n    log(UNIQUE_ANCHOR);', '    return null;\n    const UNIQUE_ANCHOR = 43;\n    log(UNIQUE_ANCHOR);')!;
+        expect(hit.s).toBe(at + 3);   // 1-based line of the `return null;` inside target()
+        expect(hit.out[1]).toBe('    const UNIQUE_ANCHOR = 43;');
+    });
+
     it('keeps a line of the file the old_string left out', () => {
         const lines = ['    a = 1', '    log("x")', '    b = 2', '    return a + b'];
         const hit = assistLocate(lines, '    a = 1\n    b = 2\n    return a + b', '    a = 1\n    b = 3\n    return a + b')!;

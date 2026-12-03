@@ -185,6 +185,13 @@ describe('gitArgsRefusal', () => {
             expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();
     });
 
+    it('a global option that takes its value as the next word does not hide the subcommand', () => {
+        for (const a of [['--namespace', 'x', 'grep', '-f', '/etc/passwd'], ['--super-prefix', 'x', 'grep', '--file', '/etc/passwd'],
+                         ['--attr-source', 'HEAD', 'blame', '--contents', '/etc/passwd', 'f'], ['--namespace=x', 'grep', '-f', '/etc/passwd']])
+            expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();
+        expect(gitArgsRefusal(['--namespace', 'x', 'grep', '-n', 'word'])).toBeNull();
+    });
+
     it('allows everyday commands, including ones that share short flags', () => {
         for (const a of [['status'], ['switch', '-c', 'feature'], ['add', '-u'], ['cherry-pick', '-x', 'abc'],
                          ['checkout', '-t', 'origin/x'], ['commit', '-m', 'msg'], ['commit', '-c', 'HEAD'],
@@ -648,6 +655,8 @@ describe('hermes C5 and opencode §3.2: the read-only git gate', () => {
     it('finds the subcommand after the global options, so `git --no-pager status` is a read', async () => {
         const { gitReadOnlyRefusal, gitSubcommand } = await import('../dev-api.ts');
         expect(gitSubcommand(['--no-pager', 'log', '-1'])).toMatchObject({ sub: 'log', rest: ['-1'] });
+        expect(gitSubcommand(['--namespace', 'status', 'push'])).toMatchObject({ sub: 'push', rest: [] });   // the value of --namespace is not the subcommand
+        expect(gitReadOnlyRefusal(['--namespace', 'status', 'push'])).not.toBeNull();
         for (const a of [['status'], ['--no-pager', 'status'], ['-p', 'status'], ['--no-pager', 'log', '-1'], ['--no-pager', 'stash', 'list'], ['--no-pager', 'remote', '-v'], ['worktree', 'list'], ['annotate', '--', 'f']])
             expect(gitReadOnlyRefusal(a), a.join(' ')).toBeNull();
     });

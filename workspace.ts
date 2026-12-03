@@ -3353,6 +3353,8 @@ document.addEventListener('keydown', e => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement as HTMLElement)?.isContentEditable) return;
     if (!selectedFiles.size) return;
+    // Only where the person can see the files: Delete pressed on another tab (Settings, the chat) removed a selection that was out of sight (codex M22).
+    if (!document.getElementById('workspace-file-list')?.getClientRects().length) return;
     e.preventDefault();
     deleteSelected();
 });

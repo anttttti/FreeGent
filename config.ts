@@ -1142,8 +1142,11 @@ function getMediaCapableSpec(requiredMedia) {
     // set up (found with a local vLLM profile: an image went to Gemini, hung for 30 s, and left the user's
     // own model out of the turn). They get the "no image model" chip and a text-only turn instead.
     if (getProvider() === 'custom' || getProvider() === 'vllm') return null;   // both are "their own server" (the second fell through to a hosted model: codex R45-001)
-    const _catalogFallback = all.find(m => _coversMedia(m, requiredMedia));
-    return _catalogFallback ? `${_catalogFallback.provider}|${_catalogFallback.model}` : null;
+    // One the person can call goes first (a key, and a privacy level that allows it): the first of the catalog was a Google model with no key
+    // while a keyed OpenRouter one covered the media, and the Send opened the key prompt instead (codex A14). With none to call, the first still is
+    // the answer, so the prompt can say which key is missing.
+    const _covering = all.filter(m => _coversMedia(m, requiredMedia)).map(m => `${m.provider}|${m.model}`);
+    return _covering.find(spec => specHasKey(spec) && !specBlockedByPrivacy(spec)) ?? _covering[0] ?? null;
 }
 
 // Configured media-specific model overrides (single model per media type, empty = auto)

@@ -1539,7 +1539,7 @@ const WORKER_REDUCE_THRESHOLD = 2000; // chars; if total worker text output exce
 
 async function reduceWorkerOutputs(outputs: Array<{id: string; text: string}>, handle: any = null): Promise<string> {
     const desc   = outputs.map(o => `### Worker: ${o.id}\n${o.text}`).join('\n\n');
-    const prompt = `You received outputs from ${outputs.length} parallel worker agents. Synthesise into one concise summary — key findings, decisions, files written, anything the Director needs to continue. Compress aggressively; omit detail already captured in written files.\n\n${desc}`;
+    const prompt = `You received outputs from ${outputs.length} parallel worker agents. Synthesise into one concise summary — key findings, decisions, files written, anything the Director needs to continue. Keep every path:line reference, identifier and short code excerpt the workers report (the Director acts on them without reading the files again); compress narration and repetition, and omit detail already captured in written files.\n\n${desc}`;
     // temperature: 0.3 — compression/synthesis; slightly creative for fluency but kept
     // low so the summary doesn't drift from the actual worker outputs.
     return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 2048 }, handle);

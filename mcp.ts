@@ -479,9 +479,9 @@ function _serverSecrets(server: { url: string; headers?: Record<string, string> 
     try {
         const u = new URL(server.url);
         let i = 0; for (const v of u.searchParams.values()) if (v) out[`__q${i++}`] = v;
-        // user:password@host is a credential too (codex H005)
+        // user:password@host is a credential too (codex H005), and so is a token alone in the user part (https://TOKEN@host: exploration I009)
         if (u.password) out.__userinfo_password = decodeURIComponent(u.password);
-        if (u.username && u.password) out.__userinfo_user = decodeURIComponent(u.username);
+        if (u.username) out.__userinfo_user = decodeURIComponent(u.username);
     } catch {}
     return out;
 }
@@ -547,8 +547,8 @@ async function addMcpServer(opts: { name: string; url: string; headers?: Record<
     _adding.add(url);
     try { ({ tools, instructions } = await _listTools({ url, headers })); }
     // The setup error can quote the response body, and a server may echo the submitted key there (codex R207).
-    // A credential in the query (?key=…) can be echoed too (codex R721).
-    catch (e) { throw new Error(redactMcpSecrets(String((e as any)?.message ?? e), { ...(headers ?? {}), ...Object.fromEntries([...u.searchParams.values()].map((v, i) => [`q${i}`, v])) })); }
+    // A credential in the query (?key=…) or in user:password@host can be echoed too (codex R721; the same list as every other redaction here).
+    catch (e) { throw new Error(redactMcpSecrets(String((e as any)?.message ?? e), _serverSecrets({ url, headers }))); }
     finally { _adding.delete(url); }
     // The list as it is now, not as it was before discovery: a server removed or added meanwhile stays removed or added (codex R206).
     const list = getMcpServers();

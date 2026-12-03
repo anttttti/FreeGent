@@ -81,6 +81,25 @@ describe('evaluateSkillTriggers — seed + per-type matching', () => {
         expect(W.evaluateSkillTriggers(r, new Set(), baseInputs({ wsAllPaths: new Set(['local/other/tasks/x.md']) })).has('ledger')).toBe(false);
     });
 
+    it('a trailing comma in a trigger list is no empty term that fires on everything (codex A35)', () => {
+        const fires = (skill, over) => W.evaluateSkillTriggers(reg({ name: 's', ...skill }), new Set(), baseInputs(over)).has('s');
+        expect(fires({ trigger: 'release,' }, { lowerText: 'hello there.' })).toBe(false);
+        expect(fires({ trigger: 'release,' }, { lowerText: 'cut the release' })).toBe(true);
+        expect(fires({ trigger_on_filetype: '.xyz:msg,' }, { lowerText: 'hello' })).toBe(false);
+        expect(fires({ trigger_on_file_present: 'target/readme.md,' }, { wsAllPaths: new Set(['unrelated.txt']) })).toBe(false);
+    });
+
+    it('a file term matches that file, not a name that merely starts with it; a directory term matches what is under it (codex A36)', () => {
+        const fires = (term, paths) => W.evaluateSkillTriggers(reg({ name: 's', trigger_on_file_present: term }), new Set(), baseInputs({ wsAllPaths: new Set(paths) })).has('s');
+        expect(fires('target/readme.md', ['target/readme.md'])).toBe(true);
+        expect(fires('target/readme.md', ['target/readme.md.bak'])).toBe(false);
+        expect(fires('target/readme.md', ['local/target/readme.md.bak'])).toBe(false);
+        expect(fires('target/readme.md', ['local/target/readme.md'])).toBe(true);
+        expect(fires('target/', ['target/readme.txt'])).toBe(true);
+        expect(fires('tests', ['tests/a.test.js'])).toBe(true);
+        expect(fires('target/', ['target-other/readme.md'])).toBe(false);
+    });
+
     it('message-pattern trigger fires on a regex match and tolerates a bad regex', () => {
         const good = reg({ name: 'trace', trigger_on_message_pattern: 'Traceback|Error:' });
         expect(W.evaluateSkillTriggers(good, new Set(), baseInputs({ rawText: 'TypeError: x' })).has('trace')).toBe(true);

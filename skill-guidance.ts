@@ -52,21 +52,23 @@ export function _skillRequiresUnmet(skill): boolean {
 // Not usable this turn: a required setting is off or a required tool is inactive.
 export function _skillUnavailable(skill) { return _skillRequiresUnmet(skill) || _skillMissingTools(skill); }
 
+// The terms of a comma list, lower-cased, empty ones dropped: `release,` had an empty second term that matched every message or path (codex A35).
+const _terms = (list: string): string[] => list.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+
 // R3 — table-driven skill trigger evaluation.
 // inputs is precomputed by the caller; this stays pure + testable.
 const _SKILL_TRIGGER_RULES = [
     { field: 'trigger', match: (s, i) =>
-        s.trigger.split(',').some(t => {
-            const w = t.trim().toLowerCase();
+        _terms(s.trigger).some(w => {
             // The boundaries are outside the whole literal keyword (\b is a word/non-word edge, which is no boundary for a keyword that itself begins or ends with
             // punctuation: "c++", "c#", ".net" never matched: codex R36-001). No lookbehind: older Safari does not parse it.
             return new RegExp(`(^|[^A-Za-z0-9_])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`).test(i.lowerText);
         }) },
     { field: 'trigger_on_filetype', match: (s, i) =>
-        s.trigger_on_filetype.split(',').some(spec => {
-            const raw = spec.trim().toLowerCase();
+        _terms(s.trigger_on_filetype).some(raw => {
             const msgOnly = raw.endsWith(':msg');
             const ext = msgOnly ? raw.slice(0, -4) : raw;
+            if (!ext) return false;
             // Boundary-checked: bare includes('.py') matched '.py3', '.pyc', 'async.pyodide'.
             if (new RegExp(ext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\w)').test(i.lowerText)) return true;
             if (msgOnly) return false;
@@ -87,10 +89,12 @@ const _SKILL_TRIGGER_RULES = [
         // ("Hello", "Hi") just because fg-tasks/ exists on disk — the same behaviour as
         // the WebUI, where the IDB workspace typically has no fg-tasks/ and the skill is silent.
         if (i.turn === 0 && !i.isTaskCompletion && i.rawText.trim().length <= 25) return false;
-        return s.trigger_on_file_present.split(',').some(spec => {
-            const p = spec.trim().toLowerCase();
+        return _terms(s.trigger_on_file_present).some(p => {
+            // A file is itself; a directory holds what is under it (`target/README.md` is not `target/README.md.bak`, codex A36).
+            const under = p.endsWith('/') ? p : `${p}/`;
+            const at = (f: string) => f === p || f.startsWith(under);
             // A project kept in the Local Folder lists as local/fg-tasks/…, local/tests/…: the same triggers apply (codex R444).
-            return [...i.wsAllPaths].some(f => f === p || f.startsWith(p) || (f.startsWith('local/') && (f.slice(6) === p || f.slice(6).startsWith(p))));
+            return [...i.wsAllPaths].some(f => at(f) || (f.startsWith('local/') && at(f.slice(6))));
         });
     } },
     { field: 'trigger_on_message_pattern', match: (s, i) => {

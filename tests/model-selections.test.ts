@@ -61,6 +61,17 @@ describe('model selections', () => {
         expect(document.getElementById('utility-model-selector')!.textContent).toMatch(/has no API key: .+ is used instead/);
     });
 
+    it('a picked model that has its key but is ruled out by the privacy level is not said to lack a key (codex A13)', () => {
+        const hosted = firstOf('groq');
+        localStorage.setItem('fg_groq_key', 'gsk-test');
+        localStorage.setItem('fg_utility_model', hosted);
+        localStorage.setItem('fg_privacy_level', 'local');
+        W.renderUtilityModelSelector();
+        const text = document.getElementById('utility-model-selector')!.textContent!;
+        expect(text).toMatch(/is not allowed at the current privacy level: .+ is used instead/);
+        expect(text).not.toMatch(/no API key/);
+    });
+
     it('"Search to add models" offers only usable models', () => {
         localStorage.setItem('fg_groq_key', 'gsk-test');
         localStorage.setItem('fg_main_models', JSON.stringify([]));

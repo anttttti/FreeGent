@@ -6,7 +6,7 @@ import { setPref, onPrefChange } from './prefs.js';
 import { getDevKey, DEV_KEY_LS } from './proxy.js';
 import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PRIVACY_HELP } from './privacy.js';
 import { rangeOf } from './settings-defs.js';
-import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, samplingRangeError, pyodideStatus } from './config.js';
+import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, samplingRangeError, pyodideStatus } from './config.js';
 import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
 import { clearAllCooldowns } from './model-router.js';
 import { fmtDelay } from './retry.js';
@@ -1922,8 +1922,12 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
         .filter(_choiceUsable).map((spec: string) => ({ value: spec, label: modelFriendlyName(spec) }));
     const allOpts = fixedOpts.concat(modelOpts);
     const labelOf = (v: string) => allOpts.find(o => o.value === v)?.label ?? (v.includes('|') ? modelFriendlyName(v) : v);
+    // The reason is the one that holds: a model with a key that the privacy level rules out is not waiting for a key (codex A13).
+    const why = saved.includes('|') && specBlockedByPrivacy(saved) && specHasKey(saved)
+        ? `is not allowed at the current privacy level: ${'{x}'} is used instead, until the level allows it.`
+        : `has no API key: ${'{x}'} is used instead, until a key for it is set.`;
     const note = effective !== saved
-        ? `<p class="settings-hint" style="margin:6px 0 0">${escapeHtml(labelOf(saved))} has no API key: ${effective ? escapeHtml(labelOf(effective)) : 'Default'} is used instead, until a key for it is set.</p>`
+        ? `<p class="settings-hint" style="margin:6px 0 0">${escapeHtml(labelOf(saved))} ${why.replace('{x}', effective ? escapeHtml(labelOf(effective)) : 'Default')}</p>`
         : '';
     container.innerHTML = `<div class="model-combo" id="${comboId}"
      style="flex:1"

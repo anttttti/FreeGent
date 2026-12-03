@@ -1113,7 +1113,7 @@ async function switchToChat(id, force = false) {
     setChatHistory([]);
     lastProvider        = '';
     lastUserMessageText = '';
-    if (typeof clearMainAgentRole === 'function') clearMainAgentRole();
+    if (typeof clearMainAgentRole === 'function') clearMainAgentRole(false);   // not persisted: activeChatId is the chat being opened now, whose saved role the next line reads (as at start-up, init.ts)
     if (typeof restoreRoleForChat === 'function') restoreRoleForChat(id);
     const msgs = getMessagesEl();
     if (msgs) msgs.innerHTML = '';
@@ -1244,7 +1244,7 @@ function focusChatSearch() {
 async function _historyForSearch(id: string): Promise<any[] | null> {
     if (id === activeChatId) { const live = getChatHistory(); if (live.length) return live; }
     const raw = localStorage.getItem(chatKey.oh(id));
-    if (raw) { try { return JSON.parse(raw); } catch {} }
+    if (raw) { try { const cached = JSON.parse(raw); if (Array.isArray(cached)) return cached; } catch {} }   // a cache of another shape is no copy: the store is read (codex A22)
     if (typeof sessionLoadHistoryStrict !== 'function') return (await sessionLoadHistory?.(id)) ?? null;
     try { return await sessionLoadHistoryStrict(id); } catch { return await sessionLoadHistoryStrict(id); }
 }
@@ -1271,8 +1271,8 @@ async function searchMessages(query: string, opts: { current?: () => boolean; on
         if (opts.current && !opts.current()) break;
         if (!history) continue;
         for (const msg of history) {
-            const content = typeof msg.content === 'string' ? msg.content
-                : Array.isArray(msg.content) ? msg.content.filter((c: any) => c.type === 'text').map((c: any) => c.text).join(' ')
+            const content = typeof msg?.content === 'string' ? msg.content
+                : Array.isArray(msg?.content) ? msg.content.filter((c: any) => c?.type === 'text').map((c: any) => c.text).join(' ')
                 : '';
             if (!content) continue;
             const m = re.exec(content);

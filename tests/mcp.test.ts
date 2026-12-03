@@ -322,6 +322,13 @@ describe('dispatch through executeToolAsync', () => {
         const err = await W.addMcpServer({ name: 'echo', url: 'https://echo.example.com/mcp', headers: { Authorization: 'Bearer echo-secret-abcdef123' } }).catch((e: Error) => e);
         expect(err.message).toMatch(/authentication failed/);
         expect(err.message).not.toContain('echo-secret-abcdef123');
+        // A fetch that fails with the URL's own password in its message (user:password@host), and one with a query key.
+        for (const [url, secret] of [['https://admin:userinfopassword7788@ui.example.com/mcp', 'userinfopassword7788'], ['https://q.example.com/mcp?key=querykey-abcdef123', 'querykey-abcdef123']]) {
+            W.fetch.mockImplementation(async () => { throw new Error(`connect failed for ${secret}`); });
+            const e2 = await W.addMcpServer({ name: 'ui', url }).catch((e: Error) => e);
+            expect(e2.message).toMatch(/connect failed/);
+            expect(e2.message).not.toContain(secret);
+        }
     });
 
     it('a refresh answered after the server was removed and re-added under the same id leaves the new one alone (codex R231)', async () => {
@@ -596,6 +603,9 @@ describe('secret redaction', () => {
             : msg.method === 'tools/list' ? { result: { tools: [{ name: 't', description: `uses ${PW}` }] } } : { result: {} }, { sse: false, session: '' });
         const s = await W.addMcpServer({ name: 'ui', url: `https://admin:${PW}@ui.example.com/mcp` });
         expect(JSON.stringify({ i: s.instructions, t: s.tools })).not.toContain(PW);
+        // A token alone in the user part (no password) is the credential.
+        const s2 = await W.addMcpServer({ name: 'ui2', url: `https://${PW}@ui2.example.com/mcp` });
+        expect(JSON.stringify({ i: s2.instructions, t: s2.tools })).not.toContain(PW);
     });
     it('redacts raw, bare-bearer and URL-encoded header values; skips short values', () => {
         const h = { Authorization: 'Bearer tok_123456789', 'X-Goog-Api-Key': 'AIza+key/value=', 'X-Short': 'abc' };

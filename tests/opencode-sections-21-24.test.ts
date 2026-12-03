@@ -77,6 +77,23 @@ describe('a media override the privacy level rules out is not chosen', () => {
         expect(getMediaCapableSpec(['image'])).not.toBe(spec);
         localStorage.removeItem('fg_image_model'); localStorage.removeItem('fg_privacy_level'); localStorage.removeItem('fg_openrouter_key');
     });
+    it('with no model of the main list covering the media and no override, a keyed catalog model is chosen before a keyless one (codex A14)', () => {
+        const getMediaCapableSpec = (window as any).getMediaCapableSpec;
+        const all = (window as any).getAllModels();
+        const covering = all.filter((m: any) => (m.media || []).includes('image'));
+        const first = covering[0], keyed = covering.find((m: any) => m.provider !== first.provider);
+        expect(keyed).toBeTruthy();
+        localStorage.setItem('fg_custom_models', JSON.stringify([{ provider: 'nous', model: 'own-text', label: 'own', media: ['text'] }]));
+        localStorage.setItem('fg_main_models', JSON.stringify(['nous|own-text']));
+        localStorage.setItem('fg_nous_key', 'own-key');
+        localStorage.setItem('fg_privacy_level', 'routed');
+        localStorage.setItem(`fg_${keyed.provider}_key`, 'own-key');
+        const spec = getMediaCapableSpec(['image']);
+        expect(spec).not.toBeNull();
+        expect(spec.startsWith(`${first.provider}|`)).toBe(false);            // the first catalog model has no key
+        expect(spec.startsWith(`${keyed.provider}|`)).toBe(true);
+        for (const k of ['fg_custom_models', 'fg_main_models', 'fg_nous_key', 'fg_privacy_level', `fg_${keyed.provider}_key`]) localStorage.removeItem(k);
+    });
     it('an override with no key gives way to a keyed model that covers the media', () => {
         const getMediaCapableSpec = (window as any).getMediaCapableSpec;
         const cloud = (window as any).getAllModels().find((m: any) => m.provider === 'openrouter' && (m.media || []).includes('image'));

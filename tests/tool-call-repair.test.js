@@ -292,6 +292,31 @@ describe('_repairPathArg — other names for the path argument of file tools', (
         const { norm } = repairAllToolCalls([{ function: { name: 'read_file', arguments: '{"file_name":"memory/log.md"}' } }]);
         expect(norm[0].args).toEqual({ path: 'memory/log.md' });
     });
+    // The three shapes of user logs 2026-12-01 (22 read_file calls answered "File not found: <the whole string>").
+    it('splits a line range written inside the path of read_file', () => {
+        const calls = [
+            { name: 'read_file', args: { path: 'src/sprite.js, start_line:240, end_line:360' } },
+            { name: 'read_file', args: { path: 'src/data/levels.js, start_line=1180, end_line=1290' } },
+            { name: 'read_file', args: { path: 'src/player.js" start_line="100" end_line="140' } },
+            { name: 'read_file', args: { path: 'src/main.js, start_line=5' } },
+        ];
+        _repairPathArg(calls);
+        expect(calls.map(c => c.args)).toEqual([
+            { path: 'src/sprite.js', start_line: 240, end_line: 360 },
+            { path: 'src/data/levels.js', start_line: 1180, end_line: 1290 },
+            { path: 'src/player.js', start_line: 100, end_line: 140 },
+            { path: 'src/main.js', start_line: 5 },
+        ]);
+    });
+    it('leaves a range the model sent properly, and other tools, alone', () => {
+        const calls = [
+            { name: 'read_file', args: { path: 'a.js, start_line=1', start_line: 7 } },
+            { name: 'list_files', args: { path: 'src, start_line=1' } },
+        ];
+        _repairPathArg(calls);
+        expect(calls[0].args).toEqual({ path: 'a.js, start_line=1', start_line: 7 });
+        expect(calls[1].args.path).toBe('src, start_line=1');
+    });
 });
 
 // meituan/longcat-2.5-preview:free answered with its native markup as plain text (2026-10-06).

@@ -48,6 +48,22 @@ describe('Save and the project boundary (406-408)', () => {
     });
 });
 
+describe('Save when the stored file cannot be compared (codex A08)', () => {
+    it('a read that fails for a storage reason writes nothing and says so; a deleted file is written again', async () => {
+        const btn = await open('c.txt', 'v0');
+        type('v1');
+        const read = W.agentReadFile;
+        W.agentReadFile = async () => { throw new DOMException('transient', 'UnknownError'); };
+        await editor.onSave('v1');
+        expect(writes).toEqual([]);
+        expect(btn.textContent).toBe('✗ Error');
+        W.agentReadFile = read;
+        delete files['c.txt'];                         // the file was deleted: saving recreates it
+        await editor.onSave('v1');
+        expect(files['c.txt']).toBe('v1');
+    });
+});
+
 describe('typing while a Save is pending (366/368)', () => {
     it('the newer text stays marked unsaved when the earlier Save completes', async () => {
         const btn = await open('b.txt', 'v0');

@@ -509,12 +509,19 @@ export function _repairArgEnvelope(normCalls: any[]): void {
 // Only tools whose path parameter is `path` — generate_image's own `filename` must stay.
 const _PATH_TOOLS = PATH_ARG_TOOLS;
 const _PATH_ALIASES = ['file_path', 'filepath', 'file_name', 'filename', 'file'];
+// A read_file line range written inside `path`: "src/player.js, start_line=100, end_line=140" or 'src/player.js" start_line="100" end_line="140' (the call's own
+// syntax run into the string). It was answered "File not found: <that text>" and sent again a step later: 22 calls in 10 user logs (chatlogreview 2026-12-03).
+const _PATH_RANGE = /^(.+?)["']?[\s,;]+start_line["']?\s*[:=]\s*["']?(\d+)["']?(?:[\s,;]+end_line["']?\s*[:=]\s*["']?(\d+)["']?)?\s*$/;
 export function _repairPathArg(normCalls: any[]): void {
     for (const nc of normCalls) {
         const a = nc.args;
-        if (!_PATH_TOOLS.has(nc.name) || !a || typeof a !== 'object' || a.path != null) continue;
-        const k = _PATH_ALIASES.find(k => typeof a[k] === 'string');
-        if (k) { a.path = a[k]; delete a[k]; }
+        if (!_PATH_TOOLS.has(nc.name) || !a || typeof a !== 'object') continue;
+        if (a.path == null) {
+            const k = _PATH_ALIASES.find(k => typeof a[k] === 'string');
+            if (k) { a.path = a[k]; delete a[k]; }
+        }
+        const m = nc.name === 'read_file' && a.start_line == null && a.end_line == null && typeof a.path === 'string' ? _PATH_RANGE.exec(a.path) : null;
+        if (m) { a.path = m[1]; a.start_line = Number(m[2]); if (m[3]) a.end_line = Number(m[3]); }
     }
 }
 

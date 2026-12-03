@@ -13,7 +13,7 @@ import { KEYS, isChatDataKey } from './storage-keys.js';
 import { newVerification, noteStep, verdict } from './verification.js';
 import { checkChangedFiles, type ChangedFile } from './finish-summary.js';
 import { appendLedger } from './request-ledger.js';
-import { readFileSync, writeFileSync, existsSync, statSync, renameSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, statSync, renameSync, unlinkSync } from 'node:fs';
 import { logAppend, defaultLogPath } from './safe-log.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -272,12 +272,14 @@ export function saveProfile(): void {
     }
     // The same sanitizer as the WebUI's profiles: no credential keys, no MCP auth headers, no custom-model keys, no URL with a password in it.
     const settings = credentialFreeSettings(all);
+    // Written beside the profile and renamed over it: a write that fails half way (a full disk) used to leave the old profile truncated, and the next run read
+    // the damaged file as empty (codex M08). Owner-only: the file sits in the module directory, where the umask would make it group-readable (codex R1074).
+    const tmp = `${PROFILE_PATH}.${process.pid}.tmp`;
     try {
-        // Owner-only: the file sits in the module directory, where the umask would make it group-readable (codex R1074). mode applies to a new file; chmod covers an old one.
-        writeFileSync(PROFILE_PATH,
+        writeFileSync(tmp,
             JSON.stringify({ name: 'current', version: 1, savedAt: new Date().toISOString(), settings }, null, 2), { mode: 0o600 });
-        try { chmodSync(PROFILE_PATH, 0o600); } catch { /* not ours to change */ }
-    } catch { /* read-only fs or permissions — ignore */ }
+        renameSync(tmp, PROFILE_PATH);
+    } catch { try { unlinkSync(tmp); } catch { /* none written */ } /* read-only fs or permissions — the old profile stays */ }
 }
 
 // ── Logging ───────────────────────────────────────────────────────────────────

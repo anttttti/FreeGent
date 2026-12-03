@@ -136,6 +136,21 @@ describe('browser chat flow on the Session-backed history', () => {
         expect(texts().some(t => t.includes('answer A'))).toBe(false);
     });
 
+    it('a chat keeps its own role when another chat is opened and this one comes back (commit review of 4aa3da3)', async () => {
+        W.rolesRegistry.set('Reviewer', { name: 'Reviewer', prompt: 'x' });
+        try {
+            W.fetch = makeReplayFetch([{ content: 'answer A\nCOMPLETED' }]);
+            await say('chat A question');
+            const a = W.activeChatId;
+            W.setMainAgentRole('Reviewer');
+            W.createNewChat();
+            expect(W.mainAgentRole?.name).not.toBe('Reviewer');
+            await W.switchToChat(a);
+            expect(localStorage.getItem(chatKey.role(a))).toBe('Reviewer');
+            expect(W.mainAgentRole?.name).toBe('Reviewer');
+        } finally { W.rolesRegistry.delete('Reviewer'); }
+    });
+
     it('opening a chat draws its saved messages at once, not after the session store has answered', async () => {
         const id = 'slow-open';
         localStorage.setItem(KEYS.CHAT_LIST, JSON.stringify([{ id: W.activeChatId, name: 'now' }, { id, name: 'old chat' }]));
