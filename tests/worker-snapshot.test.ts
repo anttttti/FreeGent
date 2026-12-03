@@ -75,6 +75,12 @@ describe('worker tools through the snapshot', () => {
         expect(names).toEqual(['b.py', 'docs/readme.md', 'new.py']);
         expect(reads).not.toHaveBeenCalled();   // listing needs no content reads
     });
+
+    it('list_files with a path that matches nothing says what a path is', async () => {
+        const r = await W.executeToolAsync('list_files', { path: 'readme' }, await ctx());
+        expect(r.files).toEqual([]);
+        expect(r.note).toMatch(/starts with "readme"/);
+    });
 });
 
 describe('reverting a failed worker run', () => {

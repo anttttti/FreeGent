@@ -136,6 +136,23 @@ describe('brokenFileReport (the completion gate\'s check)', () => {
     });
 });
 
+describe('brokenFileReport with a native toolchain', () => {
+    it('a file the run deleted is not reported as unparseable (node --check says "Cannot find module")', async () => {
+        const { brokenFileReport } = await import('../tools.ts');
+        const { createNativeExec } = await import('../native-exec.ts');
+        const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+        const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+        const d = mkdtempSync(join(tmpdir(), 'fg-syn-'));
+        writeFileSync(join(d, 'bad.mjs'), 'export const a = ;\n'); writeFileSync(join(d, 'ok.mjs'), 'export const a = 1;\n');
+        W.nativeExec = createNativeExec({ workspaceRoot: d });
+        try {
+            const r = await brokenFileReport(['ok.mjs', 'bad.mjs', 'deleted.mjs']);
+            expect(r).toHaveLength(1);
+            expect(r[0]).toMatch(/bad\.mjs/);
+        } finally { delete W.nativeExec; rmSync(d, { recursive: true, force: true }); }
+    });
+});
+
 describe('a .jsx write with a native toolchain (opencode 2026-10-27 §1)', () => {
     it('is not run through node --check, which rejects the extension and cannot read JSX', async () => {
         const cmds = [];

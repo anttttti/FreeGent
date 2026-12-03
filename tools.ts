@@ -1445,21 +1445,8 @@ async function _syntaxCheck(path, text: string | null = null, { staged = false }
             && (!staged || (typeof text === 'string' && text.length <= 90_000))) {   // base64 of it is one argument of bash -c, which Linux caps at 128 KiB: a larger text spawned nothing and read as a clean parse (1861f81#9)
         return _nativeSyntaxCheck(path, ext, staged ? text : null);
     }
-    if (runtime.hasNativeExec && !staged && ['py', 'js', 'mjs', 'cjs'].includes(ext)) {
-        let r = null;
-        // A leading dash would be read as an option by node and python.
-        const qp = _shSingleQuote(path.startsWith('-') ? `./${path}` : path);
-        if (ext === 'py') {
-            // Compiled in memory: py_compile writes __pycache__/*.pyc into the workspace (git status
-            // noise), and a later edit within the same second ran the stale .pyc instead.
-            const check = 'import sys, traceback\ntry:\n    compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")\nexcept SyntaxError as e:\n    print("".join(traceback.format_exception_only(type(e), e)), end="")\n    sys.exit(1)';
-            r = await runtime.nativeExec('bash', `python3 -c ${_shSingleQuote(check)} ${qp} 2>&1`).catch(() => null);
-        } else {
-            r = await runtime.nativeExec('bash', `node --check ${qp} 2>&1`).catch(() => null);
-        }
-        if (!r || r.exit_code === 0) return null;
-        return (r.stdout || r.stderr || '').trim().split('\n').slice(0, 5).join('\n') || null;
-    }
+    // The same check as above, without the shell scripts; a file that is gone is not a parse error (the gate asks about files the run deleted too).
+    if (runtime.hasNativeExec && !staged && ['py', 'js', 'mjs', 'cjs'].includes(ext)) return _nativeSyntaxCheck(path, ext, null);
     if (!syntaxCheckable(path)) return null;
     const content = text ?? await agentReadFile(path).catch(() => null);
     return typeof content === 'string' ? checkSyntax(path, content) : null;
@@ -1468,6 +1455,7 @@ async function _syntaxCheck(path, text: string | null = null, { staged = false }
 // syntax_watch: the parse check of a file on disk, or of `text` copied to a temporary file of the same name (a worker's staged
 // version). The temporary path is replaced by the file's own in the message.
 async function _nativeSyntaxCheck(path: string, ext: string, text: string | null): Promise<string | null> {
+    // Python is compiled in memory: py_compile writes __pycache__/*.pyc into the workspace (git status noise), and a later edit within the same second ran the stale .pyc.
     const pyCheck = 'import sys, traceback\ntry:\n    compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")\nexcept SyntaxError as e:\n    print("".join(traceback.format_exception_only(type(e), e)), end="")\n    sys.exit(1)';
     const checker = (f: string) => ext === 'py' ? `python3 -c ${_shSingleQuote(pyCheck)} ${f} 2>&1` : ext === 'sh' || ext === 'bash' ? `bash -n ${f} 2>&1` : `node --check ${f} 2>&1`;
     let cmd: string;
@@ -1643,6 +1631,8 @@ async function _handleListFiles(args, context) {
         });
     };
     const _cap = (all) => {
+        // Chat 7s65e4 (2026-12-03): a bare word ("2026-12") matched nothing and the empty list gave the model no way to tell why; it tried again with other guesses.
+        if (!all.length && pathFilter) return { files: all, note: `No file or folder starts with "${pathFilter}". A path is a folder or the start of a name from the workspace root ("notes/2026-12"), not a word inside a name; search_workspace finds names and contents.` };
         if (all.length <= _LIST_FILES_CAP) return { files: all };
         return { files: all.slice(0, _LIST_FILES_CAP), note: `Showing first ${_LIST_FILES_CAP} of ${all.length} files. Use a more specific path filter to narrow results.` };
     };
