@@ -216,4 +216,5 @@ export const voiceApivKey    = (entryKey: string) => `fg_voice_apiv_${entryKey}`
 // sessionStorage keys (page-lifetime only, not persisted across reloads)
 export const SESSION_KEYS = {
     CONVO_LOG: 'fg_convo_log',
+    STALE_RELOAD: 'fg_stale_reload',   // time of the one reload index.html makes when its /assets/ files 404 (a stale page restored from history); the inline script there cannot import this
 } as const;

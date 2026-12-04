@@ -102,6 +102,27 @@
 
     })();
     </script>
+    <!-- A tab restored from history after a long break can hold an old index.html whose hashed /assets/ files a later deploy
+         deleted: the app script 404s, the stubs below stay no-ops and every button looks dead. Reload once to fetch the
+         current page (a reload revalidates it); if that fails the same way, say so. Only while the page is loading, so a
+         lazy chunk failing in a live tab never reloads a running chat. -->
+    <script>
+    (function(){
+        var done = false;
+        window.addEventListener('error', function(e){
+            var t = e.target, u = t && (t.src || t.href);
+            if (done || !u || document.readyState === 'complete' || !/\/assets\//.test(u) || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+            done = true;
+            var reload = false;
+            try { if (Date.now() - (+sessionStorage.getItem('fg_stale_reload') || 0) > 60000) { sessionStorage.setItem('fg_stale_reload', Date.now()); reload = true; } } catch (x) {}
+            if (reload) { location.reload(); return; }
+            var b = document.createElement('div');
+            b.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:99999;padding:10px 16px;background:#b00020;color:#fff;font:14px sans-serif;text-align:center');
+            b.textContent = 'FreeGent could not load part of the app (a newer version may have just been deployed). Reload the page with Ctrl+Shift+R.';
+            document.documentElement.appendChild(b);
+        }, true);
+    })();
+    </script>
     <script>
     (function(){
         var _noop = function(){};
