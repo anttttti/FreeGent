@@ -1144,11 +1144,11 @@ function _tearDownTurn(session?: AgentSession): void {
 // Unified error handler for the turn catch block.
 // Finalizes the placeholder, logs, and returns the display string.
 function _handleTurnError(err: any, placeholder: RenderAdapter, logTag: string): string {
-    if ((err as any).name === 'AbortError') {
+    if (err?.name === 'AbortError') {
         placeholder.finalize('*(stopped)*');
         return '*(stopped)*';
     }
-    const msg = `**Error:** ${(err as any).message}`;
+    const msg = `**Error:** ${err?.message ?? String(err)}`;   // a thrown string or null has no message
     console.error(`[${logTag}]`, err);
     placeholder.finalize(msg);
     return msg;

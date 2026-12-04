@@ -453,9 +453,9 @@ function _buildPyOutput({ stdout = '', stderr = '', exit_code = 0 } = {}) {
                 continue;
             }
         }
-        body += `<span class="out">${esc(line)}\n</span>`;
+        body += `<span class="out">${escapeHtml(line)}\n</span>`;
     }
-    if (stderr) body += `<pre class="err">${esc(stderr)}</pre>`;
+    if (stderr) body += `<pre class="err">${escapeHtml(stderr)}</pre>`;
     if (exit_code) body += `<div class="exit">Exit: ${exit_code}</div>`;
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0}
