@@ -2135,6 +2135,16 @@ function _setGoalStatus(rec: GoalRecord | null): void {
     el.innerHTML = `<span class="goal-status-text" title="${escapeHtml(rec!.text)}"><b>${label}</b> — ${escapeHtml(rec!.text.slice(0, 120))}</span>`
         + (running ? `<button type="button" data-goal="stop">Stop</button>` : `<button type="button" data-goal="resume">Resume</button><button type="button" data-goal="clear">Clear</button>`);
 }
+/** Messages waiting in the queue panel while a goal runs go into the goal's next turn. Returns whether one was a steering one (it ended the turn early). */
+function _goalTakeQueued(): boolean {
+    let steered = false;
+    for (let m = MsgQueue.peekWhere(_queuedHere); m; m = MsgQueue.peekWhere(_queuedHere)) {
+        if (!steerGoal(m.text)) break;   // the goal is finishing: the message stays queued and runs when the goal lets go
+        if (m.mode === 'steering') steered = true;
+        MsgQueue.take(m.id);
+    }
+    return steered;
+}
 async function _goalIdle(): Promise<boolean> {
     const t0 = Date.now();
     // Not the message queue: while the goal holds the chat (aiJob) _processQueue leaves it alone, so a message parked there (one for another
@@ -2143,6 +2153,7 @@ async function _goalIdle(): Promise<boolean> {
         if (Date.now() - t0 > GOAL_WAIT_MS) return false;
         await new Promise(r => setTimeout(r, 200));
     }
+    _goalTakeQueued();
     return true;
 }
 function _webGoalHost(chat: string | null): GoalHost {
@@ -2154,7 +2165,9 @@ function _webGoalHost(chat: string | null): GoalHost {
             setSoftStopPending(false);
             appendMessage('user', renderMarkdown ? renderMarkdown(visible) : esc(visible));
             const r: any = await runAgentTurn(prompt, null);
-            return { text: String(r?.text ?? ''), finishSignal: r?.finishSignal ?? 'running', edited: r?.stop?.edited };
+            // A steering message in the queue panel ends the turn early (soft stop); that is not the user stopping the goal.
+            const steered = _goalTakeQueued();
+            return { text: String(r?.text ?? ''), finishSignal: steered && r?.finishSignal === 'stopped' ? 'running' : r?.finishSignal ?? 'running', edited: r?.stop?.edited };
         },
         read: () => agentReadFile(GOAL_PATH).catch(() => null),
         write: (c) => agentWriteFile(GOAL_PATH, c, null, { epoch }),

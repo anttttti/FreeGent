@@ -17,7 +17,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Text, useInput, useWindowSize, useApp } from 'ink';
 import * as Store from './tui-store.js';
 import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
-import { goalRunning, steerGoal } from './goal.js';
+import { goalRunning } from './goal.js';
 import { forceSkillsNextTurn } from './turn-context.js';
 import { dom } from './headless-runner.js';
 import { KEYS } from './storage-keys.js';
@@ -1492,14 +1492,9 @@ function InputLine({ ready, running, promptSuggestion, activePanel }: {
         }
         accept();
 
-        // A message while a /goal runs steers it: it goes into the next turn's prompt, not into the queue.
-        if (goalRunning()) {
-            if (steerGoal(t)) Store.addNotice(`_Added to the goal's next turn: ${t.length > 120 ? t.slice(0, 120) + '…' : t}_`);
-            else { unsentRef.current = t; Store.addNotice(`_The goal is finishing, so the note was not added. Your message is saved: ${t.length > 80 ? t.slice(0, 80) + '…' : t}_`); }   // queued, it would wait for a drain that never comes
-            return;
-        }
-
-        if (running) {
+        // A message while a /goal runs waits in the queue panel like any other (Ctrl+X Ctrl+S or the badge steers it into the running turn);
+        // the goal takes it into its next turn, or it runs when the goal lets go.
+        if (running || goalRunning()) {
             // Agent busy — enqueue; the message appears in the queue panel, not the chat log yet.
             (dom.window.msgQueue as any)?.enqueue(t, 'queued');
             return;
