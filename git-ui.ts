@@ -29,7 +29,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
     const run = async (label: string, f: () => Promise<void>) => {
         if (busy) return;
         busy = true; error = ''; note = label; draw();
-        try { await f(); note = ''; } catch (e: any) { error = String(e?.message ?? e); note = ''; }
+        try { await f(); note = ''; selection = null; } catch (e: any) { error = String(e?.message ?? e); note = ''; }   // after an action the files are others: tick all again
         busy = false; await load(false); draw();
     };
     const load = async (remote: boolean) => { try { sum = await ctl.summary(remote); } catch (e: any) { error = error || String(e?.message ?? e); } };

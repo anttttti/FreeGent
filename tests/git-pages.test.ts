@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { vi, afterEach } from 'vitest';
 import { pagesInfo, enablePages, siteUrl } from '../git-pages.ts';
 import { GitController } from '../git-controller.ts';
 import { idbKv } from '../git-sync.ts';
@@ -62,5 +63,38 @@ describe('Publish from the panel', () => {
             readFiles: async () => Object.fromEntries(w.files), displayName: () => '' });
         await ctl.link('o/r');
         expect((await ctl.pages()).site).toMatchObject({ reason: expect.stringMatching(/shared GitHub account/) });
+    });
+});
+
+describe('sitesSuffix', () => {
+    const ask = async (reply: any, worker = 'https://my.worker/') => {
+        const f = vi.fn().mockResolvedValue(reply);
+        vi.stubGlobal('fetch', f);
+        const { sitesSuffix } = await import('../git-pages.ts');
+        return { out: await sitesSuffix(worker), url: f.mock.calls[0]?.[0] };
+    };
+    afterEach(() => vi.unstubAllGlobals());
+    it('asks the given Worker (a trailing slash is dropped) and takes a valid suffix', async () => {
+        const r = await ask(new Response(JSON.stringify({ sitesSuffix: '.freegent.page' })));
+        expect(r).toEqual({ out: '.freegent.page', url: 'https://my.worker/keys' });
+    });
+    it('null for a missing, malformed or unreachable answer', async () => {
+        expect((await ask(new Response(JSON.stringify({ sitesSuffix: null })))).out).toBeNull();
+        expect((await ask(new Response(JSON.stringify({ sitesSuffix: 'evil.com/x' })))).out).toBeNull();
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+        const { sitesSuffix } = await import('../git-pages.ts');
+        expect(await sitesSuffix('https://w')).toBeNull();
+    });
+    it('GitController.pages() in shared mode asks the Worker of its own auth, with no override', async () => {
+        const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ sitesSuffix: '.freegent.page' })));
+        vi.stubGlobal('fetch', f);
+        const r = await fakeRepo();
+        await r.commit('1'.repeat(40), { 'index.html': 'x' }, null); r.branches.main = '1'.repeat(40);
+        const w = fakeWs({ 'index.html': 'x' });
+        const ctl = new GitController({ projectId: 'sh' + Math.random(), call: r.call, auth: { mode: 'shared', proxy: 'https://shared.worker' }, ws: w.ws, store: idbKv('sh-' + Math.random()),
+            readFiles: async () => Object.fromEntries(w.files), displayName: () => '' });
+        await ctl.link('o/r');
+        expect((await ctl.pages()).site).toEqual({ url: 'https://o--r.freegent.page/' });
+        expect(f.mock.calls[0][0]).toBe('https://shared.worker/keys');
     });
 });

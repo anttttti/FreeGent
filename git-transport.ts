@@ -16,7 +16,11 @@ const num = (v: string | null) => (v === null || v === '' || !Number.isFinite(Nu
 // shared GitHub token); a key it holds is a placeholder in the settings (__fgsk__…), which only that proxy can swap for the real one: send through it.
 export const isWorkerProxy = (proxy?: string) => !!proxy && !/\/api\/proxy\/?$/.test(proxy);
 export function chooseGhAuth(s: { token?: string; devKey?: string; proxy?: string }): GhAuth {
-    if (s.token) return /^__fgsk__/.test(s.token) && s.proxy ? { mode: 'own', token: s.token, via: s.proxy } : { mode: 'own', token: s.token };
+    // A placeholder is only meaningful to the local dev proxy, which swaps it for the server's key: a Worker (or any other host) must never be sent one
+    // (the dev server refuses to forward a server key to a non-local host), so with a Worker as the proxy it falls through to the shared token or none.
+    const placeholder = !!s.token && /^__fgsk__/.test(s.token);
+    if (s.token && !placeholder) return { mode: 'own', token: s.token };
+    if (placeholder && s.proxy && !isWorkerProxy(s.proxy)) return { mode: 'own', token: s.token!, via: s.proxy };
     if (s.devKey && isWorkerProxy(s.proxy)) return { mode: 'shared', proxy: s.proxy!, devKey: s.devKey };
     return { mode: 'none' };
 }
@@ -56,8 +60,8 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
             const when = reset ? ` Resets at ${new Date(reset * 1000).toISOString().slice(11, 16)} UTC.` : '';
             throw new Error(`GitHub rate limit reached.${when}${auth.mode === 'shared' ? ' The shared token is used by everyone on this Worker: add your own in Settings → Credentials.' : ''}`);
         }
-        // Through the Worker a refusal arrives as {error}: show its words, not a bare status.
-        if (auth.mode === 'shared' && json && typeof json.error === 'string' && resp.status >= 400) json = { ...json, message: json.error };
+        // Through a proxy a refusal arrives as {error}: show its words, not a bare status.
+        if ((auth.mode === 'shared' || (auth.mode === 'own' && auth.via)) && json && typeof json.error === 'string' && resp.status >= 400) json = { ...json, message: json.error };   // the Worker and the dev proxy answer {error}
         const etag = resp.headers.get('etag');
         if (method === 'GET' && resp.status === 200 && etag) etags.set(path, { etag, json });
         return { status: resp.status, json };

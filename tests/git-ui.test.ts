@@ -102,3 +102,17 @@ describe('Git panel', () => {
         expect(document.querySelector('.fg-git-error')).toBeNull();
     });
 });
+
+describe('Git panel selection after an action', () => {
+    afterEach(() => { document.getElementById('fg-git-overlay')?.remove(); });
+    it('after Discard a file that shows up next is ticked (an emptied selection used to stay empty, so Commit said "Nothing to commit")', async () => {
+        const { ctl, w } = await open({ 'a.txt': 'A2', 'doc.txt': L('1', '2', '3') });
+        await ctl.link('o/r'); await openGitPanel({ controller: ctl }); await tick();
+        (document.querySelector('input[data-path="a.txt"]') as HTMLInputElement).click();           // untick the only change: nothing selected
+        const origConfirm = window.confirm; window.confirm = () => true;
+        try { click('[data-act="discard"][data-path="a.txt"]'); await tick(80); } finally { window.confirm = origConfirm; }
+        w.files.set('b.txt', new TextEncoder().encode('new'));
+        click('[data-act="pull"]'); await tick(80);                                                 // the same panel reloads the status
+        expect((document.querySelector('input[data-path="b.txt"]') as HTMLInputElement).checked).toBe(true);
+    });
+});

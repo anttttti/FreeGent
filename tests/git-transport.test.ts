@@ -82,10 +82,21 @@ describe('which proxy GitHub calls use', () => {
         expect(chooseGhAuth({ devKey: 'k', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'none' });
         expect(chooseGhAuth({ token: '__fgsk__fg_github_token__', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' });
         expect(chooseGhAuth({ token: 'ghp_x', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'own', token: 'ghp_x' });
+        // a placeholder is never sent to a Worker: the dev server refuses to forward a server key to another host
+        expect(chooseGhAuth({ token: '__fgsk__fg_github_token__', proxy: 'https://my.worker' })).toEqual({ mode: 'none' });
+        expect(chooseGhAuth({ token: '__fgsk__fg_github_token__', devKey: 'k', proxy: 'https://my.worker' })).toEqual({ mode: 'shared', proxy: 'https://my.worker', devKey: 'k' });
         const f = vi.fn().mockResolvedValue(res(200, {}));
         await makeGhCall({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' }, { fetch: f as any })('GET', '/user');
         expect(f.mock.calls[0][0]).toBe('https://localhost:5000/api/proxy');
         const env = JSON.parse(f.mock.calls[0][1].body);
         expect(env.headers).toMatchObject({ Authorization: 'Bearer __fgsk__fg_github_token__', 'User-Agent': 'FreeGent' });
+    });
+});
+
+describe('the dev proxy\'s refusals keep their words', () => {
+    it('{error} from /api/proxy becomes the message, as it does from the Worker', async () => {
+        const f = vi.fn().mockResolvedValue(res(403, { error: 'server key fg_github_token can\'t be sent to that host' }));
+        const r = await makeGhCall({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' }, { fetch: f as any })('GET', '/user');
+        expect(r.json.message).toMatch(/can't be sent/);
     });
 });
