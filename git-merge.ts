@@ -2,7 +2,7 @@
 // the user's edits (`mergePull`, no commit involved), (2) merging one branch into another on GitHub (`mergeBranches`): the server's own
 // merge when it can, else a three-way merge here and a two-parent commit.
 // Both are two-phase: a call with unresolved conflicts changes nothing and returns them; the same call with `resolutions` finishes it.
-import { need, withTrailers, type GhCall, type PushArgs } from './git-remote.js';
+import { need, refPath, withTrailers, type GhCall, type PushArgs } from './git-remote.js';
 import { remoteFiles, remoteState, branchHead, type GitBinding, type LocalFile } from './git-project.js';
 import { delta, fetchBlob, isText, type Workspace } from './git-sync.js';
 import { mergeText, resolveSegments, type Segment } from './merge3.js';
@@ -13,7 +13,7 @@ type Bytes = Uint8Array | null;
 type FileMerge = { kind: 'ours' } | { kind: 'theirs' } | { kind: 'same' } | { kind: 'merged'; text: string } | { kind: 'conflict'; info: Omit<ConflictInfo, 'path'> };
 
 const same = (a: Bytes, b: Bytes) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
-const dec = (b: Bytes) => new TextDecoder().decode(b ?? new Uint8Array());
+const dec = (b: Bytes) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b ?? new Uint8Array());
 export const enc = (s: string) => new TextEncoder().encode(s);
 
 // What to do with one file that both sides touched. `ours`/`theirs` null = the file is deleted there; `base` null = it did not exist.
@@ -96,7 +96,8 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
         if ('conflict' in r) { conflicts.push({ path: p, ...r.conflict }); continue; }
         if (same(r.bytes, o)) continue;
         if (r.bytes === null) entries.push({ path: p, mode: '100644', type: 'blob', sha: null });
-        else pending.push({ path: p, text: dec(r.bytes) });
+        else if (same(r.bytes, t) && tf[p]) entries.push({ path: p, mode: '100644', type: 'blob', sha: tf[p] });   // their file as it is: binary included
+        else pending.push({ path: p, text: dec(r.bytes) });                                                        // a merged or hand-resolved text
     }
     if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
     for (const { path, text } of pending) entries.push({ path, mode: '100644', type: 'blob', sha: (await need(call, 'POST', `/repos/${repo}/git/blobs`, { content: text, encoding: 'utf-8' })).sha });
@@ -104,7 +105,7 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
     const tree = await need(call, 'POST', `/repos/${repo}/git/trees`, { base_tree: oursCommit.tree.sha, tree: entries });
     const commit = await need(call, 'POST', `/repos/${repo}/git/commits`, { message: withTrailers(message, opts.coAuthors), tree: tree.sha, parents: [ours, theirs],
         ...(opts.author ? { author: opts.author } : {}), ...(opts.committer ? { committer: opts.committer } : {}) });
-    const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${encodeURI(into)}`, { sha: commit.sha, force: false });
+    const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${refPath(into)}`, { sha: commit.sha, force: false });
     if (upd.status === 422) return { ok: false, reason: 'moved' };
     if (upd.status < 200 || upd.status >= 300) throw new Error(`GitHub refused the branch update (${upd.status}): ${String(upd.json?.message ?? '').slice(0, 200)}`);
     return { ok: true, sha: commit.sha, how: 'client' };

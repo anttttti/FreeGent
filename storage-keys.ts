@@ -34,6 +34,7 @@ export const KEYS = {
     TAVILY_KEY:         'fg_tavily_key',
     HF_KEY:             'fg_hf_key',
     GITHUB_TOKEN:       'fg_github_token',
+    GIT_NAME:           'fg_git_name',        // display name shown as author on commits made with the shared GitHub account
     STACKEXCHANGE_KEY:  'fg_stackexchange_key',
 
     // ── Models ────────────────────────────────────────────────────────────────

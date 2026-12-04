@@ -5,6 +5,9 @@
 // accepting the architecture. Types are `any` until call sites import directly.
 
 declare global {
+    // ── bridged by git-ui.ts ──
+    var openGitPanel: (opts?: { controller?: any }) => Promise<void>;
+
     // ── bridged by browser-tools.ts ──
     var BROWSER_TOOL_NAMES: string[];
     var BROWSER_TOOLS_SPEC: any[];

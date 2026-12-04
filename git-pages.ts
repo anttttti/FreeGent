@@ -34,10 +34,9 @@ export function siteUrl(repo: string, suffix: string | null | undefined): { url:
 }
 
 // Where the Worker says sites live (GET /keys → sitesSuffix); null when it has none or cannot be asked (offline, privacy level).
-export async function sitesSuffix(): Promise<string | null> {
+export async function sitesSuffix(worker: string): Promise<string | null> {
     try {
-        const { DEFAULT_CF_WORKER } = await import('./proxy.js');
-        const r = await fetch(`${DEFAULT_CF_WORKER}/keys`);
+        const r = await fetch(`${worker.replace(/\/$/, '')}/keys`);
         const s = (await r.json())?.sitesSuffix;
         return typeof s === 'string' && /^\.[a-z0-9.-]+$/i.test(s) ? s : null;
     } catch { return null; }

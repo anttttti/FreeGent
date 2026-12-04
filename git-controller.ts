@@ -17,7 +17,7 @@ export interface GitDeps {
 }
 export interface GitSummary { binding: GitBinding | null; auth: GhAuth['mode']; status: GitStatus | null; remote: RemoteState | null; remoteError?: string }
 export type CommitResult = { ok: true; sha: string; files: number } | { ok: false; reason: 'nothing' | 'moved' | 'missing-branch' | 'unlinked' };
-const dec = (b: Uint8Array) => new TextDecoder().decode(b);
+const dec = (b: Uint8Array) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b);   // keep a leading BOM: it is part of the file's bytes
 
 export class GitController {
     constructor(private d: GitDeps) {}
@@ -46,7 +46,7 @@ export class GitController {
         const b = this.binding; if (!b) return { ok: false, reason: 'unlinked' };
         const local = await this.local(), st = statusOf(b.files, local), changes = pushChanges(st, local, only);
         if (!Object.keys(changes).length) return { ok: false, reason: 'nothing' };
-        const r = await pushCommit({ call: this.d.call, repo: b.repo, branch: b.branch, changes, message: message.trim() || 'Update from FreeGent',
+        const r = await pushCommit({ call: this.d.call, repo: b.repo, branch: b.branch, changes, expectedParent: b.base, message: message.trim() || 'Update from FreeGent',
             ...commitIdentity(this.d.auth, { name: this.d.displayName(), coAuthors }) });
         if (r.ok === false) return { ok: false, reason: r.reason };
         this.save(advance(b, r.sha, changes, local));
@@ -85,7 +85,11 @@ export class GitController {
     // Publishing: GitHub Pages for the project's branch, and its address on the Worker's sites domain when the repo is one the Worker serves.
     async pages(): Promise<{ info: PagesInfo; site: { url: string } | { reason: string }; branch: string }> {
         const b = this.need();
-        return { info: await pagesInfo(this.d.call, b.repo), site: siteUrl(b.repo, await (this.d.sitesSuffix ?? sitesSuffix)()), branch: b.branch };
+        // The Worker serves sites for the shared account's repos only: with the user's own token the repository is at its GitHub address.
+        const shared = this.d.auth.mode === 'shared' ? this.d.auth.proxy : null;
+        const site = !shared && !this.d.sitesSuffix ? { reason: 'Addresses on the Worker are for the shared GitHub account; your repository is served at its GitHub address' }
+            : siteUrl(b.repo, await (this.d.sitesSuffix ? this.d.sitesSuffix() : sitesSuffix(shared!)));
+        return { info: await pagesInfo(this.d.call, b.repo), site, branch: b.branch };
     }
     async publish() {
         const b = this.need();

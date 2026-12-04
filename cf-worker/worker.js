@@ -722,6 +722,7 @@ function _githubPathOk(env, method, target) {
         const u = new URL(target);
         if (/%2f|%5c|\/\.\.?(\/|$)|\/\//i.test(u.pathname)) return false;
         const owners = new Set(String(env.GITHUB_ALLOWED_OWNERS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean));
+        if (!owners.size) return false;
         if (u.pathname === '/rate_limit') return method === 'GET';
         const m = u.pathname.match(new RegExp('^/' + _GH_REPO + '(/.*)?$'));
         if (m) return owners.has(m[1].toLowerCase()) && GITHUB_PATHS.some(([mm, re]) => mm === method && re.test(m[2] || ''));

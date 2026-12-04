@@ -21,7 +21,7 @@ export function isText(bytes: Uint8Array): boolean { if (bytes.includes(0)) retu
 export async function workspaceWriter(): Promise<Workspace> {
     const ws: any = await import('./workspace.js');
     return {
-        write: (p, bytes) => isText(bytes) ? ws.agentWriteFile(p, new TextDecoder().decode(bytes)) : ws.agentWriteFile(p, b64encode(bytes), 'base64'),
+        write: (p, bytes) => isText(bytes) ? ws.agentWriteFile(p, new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)) : ws.agentWriteFile(p, b64encode(bytes), 'base64'),
         remove: p => ws.agentDeleteFile(p),
     };
 }

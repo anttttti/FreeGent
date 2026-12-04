@@ -6,7 +6,7 @@ export type Segment = string | { conflict: { base: string; ours: string; theirs:
 export interface Merge3 { segments: Segment[]; clean: boolean }
 interface Hunk { start: number; end: number; lines: string[] }   // base lines [start, end) become `lines`
 
-const lines = (t: string) => t.split(/(?<=\n)/).filter(l => l !== '');
+const lines = (t: string) => t.match(/[^\n]*\n|[^\n]+/g) ?? [];   // each line keeps its newline; no lookbehind (a SyntaxError in Safari < 16.4)
 
 function hunks(base: string[], other: string[]): Hunk[] {
     const out: Hunk[] = []; let bi = 0, cur: Hunk | null = null;

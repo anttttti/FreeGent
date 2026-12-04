@@ -26,7 +26,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
     let note = '', error = '', busy = false, sum: GitSummary | null = null, conflicts: Conflicts | null = null;
     let extra = '';   // HTML for the open sub-view
     const picks = new Map<string, Pick>();   // "path#n" -> choice
-    const sel = new Set<string>();           // paths chosen for the next commit; unset = all
+    let selection: Set<string> | null = null;   // paths chosen for the next commit; null = every changed file (an empty set = none)
 
     const run = async (label: string, f: () => Promise<void>) => {
         if (busy) return;
@@ -36,7 +36,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
     };
     const load = async (remote: boolean) => { try { sum = await ctl.summary(remote); } catch (e: any) { error = error || String(e?.message ?? e); } };
 
-    const row = (s: string, p: string) => `<div class="fg-git-row"><label><input type="checkbox" data-path="${escapeHtml(p)}"${sel.size === 0 || sel.has(p) ? ' checked' : ''}> <b>${s}</b> <code>${escapeHtml(p)}</code></label>` +
+    const row = (s: string, p: string) => `<div class="fg-git-row"><label><input type="checkbox" data-path="${escapeHtml(p)}"${!selection || selection.has(p) ? ' checked' : ''}> <b>${s}</b> <code>${escapeHtml(p)}</code></label>` +
         `<span><button type="button" class="fg-modal-btn" data-act="diff" data-path="${escapeHtml(p)}">Diff</button> <button type="button" class="fg-modal-btn" data-act="discard" data-path="${escapeHtml(p)}">Discard</button></span></div><pre class="fg-git-diff" data-diff-for="${escapeHtml(p)}" hidden></pre>`;
 
     const remoteLine = (s: GitSummary) => !s.remote ? (s.remoteError ? `Remote unavailable: ${escapeHtml(s.remoteError)}` : '') :
@@ -97,21 +97,23 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
         }
         return out;
     };
-    const doPull = (res?: Record<string, Resolution>) => run('Pulling…', async () => {
+    // The pull itself, without run(): merge-from calls it from inside its own run(), where a second run() would return at once.
+    const pullCore = async (res?: Record<string, Resolution>) => {
         const r = await ctl.pull(res);
         if (r.ok === true) { note = ''; return; }
         if (r.reason === 'conflicts') { askConflicts('The remote changed files you also edited', 'my edits', 'remote', r.conflicts, async x => { const q = await ctl.pull(x); return q.ok === true ? null : q.reason === 'conflicts' ? 'Still conflicting' : `Cannot pull: ${q.reason}`; }); return; }
         throw new Error(r.reason === 'diverged' ? 'The branch and this project have diverged (the remote was rewritten). Link the project again to start from the remote branch.' : 'The remote branch is behind this project: it was reset. Link the project again to start from it.');
-    });
+    };
+    const doPull = (res?: Record<string, Resolution>) => run('Pulling…', () => pullCore(res));
 
     ov.addEventListener('change', e => {
         const t = e.target as HTMLInputElement;
         if (t.dataset?.pick) picks.set(t.dataset.pick, t.value as Pick);
         else if (t.dataset?.path && t.type === 'checkbox') {
             const all = [...(sum?.status?.added ?? []), ...(sum?.status?.modified ?? []), ...(sum?.status?.deleted ?? [])];
-            if (sel.size === 0) all.forEach(p => sel.add(p));
-            if (t.checked) sel.add(t.dataset.path); else sel.delete(t.dataset.path);
-            if (sel.size === all.length) sel.clear();
+            if (!selection) selection = new Set(all);
+            if (t.checked) selection.add(t.dataset.path); else selection.delete(t.dataset.path);
+            if (selection.size === all.length) selection = null;
         } else if (t.id === 'fg-git-name') { try { localStorage.setItem('fg_git_name', t.value.trim()); } catch {} }
     });
     ov.addEventListener('click', async e => {
@@ -131,11 +133,11 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
             }
             case 'discard': if (confirm(`Discard your changes to ${path}? The file goes back to the last synced version.`)) await run('Discarding…', async () => { await ctl.discard([path]); }); return;
             case 'commit': {
-                const msg = v('fg-git-msg'), only = sel.size ? [...sel] : undefined;
+                const msg = v('fg-git-msg'), only = selection ? [...selection] : undefined;
                 await run('Committing…', async () => {
                     const r = await ctl.commit(msg, only);
                     if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : `Cannot commit: ${r.reason}`);
-                    sel.clear(); note = ''; error = '';
+                    selection = null; note = ''; error = '';
                 });
                 return;
             }
@@ -154,8 +156,8 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
             case 'merge-from': await run('Merging…', async () => {
                 const mine = sum!.binding!.branch;
                 const r = await ctl.mergeBranch(path);
-                if (r.ok === true) { note = ''; view = 'main'; extra = ''; error = ''; await doPull(); return; }
-                if (r.reason === 'conflicts') { askConflicts(`Merging ${path} into ${mine}`, mine, path, r.conflicts, async x => { const q = await ctl.mergeBranch(path, x); return q.ok === true ? null : q.reason === 'conflicts' ? 'Still conflicting' : `Cannot merge: ${q.reason}`; }); return; }
+                if (r.ok === true) { note = ''; view = 'main'; extra = ''; error = ''; await pullCore(); return; }
+                if (r.reason === 'conflicts') { askConflicts(`Merging ${path} into ${mine}`, mine, path, r.conflicts, async x => { const q = await ctl.mergeBranch(path, x); if (q.ok !== true) return q.reason === 'conflicts' ? 'Still conflicting' : `Cannot merge: ${q.reason}`; view = 'main'; extra = ''; await pullCore(); return null; }); return; }
                 throw new Error(r.reason === 'moved' ? `${mine} changed while merging: try again` : `Branch ${path} not found`);
             }); return;
             case 'show-stash': await run('Loading stash…', async () => {

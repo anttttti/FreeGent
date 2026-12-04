@@ -8,9 +8,12 @@ export interface PushArgs {
     call: GhCall; repo: string; branch: string;
     changes: Record<string, string | Uint8Array | null>;   // path -> new content, or null = delete
     message: string; author?: Person; committer?: Person; coAuthors?: Person[];
+    expectedParent?: string;   // the commit the changes were made against: a branch that has moved since is reported, not built on
 }
 export type PushResult = { ok: true; sha: string; previous: string | null } | { ok: false; reason: 'moved' | 'missing-branch'; head?: string };
 
+// A branch name as URL path segments: encodeURI leaves # and ? alone, which cut the path short.
+export const refPath = (branch: string) => branch.split('/').map(encodeURIComponent).join('/');
 const ok = (r: { status: number }) => r.status >= 200 && r.status < 300;
 export async function need(call: GhCall, method: string, path: string, body?: unknown) {
     const r = await call(method, path, body);
@@ -29,10 +32,11 @@ function b64(bytes: Uint8Array): string {
 // (never forced) ref update. If the branch moved meanwhile GitHub refuses the update and the caller merges instead.
 export async function pushCommit(a: PushArgs): Promise<PushResult> {
     const { call, repo, branch } = a;
-    const head = await call('GET', `/repos/${repo}/git/ref/heads/${encodeURI(branch)}`);
+    const head = await call('GET', `/repos/${repo}/git/ref/heads/${refPath(branch)}`);
     if (head.status === 404) return { ok: false, reason: 'missing-branch' };
     if (!ok(head)) throw new Error(`GitHub could not read ${branch} (${head.status})`);
     const parent: string = head.json.object.sha;
+    if (a.expectedParent && parent !== a.expectedParent) return { ok: false, reason: 'moved', head: parent };
     const parentCommit = await need(call, 'GET', `/repos/${repo}/git/commits/${parent}`);
     const entries: any[] = [];
     for (const [path, content] of Object.entries(a.changes)) {
@@ -45,15 +49,15 @@ export async function pushCommit(a: PushArgs): Promise<PushResult> {
         message: withTrailers(a.message, a.coAuthors), tree: tree.sha, parents: [parent],
         ...(a.author ? { author: a.author } : {}), ...(a.committer ? { committer: a.committer } : {}),
     });
-    const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${encodeURI(branch)}`, { sha: commit.sha, force: false });
-    if (upd.status === 422) return { ok: false, reason: 'moved', head: (await call('GET', `/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json?.object?.sha };
+    const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${refPath(branch)}`, { sha: commit.sha, force: false });
+    if (upd.status === 422) return { ok: false, reason: 'moved', head: (await call('GET', `/repos/${repo}/git/ref/heads/${refPath(branch)}`)).json?.object?.sha };
     if (!ok(upd)) throw new Error(`GitHub refused the branch update (${upd.status}): ${String(upd.json?.message ?? '').slice(0, 200)}`);
     return { ok: true, sha: commit.sha, previous: parent };
 }
 
 // A new branch at `from` (a branch name or sha); returns its head sha.
 export async function createBranch(call: GhCall, repo: string, name: string, from: string): Promise<string> {
-    const sha = /^[0-9a-f]{40}$/.test(from) ? from : (await need(call, 'GET', `/repos/${repo}/git/ref/heads/${encodeURI(from)}`)).object.sha;
+    const sha = /^[0-9a-f]{40}$/.test(from) ? from : (await need(call, 'GET', `/repos/${repo}/git/ref/heads/${refPath(from)}`)).object.sha;
     await need(call, 'POST', `/repos/${repo}/git/refs`, { ref: `refs/heads/${name}`, sha });
     return sha;
 }
@@ -62,5 +66,5 @@ export async function listBranches(call: GhCall, repo: string): Promise<{ name: 
     return refs.map((r: any) => ({ name: String(r.ref).replace(/^refs\/heads\//, ''), sha: r.object.sha }));
 }
 export async function deleteBranch(call: GhCall, repo: string, name: string): Promise<void> {
-    await need(call, 'DELETE', `/repos/${repo}/git/refs/heads/${encodeURI(name)}`);
+    await need(call, 'DELETE', `/repos/${repo}/git/refs/heads/${refPath(name)}`);
 }

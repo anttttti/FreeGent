@@ -116,3 +116,18 @@ describe('mergeBranches', () => {
         expect(r.branches.main).toBe('other');
     });
 });
+
+describe('mergeBranches with a binary conflict', () => {
+    it('resolving "theirs" reuses their blob: no bytes are decoded and re-uploaded as text', async () => {
+        const r = await fakeRepo();
+        await r.commit('base', { 'img.bin': '\u0000base' }, null);
+        await r.commit('main1', { 'img.bin': '\u0000ours' }, 'base');
+        await r.commit('feat1', { 'img.bin': '\u0000theirs' }, 'base');
+        r.branches.main = 'main1'; r.branches.feat = 'feat1';
+        const first = await mergeBranches(r.call, 'o/r', 'main', 'feat');
+        expect(first).toMatchObject({ ok: false, reason: 'conflicts', conflicts: [{ path: 'img.bin', kind: 'binary' }] });
+        expect(await mergeBranches(r.call, 'o/r', 'main', 'feat', { resolutions: { 'img.bin': 'theirs' } })).toMatchObject({ ok: true, how: 'client' });
+        expect(r.posted.filter(p => p.blob)).toEqual([]);
+        expect(r.commits.get(r.branches.main)!.files['img.bin']).toBe('\u0000theirs');
+    });
+});

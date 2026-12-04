@@ -80,3 +80,14 @@ describe('GitController', () => {
         void enc;
     });
 });
+
+describe('GitController commit against a moved branch', () => {
+    it('does not commit on top of a branch that moved since the last sync: it says moved and leaves the base alone', async () => {
+        const { r, ctl } = await setup({ 'a.txt': 'A-mine', 'doc.txt': L('1', '2', '3') });
+        await ctl.link('o/r');
+        await r.commit(C2, { 'a.txt': 'A-theirs', 'doc.txt': L('1', '2', '3') }, C1); r.branches.main = C2;
+        expect(await ctl.commit('mine')).toEqual({ ok: false, reason: 'moved' });
+        expect(r.posted.some(p => p.commit)).toBe(false);
+        expect(ctl.binding!.base).toBe(C1);
+    });
+});

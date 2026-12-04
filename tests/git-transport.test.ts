@@ -5,7 +5,7 @@ const res = (status: number, body: any, headers: Record<string, string> = {}) =>
 describe('chooseGhAuth', () => {
     it('own token wins, then the shared one needs a Developer key and a proxy, else none', () => {
         expect(chooseGhAuth({ token: 'ghp_x', devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'own', token: 'ghp_x' });
-        expect(chooseGhAuth({ devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'shared', proxy: 'https://w' });
+        expect(chooseGhAuth({ devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'shared', proxy: 'https://w', devKey: 'k' });
         expect(chooseGhAuth({ devKey: 'k' })).toEqual({ mode: 'none' });
         expect(chooseGhAuth({ proxy: 'https://w' })).toEqual({ mode: 'none' });
     });
@@ -30,6 +30,8 @@ describe('makeGhCall', () => {
         const env = JSON.parse(init.body);
         expect(env).toMatchObject({ url: 'https://api.github.com/repos/o/r/git/refs/heads/main', method: 'PATCH', body: '{"sha":"x","force":false}' });
         expect(env.headers.Authorization).toBeUndefined();
+        expect(env.headers['Content-Type']).toBe('application/json');      // the inner GitHub request is JSON too
+        expect(env.headers['User-Agent']).toBe('FreeGent');
         expect(r.json.message).toMatch(/not allowed with the shared token/);
     });
 
@@ -67,5 +69,23 @@ describe('commitIdentity', () => {
     it('shared token sends the display name as author with a placeholder email, and never a committer', () => {
         expect(commitIdentity({ mode: 'shared', proxy: 'p' }, { name: ' Ann  Lee ' })).toEqual({ author: { name: 'Ann  Lee', email: 'ann-lee@users.noreply.freegent.ai' } });
         expect(commitIdentity({ mode: 'shared', proxy: 'p' }, {})).toEqual({});
+    });
+});
+
+describe('which proxy GitHub calls use', () => {
+    it('the Developer key goes with a shared call to its Worker, also a custom one', async () => {
+        const f = vi.fn().mockResolvedValue(res(200, {}));
+        await makeGhCall({ mode: 'shared', proxy: 'https://my.worker', devKey: 'k1' }, { fetch: f as any })('GET', '/x');
+        expect(f.mock.calls[0][1].headers['X-FG-Dev-Key']).toBe('k1');
+    });
+    it('the local dev server is no Worker (no shared token there); a placeholder key is sent through it, with a User-Agent', async () => {
+        expect(chooseGhAuth({ devKey: 'k', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'none' });
+        expect(chooseGhAuth({ token: '__fgsk__fg_github_token__', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' });
+        expect(chooseGhAuth({ token: 'ghp_x', proxy: 'https://localhost:5000/api/proxy' })).toEqual({ mode: 'own', token: 'ghp_x' });
+        const f = vi.fn().mockResolvedValue(res(200, {}));
+        await makeGhCall({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' }, { fetch: f as any })('GET', '/user');
+        expect(f.mock.calls[0][0]).toBe('https://localhost:5000/api/proxy');
+        const env = JSON.parse(f.mock.calls[0][1].body);
+        expect(env.headers).toMatchObject({ Authorization: 'Bearer __fgsk__fg_github_token__', 'User-Agent': 'FreeGent' });
     });
 });

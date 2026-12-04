@@ -75,4 +75,30 @@ describe('Git panel', () => {
         expect(document.querySelector('.fg-git-error')!.textContent).toMatch(/owner\/name/);
         void ctl;
     });
+
+    it('unticking every changed file commits nothing (it used to push all of them)', async () => {
+        const { r, ctl } = await open({ 'a.txt': 'A2', 'doc.txt': L('1', '2', '3') });
+        await ctl.link('o/r'); await openGitPanel({ controller: ctl }); await tick();
+        (document.querySelector('input[data-path="a.txt"]') as HTMLInputElement).click();           // the only changed file
+        (document.getElementById('fg-git-msg') as HTMLTextAreaElement).value = 'nothing';
+        click('[data-act="commit"]'); await tick(60);
+        expect(r.posted.some(p => p.commit)).toBe(false);
+        expect(document.querySelector('.fg-git-error')!.textContent).toMatch(/Nothing to commit/);
+    });
+
+    it('Merge into current merges on GitHub and then pulls the result into the workspace', async () => {
+        const base = '1'.repeat(40), feat = '3'.repeat(40);
+        const r = await fakeRepo({ serverMerge: 'clean' });
+        await r.commit(base, { 'a.txt': 'A', 'doc.txt': L('1', '2', '3') }, null);
+        await r.commit(feat, { 'a.txt': 'A', 'doc.txt': L('1', '2', '3'), 'from-feat.txt': 'F' }, base);
+        r.branches.main = base; r.branches.feat = feat;
+        const w = fakeWs({ 'a.txt': 'A', 'doc.txt': L('1', '2', '3') });
+        const ctl = new GitController({ projectId: 'mf' + Math.random(), call: r.call, auth: { mode: 'own', token: 't' }, ws: w.ws, store: idbKv('mf-' + Math.random()), readFiles: async () => Object.fromEntries(w.files), displayName: () => '' });
+        await ctl.link('o/r'); await openGitPanel({ controller: ctl }); await tick();
+        click('[data-act="show-branches"]'); await tick(60);
+        click('[data-act="merge-from"][data-path="feat"]'); await tick(120);
+        expect(w.text('from-feat.txt')).toBe('F');                                  // the pull happened
+        expect(ctl.binding!.base).toBe(r.branches.main);
+        expect(document.querySelector('.fg-git-error')).toBeNull();
+    });
 });

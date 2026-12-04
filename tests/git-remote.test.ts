@@ -53,3 +53,20 @@ describe('pushCommit', () => {
         expect(withTrailers('x\n', [])).toBe('x\n');
     });
 });
+
+describe('pushCommit against a moved branch, and branch names', () => {
+    it('reports a branch that moved since the changes were made, before creating any blob, tree or commit', async () => {
+        const { call, log } = fakeGh();   // head is 'a' x 40
+        const r = await pushCommit({ call, repo: 'o/r', branch: 'main', message: 'm', changes: { a: 'x' }, expectedParent: 'b'.repeat(40) });
+        expect(r).toEqual({ ok: false, reason: 'moved', head: 'a'.repeat(40) });
+        expect(log.map(l => l.method + ' ' + l.path)).toEqual(['GET /git/ref/heads/main']);
+        expect((await pushCommit({ call, repo: 'o/r', branch: 'main', message: 'm', changes: { a: 'x' }, expectedParent: 'a'.repeat(40) })).ok).toBe(true);
+    });
+
+    it('a branch name with # or / is one encoded path, not a fragment', async () => {
+        const paths: string[] = [];
+        const call: GhCall = async (_m, p) => { paths.push(p); return { status: 404, json: {} }; };
+        await pushCommit({ call, repo: 'o/r', branch: 'fg/ann#2', message: 'm', changes: {} });
+        expect(paths).toEqual(['/repos/o/r/git/ref/heads/fg/ann%232']);
+    });
+});

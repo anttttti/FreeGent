@@ -1,7 +1,7 @@
 // git-project.ts — a project's link to a GitHub branch, and what differs: local status, remote state, advancing the base after a push.
 // There are no local commits. The base is the remote commit the project was last in step with, plus the blob sha of every file in it; a
 // file's git blob sha is computed locally, so status needs no network and "changed" means exactly what git would call changed.
-import { need, type GhCall } from './git-remote.js';
+import { need, refPath, type GhCall } from './git-remote.js';
 
 export interface GitBinding { repo: string; branch: string; base: string; files: Record<string, string>; identity?: 'own' | 'shared' }
 export interface GitStatus { added: string[]; modified: string[]; deleted: string[] }
@@ -59,7 +59,7 @@ export async function remoteFiles(call: GhCall, repo: string, commit: string): P
 }
 
 export async function branchHead(call: GhCall, repo: string, branch: string): Promise<string | null> {
-    const r = await call('GET', `/repos/${repo}/git/ref/heads/${encodeURI(branch)}`);
+    const r = await call('GET', `/repos/${repo}/git/ref/heads/${refPath(branch)}`);
     if (r.status === 404) return null;
     if (r.status < 200 || r.status >= 300) throw new Error(`GitHub could not read ${branch} (${r.status})`);
     return r.json.object.sha;

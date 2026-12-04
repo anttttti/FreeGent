@@ -53,4 +53,14 @@ describe('Publish from the panel', () => {
         expect(document.querySelector('a[href="https://o--r.freegent.page/"]')).not.toBeNull();
         expect(document.querySelector('a[href="https://o.github.io/r/"]')).not.toBeNull();
     });
+
+    it('with the user\'s own token the Worker address is not offered (the Worker serves the shared account\'s repos)', async () => {
+        const r = await fakeRepo();
+        await r.commit('1'.repeat(40), { 'index.html': 'x' }, null); r.branches.main = '1'.repeat(40);
+        const w = fakeWs({ 'index.html': 'x' });
+        const ctl = new GitController({ projectId: 'po' + Math.random(), call: r.call, auth: { mode: 'own', token: 't' }, ws: w.ws, store: idbKv('po-' + Math.random()),
+            readFiles: async () => Object.fromEntries(w.files), displayName: () => '' });
+        await ctl.link('o/r');
+        expect((await ctl.pages()).site).toMatchObject({ reason: expect.stringMatching(/shared GitHub account/) });
+    });
 });

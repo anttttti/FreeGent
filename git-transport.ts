@@ -6,16 +6,18 @@
 // GETs are conditional (ETag): a 304 costs no rate limit and returns the cached body.
 import type { GhCall, Person, PushArgs } from './git-remote.js';
 
-export type GhAuth = { mode: 'own'; token: string } | { mode: 'shared'; proxy: string } | { mode: 'none' };
+export type GhAuth = { mode: 'own'; token: string; via?: string } | { mode: 'shared'; proxy: string; devKey?: string } | { mode: 'none' };
 export interface GhRate { remaining: number | null; reset: number | null }   // reset: epoch seconds
 
 const API = 'https://api.github.com';
 const num = (v: string | null) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
-// Own token wins; else the shared one when a Developer key and a Worker (or the local dev proxy) exist.
+// Own token wins; else the shared one when a Developer key and a Worker exist. The local dev server's /api/proxy is not a Worker (it holds no
+// shared GitHub token); a key it holds is a placeholder in the settings (__fgsk__…), which only that proxy can swap for the real one: send through it.
+export const isWorkerProxy = (proxy?: string) => !!proxy && !/\/api\/proxy\/?$/.test(proxy);
 export function chooseGhAuth(s: { token?: string; devKey?: string; proxy?: string }): GhAuth {
-    if (s.token) return { mode: 'own', token: s.token };
-    if (s.devKey && s.proxy) return { mode: 'shared', proxy: s.proxy };
+    if (s.token) return /^__fgsk__/.test(s.token) && s.proxy ? { mode: 'own', token: s.token, via: s.proxy } : { mode: 'own', token: s.token };
+    if (s.devKey && isWorkerProxy(s.proxy)) return { mode: 'shared', proxy: s.proxy!, devKey: s.devKey };
     return { mode: 'none' };
 }
 
@@ -29,13 +31,19 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
         const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
         if (cached) headers['If-None-Match'] = cached.etag;
         const payload = body === undefined ? undefined : JSON.stringify(body);
+        if (payload !== undefined) headers['Content-Type'] = 'application/json';   // also inside a proxy envelope: the proxy forwards these headers as they are
+        const envelope = (proxy: string, outer: Record<string, string>) => doFetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json', ...outer },
+            body: JSON.stringify({ url, method, headers: { ...headers, 'User-Agent': 'FreeGent' }, ...(payload !== undefined ? { body: payload } : {}) }) });   // GitHub refuses a request with no User-Agent, and a page cannot set one
         let resp: Response;
-        if (auth.mode === 'own') {
+        if (auth.mode === 'own' && !auth.via) {
             headers.Authorization = `Bearer ${auth.token}`;
-            if (payload !== undefined) headers['Content-Type'] = 'application/json';
             resp = await doFetch(url, { method, headers, body: payload });
+        } else if (auth.mode === 'own') {
+            headers.Authorization = `Bearer ${auth.token}`;   // a placeholder the dev proxy replaces
+            resp = await envelope(auth.via!, {});
         } else {
-            resp = await doFetch(auth.proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, method, headers, ...(payload !== undefined ? { body: payload } : {}) }) });
+            // The Developer key goes to the Worker it unlocks (installPassHeader adds it only for the default one: a custom Worker needs it here).
+            resp = await envelope(auth.proxy, auth.devKey ? { 'X-FG-Dev-Key': auth.devKey } : {});
         }
         const remaining = num(resp.headers.get('x-ratelimit-remaining')), reset = num(resp.headers.get('x-ratelimit-reset'));
         if (remaining !== null || reset !== null) opts.onRate?.({ remaining, reset });

@@ -61,6 +61,7 @@ describe('Worker GitHub route', () => {
             ['GET', '/repos/sites-org/blog/compare/main...fg/ann'], ['POST', '/orgs/sites-org/repos'], ['GET', '/rate_limit']])
             expect((await gh(m, p, { key: 'pw' })).status, m + ' ' + p).toBe(200);
         expect((await gh('GET', '/repos/sites-org/blog/commits', { key: 'pw', env: { ...ENV, GITHUB_ALLOWED_OWNERS: '' } })).status).toBe(403);
+        expect((await gh('GET', '/rate_limit', { key: 'pw', env: { ...ENV, GITHUB_ALLOWED_OWNERS: '' } })).status).toBe(403);   // "unset = never injected" includes this one
     });
 
     it('other hosts still take only GET and POST', async () => {
