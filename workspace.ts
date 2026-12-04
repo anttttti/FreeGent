@@ -11,6 +11,7 @@ import { gunzipSync } from './inflate.js';
 import { taskTitleKey, isTaskPath, isTaskFile } from './task-status.js';
 import { clearChatHistory } from './chat-history.js';
 import { tryMerge } from './diff-utils.js';
+import { saveBinding, projectKey } from './git-project.js';
 import { CloudSyncClient, sha256Hex, cloudSlug, pool, type CloudFile, type CloudManifest } from './cloud-sync.js';
 import { DEFAULT_CF_WORKER, getDevKey } from './proxy.js';
 import { getPrivacyLevel } from './privacy.js';
@@ -95,7 +96,14 @@ async function getFsaMtime(name) {
 
 // Instructions, roles, skills and rules are read from both roots: attaching, reconnecting or closing a folder changes what they are, and the poller only sees edits made later (review of 08bc946).
 function _reloadAllSetup(): void { const w = window as any; try { w.loadAgentsContext?.(); w.loadRoles?.(); w.loadSkills?.(); } catch {} }
+// One poll at a time: a listing of a large folder can outlast the 1.5 s interval, and the polls that piled up each read, compared and wrote the same baseline.
+let _fsaPollBusy = false;
 async function pollFsaChanges() {
+    if (_fsaPollBusy) return;
+    _fsaPollBusy = true;
+    try { await _pollFsaChangesOnce(); } finally { _fsaPollBusy = false; }
+}
+async function _pollFsaChangesOnce() {
     if (!fsaHandle) { stopFsaSync(); return; }
     try {
         const names    = await listFsaFiles(null, '', 0, true);   // a failed listing ends the poll with the baseline as it was
@@ -467,8 +475,11 @@ async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
     const record: any = { id: `${chatId}/${ckptId}`, chatId, ckptId, ts, idbDelta, localDelta, idbHashes, localHashes,
         ...(fsaHandle ? { localRoot: fsaHandle, localFolder: fsaHandle.name, localUnread, ...(localIncomplete ? { localIncomplete: true } : {}) } : {}) };
     return new Promise<void>((resolve, reject) => {
-        const req = db.transaction(CKPT_STORE, 'readwrite').objectStore(CKPT_STORE).put(record);
-        req.onsuccess = () => resolve();
+        // Done when the transaction is: a quota failure aborts it after the request succeeded, and the checkpoint was reported saved.
+        const tx = db.transaction(CKPT_STORE, 'readwrite');
+        const req = tx.objectStore(CKPT_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onabort    = () => reject(tx.error ?? req.error ?? new Error('IndexedDB write aborted (storage full?)'));
         req.onerror   = () => reject(req.error);
     });
 }
@@ -803,7 +814,8 @@ async function writeFsaFile(name, content, encoding: string | null = null) {
     const writable = await handle.createWritable();
     // A binary record holds base64 text; the bytes go to the file (writing the text put the encoding's characters there while the tool said the
     // decoded size was written: codex R31-001).
-    await writable.write(encoding === 'base64' ? base64ToBytes(String(content ?? '')) : content);
+    try { await writable.write(encoding === 'base64' ? base64ToBytes(String(content ?? '')) : content); }
+    catch (e) { try { await writable.abort(); } catch {} throw e; }   // an unclosed stream leaves its .crswap file and keeps the file locked
     await writable.close();
     try { scheduleArtifactRefresh?.(name); } catch {}   // an open preview of this file, or of a page that reads it, is rebuilt (codex R408)
 }
@@ -3822,6 +3834,8 @@ async function clearProject() {
         if (typeof clearCheckpoints === 'function') clearCheckpoints();
         // Leftovers of chats missing from the list (_chatKeys: fg_chat_list, fg_active_chat, fg_chat_*, fg_draft_*)
         for (const k of _chatKeys()) localStorage.removeItem(k);
+        // The GitHub link belongs to the project: an empty workspace still linked would list every file of the repository as deleted.
+        try { saveBinding(projectKey(), null); } catch {}
         // Reset project name
         localStorage.removeItem('fg_project_name');
         const nameInput = document.getElementById('project-name-input') as HTMLInputElement | null;

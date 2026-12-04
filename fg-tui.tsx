@@ -78,7 +78,8 @@ process.stdin.pipe(stdinFilter);
 const args  = process.argv.slice(2);
 const _flag = (name: string, fallback = '') => {
     const idx = args.indexOf(name);
-    if (idx >= 0 && args[idx + 1]) return args[idx + 1];
+    // The next word is the value unless it is another option (`--model --yolo` used to set the model to "--yolo" and turn YOLO on, as fg-run.ts's _arg refuses).
+    if (idx >= 0 && args[idx + 1] && !args[idx + 1].startsWith('--')) return args[idx + 1];
     const envKey = `FREEWORKER_${name.replace(/^--/, '').toUpperCase().replace(/-/g, '_')}`;
     return process.env[envKey] ?? fallback;
 };
@@ -116,6 +117,8 @@ const initialPrompt = _flag('--prompt');
 const _privacyArg = _flag('--privacy');
 const _privacy    = parsePrivacyLevel(_privacyArg) ?? '';
 const _devKey     = _flag('--developer-key') || _flag('--developer_key');
+if (args.includes('--api-key'))
+    process.stderr.write('freegent: --api-key puts the key in the process list where other users of this machine can read it; prefer the environment, ./.env or ~/.config/freegent/credentials.\n');
 if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes routed, provider or local, not "${_privacyArg}".\n`); process.exit(2); }
 if (args.includes('--developer-key') || args.includes('--developer_key'))
     process.stderr.write('freegent: --developer-key puts the key in the process list where other users of this machine can read it; prefer the FREEWORKER_DEVELOPER_KEY variable (also in ./.env or ~/.config/freegent/credentials).\n');
@@ -623,7 +626,8 @@ async function main() {
 }
 
 // Save settings on exit, clear timers, and disable mouse protocol.
-const _cleanup = () => { try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l'); saveProfile(); _dropCheckpoints(); } catch {} };
+let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose 'exit' event calls it again
+const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l'); saveProfile(); _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
 process.on('SIGTERM', () => { _cleanup(); process.exit(0); });
 process.on('SIGINT',  () => { _cleanup(); process.exit(0); });

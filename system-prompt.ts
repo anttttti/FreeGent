@@ -3,7 +3,7 @@
 //   getSearchProvider, getSandboxProvider, getAgentConcisePrompts,
 //   getAgentPlanMode, getAgentPromptTemplate, getContextThreshold,
 //   getImageModel, getAudioModel, getVideoModel) and state.js (mainAgentRole).
-import { _skillRequiresUnmet } from './skill-guidance.js';
+import { _skillRequiresUnmet, skillBody } from './skill-guidance.js';
 import { runtime } from './runtime.js';
 import { mainAgentRole, _sessionToolFilter } from './state.js';
 
@@ -207,8 +207,10 @@ export function buildSystemPrompt(): string {
             if (!activeSkills.has(s.name)) continue;
             if (s.requires_tools && s.requires_tools.split(',').some(t => !isToolActive(t.trim()))) continue;
             if (_skillRequiresUnmet(s)) continue;   // a required setting is off: the same rule as for a triggered skill (codex R37-001)
-            const _sb = (typeof _filterRoleBody === 'function' ? _filterRoleBody : (b: string) => b)(s.body, _effectiveToolSet);
-            if (!_sb.trim()) continue; // dynamic (body_fn) rules have body:''; skip rather than emit an empty header
+            // skillBody: a dynamic (body_fn) skill has body '' and is rendered by its function (a saved body still wins). buildTriggeredGuidance skips the
+            // always-on ones, so reading s.body here left a body_fn skill switched on in neither place.
+            const _sb = (typeof _filterRoleBody === 'function' ? _filterRoleBody : (b: string) => b)(skillBody(s) ?? '', _effectiveToolSet);
+            if (!_sb.trim()) continue; // nothing to say: skip rather than emit an empty header
             parts.push(`\n### Always-on ${s.type === 'rule' ? 'rule' : 'skill'}: ${s.name}\n${_sb}`);
         }
         return parts.join('\n');

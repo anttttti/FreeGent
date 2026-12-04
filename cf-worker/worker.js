@@ -623,6 +623,7 @@ export default {
                     // The operator's token needs the Developer key and an allowed repo; a client's own token passes through as it is.
                     if (envKey && !_githubPathOk(env, method, target)) return _err(403, 'GitHub: this path or repo is not allowed with the shared token. Add your own GitHub token in Settings → Credentials');
                     if (!envKey && isEmpty) return _err(401, 'GitHub needs a token: the Developer key unlocks the shared one, or add your own in Settings → Credentials');
+                    if (envKey && !env[envKey]) return _err(503, 'This Worker has no GITHUB_TOKEN set: add your own token in Settings → Credentials');   // not an unauthenticated call that looks shared
                     headers['User-Agent'] = 'FreeGent';   // GitHub refuses a request without one, and a page cannot set it
                 }
                 const search = unlocked ? SEARCH_HEADER_MAP[hostname] : null;
@@ -653,9 +654,10 @@ export default {
                     method,
                     headers,
                     body: outBody,
-                    // A redirect could carry the injected key to another host (or to http://):
-                    // hand the 3xx back to the client instead of following it.
-                    redirect: injecting ? 'manual' : 'follow',
+                    // A redirect could carry the injected key to another host (or to http://), and a 307/308 carries the request body (a prompt) and
+                    // the caller's own non-Authorization key headers (x-api-key, X-Subscription-Token) to a host that is not on the list: hand the 3xx
+                    // back to the client instead of following it, with or without a Worker key (dev-api.ts's guardedFetch checks every hop, codex R229).
+                    redirect: 'manual',
                 });
 
             } else {
@@ -765,10 +767,12 @@ async function _serveSite(request, env, site) {
         try {
             const t = new URL(loc, base + '/');
             if (t.origin !== `https://${site.owner}.github.io` || !(t.pathname === `/${site.repo}` || t.pathname.startsWith(`/${site.repo}/`))) return new Response('Redirect not followed', { status: 502 });
-            headers.set('Location', (t.pathname.slice(site.repo.length + 1) || '/') + t.search);
+            const rel = t.pathname.slice(site.repo.length + 1) || '/';
+            if (rel.startsWith('//')) return new Response('Redirect not followed', { status: 502 });   // "//host" would be read as another site
+            headers.set('Location', rel + t.search);
         } catch { return new Response('Redirect not followed', { status: 502 }); }
     }
-    return new Response(up.body, { status: up.status, headers });
+    return new Response(up.body ? up.body.pipeThrough(_byteCap(RELAY_MAX_BYTES)) : null, { status: up.status, headers });   // a page this size is far beyond a site; the cap is the relay's
 }
 
 const _isGithubHost = (target) => { try { return new URL(target).hostname === 'api.github.com'; } catch { return false; } };
@@ -848,7 +852,7 @@ function _publicUrlOk(target) {
 function _safeSyncPath(p) {
   if (typeof p !== 'string' || !p || p.length > 1024) return false;
   if (/[\\\u0000-\u001f]/.test(p) || p.startsWith('/') || /^[A-Za-z]:/.test(p)) return false;
-  return p.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..');
+  return p.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..' && seg.toLowerCase() !== '.git');
 }
 
 function _err(status, message, extra = {}) {

@@ -31,6 +31,9 @@ function stamp(chatId: string): void {
 function ours(chatId: string): boolean { const cur = read(chatId); return !!cur && cur.tab === TAB_ID && cur.token === tokens.get(chatId); }
 
 function beat(chatId: string): void {
+    // A lease this tab has lost stays lost until its next acquire: once the tab that took it is done and its record is gone, writing ours again
+    // (the free record looks like an expired one) would lock every other tab out of the chat for the rest of this turn.
+    if (lost.has(chatId)) { const t = held.get(chatId); if (t) { clearInterval(t); held.delete(chatId); } return; }
     const cur = read(chatId);
     // Someone else's fresh lease: ours is gone. Say so once; do not write over it.
     if (cur && !(cur.tab === TAB_ID && cur.token === tokens.get(chatId)) && Date.now() - cur.at < LEASE_TTL_MS) {

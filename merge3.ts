@@ -55,7 +55,7 @@ export function resolveSegments(segs: Segment[], pick: (n: number) => Pick): str
     return segs.map(s => {
         if (typeof s === 'string') return s;
         const c = s.conflict, p = pick(n++);
-        return p === 'ours' ? c.ours : p === 'theirs' ? c.theirs : p === 'both' ? c.ours + c.theirs : p.text;
+        return p === 'ours' ? c.ours : p === 'theirs' ? c.theirs : p === 'both' ? nl(c.ours) + c.theirs : p.text;
     }).join('');
 }
 // The same text with git's conflict markers, for a file the user or the agent edits by hand.

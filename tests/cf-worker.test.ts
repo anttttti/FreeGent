@@ -125,6 +125,12 @@ describe('CF Worker', () => {
         expect(upstream.mock.calls[0][1].redirect).toBe('manual');
     });
 
+    it('does not follow redirects for a request that carries the caller\'s own key either', async () => {
+        await worker.fetch(post({ url: 'https://api.groq.com/openai/v1/chat/completions', headers: { Authorization: 'Bearer own', 'x-api-key': 'own' }, body: '{}' }),
+            { FG_RATE_LIMITER: limiter(true) });
+        expect(upstream.mock.calls[0][1].redirect).toBe('manual');
+    });
+
     it('refuses Worker-key use over the rate limit', async () => {
         // Only the Worker-key budget is spent; the key-guess budget still has room.
         const lim = { limit: vi.fn(async ({ key }: any) => ({ success: !key.startsWith('key:') })) };

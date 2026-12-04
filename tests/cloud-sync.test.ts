@@ -132,8 +132,8 @@ describe('/sync on the Worker', () => {
 describe('manifest paths', () => {
     const H = 'a'.repeat(64);
     it('isSafeSyncPath accepts project paths and refuses anything that climbs, roots or hides a control character', () => {
-        for (const ok of ['a.txt', 'src/app.js', 'local/src/a b.js', 'dir/.hidden', 'ünï/ç.md']) expect(isSafeSyncPath(ok), ok).toBe(true);
-        for (const bad of ['', '..', '../x', 'a/../../x', 'local/../../etc/passwd', './a', 'a/./b', 'a//b', '/abs', 'C:/x', 'C:\\x', 'a\\b', 'a/\u0000b', 'a/', 'x'.repeat(1025), 5, null]) expect(isSafeSyncPath(bad as any), String(bad)).toBe(false);
+        for (const ok of ['a.txt', 'src/app.js', 'local/src/a b.js', 'dir/.hidden', '.gitignore', 'a/.github/workflows/x.yml', 'ünï/ç.md']) expect(isSafeSyncPath(ok), ok).toBe(true);
+        for (const bad of ['', '..', '../x', 'a/../../x', 'local/../../etc/passwd', './a', 'a/./b', 'a//b', '/abs', 'C:/x', 'C:\\x', 'a\\b', 'a/\u0000b', 'a/', '.git/hooks/pre-commit', 'sub/.GIT/config', 'x'.repeat(1025), 5, null]) expect(isSafeSyncPath(bad as any), String(bad)).toBe(false);
     });
     it('the Worker refuses a manifest with such a key, and the client refuses to pull one', async () => {
         const { client, env } = setup();

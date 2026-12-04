@@ -1133,7 +1133,13 @@ function _resetPerTurnState(history: readonly any[]): void {
 
 // Shared teardown: clears placeholder/abort state, re-enables input.
 // Pass the session object so its abortController field is also cleared.
-function _tearDownTurn(session?: AgentSession): void {
+// Pass `ctrl` (the turn's own controller) when the turn may be unwinding after Stop: the next message can start a turn at once, with its own
+// placeholder and controller, and the old turn's teardown must not wipe those (its Stop button and abort would stop working).
+export function _tearDownTurn(session?: AgentSession, ctrl?: AbortController): void {
+    if (ctrl && activeAbortController && activeAbortController !== ctrl) {
+        if (session && session.abortController === ctrl) session.abortController = null;
+        return;   // a newer turn owns the placeholder, the controller and the streaming and input state
+    }
     setActivePlaceholder(null);
     if (session) session.abortController = null;
     setActiveAbortController(null);
@@ -2068,7 +2074,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
     try {
         saveHistory();
     } finally {
-        _tearDownTurn(_s);
+        _tearDownTurn(_s, _ctrl);
     }
 
     // Process next queued message after the turn fully tears down.

@@ -55,3 +55,19 @@ describe('ast_query on C/C++', () => {
         expect(performance.now() - t).toBeLessThan(1000);   // 138 s with the old pattern
     });
 });
+
+describe('ast_query on Java and C#', () => {
+    it('finds methods with modifiers, generics and throws', () => {
+        const java = 'class A {\n  public static void main(String[] args) {\n  }\n  private List<String> names(int n) throws IOException {\n  }\n  void run() { if (x) {} }\n}\n';
+        expect(q(java, 'java', 'functions').map((x: any) => x.name)).toEqual(expect.arrayContaining(['main', 'names', 'run']));
+        const cs = 'class A {\n  public async Task<int> Load(int n) {\n  }\n  internal static string Name() {\n  }\n}\n';
+        expect(q(cs, 'csharp', 'functions').map((x: any) => x.name)).toEqual(expect.arrayContaining(['Load', 'Name']));
+    });
+    it('a long run of blank space does not freeze the query (it grew with the square of the run)', () => {
+        for (const lang of ['java', 'csharp']) {
+            const t = performance.now();
+            q('class A {\n' + ' '.repeat(40000) + 'x\n' + '\n'.repeat(40000), lang, 'symbols');
+            expect(performance.now() - t, lang).toBeLessThan(1000);
+        }
+    });
+});

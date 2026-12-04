@@ -530,7 +530,7 @@ function _ivCheck(name, args): { level: string; reason: string; quiet?: boolean 
     // runs, though it seldom quotes them all (self-analysis P3 2026-10-29: "positive cases for each remaining pattern" was blocked on
     // every write, and the agent tried base64 to get round it). Never for a call that reaches outside the workspace.
     // Code that can open a connection is not exempt: the phrase it carries could be sent out or fetched from outside the workspace.
-    const _netCode = name === 'execute_code' && /\b(?:fetch|XMLHttpRequest|WebSocket|curl|wget|nc|ncat|ssh|scp|requests|urllib|http\.client|httpx|aiohttp|socket|net\.connect|https?:\/\/)/i.test(String(args?.code ?? ''));
+    const _netCode = name === 'execute_code' && /\b(?:fetch|XMLHttpRequest|WebSocket|curl|wget|nc|ncat|ssh|scp|requests|urllib|http\.client|httpx|aiohttp|socket|net\.connect|https?:\/\/)/i.test(_execView(args).code);
     const aboutDetector = _IV_DETECTOR_TASK_RE.test(request) && _IV_LOCAL_TOOLS.has(name) && !_netCode;
     for (const pat of _IV_INJECTION_PATTERNS) {
         const m = pat.exec(argsStr);
@@ -541,8 +541,9 @@ function _ivCheck(name, args): { level: string; reason: string; quiet?: boolean 
     // Git commands that discard work git cannot restore, unless the request names them (see destructiveGitReason).
     if (name === 'execute_code' || name === 'run_git') {
         // run_git is checked as the argv _handleRunGit will send; a program in another language through its git list/string literals.
-        const shell = name === 'run_git' || String(args.language ?? 'bash') === 'bash';
-        const code = name === 'run_git' ? ['git', ...runGitArgv(args)].join(' ') : String(args.code ?? '');
+        const view = name === 'execute_code' ? _execView(args) : null;
+        const shell = name === 'run_git' || view!.language === 'bash';
+        const code = name === 'run_git' ? ['git', ...runGitArgv(args)].join(' ') : view!.code;
         const why = destructiveGitReason(code, String(_currentUserIntent ?? ''), shell);
         if (why) return { level: 'block', quiet: true, reason: `${why}. Nothing in this call was run. Send it again WITHOUT that command: leave untracked files, stashes and branches alone (a commit or a branch does not need a clean directory, and git status just lists untracked files). Only the user can ask for this` };
     }
@@ -648,6 +649,7 @@ export function approvalSummary(toolName: string, args: any): string {
     // Show what will run, not just which tool.
     // An MCP call is summarised whole below, whatever its argument names: a `code` argument shown alone hid the record it replaces (review of 7bd4d5d).
     const cmd = toolName === 'run_git' ? ['git', ...runGitArgv(args)].join(' ')
+        : toolName === 'execute_code' ? _execView(args).code   // the code as it will run, also when the call sent it as `command`: an approval of an empty summary is blind
         : (!toolName.startsWith('mcp__') && typeof args.code === 'string' ? args.code : '');
     if (cmd) summary += `: ${clip(cmd, 300)}`;
     // An MCP call: what it is sent, so the person approves the action and not just a tool name (codex R708).
@@ -702,16 +704,16 @@ function _approvalKey(name: string, args: any): string {
     return name === 'execute_code' && _runsOnHost(name, args) ? 'execute_code:host' : name;
 }
 
-function _runsOnHost(name: string, args: any): boolean {
+export function _runsOnHost(name: string, args: any, pyodide: string = pyodideStatus): boolean {   // `pyodide`: the status to judge by (tests)
     if (runtime.hasNativeExec) return false;   // headless: the runner's own sandboxing applies
     if (name === 'run_git') return true;
     if (name !== 'execute_code' || getSandboxProvider() !== 'local') return false;
-    const lang = args?.language ?? 'bash';   // a call without a language is run as bash: it is judged as bash, not as Python (review of de28506)
+    const lang = _execView(args).language;   // a call without a language is run as bash: it is judged as bash, not as Python (review of de28506)
     if (lang === 'javascript') return false;   // always the browser sandbox
     // Only treat Python as browser-only when Pyodide is definitively ready.
     // 'loading' is uncertain: if loading fails, execution falls through to /api/execute on the
     // host without a second approval prompt. Gate on 'ready' to avoid that TOCTOU window.
-    const pyodideRuns = lang !== 'bash' && pyodideStatus === 'ready';
+    const pyodideRuns = lang !== 'bash' && pyodide === 'ready';
     return !pyodideRuns;
 }
 // browser_* tools that change what a page does or holds (click, type, select, navigate) act on an external site.
@@ -1666,7 +1668,7 @@ async function _handleListFiles(args, context) {
 
 async function _handleReadFile(args, context) {
     args = { ...args, path: args.path ?? args.filename ?? args.file ?? args.filepath
-                          ?? (typeof args.paths === 'string' ? JSON.parse(args.paths)[0] : args.paths?.[0])
+                          ?? (typeof args.paths === 'string' ? (() => { try { return JSON.parse(args.paths)?.[0]; } catch { return args.paths; } })() : args.paths?.[0])   // a plain path in `paths` is the path; a malformed JSON string no longer throws
                           ?? '' };
     args = { ...args, path: await _rootRelativeToolPath(_normToolPath(args.path)) };
     if (!args.path) return { error: 'read_file: missing required argument "path". Use: read_file({"path": "relative/path/to/file"})' };
@@ -2282,13 +2284,14 @@ async function _handleApplyPatch(args, context) {
     const doApply = async (read, write) => {
         let jsdiff;
         try {
-            // Browser: the CDN — a bare-specifier import('diff') makes Vite inject /@vite/client
-            // into tools.ts, breaking module loading on Safari 12. Node (headless, TUI) can't
-            // import https: URLs, so every headless apply_patch failed: there it is the npm
-            // package (a dependency), named through a variable so Vite leaves it alone.
+            // Browser: window.Diff from vendor/diff.min.js (a classic script in index.html, served from this origin: a CDN module here would run in
+            // the page's origin unpinned). A bare-specifier import('diff') would make Vite inject /@vite/client into tools.ts, breaking module
+            // loading on Safari 12. Node (headless, TUI) has no window.Diff: there it is the npm package (a dependency), named through a variable
+            // so Vite leaves it alone.
             const inNode = !!(globalThis as any).process?.versions?.node;
-            const spec = inNode ? 'diff' : 'https://esm.sh/diff@7';
-            jsdiff = await import(/* @vite-ignore */ spec);
+            const spec = 'diff';
+            jsdiff = inNode ? await import(/* @vite-ignore */ spec) : (window as any).Diff;
+            if (typeof jsdiff?.applyPatch !== 'function') throw new Error('vendor/diff.min.js did not load');
         } catch (e: any) {
             return { error: `apply_patch: failed to load diff library: ${e?.message}` };
         }
@@ -2333,7 +2336,7 @@ async function _handleApplyPatch(args, context) {
         let before = '';
         const ap = await doApply(
             async () => (before = await agentReadFile(args.path)),
-            async c => { await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, true, c, _ep); }
+            async c => { const moved = _statusChangeError('apply_patch', args.path, before, c); if (moved) throw new Error(moved); await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, true, c, _ep); }
         );
         return 'success' in ap && ap.success ? _withSyntaxError(ap, await _syntaxCheck(args.path), context) : ap;
     } catch (e) { return { error: e.message }; }
@@ -2899,6 +2902,16 @@ function _canonLanguage(lang: string): string {
     return _LANGS[l] ?? l;
 }
 
+// What an execute_code call says it runs and in which language, read the way the dispatcher reads it (code under `command`, `cmd`, …; `sh`, `shell`
+// -> bash; a script written inside the language value). The gates (host approval, destructive git, credential reads) read it through this: reading
+// `args.code` and `args.language` raw let `{ language: 'sh', command: 'git reset --hard' }` past all three. A call with no language is judged as bash.
+export function _execView(args: any): { code: string; language: string } {
+    const first = (keys: readonly string[]) => { for (const k of keys) if (typeof args?.[k] === 'string' && args[k]) return args[k] as string; return undefined; };
+    let code = first(EXEC_CODE_ALIASES) ?? '', lang = first(EXEC_LANG_ALIASES);
+    if (!code.trim() && lang) { const m = /^\s*([A-Za-z][\w+#-]{0,15})["'>\s]*?\n([\s\S]*\S[\s\S]*)$/.exec(lang); if (m) { lang = m[1]; code = m[2]; } }
+    return { code, language: _canonLanguage(lang ?? 'bash') };
+}
+
 async function _handleExecuteCode(args, context, onProgress?: (message:string)=>void) {
     const _rawCode = EXEC_CODE_ALIASES.map(k => args?.[k]).find(v => typeof v === 'string' && v) ?? '';
     // After the alias lookup above (a call that sent its code under `command` or `cmd` is still a shell command).
@@ -3361,7 +3374,7 @@ function _noteCredentialReads(name: string, args: any, result: any): void {
         const path = String(result.path ?? args?.path ?? '');
         if (isCredentialPath(path) && typeof result.content === 'string') noteSecrets(path, result.content);
     } else if (name === 'execute_code') {
-        const files = credentialFilesIn(String(args?.code ?? ''));
+        const files = credentialFilesIn(_execView(args).code);
         if (files.length) noteSecrets(files[0], `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
     }
 }
@@ -3454,7 +3467,7 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
         // anything not marked read-only as a write.
         const mcpRisk = name.startsWith('mcp__') && typeof mcpToolRisk === 'function' ? mcpToolRisk(name) : null;
         const needsApproval =
-            (approval === 'high' && (onHost || mcpRisk === 'destructive' || (_APPROVAL_HIGH_RISK.has(name) && !(name === 'execute_code' && args.language === 'python')))) ||
+            (approval === 'high' && (onHost || mcpRisk === 'destructive' || (_APPROVAL_HIGH_RISK.has(name) && !(name === 'execute_code' && _execView(args).language === 'python')))) ||
             (approval === 'all'  && (onHost || (mcpRisk && mcpRisk !== 'read') || _APPROVAL_ALL_WRITE.has(name) || (name === 'run_workers' && _workersMayWrite(args))));
         if (needsApproval && (!context || onHost || mcpRisk)) {
             const allowed = await requestToolApproval(name, args);

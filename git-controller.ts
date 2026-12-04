@@ -16,11 +16,12 @@ export interface GitDeps {
     sitesSuffix?(): Promise<string | null>;
 }
 export interface GitSummary { binding: GitBinding | null; auth: GhAuth['mode']; status: GitStatus | null; remote: RemoteState | null; remoteError?: string }
-export type CommitResult = { ok: true; sha: string; files: number } | { ok: false; reason: 'nothing' | 'moved' | 'missing-branch' | 'unlinked' };
+export type CommitResult = { ok: true; sha: string; files: number } | { ok: false; reason: 'nothing' | 'moved' | 'missing-branch' | 'unlinked' | 'empty-workspace' };
 const dec = (b: Uint8Array) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b);   // keep a leading BOM: it is part of the file's bytes
 
 export class GitController {
-    constructor(private d: GitDeps) {}
+    private d: GitDeps;
+    constructor(d: GitDeps) { this.d = d; }   // not `private d` in the parameter list: Node's --experimental-strip-types cannot run parameter properties
     get binding(): GitBinding | null { return loadBinding(this.d.projectId); }
     private need(): GitBinding { const b = this.binding; if (!b) throw new Error('This project is not linked to a GitHub repository'); return b; }
     private save(b: GitBinding) { saveBinding(this.d.projectId, b); return b; }
@@ -46,6 +47,8 @@ export class GitController {
         const b = this.binding; if (!b) return { ok: false, reason: 'unlinked' };
         const local = await this.local(), st = statusOf(b.files, local), changes = pushChanges(st, local, only);
         if (!Object.keys(changes).length) return { ok: false, reason: 'nothing' };
+        // A workspace that has none of the repository's files (cleared, or never pulled) would commit the deletion of every one of them.
+        if (!only && Object.keys(b.files).length && !Object.keys(local).length) return { ok: false, reason: 'empty-workspace' };
         const r = await pushCommit({ call: this.d.call, repo: b.repo, branch: b.branch, changes, expectedParent: b.base, message: message.trim() || 'Update from FreeGent',
             ...commitIdentity(this.d.auth, { name: this.d.displayName(), coAuthors }) });
         if (r.ok === false) return { ok: false, reason: r.reason };

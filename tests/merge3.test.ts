@@ -43,3 +43,11 @@ describe('mergeText', () => {
         expect(mergeText('', 'mine\n', 'theirs\n').segments).toEqual([{ conflict: { base: '', ours: 'mine\n', theirs: 'theirs\n' } }]);
     });
 });
+
+describe('resolveSegments "both"', () => {
+    it('keeps the two versions on separate lines when ours has no trailing newline', () => {
+        const r = mergeText('x\nkeep\n', 'x\nours', 'x\ntheirs\n');
+        expect(r.clean).toBe(false);
+        expect(resolveSegments(r.segments, () => 'both')).toBe('x\nours\ntheirs\n');
+    });
+});

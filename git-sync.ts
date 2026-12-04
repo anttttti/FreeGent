@@ -95,7 +95,8 @@ export interface StashEntry { id: string; created: number; branch: string; base:
 
 export function idbKv(dbName = 'fg-git'): KV {
     const open = () => new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open(dbName, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-    const run = async <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); try { return await new Promise<T>((res, rej) => { const q = f(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } finally { db.close(); } };
+    // A write is complete when its transaction is (a quota failure aborts it after the request succeeded); a read when its request is.
+    const run = async <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); try { return await new Promise<T>((res, rej) => { const tx = db.transaction('kv', mode), q = f(tx.objectStore('kv')); q.onerror = () => rej(q.error); tx.onabort = () => rej(tx.error ?? q.error); if (mode === 'readwrite') tx.oncomplete = () => res(q.result); else q.onsuccess = () => res(q.result); }); } finally { db.close(); } };
     return {
         get: k => run('readonly', s => s.get(k)),
         set: async (k, v) => { await run('readwrite', s => s.put(v, k)); },

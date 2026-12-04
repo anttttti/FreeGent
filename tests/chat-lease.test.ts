@@ -55,6 +55,21 @@ describe('opencode §7: a resumed tab does not take back a lease another tab acq
             expect(JSON.parse(localStorage.getItem('fg_lease_c9')!).tab).toBe('other-tab');   // still theirs
         } finally { vi.useRealTimers(); }
     });
+    it('a tab that lost its lease does not take the chat back when the other tab is done and its record is gone', async () => {
+        vi.useFakeTimers();
+        try {
+            expect(acquireChatLease('c7')).toBe(true);
+            vi.setSystemTime(Date.now() + LEASE_TTL_MS + 1000);
+            localStorage.setItem('fg_lease_c7', JSON.stringify({ tab: 'other-tab', token: 'theirs', at: Date.now() }));
+            vi.advanceTimersByTime(6000);                                           // this tab notices the loss
+            localStorage.removeItem('fg_lease_c7');                                 // the other tab finished and released
+            vi.advanceTimersByTime(20_000);                                         // this tab's heartbeats go on
+            expect(localStorage.getItem('fg_lease_c7')).toBeNull();                 // and write nothing
+            expect(chatBusyInAnotherTab('c7')).toBe(false);
+            expect(acquireChatLease('c7')).toBe(true);                              // its next turn takes the lease the normal way
+            releaseChatLease('c7');
+        } finally { vi.useRealTimers(); }
+    });
     it('a lease nobody took over keeps being refreshed', () => {
         vi.useFakeTimers();
         try {

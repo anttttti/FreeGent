@@ -161,14 +161,16 @@ function _astQueryRust({ content, lineOf, results, wantFn, wantCls, wantImp, cal
 function _astQueryJava({ content, lineOf, results, wantFn, wantCls, wantImp, callMatch, refMatch }: AstCtx): void {
     let m: RegExpExecArray | null;
     if (wantFn) {
-        const fn = /(?:public|private|protected|static|final|synchronized|abstract|native|\s)+[\w<>\[\]]+\s+(\w+)\s*\([^)]*\)\s*(?:throws[^{]+)?\{/g;
+        // Modifiers are words each followed by \s+, and the match starts at a word: a class holding \s inside the repeated group was quadratic and worse on a long
+        // run of blank space (the same shape as C/C++ below).
+        const fn = /\b(?:(?:public|private|protected|static|final|synchronized|abstract|native)\s+)*[\w<>\[\]]+\s+(\w+)\s*\([^)]*\)\s*(?:throws[^{]+)?\{/g;
         while ((m = fn.exec(content)) !== null) {
             if (!['if','while','for','switch','try','catch','else'].includes(m[1]))
                 results.push({ name: m[1], type: 'method', line: lineOf(m.index) });
         }
     }
     if (wantCls) {
-        const cls = /(?:public|private|protected)?\s+(?:abstract\s+)?(?:class|interface|enum)\s+(\w+)/g;
+        const cls = /(?:^|[\s;{}])(?:class|interface|enum)\s+(\w+)/g;   // not a leading \s+ run: quadratic on blank space
         while ((m = cls.exec(content)) !== null) results.push({ name: m[1], type: 'class', line: lineOf(m.index) });
     }
     if (wantImp) {
@@ -181,14 +183,14 @@ function _astQueryJava({ content, lineOf, results, wantFn, wantCls, wantImp, cal
 function _astQueryCSharp({ content, lineOf, results, wantFn, wantCls, wantImp, callMatch, refMatch }: AstCtx): void {
     let m: RegExpExecArray | null;
     if (wantFn) {
-        const fn = /(?:public|private|protected|internal|static|virtual|override|abstract|async|\s)+[\w<>\[\]?]+\s+(\w+)\s*\([^)]*\)\s*(?:where[^{]+)?\{/g;
+        const fn = /\b(?:(?:public|private|protected|internal|static|virtual|override|abstract|async)\s+)*[\w<>\[\]?]+\s+(\w+)\s*\([^)]*\)\s*(?:where[^{]+)?\{/g;
         while ((m = fn.exec(content)) !== null) {
             if (!['if','while','for','switch','using','lock','try','catch'].includes(m[1]))
                 results.push({ name: m[1], type: 'method', line: lineOf(m.index) });
         }
     }
     if (wantCls) {
-        const cls = /(?:public|private|protected|internal)?\s+(?:abstract\s+|sealed\s+|static\s+)?(?:class|interface|enum|struct)\s+(\w+)/g;
+        const cls = /(?:^|[\s;{}])(?:class|interface|enum|struct)\s+(\w+)/g;
         while ((m = cls.exec(content)) !== null) results.push({ name: m[1], type: 'class', line: lineOf(m.index) });
     }
     if (wantImp) {

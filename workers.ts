@@ -1413,7 +1413,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
     }
 
     if (!Object.keys(needsLLM).length)
-        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: 0 }, picked: {}, unresolved: [] };
+        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: [] };   // `picked` too: a file one worker wrote and another deleted is kept as the writer's, and the run says so
 
     const fileDescs = Object.entries(needsLLM).map(([path, { merged, versions }]) => {
         if (merged !== null)
@@ -1439,7 +1439,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         if (!llmResolved || typeof llmResolved !== 'object') throw new Error('Could not parse conflict resolution response');
     } catch (e) {
         if (!Object.keys(autoMerged).length) throw e;
-        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: 0 }, picked: {}, unresolved: Object.keys(needsLLM) };
+        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: Object.keys(needsLLM) };
     }
     // Merged-content validation (deterministic): this content is written to
     // files, so reject merges that lost most of the content, substituted placeholders,
@@ -1807,6 +1807,10 @@ async function executeWorkers(args: any): Promise<any> {
         handle.abort();
         return { id: agent.id, output: '', staging: new Map(), binary: new Map<string, string>(), codeBinary: [...context.codeBinary] as string[], error: _errMsg, status: 'blocked', note: _errMsg, toolCalls: [] };
     }));
+
+    // Stop pressed while the workers ran: the turn has already abandoned this call (_untilAborted), so applying the staged edits, and the merge and
+    // synthesis requests after them, would change the project and spend tokens for a turn that ended, possibly under the next one.
+    if (_turnSignal?.aborted) return { error: 'Stopped: the workers\' staged edits were not applied.', status: 'stopped' };
 
     // Every write the run makes at the end goes through here: stamped with the run's project, and a failure is recorded, not swallowed (a failed
     // binary write or delete used to leave the run "complete" with the path listed as applied: codex R10-001) and not thrown (one bad file used to

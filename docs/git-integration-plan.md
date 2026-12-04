@@ -10,6 +10,6 @@ Identity: users on one Worker share `GITHUB_TOKEN` (Developer key unlocks it); a
 5. **Pull / fast-forward / switch branch / stash (local) / discard (done, `git-sync.ts`).**
 6. **Merge (done: `merge3.ts`, `git-merge.ts`).** `POST /merges`; on 409 a three-way merge (diff3) of base/ours/theirs, conflict regions, a two-parent commit via `POST /git/commits`.
 7a. **UI (done: `git-controller.ts`, `git-ui.ts`, Git button in the project toolbar).** 7b (open): agent tools.  Header chip, Git panel (changes, diff, commit box, branches, history, conflicts), settings for display name and mode, agent tools `git_status`, `git_diff`, `git_commit_push`, `git_merge` behind approvals.
-8. **Pages publish (done: Worker "Published sites" in worker.js, `git-pages.ts`, Publish view in the panel).** Enable Pages via API; wildcard subdomain route on the Worker (separate origin, CSP, size cap).
+8. **Pages publish (done: Worker "Published sites" in worker.js, `git-pages.ts`, Publish view in the panel).** Enable Pages via API; wildcard subdomain route on the Worker (separate origin, no CSP so a site can run its own scripts, size cap, cookies stripped).
 
 Safety: never force by default (only own `fg/<name>` branches, confirmed); record the previous head before every ref move for undo; the shared token never leaves the Worker.

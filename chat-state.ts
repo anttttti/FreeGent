@@ -73,6 +73,7 @@ async function _idbPut(chatId, html) {
             tx.objectStore(_IDB_STORE).put(html, chatId);
             tx.oncomplete = resolve;
             tx.onerror    = () => reject(tx.error);
+            tx.onabort    = () => reject(tx.error ?? new Error('IndexedDB write aborted (storage full?)'));   // else the await never settled
         });
         return true;
     } catch (e) { console.warn('[idb] put failed:', e); return false; }

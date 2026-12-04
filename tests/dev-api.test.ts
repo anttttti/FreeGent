@@ -146,7 +146,7 @@ describe('gitArgsRefusal', () => {
         for (const a of [['-c', 'core.pager=sh', 'log'], ['--config-env=x=Y', 'status'], ['grep', '-Osh', 'x'],
                          ['grep', '--open-files-in-pager=sh', 'x'], ['clone', '-u', 'sh', 'r'], ['fetch', '--upload-pack=sh'],
                          ['push', '--receive-pack=sh'], ['rebase', '-x', 'sh'], ['submodule', 'foreach', 'sh'],
-                         ['bisect', 'run', 'sh'], ['config', 'alias.x', '!sh'], ['difftool'], ['log', '--output=/tmp/x'],
+                         ['bisect', 'run', 'sh'], ['config', 'alias.x', '!sh'], ['difftool'], ['hook', 'run', 'pre-commit'], ['credential-store', 'get'], ['log', '--output=/tmp/x'],
                          ['-ccore.pager=id', 'log'], ['clone', '--config', 'protocol.ext.allow=always', 'ext::sh -c id'],
                          ['clone', '-c', 'protocol.ext.allow=always', 'x'], ['clone', '--template=/tmp/hooks', 'x'],
                          ['init', '--template=/tmp/hooks'], ['archive', '--remote=x', 'HEAD']])

@@ -85,6 +85,12 @@ export async function remoteState(call: GhCall, b: GitBinding): Promise<RemoteSt
         relation: remoteAhead && remoteBehind ? 'diverged' : remoteAhead ? 'remote-ahead' : remoteBehind ? 'remote-behind' : 'same' };
 }
 
+// The key of the open project: its name, as a slug. Clearing the project removes this binding (workspace.ts).
+export function projectKey(): string {
+    const name = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || (() => { try { return localStorage.getItem('fg_project_name') || ''; } catch { return ''; } })() || 'Project';
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+}
+
 // The binding lives with the project, in this browser.
 const key = (projectId: string) => `fg_git_binding_${projectId}`;
 export function loadBinding(projectId: string): GitBinding | null {
@@ -98,6 +104,6 @@ export function saveBinding(projectId: string, b: GitBinding | null): void {
 export async function workspaceBytes(): Promise<Record<string, Uint8Array>> {
     const ws: any = await import('./workspace.js');
     const out: Record<string, Uint8Array> = {};
-    for (const f of await ws.agentListFiles()) if (f.name && tracked(f.name) && !f.isLocal) out[f.name] = await ws.agentReadFileBytes(f.name);
+    for (const f of await ws.agentListFiles()) if (f.name && !String(f.name).endsWith('/') && tracked(f.name) && !f.isLocal) out[f.name] = await ws.agentReadFileBytes(f.name);
     return out;
 }

@@ -616,7 +616,7 @@ export function execIsolation(): ExecIsolation {
 const _GIT_GLOBAL_REFUSED = /^(-c|--config-env|--exec-path|-C|--git-dir|--work-tree)/;
 //   Subcommands that run programs or rewrite config.
 const _GIT_EXEC_SUBCMDS = new Set(['difftool', 'mergetool', 'filter-branch', 'filter-repo', 'daemon',
-    'instaweb', 'upload-pack', 'receive-pack', 'shell', 'credential', 'config', 'fsmonitor--daemon']);
+    'instaweb', 'upload-pack', 'receive-pack', 'shell', 'credential', 'credential-store', 'credential-cache', 'hook', 'config', 'fsmonitor--daemon']);   // `git hook run <name>` runs .git/hooks/<name>
 //   Per-subcommand options that name a program to run, set config, or install hook templates.
 const _GIT_SUB_EXEC: Record<string, RegExp> = {
     clone:       /^(-u|--upload-pack|-c|--config|--template)(=|$)|^-c./,

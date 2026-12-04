@@ -102,7 +102,8 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
     if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
     for (const { path, text } of pending) entries.push({ path, mode: '100644', type: 'blob', sha: (await need(call, 'POST', `/repos/${repo}/git/blobs`, { content: text, encoding: 'utf-8' })).sha });
     const oursCommit = await need(call, 'GET', `/repos/${repo}/git/commits/${ours}`);
-    const tree = await need(call, 'POST', `/repos/${repo}/git/trees`, { base_tree: oursCommit.tree.sha, tree: entries });
+    // Nothing to change in their favour (every conflict kept ours): the tree is ours as it is, and GitHub refuses an empty tree list.
+    const tree = entries.length ? await need(call, 'POST', `/repos/${repo}/git/trees`, { base_tree: oursCommit.tree.sha, tree: entries }) : { sha: oursCommit.tree.sha };
     const commit = await need(call, 'POST', `/repos/${repo}/git/commits`, { message: withTrailers(message, opts.coAuthors), tree: tree.sha, parents: [ours, theirs],
         ...(opts.author ? { author: opts.author } : {}), ...(opts.committer ? { committer: opts.committer } : {}) });
     const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${refPath(into)}`, { sha: commit.sha, force: false });

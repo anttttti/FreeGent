@@ -91,3 +91,18 @@ describe('GitController commit against a moved branch', () => {
         expect(ctl.binding!.base).toBe(C1);
     });
 });
+
+describe('GitController with an empty workspace', () => {
+    it('refuses to commit the deletion of every file of the repository', async () => {
+        const { r, ctl } = await setup({});
+        await ctl.link('o/r');
+        expect(await ctl.commit('wipe')).toEqual({ ok: false, reason: 'empty-workspace' });
+        expect(r.posted.some(p => p.commit)).toBe(false);
+    });
+    it('but a chosen deletion is still committed', async () => {
+        const { ctl, w } = await setup({ 'doc.txt': L('1', '2', '3') });
+        await ctl.link('o/r');
+        expect(await ctl.commit('rm a', ['a.txt'])).toMatchObject({ ok: true, files: 1 });
+        void w;
+    });
+});

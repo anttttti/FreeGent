@@ -1,6 +1,6 @@
 // bootstrap-jsdom.js — sets up browser globals before any app module is imported.
 // Import this FIRST in the headless entry point (fg-run.js).
-// Exports `dom` so headless-runner.js can eval classic scripts into the same context.
+// Exports `dom` for the headless runner (the classic-script eval it was made for is gone; see headless-runner.ts).
 // Never imported by browser code.
 // @ts-ignore: jsdom ships no declaration file here
 import { JSDOM, VirtualConsole } from 'jsdom';
@@ -49,7 +49,7 @@ export const dom = new JSDOM(`<!DOCTYPE html><html><body>
 </body></html>`, {
     url:              'http://freegent.internal',
     pretendToBeVisual: true,
-    runScripts:       'dangerously', // needed so dom.window.eval() works for classic scripts
+    runScripts:       'outside-only', // window.eval() exists, but a <script> or inline handler written into this document does not run in the Node process
     virtualConsole,
 });
 
@@ -87,10 +87,14 @@ window.AbortSignal     = globalThis.AbortSignal;
 // them. This ensures jsdom's internal instanceof/brand checks pass when methods
 // like addEventListener() are called through the proxy (otherwise `this` would be
 // the Proxy itself, which is not a valid EventTarget instance).
+const _bound = new WeakMap<Function, Function>();   // one bound function per function: window.foo === window.foo, and a listener passed through it can be removed
 const windowProxy = new Proxy(window, {
     get(target, prop) {
         const val = target[prop];
-        return typeof val === 'function' ? val.bind(target) : val;
+        if (typeof val !== 'function') return val;
+        let b = _bound.get(val);
+        if (!b) { b = val.bind(target); _bound.set(val, b); }
+        return b;
     },
     set(target, prop, value) {
         try { target[prop] = value; } catch {}

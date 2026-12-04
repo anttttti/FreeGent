@@ -62,7 +62,7 @@ export function isSafeSyncPath(p: unknown): p is string {
     if (typeof p !== 'string' || !p || p.length > 1024) return false;
     // eslint-disable-next-line no-control-regex
     if (/[\\\u0000-\u001f]/.test(p) || p.startsWith('/') || /^[A-Za-z]:/.test(p)) return false;
-    return p.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..');
+    return p.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..' && seg.toLowerCase() !== '.git');   // a pulled file bypasses agentWriteFile's .git guard (_refuseGitMetadata)
 }
 
 export class CloudError extends Error {

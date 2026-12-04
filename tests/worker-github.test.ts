@@ -64,6 +64,13 @@ describe('Worker GitHub route', () => {
         expect((await gh('GET', '/rate_limit', { key: 'pw', env: { ...ENV, GITHUB_ALLOWED_OWNERS: '' } })).status).toBe(403);   // "unset = never injected" includes this one
     });
 
+    it('an unlocked call on a Worker with no GITHUB_TOKEN is refused, not sent unauthenticated', async () => {
+        const { GITHUB_TOKEN, ...noToken } = ENV;
+        const r = await gh('GET', '/repos/sites-org/blog/commits', { key: 'pw', env: noToken });
+        expect(r.status).toBe(503);
+        expect(upstream).not.toHaveBeenCalled();
+    });
+
     it('other hosts still take only GET and POST', async () => {
         const req = new Request('https://fg-proxy.example.workers.dev/', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9', 'X-FG-Dev-Key': 'pw' },
             body: JSON.stringify({ url: 'https://api.groq.com/openai/v1/x', method: 'DELETE', headers: {} }) });
@@ -107,6 +114,11 @@ describe('Worker published sites', () => {
         expect((await site('sites-org--blog.freegent.page', '/go')).status).toBe(502);
         upstream.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://sites-org.github.io/other-repo/' } }));
         expect((await site('sites-org--blog.freegent.page', '/go2')).status).toBe(502);
+    });
+
+    it('a redirect that would turn into a protocol-relative URL is not followed', async () => {
+        upstream.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://sites-org.github.io/blog//evil.example/x' } }));
+        expect((await site('sites-org--blog.freegent.page', '/go')).status).toBe(502);
     });
 
     it('/keys tells the page where sites live', async () => {

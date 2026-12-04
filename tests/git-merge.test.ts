@@ -131,3 +131,19 @@ describe('mergeBranches with a binary conflict', () => {
         expect(r.commits.get(r.branches.main)!.files['img.bin']).toBe('\u0000theirs');
     });
 });
+
+describe('mergeBranches when every conflict is kept as ours', () => {
+    it('makes the merge commit on our tree without asking GitHub for an empty tree', async () => {
+        const r = await fakeRepo();
+        await r.commit('base', { 'doc.txt': doc }, null);
+        await r.commit('main1', { 'doc.txt': doc.replace('b', 'B-main') }, 'base');
+        await r.commit('feat1', { 'doc.txt': doc.replace('b', 'B-feat') }, 'base');
+        r.branches.main = 'main1'; r.branches.feat = 'feat1';
+        const calls: string[] = [];
+        const spy: typeof r.call = (m, p, b) => { calls.push(m + ' ' + p.replace('/repos/o/r', '')); return r.call(m, p, b); };
+        expect(await mergeBranches(spy, 'o/r', 'main', 'feat', { resolutions: { 'doc.txt': 'ours' } })).toMatchObject({ ok: true, how: 'client' });
+        expect(calls).not.toContain('POST /git/trees');
+        expect(r.commits.get(r.branches.main)!.parents).toEqual(['main1', 'feat1']);
+        expect(r.commits.get(r.branches.main)!.files['doc.txt']).toBe(doc.replace('b', 'B-main'));
+    });
+});

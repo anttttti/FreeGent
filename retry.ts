@@ -295,7 +295,7 @@ export async function withRetry(fn, onRetry, maxAttempts = 12, isTransientOverri
             const bail  = onRetry?.(attempt, e, delay);
             if (bail === false) throw e;
             // onRetry may return a number to override the delay (e.g. 0 after an endpoint switch)
-            await sleepInterruptible(typeof bail === 'number' ? bail : delay);
+            await sleepInterruptible(typeof bail === 'number' ? bail : delay, _turnSignal);   // this turn's signal: a stopped turn's wait must not end up on the next turn's controller
             // Phone locked / radio asleep: retrying now just burns attempts against a dead network.
             if (isTransient(e)) await _waitUntilReachable(_turnSignal);
             // The wait ends early on Stop (it resolves, it does not reject), and the loop would go straight back to fn(): the cancelled attempt ran

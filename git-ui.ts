@@ -2,23 +2,21 @@
 // and settle merge conflicts. All behaviour is in git-controller.ts; this file only draws it and routes clicks.
 import { escapeHtml } from './html-escape.js';
 import { resolveSegments, type Pick } from './merge3.js';
+import { projectKey } from './git-project.js';
 import type { GitController, GitSummary } from './git-controller.js';
 import type { ConflictInfo, Resolution } from './git-merge.js';
 
 type Conflicts = { title: string; ours: string; theirs: string; list: ConflictInfo[]; retry: (r: Record<string, Resolution>) => Promise<string | null> };
 const ID = 'fg-git-overlay';
 
-export function projectKey(): string {
-    const name = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || (() => { try { return localStorage.getItem('fg_project_name') || ''; } catch { return ''; } })() || 'Project';
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
-}
+export { projectKey };
 
 export async function openGitPanel(opts: { controller?: GitController } = {}): Promise<void> {
-    document.getElementById(ID)?.remove();
     let ctl: GitController;
     try { ctl = opts.controller ?? await (await import('./git-controller.js')).gitControllerFromSettings(projectKey()); }
     catch (e: any) { alert(`Git: ${e?.message ?? e}`); return; }
 
+    document.getElementById(ID)?.remove();   // here, after the await above: two quick presses of the Git button must not leave two panels
     const ov = document.createElement('div');
     ov.className = 'fg-modal-overlay'; ov.id = ID;
     document.body.appendChild(ov);
@@ -136,7 +134,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 const msg = v('fg-git-msg'), only = selection ? [...selection] : undefined;
                 await run('Committing…', async () => {
                     const r = await ctl.commit(msg, only);
-                    if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : `Cannot commit: ${r.reason}`);
+                    if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : r.reason === 'empty-workspace' ? 'This workspace has none of the repository\'s files, so committing would delete them all. Pull, or unlink and link again, to bring them in.' : `Cannot commit: ${r.reason}`);
                     selection = null; note = ''; error = '';
                 });
                 return;

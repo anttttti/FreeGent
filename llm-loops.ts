@@ -1870,8 +1870,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 // Genuine browser/network abort with a live signal — mobile radio sleep, iOS
                 // backgrounding, network interface change. withRetry already retries these but
                 // if one escapes the race, re-enter the turn loop without surfacing *(stopped)*.
-                thinkTask = placeholder.addThinkingTask({ histLen: _histR(_s).length });
-                await sleepInterruptible(2_000);
+                // No new thinking step here: the loop's next iteration makes its own, and one made here was never closed (it spun for ever).
+                await sleepInterruptible(2_000, _myAbort?.signal);
                 continue;
             }
             // isTruncated escaped withRetry — the whole model pool is exhausted.
@@ -1989,7 +1989,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 if (_minWaitSec > 0 && _minWaitSec < Infinity) {
                     const _waitMs = _minWaitSec * 1000 + 500;
                     thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
-                    await sleepInterruptible(_waitMs);
+                    await sleepInterruptible(_waitMs, _myAbort?.signal);
                     const recovered = _anyFreeSpec(curKey);
                     if (recovered && _sameFmt(recovered)) { activeEndpoint = specToEndpoint(recovered); _sessionFallback = activeEndpoint; }
                     thinkTask.abort(); continue;
