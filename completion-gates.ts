@@ -107,7 +107,7 @@ const inventedData: CompletionGate = {
  *  chat-planned runs (kanbanflow 2026-11-17) and the board checks below did not run for them. */
 export function writesTaskFile(call: any): boolean {
     const name = call?.function?.name, args = String(call?.function?.arguments ?? '');
-    if (name === 'write_file') return /fg-tasks\/\d+-/.test(args);
+    if (name === 'write_file' || name === 'append_file') return /fg-tasks\/\d+-/.test(args);
     return name === 'execute_code' && /(?:>|\btee\b)[^\n]*fg-tasks\/\d+-/.test(args.replace(/\\n/g, '\n'));
 }
 /** A task file whose criteria cannot be checked: no "## Acceptance Criteria" heading, or no "- [ ]" item at all (a plain bullet cannot be ticked). */

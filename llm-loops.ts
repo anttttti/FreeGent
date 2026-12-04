@@ -2372,7 +2372,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Which files changed this run — for the scratch-only completion check.
         for (const r of results) {
             if (r.result?.error) continue;
-            if (r.name === 'write_file' || r.name === 'replace_in_file') {
+            if (r.name === 'write_file' || r.name === 'replace_in_file' || r.name === 'append_file') {
                 const p = r.result?.path ?? r.args?.path;
                 if (p && !String(p).startsWith('fg-tasks/')) _editedPaths.add(String(p));
             } else if (r.name === 'apply_patch') {
@@ -2386,7 +2386,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }
         }
         if (results.some(r => !r.result?.error && (r.name === 'run_workers' || r.name === 'write_file'
-            || r.name === 'replace_in_file' || r.name === 'apply_patch'
+            || r.name === 'replace_in_file' || r.name === 'append_file' || r.name === 'apply_patch'
             || (r.name === 'execute_code' && Array.isArray(r.result?.files_written) && r.result.files_written.length))))
             _editEvents++;
         // For directorLoop's closing turn: a project (non-scratch) file changed, by the director or a

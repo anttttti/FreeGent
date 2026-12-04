@@ -8,7 +8,7 @@ import { isTaskPath, keepTaskFrontMatter } from './task-status.js';
 import { collectRanAsBash, recordCallsAsBash, summarizeRecentToolCalls } from './step-shared.js';
 import { runtime } from './runtime.js';
 import { setMainAgentRoleObject, activePlaceholder, softStopPending, activeChatId, workflowMode, mainAgentRole } from './state.js';
-import { _skillExcludedForRole, _skillExcludedForMode } from './skill-guidance.js';
+import { _skillExcludedForRole, _skillExcludedForMode, skillBody } from './skill-guidance.js';
 import type { ForkBase } from './llm-loops.js';
 import { NULL_TASK_HANDLE } from './render-adapter.js';
 import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, newRepeatGuard, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, REPEAT_REFUSALS_BEFORE_STOP } from './detectors.js';
@@ -494,7 +494,7 @@ function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
         if (_skillExcludedForRole(skill, mainAgentRole?.name?.toLowerCase() ?? null) || _skillExcludedForMode(skill)) continue;
         if (skill.requires && _skillRequiresUnmet(skill)) continue;   // the one rule, with its storage guard (codex R567)
         if (skill.requires_tools && skill.requires_tools.split(',').some(t => !_toolCheck(t.trim()))) continue;
-        const body = typeof skill.body_fn === 'function' ? skill.body_fn() : skill.body;
+        const body = skillBody(skill);
         if (body) parts.push('\n\n' + _filterRoleBody(body, toolSet));
     }
     return parts.join('');

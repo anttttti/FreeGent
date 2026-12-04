@@ -91,7 +91,8 @@ async function checkJs(path: string, text: string, ext: string): Promise<string 
 }
 
 // Inline <script> blocks of an HTML page, checked as what the browser runs them as; positions are given in the HTML file.
-const _SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+// The attribute list skips quoted values: a ">" inside one (data-x="a>b") does not end the tag.
+const _SCRIPT_RE = /<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)(<\/script\s*>)/gi;
 const _JSON_SCRIPT_TYPES = new Set(['importmap', 'application/json', 'application/ld+json', 'speculationrules']);
 async function checkHtml(path: string, text: string): Promise<string | null> {
     let acorn: any;
@@ -99,7 +100,7 @@ async function checkHtml(path: string, text: string): Promise<string | null> {
         const attrs = m[1], body = m[2];
         if (/\bsrc\s*=/i.test(attrs) || !body.trim()) continue;
         const type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1] ?? '').toLowerCase();
-        const start = (m.index ?? 0) + m[0].indexOf('>') + 1;
+        const start = (m.index ?? 0) + m[0].length - body.length - m[3].length;
         const at = _locOfOffset(text, start);
         const tagLine = at!.line;
         const shift = (loc: Loc): Loc => loc && { line: at!.line + loc.line - 1, column: loc.line === 1 ? at!.column + loc.column : loc.column };

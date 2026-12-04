@@ -958,25 +958,20 @@ Check: \`execute_code(language="bash", code="python3 -c 'import fitz; print(fitz
     },
 ];
 
-const _storedBuiltins = JSON.parse(localStorage.getItem('fg_builtin_skills') || 'null');
-const enabledBuiltinSkills = new Set(
-    _storedBuiltins !== null ? _storedBuiltins : BUILTIN_SKILLS.map(s => s.name)
-);
-
-const _storedBuiltinRules = JSON.parse(localStorage.getItem('fg_builtin_rules') || 'null');
-const enabledBuiltinRules = new Set(
-    _storedBuiltinRules !== null ? _storedBuiltinRules : BUILTIN_RULES.map(r => r.name)
-);
+// A corrupt or non-array stored value (an imported profile, a half-written key) falls back to the default list: this runs when the module loads, and a throw here left the app blank.
+const _readPref = (k: string, dflt: any) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? dflt; } catch { return dflt; } };
+const _names = (v: any, dflt: string[]): string[] => Array.isArray(v) ? v : dflt;
+const enabledBuiltinSkills = new Set(_names(_readPref('fg_builtin_skills', null), BUILTIN_SKILLS.map(s => s.name)));
+const enabledBuiltinRules = new Set(_names(_readPref('fg_builtin_rules', null), BUILTIN_RULES.map(r => r.name)));
 
 // The in-memory sets are read from storage once, at load. A profile Apply (this tab) or another tab's change to the same
 // keys left them as they were, and the next toggle wrote the old set back over the new one (codex report 8, cases 251-255).
 function rehydrateSkillPrefs() {
-    const read = (k: string, dflt: any) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? dflt; } catch { return dflt; } };
     const fill = (set: Set<any>, names: any) => { set.clear(); for (const n of Array.isArray(names) ? names : []) set.add(n); };
-    fill(activeSkills, read('fg_active_skills', []));
-    fill(disabledRoles, read('fg_disabled_roles', []));
-    fill(enabledBuiltinSkills, read('fg_builtin_skills', BUILTIN_SKILLS.map(x => x.name)));
-    fill(enabledBuiltinRules, read('fg_builtin_rules', BUILTIN_RULES.map(x => x.name)));
+    fill(activeSkills, _readPref('fg_active_skills', []));
+    fill(disabledRoles, _readPref('fg_disabled_roles', []));
+    fill(enabledBuiltinSkills, _readPref('fg_builtin_skills', BUILTIN_SKILLS.map(x => x.name)));
+    fill(enabledBuiltinRules, _readPref('fg_builtin_rules', BUILTIN_RULES.map(x => x.name)));
 }
 onPrefChange(/^fg_(active_skills|disabled_roles|builtin_skills|builtin_rules|skill_triggers)$/, () => {
     rehydrateSkillPrefs();

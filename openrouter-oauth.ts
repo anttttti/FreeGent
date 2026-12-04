@@ -18,7 +18,7 @@ import { storedCredentialValues } from './stored-credentials.js';
 const AUTH_URL = 'https://openrouter.ai/auth';
 const KEYS_URL = 'https://openrouter.ai/api/v1/auth/keys';
 const PENDING = 'fg_openrouter_oauth';   // sessionStorage: { verifier, state, method, at }
-const MAX_AGE_MS = 15 * 60_000;          // OpenRouter codes expire after 10 minutes
+const MAX_AGE_MS = 15 * 60_000;          // a pending sign-in is kept 15 minutes (OpenRouter codes expire after 10: later ones are refused, see the 403 branch)
 
 const _b64url = (u: Uint8Array) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const _random = (n: number) => _b64url(crypto.getRandomValues(new Uint8Array(n)));

@@ -19,3 +19,18 @@ describe('worker role skills honour the skill exclusions', () => {
         expect(W._roleSkillBodies('coder')).toContain('ZZ-EXCL-BODY');
     });
 });
+
+// A body the user saved for a built-in skill that computes its body (body_fn) was never used: every injection path called body_fn first.
+describe('a skill body the user saved wins over the built-in body_fn', () => {
+    afterEach(() => { W.skillsRegistry.delete('zz-body'); });
+    it('is injected instead of the computed one; an unedited skill still computes', () => {
+        const skill: any = { name: 'zz-body', roles: 'coder', body: '', body_fn: () => 'ZZ-COMPUTED' };
+        W.skillsRegistry.set('zz-body', skill);
+        expect(W._roleSkillBodies('coder')).toContain('ZZ-COMPUTED');
+        skill.__defaults = { body: '' }; skill.body = 'ZZ-USER-BODY';   // what loadSkills does for a saved override
+        const out = W._roleSkillBodies('coder');
+        expect(out).toContain('ZZ-USER-BODY');
+        expect(out).not.toContain('ZZ-COMPUTED');
+    });
+});
+

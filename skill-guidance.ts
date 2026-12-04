@@ -7,6 +7,11 @@ import { currentTurnSkills, mainAgentRole, _reactiveFired, _failureCounts, _tool
 import { CONTENT_ARG_TOOLS } from './tool-effects.js';
 
 // R5 — single role-exclusion predicate. roleName is lowercased or null.
+/** A skill's text: the body the user saved in Settings if there is one (`loadSkills` records it in `__defaults`), else the built-in's computed `body_fn()`, else its `body`. */
+export function skillBody(s: any): string {
+    return s.__defaults && 'body' in s.__defaults ? s.body : typeof s.body_fn === 'function' ? s.body_fn() : s.body;
+}
+
 export function _skillExcludedForRole(skill, roleName) {
     return !!(roleName && skill.exclude_roles &&
         skill.exclude_roles.split(',').some(r => r.trim().toLowerCase() === roleName));
@@ -188,9 +193,9 @@ export function buildTriggeredGuidance(): string {
         const s = skillsRegistry.get(n);
         const bodyKey = `${_guidanceOwner ?? ''}\0${n}`;
         // Given before: skip it, unless its text depends on the setup (document guidance names the available runtime) and that changed.
-        if (_reactiveFired.has(n) && (!s || !_guidanceBodies.has(bodyKey) || (typeof s.body_fn === 'function' ? s.body_fn() : s.body) === _guidanceBodies.get(bodyKey))) continue;
+        if (_reactiveFired.has(n) && (!s || !_guidanceBodies.has(bodyKey) || skillBody(s) === _guidanceBodies.get(bodyKey))) continue;
         if (!s || _skillExcludedForRole(s, _role) || _skillExcludedForMode(s)) continue;
-        const body = typeof s.body_fn === 'function' ? s.body_fn() : s.body;
+        const body = skillBody(s);
         if (!body.trim()) continue; // body_fn may return '' when tools/env conditions aren't met (e.g. 'documents' without execute_code)
         parts.push(`### ${s.name}\n${body}`);
         _guidanceBodies.set(bodyKey, body);
@@ -293,7 +298,7 @@ export function reactiveSkillGuidance(toolResults: any): string {
     const _emit = (s, cause: string) => {
         const _key = `${s.name}\0${cause}`;
         if (_perCause(s) && fired.has(_key)) return;
-        let body = typeof s.body_fn === 'function' ? s.body_fn() : s.body;
+        let body = skillBody(s);
         if (!body.trim()) return; // body_fn may return '' when tools/env conditions aren't met
         // A built-in skill's short text for this cause instead of its whole body. The three largest
         // (search, failure-recovery, code-fix-done) were 89% of reactive_guidance text in the user logs of 2026-11-10, and 73% of the
@@ -409,7 +414,7 @@ export function completionGateGuidance(editsHappened: boolean, blocked: boolean 
         if (cond === 'triggered' && !currentTurnSkills.has(s.name)) continue;
         if (cond === 'blocked' && !blocked) continue;
         if (_skillExcludedForRole(s, _role) || _skillUnavailable(s) || _skillExcludedForMode(s)) continue;
-        const body = typeof s.body_fn === 'function' ? s.body_fn() : s.body;
+        const body = skillBody(s);
         if (!body.trim()) continue; // body_fn may return '' when tools/env conditions aren't met
         parts.push(`### ${s.name}\n${body}`);
         fired.add(s.name);  // prevent re-fire as reactive nudge after the gate

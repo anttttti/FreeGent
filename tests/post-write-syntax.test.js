@@ -76,6 +76,9 @@ describe('an edit that leaves a file unparseable (WebUI: no native toolchain)', 
         expect(line).toBeGreaterThanOrEqual(6);
         const ok = await W.executeToolAsync('write_file', { path: 'ok.html', content: '<script type="module">import a from "./a.js"; a();</script><script type="x-shader/x-fragment">void main() {</script>' }, null);
         expect(ok.syntax_error).toBeUndefined();
+        // a ">" inside a quoted attribute value is not the end of the tag
+        const gt = await W.executeToolAsync('write_file', { path: 'gt.html', content: '<script data-x="a>b">var x = 1;</script>' }, null);
+        expect(gt.syntax_error).toBeUndefined();
     });
 
     it('a JSX component in a .js file is not reported', async () => {
@@ -150,6 +153,15 @@ describe('brokenFileReport with a native toolchain', () => {
             expect(r).toHaveLength(1);
             expect(r[0]).toMatch(/bad\.mjs/);
         } finally { delete W.nativeExec; rmSync(d, { recursive: true, force: true }); }
+    });
+});
+
+describe('brokenFileReport: a "Cannot find module" from node --check', () => {
+    it('is a missing file, not a parse error, whatever the shell guard said (TUI chats of 2026-12-04)', async () => {
+        const { brokenFileReport } = await import('../tools.ts');
+        const msg = "node:internal/modules/cjs/loader:1386\n  throw err;\n  ^\n\nError: Cannot find module '/w/tests/gone.mjs'";
+        W.nativeExec = async () => ({ exit_code: 1, stdout: msg });
+        try { expect(await brokenFileReport(['tests/gone.mjs'])).toEqual([]); } finally { delete W.nativeExec; }
     });
 });
 

@@ -208,7 +208,7 @@ export class SessionPersistence {
             const todo = [...batch];
             try {
                 // @ts-ignore — node:protocol imports; no @types/node in browser tsconfig (resolved at runtime)
-                const { appendFile, mkdir, stat } = await import('node:fs/promises') as any;
+                const { appendFile, mkdir, stat, open } = await import('node:fs/promises') as any;
                 // @ts-ignore
                 const { join }              = await import('node:path') as any;
                 await mkdir(this.dir, { recursive: true });
@@ -220,6 +220,11 @@ export class SessionPersistence {
                             let size = this.sizes.get(id);
                             if (size === undefined) {
                                 try { size = (await stat(path)).size; } catch { size = 0; }
+                                // A file from an earlier process whose last write was torn ends in a fragment: this one's first event would join it and be lost.
+                                if (size! > 0) try {
+                                    const fh = await open(path, 'r');
+                                    try { const b = new Uint8Array(1); await fh.read(b, 0, 1, size! - 1); if (b[0] !== 10) this.dirty.add(id); } finally { await fh.close(); }
+                                } catch { /* unreadable: the append will fail the same way */ }
                             }
                             const body  = events.map(e => this._serialize(e)).join('\n') + '\n';
                             const lines = (this.dirty.has(id) ? '\n' : '') + body;

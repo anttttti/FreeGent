@@ -1468,6 +1468,8 @@ async function _nativeSyntaxCheck(path: string, ext: string, text: string | null
     const r = await runtime.nativeExec('bash', cmd).catch(() => null);
     if (!r || r.exit_code === 0) return null;
     let msg = (r.stdout || r.stderr || '').trim();
+    // `node --check` loads no imports, so "Cannot find module" is the file itself being gone (TUI chats of 2026-12-04: three completion nudges for files the run had deleted, after the [ -f ] guard was in).
+    if (text == null && /^Error: Cannot find module /m.test(msg)) return null;
     if (text != null) {
         const _base = (path.split('/').pop() || `file.${ext}`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         msg = msg.replace(new RegExp('/[^\\s"\':]*/' + _base, 'g'), path);

@@ -1,4 +1,4 @@
-// model-caps.js — per-model tool-call format registry and parsers
+// model-caps.ts — per-model tool-call format registry and parsers
 // Tells callOAI which tool-calling protocol a model actually implements.
 //
 // Formats:
