@@ -1,0 +1,118 @@
+import { mergeFile, mergePull, mergeBranches, enc as encode } from '../git-merge.ts';
+import { resolveSegments } from '../merge3.ts';
+import { statusOf, bindBranch } from '../git-project.ts';
+import { fakeRepo, fakeWs, enc, dec } from './git-fake.ts';
+
+const L = (...l: string[]) => l.map(x => x + '\n').join('');
+const doc = L('a', 'b', 'c', 'd', 'e', 'f', 'g');
+
+describe('mergeFile', () => {
+    it('picks the side that changed, flags delete-versus-edit and binary, and merges text', () => {
+        const a = enc('A'), b = enc('B');
+        expect(mergeFile(a, a, b).kind).toBe('theirs');
+        expect(mergeFile(a, b, a).kind).toBe('ours');
+        expect(mergeFile(a, b, b).kind).toBe('same');
+        expect(mergeFile(a, null, a).kind).toBe('ours');                          // only ours changed it (deleted): the deletion stays
+        expect(mergeFile(a, null, b)).toMatchObject({ kind: 'conflict', info: { kind: 'delete-edit' } });
+        expect(mergeFile(new Uint8Array([0, 1]), new Uint8Array([0, 2]), new Uint8Array([0, 3]))).toMatchObject({ kind: 'conflict', info: { kind: 'binary' } });
+        expect(mergeFile(encode(doc), encode(doc.replace('b', 'B')), encode(doc.replace('f', 'F')))).toEqual({ kind: 'merged', text: L('a', 'B', 'c', 'd', 'e', 'F', 'g') });
+    });
+});
+
+describe('mergePull', () => {
+    async function setup() {
+        const r = await fakeRepo();
+        await r.commit('c1', { 'doc.txt': doc, 'other.txt': 'O1', 'bin': 'x' }, null);
+        await r.commit('c2', { 'doc.txt': doc.replace('f', 'F-remote'), 'other.txt': 'O2', 'bin': 'x' }, 'c1');
+        r.branches.main = 'c1';
+        const b = await bindBranch(r.call, 'o/r', 'main'); r.branches.main = 'c2';
+        return { r, b };
+    }
+
+    it('merges remote changes into a file the user also edited, keeps the user\'s other edits, and advances the base', async () => {
+        const { r, b } = await setup();
+        const w = fakeWs({ 'doc.txt': doc.replace('b', 'B-mine'), 'other.txt': 'O1', 'bin': 'x', 'mine.txt': 'new' });
+        const res = await mergePull(r.call, b, await w.snap(), w.ws);
+        expect(res).toMatchObject({ ok: true, upToDate: false, changed: ['doc.txt', 'other.txt'] });
+        expect(w.text('doc.txt')).toBe(L('a', 'B-mine', 'c', 'd', 'e', 'F-remote', 'g'));
+        expect(w.text('other.txt')).toBe('O2');
+        if (res.ok) {
+            expect(res.binding.base).toBe('c2');
+            expect(statusOf(res.binding.files, await w.snap())).toEqual({ added: ['mine.txt'], modified: ['doc.txt'], deleted: [] });   // the merged file is a local change to push
+        }
+    });
+
+    it('returns overlapping edits as a conflict without writing anything, and finishes with the resolutions', async () => {
+        const { r, b } = await setup();
+        const w = fakeWs({ 'doc.txt': doc.replace('f', 'F-mine'), 'other.txt': 'O-mine', 'bin': 'x' });
+        const first = await mergePull(r.call, b, await w.snap(), w.ws);
+        expect(first.ok).toBe(false);
+        if (first.ok || first.reason !== 'conflicts') throw new Error('expected conflicts');
+        expect(first.conflicts.map(c => [c.path, c.kind])).toEqual([['doc.txt', 'text'], ['other.txt', 'text']]);
+        expect(w.text('doc.txt')).toBe(doc.replace('f', 'F-mine'));        // untouched
+        const segs = first.conflicts[0].segments!;
+        const done = await mergePull(r.call, b, await w.snap(), w.ws, { 'doc.txt': { text: resolveSegments(segs, () => 'both') }, 'other.txt': 'theirs' });
+        expect(done.ok).toBe(true);
+        expect(w.text('doc.txt')).toBe(L('a', 'b', 'c', 'd', 'e', 'F-mine', 'F-remote', 'g'));
+        expect(w.text('other.txt')).toBe('O2');
+    });
+
+    it('a deleted-versus-edited file is a conflict; "ours" keeps the user\'s edit', async () => {
+        const r = await fakeRepo();
+        await r.commit('c1', { 'a.txt': 'A' }, null); await r.commit('c2', {}, 'c1'); r.branches.main = 'c1';
+        const b = await bindBranch(r.call, 'o/r', 'main'); r.branches.main = 'c2';
+        const w = fakeWs({ 'a.txt': 'A-edited' });
+        const first = await mergePull(r.call, b, await w.snap(), w.ws);
+        expect(first).toMatchObject({ ok: false, reason: 'conflicts', conflicts: [{ path: 'a.txt', kind: 'delete-edit' }] });
+        expect(await mergePull(r.call, b, await w.snap(), w.ws, { 'a.txt': 'ours' })).toMatchObject({ ok: true });
+        expect(w.text('a.txt')).toBe('A-edited');
+    });
+});
+
+describe('mergeBranches', () => {
+    async function branches(opts?: Parameters<typeof fakeRepo>[0]) {
+        const r = await fakeRepo(opts);
+        await r.commit('base', { 'doc.txt': doc, 'x.txt': 'X', 'gone.txt': 'G' }, null);
+        await r.commit('main1', { 'doc.txt': doc.replace('b', 'B-main'), 'x.txt': 'X', 'gone.txt': 'G' }, 'base');
+        await r.commit('feat1', { 'doc.txt': doc.replace('f', 'F-feat'), 'x.txt': 'X-feat', 'new.txt': 'N' }, 'base');   // gone.txt deleted here
+        r.branches.main = 'main1'; r.branches.feat = 'feat1';
+        return r;
+    }
+
+    it('uses the server merge when GitHub can do it, and reports an already merged branch', async () => {
+        const r = await branches({ serverMerge: 'clean' });
+        expect(await mergeBranches(r.call, 'o/r', 'main', 'feat')).toMatchObject({ ok: true, how: 'server' });
+        expect(await mergeBranches(r.call, 'o/r', 'main', 'feat')).toEqual({ ok: true, sha: null, how: 'up-to-date' });
+    });
+
+    it('on a server conflict merges here: a two-parent commit with both sides\' changes, then fast-forwards the branch', async () => {
+        const r = await branches();
+        const res = await mergeBranches(r.call, 'o/r', 'main', 'feat', { author: { name: 'Ann', email: 'a@x' }, coAuthors: [{ name: 'Bo', email: 'b@x' }] });
+        expect(res).toMatchObject({ ok: true, how: 'client' });
+        const c = r.posted.find(p => p.commit)!.commit;
+        expect(c.parents).toEqual(['main1', 'feat1']);
+        expect(c.message).toBe('Merge feat into main\n\nCo-authored-by: Bo <b@x>');
+        expect(c.author).toEqual({ name: 'Ann', email: 'a@x' });
+        const merged = r.commits.get(r.branches.main)!.files;
+        expect(merged).toEqual({ 'doc.txt': L('a', 'B-main', 'c', 'd', 'e', 'F-feat', 'g'), 'x.txt': 'X-feat', 'new.txt': 'N' });   // gone.txt deleted by feat
+    });
+
+    it('returns conflicts first, changing nothing, and finishes with a resolution', async () => {
+        const r = await branches();
+        await r.commit('main2', { 'doc.txt': doc.replace('f', 'F-main'), 'x.txt': 'X', 'gone.txt': 'G' }, 'main1'); r.branches.main = 'main2';
+        const first = await mergeBranches(r.call, 'o/r', 'main', 'feat');
+        expect(first).toMatchObject({ ok: false, reason: 'conflicts', conflicts: [{ path: 'doc.txt', kind: 'text' }] });
+        expect(r.branches.main).toBe('main2');
+        const done = await mergeBranches(r.call, 'o/r', 'main', 'feat', { resolutions: { 'doc.txt': 'theirs' } });
+        expect(done).toMatchObject({ ok: true, how: 'client' });
+        expect(r.commits.get(r.branches.main)!.files['doc.txt']).toBe(doc.replace('f', 'F-feat'));
+    });
+
+    it('a branch that moved during the merge is reported, not forced', async () => {
+        const r = await branches();
+        const call = r.call;
+        const racing: typeof call = async (m, p, b) => { if (m === 'PATCH') { await r.commit('other', {}, 'main1'); r.branches.main = 'other'; } return call(m, p, b); };
+        expect(await mergeBranches(racing, 'o/r', 'main', 'feat')).toEqual({ ok: false, reason: 'moved' });
+        expect(r.branches.main).toBe('other');
+    });
+});

@@ -51,6 +51,20 @@ npx wrangler secret put FG_DEV_KEY          # the Developer key that unlocks the
 npx wrangler secret put FG_GUEST_QUOTA      # "1" lets visitors use the Groq, Kilo, OpenRouter and TokenHarbor keys; "0" stops it
 ```
 
+GitHub (shared project identity, Developer key only):
+```
+npx wrangler secret put GITHUB_TOKEN           # fine-grained token or app installation token, scoped to the sites org only
+npx wrangler secret put GITHUB_ALLOWED_OWNERS  # comma-separated owners it may touch, e.g. my-sites-org (unset = never injected)
+```
+It is used only for the Git Data, branch, compare, merge, pull-request and Pages endpoints of those owners' repos; a client that sends its own GitHub token is passed through unchanged.
+
+Published sites (optional, off until `SITES_SUFFIX` is set): `<owner>--<repo><SITES_SUFFIX>` serves `https://<owner>.github.io/<repo>/` for repos of `GITHUB_ALLOWED_OWNERS` only (GET/HEAD, cookies stripped, nothing stored).
+```
+npx wrangler secret put SITES_SUFFIX           # e.g. .freegent.page  (leading dot)
+# wrangler.toml: add routes = [..., { pattern = "*.freegent.page/*", zone_name = "freegent.page" }] and a proxied wildcard DNS record
+```
+Give sites a domain of their own: script on a site can set cookies for the whole registrable domain, so a suffix under `freegent.ai` would let one site plant cookies on the app. The repository name must be lowercase letters, digits and hyphens (the Git panel says so when it is not).
+
 The guest quota also needs the Turnstile settings above. Switch it on or off at any time, without a code change: run that `secret put` again, or edit `FG_GUEST_QUOTA` in the Cloudflare dashboard (Workers & Pages → the Worker → Settings → Variables and Secrets). It takes effect within seconds. Keep it a secret rather than a `[vars]` entry, because each deploy resets `[vars]` to what `wrangler.toml` says. Switch it off while you need the quota yourself, for example during long benchmark runs.
 
 The WebUI is deployed separately by the GitHub Pages workflow after a push to `main`

@@ -1,0 +1,103 @@
+// git-project.ts — a project's link to a GitHub branch, and what differs: local status, remote state, advancing the base after a push.
+// There are no local commits. The base is the remote commit the project was last in step with, plus the blob sha of every file in it; a
+// file's git blob sha is computed locally, so status needs no network and "changed" means exactly what git would call changed.
+import { need, type GhCall } from './git-remote.js';
+
+export interface GitBinding { repo: string; branch: string; base: string; files: Record<string, string>; identity?: 'own' | 'shared' }
+export interface GitStatus { added: string[]; modified: string[]; deleted: string[] }
+export interface LocalFile { bytes: Uint8Array; sha: string }
+
+// Not part of a project's repo: the imported local-folder snapshot, dependencies, git's own directory, FreeGent's state.
+export const IGNORED = /^(local\/|node_modules\/|\.git\/|\.freegent\/)/;
+export const tracked = (path: string) => !IGNORED.test(path);
+
+export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
+    const head = new TextEncoder().encode(`blob ${bytes.length}\0`);
+    const buf = new Uint8Array(head.length + bytes.length);
+    buf.set(head); buf.set(bytes, head.length);
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-1', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function snapshot(files: Record<string, Uint8Array>): Promise<Record<string, LocalFile>> {
+    const out: Record<string, LocalFile> = {};
+    for (const [path, bytes] of Object.entries(files)) if (tracked(path)) out[path] = { bytes, sha: await gitBlobSha(bytes) };
+    return out;
+}
+
+export function statusOf(base: Record<string, string>, local: Record<string, LocalFile>): GitStatus {
+    const st: GitStatus = { added: [], modified: [], deleted: [] };
+    for (const [p, f] of Object.entries(local)) { if (!(p in base)) st.added.push(p); else if (base[p] !== f.sha) st.modified.push(p); }
+    for (const p of Object.keys(base)) if (tracked(p) && !(p in local)) st.deleted.push(p);
+    for (const k of Object.keys(st) as (keyof GitStatus)[]) st[k].sort();
+    return st;
+}
+export const isClean = (s: GitStatus) => !s.added.length && !s.modified.length && !s.deleted.length;
+
+// The `changes` argument of pushCommit; `only` commits a chosen subset of the changed files.
+export function pushChanges(st: GitStatus, local: Record<string, LocalFile>, only?: string[]): Record<string, Uint8Array | null> {
+    const pick = only ? new Set(only) : null, out: Record<string, Uint8Array | null> = {};
+    for (const p of [...st.added, ...st.modified]) if (!pick || pick.has(p)) out[p] = local[p].bytes;
+    for (const p of st.deleted) if (!pick || pick.has(p)) out[p] = null;
+    return out;
+}
+
+// The base after pushing those changes as commit `sha`: the old base with the pushed files' shas applied.
+export function advance(b: GitBinding, sha: string, changes: Record<string, Uint8Array | null>, local: Record<string, LocalFile>): GitBinding {
+    const files = { ...b.files };
+    for (const [p, v] of Object.entries(changes)) { if (v === null) delete files[p]; else files[p] = local[p].sha; }
+    return { ...b, base: sha, files };
+}
+
+// path -> blob sha of every tracked file in a commit.
+export async function remoteFiles(call: GhCall, repo: string, commit: string): Promise<Record<string, string>> {
+    const c = await need(call, 'GET', `/repos/${repo}/git/commits/${commit}`);
+    const t = await need(call, 'GET', `/repos/${repo}/git/trees/${c.tree.sha}?recursive=1`);
+    if (t.truncated) throw new Error('This repository is too large to list through the GitHub API (over 100,000 files or 7 MB of tree)');
+    const out: Record<string, string> = {};
+    for (const e of t.tree) if (e.type === 'blob' && tracked(e.path)) out[e.path] = e.sha;
+    return out;
+}
+
+export async function branchHead(call: GhCall, repo: string, branch: string): Promise<string | null> {
+    const r = await call('GET', `/repos/${repo}/git/ref/heads/${encodeURI(branch)}`);
+    if (r.status === 404) return null;
+    if (r.status < 200 || r.status >= 300) throw new Error(`GitHub could not read ${branch} (${r.status})`);
+    return r.json.object.sha;
+}
+
+// Link a project to a branch: the base is the branch head as it is now. Status then shows every difference from it.
+export async function bindBranch(call: GhCall, repo: string, branch: string, identity?: 'own' | 'shared'): Promise<GitBinding> {
+    const head = await branchHead(call, repo, branch);
+    if (!head) throw new Error(`Branch ${branch} does not exist in ${repo}`);
+    return { repo, branch, base: head, files: await remoteFiles(call, repo, head), ...(identity ? { identity } : {}) };
+}
+
+export interface RemoteState { head: string; relation: 'same' | 'remote-ahead' | 'remote-behind' | 'diverged'; remoteAhead: number; remoteBehind: number; changed: { path: string; status: string }[] }
+// Where the remote branch is relative to the base. remoteAhead: commits there that the base lacks; remoteBehind: commits in the base the branch no
+// longer has (it was reset). Both nonzero = diverged. `changed` is GitHub's file list for base...head (it stops at 300 files).
+export async function remoteState(call: GhCall, b: GitBinding): Promise<RemoteState> {
+    const head = await branchHead(call, b.repo, b.branch);
+    if (!head) throw new Error(`Branch ${b.branch} no longer exists in ${b.repo}`);
+    if (head === b.base) return { head, relation: 'same', remoteAhead: 0, remoteBehind: 0, changed: [] };
+    const c = await need(call, 'GET', `/repos/${b.repo}/compare/${b.base}...${head}`);
+    const remoteAhead = c.ahead_by ?? 0, remoteBehind = c.behind_by ?? 0;
+    return { head, remoteAhead, remoteBehind, changed: (c.files ?? []).map((f: any) => ({ path: f.filename, status: f.status })),
+        relation: remoteAhead && remoteBehind ? 'diverged' : remoteAhead ? 'remote-ahead' : remoteBehind ? 'remote-behind' : 'same' };
+}
+
+// The binding lives with the project, in this browser.
+const key = (projectId: string) => `fg_git_binding_${projectId}`;
+export function loadBinding(projectId: string): GitBinding | null {
+    try { const v = JSON.parse(localStorage.getItem(key(projectId)) || 'null'); return v && typeof v.repo === 'string' && typeof v.base === 'string' && v.files && typeof v.files === 'object' ? v : null; } catch { return null; }
+}
+export function saveBinding(projectId: string, b: GitBinding | null): void {
+    try { if (b) localStorage.setItem(key(projectId), JSON.stringify(b)); else localStorage.removeItem(key(projectId)); } catch {}
+}
+
+// The project's files as the workspace holds them (not the imported local/ folder).
+export async function workspaceBytes(): Promise<Record<string, Uint8Array>> {
+    const ws: any = await import('./workspace.js');
+    const out: Record<string, Uint8Array> = {};
+    for (const f of await ws.agentListFiles()) if (f.name && tracked(f.name) && !f.isLocal) out[f.name] = await ws.agentReadFileBytes(f.name);
+    return out;
+}

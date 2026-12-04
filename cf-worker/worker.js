@@ -97,6 +97,7 @@ const ALLOWED_HOSTS = new Set([
     'api.openai.com',
     'api.search.brave.com',
     'api.tavily.com',
+    'api.github.com',
 ]);
 
 // ── Provider → env var name ───────────────────────────────────────────────────
@@ -118,6 +119,7 @@ const PROVIDER_KEY_MAP = {
     'zro.moonmath.ai':                   'MOONMATH_API_KEY',
     'router.requesty.ai':                'REQUESTY_API_KEY',
     'api.kilo.ai':                       'KILO_API_KEY',
+    'api.github.com':                    'GITHUB_TOKEN',   // Developer key only (not in GUEST_HOSTS), and only for GITHUB_PATHS below
 };
 
 // Search providers that use non-standard auth headers (not Authorization: Bearer).
@@ -189,7 +191,7 @@ const CORS = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, HTTP-Referer, X-Title, Accept, X-FG-Dev-Key, X-FG-Pass, X-FG-Sync-Token, X-FG-Sync-Base, X-FG-Session',
     'Access-Control-Max-Age':       '86400',
-    'Access-Control-Expose-Headers': 'X-FG-Proxy-Error, X-FG-Session-Required, X-FG-Guest, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Reset-Requests, X-RateLimit-Reset-Tokens',
+    'Access-Control-Expose-Headers': 'X-FG-Proxy-Error, X-FG-Session-Required, X-FG-Guest, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Reset-Requests, X-RateLimit-Reset-Tokens, ETag, Link',
 };
 
 // ── POST /log: a user-sent chat log, stored for debugging ─────────────────────
@@ -453,6 +455,7 @@ export default {
     async fetch(request, env) {
         const origin = request.headers.get('Origin') || '';
 
+        { const site = _siteTarget(new URL(request.url).hostname, env); if (site) return _serveSite(request, env, site); }
         if (new URL(request.url).pathname === '/log') return _storeLog(request, env);
         if (new URL(request.url).pathname === '/errlog') return _storeErrLog(request, env);
         if (new URL(request.url).pathname.split('/')[1] === 'sync') return _sync(request, env, new URL(request.url));
@@ -482,6 +485,7 @@ export default {
             for (const envKey of [...Object.values(PROVIDER_KEY_MAP), ...Object.values(SEARCH_HEADER_MAP).map(v => v.envKey)]) {
                 available[envKey] = (unlocked || (guest && guestKeys.has(envKey))) && !!(env && env[envKey]);
             }
+            available.sitesSuffix = (env && env.SITES_SUFFIX) || null;   // where published sites live (not a secret); null = off
             available.guestQuota = guest;
             // The operator's setting itself, for every client (Settings → Models shows it): on even for a Developer-key
             // session, which uses all Worker keys and so is never offered the guest quota.
@@ -574,7 +578,9 @@ export default {
                 // Provider APIs are called with POST (completions) and GET (model lists). Another method with
                 // a Worker key injected would be a way to delete or modify the operator's provider resources.
                 const method = String(rawMethod).toUpperCase();
-                if (method !== 'POST' && method !== 'GET') return _err(405, 'Only GET and POST are proxied');
+                const isGithub = _isGithubHost(target);
+                // Other methods only for GitHub (a branch update is a PATCH): with the operator's token they are held to GITHUB_PATHS below.
+                if (method !== 'POST' && method !== 'GET' && !(isGithub && ['PATCH', 'PUT', 'DELETE'].includes(method))) return _err(405, 'Only GET and POST are proxied');
                 if (!_hostOk(target)) return _err(403, 'Host not in allowlist');
                 // Worker keys must never travel in clear text or to a URL that carries credentials.
                 if (!_httpsNoCreds(target)) return _err(403, 'Only https:// URLs without embedded credentials are allowed');
@@ -612,7 +618,13 @@ export default {
                         return _guestRefusal('limit', `This network has used its guest quota for today (${limit} requests): add your own key in Settings → Credentials, or try again after 00:00 UTC`);
                     guest = true;
                 }
-                const envKey = isEmpty && (unlocked || guest) ? PROVIDER_KEY_MAP[hostname] : null;
+                let envKey = isEmpty && (unlocked || guest) ? PROVIDER_KEY_MAP[hostname] : null;
+                if (isGithub) {
+                    // The operator's token needs the Developer key and an allowed repo; a client's own token passes through as it is.
+                    if (envKey && !_githubPathOk(env, method, target)) return _err(403, 'GitHub: this path or repo is not allowed with the shared token. Add your own GitHub token in Settings → Credentials');
+                    if (!envKey && isEmpty) return _err(401, 'GitHub needs a token: the Developer key unlocks the shared one, or add your own in Settings → Credentials');
+                    headers['User-Agent'] = 'FreeGent';   // GitHub refuses a request without one, and a page cannot set it
+                }
                 const search = unlocked ? SEARCH_HEADER_MAP[hostname] : null;
                 const searchMissing = search && !(headers[search.header] || headers[search.header.toLowerCase()]);
                 const injecting = (envKey && env[envKey]) || (searchMissing && env[search.envKey]);
@@ -689,6 +701,76 @@ function _hostOk(target) {
         return ALLOWED_HOSTS.has(hostname.toLowerCase().replace(/\.$/, ''));
     } catch { return false; }
 }
+
+// ── GitHub (shared project identity) ──────────────────────────────────────────
+// A request for api.github.com with no Authorization of its own and the Developer key gets the GITHUB_TOKEN secret,
+// so everyone on this Worker commits as one GitHub user. A client that sends its own token is not touched: it
+// commits as itself. The operator's token is write access, so it is used only on the Git Data, branch, compare,
+// merge, pull request and Pages endpoints of repos owned by GITHUB_ALLOWED_OWNERS (comma-separated users or orgs;
+// unset = nothing is injected). A repo cannot be deleted, renamed or have its settings, hooks, keys or actions touched.
+const _GH_REPO = '(?:repos/([A-Za-z0-9_.-]+)/[A-Za-z0-9_.-]+)';
+const GITHUB_PATHS = [
+    // [method, path regex after the repo segment]
+    ['GET',    /^\/(?:git\/(?:blobs|trees|commits|refs|ref|matching-refs|tags)(?:\/.*)?|commits(?:\/[^/]+)?|compare\/.+|branches(?:\/[^/]+)?|contents(?:\/.*)?|pulls(?:\/\d+(?:\/(?:files|commits))?)?|pages(?:\/builds(?:\/latest)?)?|tags|releases)?$/],
+    ['POST',   /^\/(?:git\/(?:blobs|trees|commits|refs|tags)|merges|pulls|pages|releases)$/],
+    ['PATCH',  /^\/(?:git\/refs\/.+|pulls\/\d+)$/],
+    ['PUT',    /^\/(?:pulls\/\d+\/merge|pages)$/],
+    ['DELETE', /^\/git\/refs\/(?:heads|tags)\/.+$/],
+];
+function _githubPathOk(env, method, target) {
+    try {
+        const u = new URL(target);
+        if (/%2f|%5c|\/\.\.?(\/|$)|\/\//i.test(u.pathname)) return false;
+        const owners = new Set(String(env.GITHUB_ALLOWED_OWNERS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean));
+        if (u.pathname === '/rate_limit') return method === 'GET';
+        const m = u.pathname.match(new RegExp('^/' + _GH_REPO + '(/.*)?$'));
+        if (m) return owners.has(m[1].toLowerCase()) && GITHUB_PATHS.some(([mm, re]) => mm === method && re.test(m[2] || ''));
+        const o = u.pathname.match(/^\/orgs\/([A-Za-z0-9_.-]+)\/repos$/);   // create a repo in an allowed org
+        return !!o && method === 'POST' && owners.has(o[1].toLowerCase());
+    } catch { return false; }
+}
+
+// ── Published sites: <owner>--<repo><SITES_SUFFIX> serves https://<owner>.github.io/<repo>/ ────────────────────────────
+// For repos of GITHUB_ALLOWED_OWNERS only (never an open relay for other people's Pages), GET/HEAD only, nothing stored here.
+// Every site is its own origin, but all share the suffix's registrable domain: script on a site can set cookies for it. Use a domain
+// of its own as SITES_SUFFIX (e.g. ".freegent.page") unless nothing on the parent domain relies on cookies. Off without SITES_SUFFIX.
+const _SITE_LABEL = /^([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9][a-z0-9-]*)$/;
+function _siteTarget(hostname, env) {
+    const suffix = String((env && env.SITES_SUFFIX) || '').toLowerCase();
+    const h = String(hostname || '').toLowerCase();
+    if (!suffix || !h.endsWith(suffix) || h.length === suffix.length) return null;
+    const m = h.slice(0, -suffix.length).match(_SITE_LABEL);
+    if (!m) return null;
+    const owners = new Set(String(env.GITHUB_ALLOWED_OWNERS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean));
+    return owners.has(m[1]) ? { owner: m[1], repo: m[2] } : null;
+}
+async function _serveSite(request, env, site) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+    if (await _rateLimited(request, env, 'site')) return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '30' } });
+    const u = new URL(request.url);
+    if (/%2f|%5c|\/\.\.?(\/|$)|\/\//i.test(u.pathname)) return new Response('Bad path', { status: 400 });
+    const base = `https://${site.owner}.github.io/${site.repo}`;
+    let up;
+    try { up = await fetch(base + u.pathname + u.search, { method: request.method, redirect: 'manual', cf: { cacheTtl: 60 } }); }
+    catch { return new Response('The site could not be reached', { status: 502 }); }
+    const headers = new Headers(up.headers);
+    for (const k of ['set-cookie', 'set-cookie2', 'strict-transport-security', 'content-security-policy']) headers.delete(k);
+    for (const k of [...headers.keys()]) if (k.startsWith('x-fg-')) headers.delete(k);
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (up.status >= 300 && up.status < 400) {
+        // GitHub redirects /repo to /repo/: keep it on this host; anything leading elsewhere is not followed.
+        const loc = up.headers.get('Location') || '';
+        try {
+            const t = new URL(loc, base + '/');
+            if (t.origin !== `https://${site.owner}.github.io` || !(t.pathname === `/${site.repo}` || t.pathname.startsWith(`/${site.repo}/`))) return new Response('Redirect not followed', { status: 502 });
+            headers.set('Location', (t.pathname.slice(site.repo.length + 1) || '/') + t.search);
+        } catch { return new Response('Redirect not followed', { status: 502 }); }
+    }
+    return new Response(up.body, { status: up.status, headers });
+}
+
+const _isGithubHost = (target) => { try { return new URL(target).hostname === 'api.github.com'; } catch { return false; } };
 
 async function _unlocked(request, env) {
     // FG_DEV_KEY / X-FG-Dev-Key; the pre-rename FG_PASS secret and X-FG-Pass header still work.

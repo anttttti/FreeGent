@@ -1,0 +1,71 @@
+import { chooseGhAuth, makeGhCall, commitIdentity } from '../git-transport.ts';
+
+const res = (status: number, body: any, headers: Record<string, string> = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers });
+
+describe('chooseGhAuth', () => {
+    it('own token wins, then the shared one needs a Developer key and a proxy, else none', () => {
+        expect(chooseGhAuth({ token: 'ghp_x', devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'own', token: 'ghp_x' });
+        expect(chooseGhAuth({ devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'shared', proxy: 'https://w' });
+        expect(chooseGhAuth({ devKey: 'k' })).toEqual({ mode: 'none' });
+        expect(chooseGhAuth({ proxy: 'https://w' })).toEqual({ mode: 'none' });
+    });
+});
+
+describe('makeGhCall', () => {
+    it('own token: a direct request with the token, JSON body, and no proxy envelope', async () => {
+        const f = vi.fn().mockResolvedValue(res(201, { sha: 's' }));
+        const r = await makeGhCall({ mode: 'own', token: 'ghp_x' }, { fetch: f as any })('POST', '/repos/o/r/git/blobs', { content: 'a' });
+        expect(r).toEqual({ status: 201, json: { sha: 's' } });
+        const [url, init] = f.mock.calls[0];
+        expect(url).toBe('https://api.github.com/repos/o/r/git/blobs');
+        expect(init.headers.Authorization).toBe('Bearer ghp_x');
+        expect(init.body).toBe('{"content":"a"}');
+    });
+
+    it('shared: the request goes in the proxy envelope with no token of its own, and a Worker refusal keeps its words', async () => {
+        const f = vi.fn().mockResolvedValue(res(403, { error: 'GitHub: this path or repo is not allowed with the shared token.' }));
+        const r = await makeGhCall({ mode: 'shared', proxy: 'https://proxy.example' }, { fetch: f as any })('PATCH', '/repos/o/r/git/refs/heads/main', { sha: 'x', force: false });
+        const [url, init] = f.mock.calls[0];
+        expect(url).toBe('https://proxy.example');
+        const env = JSON.parse(init.body);
+        expect(env).toMatchObject({ url: 'https://api.github.com/repos/o/r/git/refs/heads/main', method: 'PATCH', body: '{"sha":"x","force":false}' });
+        expect(env.headers.Authorization).toBeUndefined();
+        expect(r.json.message).toMatch(/not allowed with the shared token/);
+    });
+
+    it('sends If-None-Match after a 200 with an ETag, and a 304 returns the cached body', async () => {
+        const f = vi.fn().mockResolvedValueOnce(res(200, [{ n: 1 }], { etag: 'W/"abc"' })).mockResolvedValueOnce(res(304, null));
+        const call = makeGhCall({ mode: 'own', token: 't' }, { fetch: f as any });
+        await call('GET', '/repos/o/r/branches');
+        const second = await call('GET', '/repos/o/r/branches');
+        expect(f.mock.calls[1][1].headers['If-None-Match']).toBe('W/"abc"');
+        expect(second).toEqual({ status: 200, json: [{ n: 1 }] });
+    });
+
+    it('reports the rate limit and throws a message with the reset time (and the shared-token hint) when it is used up', async () => {
+        const seen: any[] = [];
+        const hdr = { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1793491225' };
+        const f = vi.fn().mockResolvedValue(res(403, { message: 'API rate limit exceeded' }, hdr));
+        await expect(makeGhCall({ mode: 'shared', proxy: 'https://p' }, { fetch: f as any, onRate: r => seen.push(r) })('GET', '/rate_limit'))
+            .rejects.toThrow(/rate limit reached\. Resets at \d\d:\d\d UTC\. The shared token is used by everyone/);
+        expect(seen).toEqual([{ remaining: 0, reset: 1793491225 }]);
+        await expect(makeGhCall({ mode: 'own', token: 't' }, { fetch: f as any })('GET', '/x')).rejects.not.toThrow(/shared token/);
+    });
+
+    it('none refuses before any request', async () => {
+        const f = vi.fn();
+        await expect(makeGhCall({ mode: 'none' }, { fetch: f as any })('GET', '/x')).rejects.toThrow(/Developer key/);
+        expect(f).not.toHaveBeenCalled();
+    });
+});
+
+describe('commitIdentity', () => {
+    it('own token sends no author or committer, so GitHub uses the token account; a display name is ignored', () => {
+        expect(commitIdentity({ mode: 'own', token: 't' }, { name: 'Ann' })).toEqual({});
+        expect(commitIdentity({ mode: 'own', token: 't' }, { coAuthors: [{ name: 'Bo', email: 'b@x' }] })).toEqual({ coAuthors: [{ name: 'Bo', email: 'b@x' }] });
+    });
+    it('shared token sends the display name as author with a placeholder email, and never a committer', () => {
+        expect(commitIdentity({ mode: 'shared', proxy: 'p' }, { name: ' Ann  Lee ' })).toEqual({ author: { name: 'Ann  Lee', email: 'ann-lee@users.noreply.freegent.ai' } });
+        expect(commitIdentity({ mode: 'shared', proxy: 'p' }, {})).toEqual({});
+    });
+});

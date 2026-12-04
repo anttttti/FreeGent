@@ -1987,3 +1987,10 @@ body.preview-mode .help-btn { display: none; }
 .fg-tour-count { margin-right: auto; align-self: center; font-size: 11px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .fg-tour-hole { transition: none; } }
 #fg-tour .fg-modal-btn-ok, #fg-help-pop .fg-modal-btn-ok { background: #3465e0; border-color: #3465e0; }   /* the dark theme's accent gives white text 3.8:1; this is 5.1:1 */
+
+/* Git panel (git-ui.ts) */
+.fg-git-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; padding: 2px 0; }
+.fg-git-row code, .fg-git-conflict code { overflow: hidden; text-overflow: ellipsis; }
+.fg-git-diff, .fg-git-hunk pre { font-size: 11px; max-height: 200px; overflow: auto; margin: 2px 0 6px; padding: 6px; background: rgba(127,127,127,.12); white-space: pre-wrap; }
+.fg-git-conflict { border-top: 1px solid var(--border); padding: 6px 0; }
+.fg-git-hunk { margin: 4px 0; }
