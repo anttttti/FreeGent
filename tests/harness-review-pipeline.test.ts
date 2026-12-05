@@ -195,3 +195,29 @@ describe('review of bd39fc1: /steer <text>', () => {
         } finally { setAiJob(''); q.clear?.(); }
     });
 });
+
+describe('review of 1b9363f: execute_code language text in the browser shell without Pyodide', () => {
+    it('offers bash and javascript, and the prose does not name python as a language', async () => {
+        await import('../tool-schemas.ts');
+        const g = globalThis as any, hadWorker = 'Worker' in g, prev = g.Worker;
+        g.Worker = g.Worker ?? function () {};
+        try {
+            localStorage.setItem('fg_sandbox_provider', 'wasm');
+            const spec = W.buildOAITools(false, null).find((t: any) => t.function?.name === 'execute_code')?.function;
+            expect(spec).toBeTruthy();
+            const lang = spec.parameters.properties.language;
+            expect(lang.enum).toEqual(['bash', 'javascript']);
+            expect(lang.description).not.toMatch(/python/i);
+            expect(spec.description).not.toMatch(/language "python"/);
+        } finally { if (hadWorker) g.Worker = prev; else delete g.Worker; localStorage.removeItem('fg_sandbox_provider'); }
+    });
+});
+
+describe('review of 86b08bf: the step-limit pause text', () => {
+    it('says a call was not run only where one was dropped', async () => {
+        const { _stepBudgetStopMessage } = await import('../llm-loops.ts');
+        expect(await _stepBudgetStopMessage(50)).toMatch(/last requested tool call was not run/);
+        const m = await _stepBudgetStopMessage(50, false);
+        expect(m).toMatch(/reached its limit of 50 steps/); expect(m).not.toMatch(/was not run/);
+    });
+});

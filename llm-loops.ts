@@ -818,7 +818,7 @@ export async function envConfigEdits(task: string, edited: Iterable<string> = []
 
 // Final message when an interactive turn reaches its step limit. The pending tool call of the
 // last step was not run; saying so keeps the user from assuming it was.
-async function _stepBudgetStopMessage(max: number, droppedCall = true): Promise<string> {
+export async function _stepBudgetStopMessage(max: number, droppedCall = true): Promise<string> {
     const lines = [`**Paused:** this turn reached its limit of ${max} steps (Settings → Agent Loop → Max steps per turn).${droppedCall ? ' The last requested tool call was not run.' : ''} Send **continue** to pick up where it left off.`];
     if (typeof getMode === 'function' && getMode() === 'cowork' && typeof loadTaskFiles === 'function') {
         try {

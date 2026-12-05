@@ -104,3 +104,22 @@ describe('deep research after Stop', () => {
         expect(wrote).toBe(false);
     });
 });
+
+describe('deep research: Stop while a page is being fetched', () => {
+    it('makes no extraction request for it (review of 86b08bf)', async () => {
+        const { runDeepResearch } = await import('../deep-research.ts');
+        const { setActiveAbortController } = await import('../state.ts');
+        const ctrl = new AbortController(); setActiveAbortController(ctrl);
+        const g: any = globalThis; const labels: string[] = [];
+        g.callLLMComplete = async (_p: string, o: any) => { labels.push(o?.label); return o?.label === 'research:plan' ? '{"sub_questions":["a"]}' : '["q1"]'; };
+        g.executeToolAsync = async (t: string) => {
+            if (t === 'web_search') return { results: [{ url: 'https://x.test/a', title: 'A', snippet: 's' }] };
+            ctrl.abort();                                              // Stop arrives while the page is fetched
+            return { content: 'long page text '.repeat(100) };
+        };
+        g.agentWriteFile = async () => {};
+        await runDeepResearch('what is x');
+        setActiveAbortController(null);
+        expect(labels).not.toContain('research:extract');
+    });
+});
