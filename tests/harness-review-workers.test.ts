@@ -78,3 +78,28 @@ describe('4.5 a conflict resolution that still holds conflict markers is not use
         expect(r.picked).toEqual({ 'f.txt': 'w2' });
     });
 });
+
+describe('4.3 a Stop puts back a file the worker edited again after its code ran', () => {
+    it('the original text returns, not the version the code saw', async () => {
+        const ctrl = new AbortController(); setActiveAbortController(ctrl);
+        const g = globalThis as any, prevNative = W.nativeExec;
+        try {
+            g.nativeExec = W.nativeExec = async () => ({ stdout: '', stderr: '', exit_code: 0 });
+            await W.agentWriteFile('y.txt', 'orig');
+            const calls = { a: 0, b: 0 };
+            const fetchMock = async (url: any, init: any) => {
+                if (!String(url).includes('/chat/completions')) return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({}) };
+                const who = JSON.stringify(JSON.parse(init.body).messages).includes('TASK-B') ? 'b' : 'a';
+                const n = ++calls[who];
+                if (who === 'a') return n === 1 ? toolCall('write_file', { path: 'y.txt', content: 'v1' }) : n === 2 ? toolCall('execute_code', { language: 'bash', code: 'true' })
+                    : n === 3 ? toolCall('write_file', { path: 'y.txt', content: 'v2' }) : json({ role: 'assistant', content: 'done\nSTATUS: complete' });
+                if (n === 1) { await new Promise(r => setTimeout(r, 300)); return toolCall('list_files', {}); }
+                ctrl.abort(); throw new DOMException('Aborted', 'AbortError');
+            };
+            W.fetch = fetchMock; g.fetch = fetchMock;
+            await W.executeWorkers({ agents: [{ id: 'a', role: 'coder', task: 'TASK-A edit y.txt' }, { id: 'b', role: 'coder', task: 'TASK-B look' }] });
+            expect(calls.a).toBe(4);
+            expect(await W.agentReadFile('y.txt')).toBe('orig');
+        } finally { g.nativeExec = W.nativeExec = prevNative; setActiveAbortController(null); }
+    });
+});

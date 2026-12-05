@@ -1833,9 +1833,10 @@ async function executeWorkers(args: any): Promise<any> {
         for (const c of _workerContexts) {
             // Only a file still holding what the worker's code wrote is put back: the next turn may have edited it since (this call was abandoned at Stop, a sibling can settle late).
             for (const p of [...(c.onDisk ?? [])]) {
-                const mine = c.staging?.get(p);
-                const cur = await agentReadFile(p).catch(() => null);
-                if (typeof mine !== 'string' || cur !== mine) c.onDisk.delete(p);
+                if (c.codeBinary?.has(p)) continue;                       // a file the code made as bytes: put back from the run-start copy (absent: deleted)
+                const mine = c.diskWrote?.get(p);                         // what the run left there: text, or null for a deletion
+                const cur = await agentReadFile(p).then((t: any) => typeof t === 'string' ? t : null, () => null);
+                if (mine === undefined || cur !== mine) c.onDisk.delete(p);
             }
             await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
         }

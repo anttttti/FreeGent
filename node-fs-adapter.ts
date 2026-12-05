@@ -332,7 +332,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         if (_OFFICE_RE.test(path)) {
             const text = await new Promise<string>((res) => {
                 execFile('docker', ['exec', this._ctr, 'python3', '-c', _officeExtractPy(JSON.stringify(path))],
-                    { maxBuffer: 10_000_000 },
+                    { maxBuffer: 10_000_000, timeout: 60_000 },
                     (err, stdout) => res(err ? '' : stdout));
             });
             if (_usableOfficeText(text)) return text;
@@ -358,7 +358,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         return new Promise((resolve, reject) => {
             const child = execFile('docker', ['exec', '-i', this._ctr, 'bash', '-c',
                 `mkdir -p "$(dirname '${esc}')" && tee '${esc}' > /dev/null`],
-                (err) => err
+                { timeout: 60_000 }, (err) => err
                     ? reject(new Error(`write to container failed: ${err.message}`))
                     : resolve());
             if (encoding === 'base64') {
@@ -379,12 +379,12 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         // listed at all), then the usual places.
         const roots = `$(case "$PWD" in /|/app|/app/*|/home|/home/*|/root|/root/*|/workspace|/workspace/*|/opt|/opt/*|/proc*|/sys*|/dev*) ;; *) printf '%s' "$PWD";; esac) /app /home /root /workspace /opt`;
         const script =
-            `out=$(find ${roots} \\( -type f -o -type l \\) -printf '%s\\t%T@\\t%p\\n' 2>/dev/null | head -500); `
+            `out=$(find ${roots} \\( -name .git -o -name node_modules -o -name __pycache__ \\) -prune -o \\( -type f -o -type l \\) -printf '%s\\t%T@\\t%p\\n' 2>/dev/null | head -500); `
             + `if [ -n "$out" ]; then printf '%s\\n' "$out"; else `
-            + `find ${roots} \\( -type f -o -type l \\) 2>/dev/null | head -500 | while IFS= read -r f; do `
+            + `find ${roots} \\( -name .git -o -name node_modules -o -name __pycache__ \\) -prune -o \\( -type f -o -type l \\) -print 2>/dev/null | head -500 | while IFS= read -r f; do `
             + `m=$(stat -c '%s\t%Y' "$f" 2>/dev/null) && printf '%s\\t%s\\n' "$m" "$f"; done; fi`;
         return new Promise((resolve) => {
-            execFile('docker', ['exec', this._ctr, 'bash', '-c', script], { maxBuffer: 10_000_000 },
+            execFile('docker', ['exec', this._ctr, 'bash', '-c', script], { maxBuffer: 10_000_000, timeout: 60_000 },
                 (err, stdout) => {
                     // A failed docker exec is not an empty container: say so, in the same sentinel form as the truncation notice (codex R351).
                     if (err) { resolve([{ name: `[listing failed: ${String((err as any).stderr || err.message).trim().slice(0, 160)} — the container may be stopped; try execute_code bash \`ls\`]`, size: 0, lastModified: 0 }]); return; }
@@ -407,7 +407,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         return new Promise((resolve, reject) => {
             // Without -f, as the local adapter: deleting a file that is not there is an error to report.
             execFile('docker', ['exec', this._ctr, 'bash', '-c', `rm '${esc}'`],
-                (err) => err ? reject(new Error(`Cannot delete: ${path}`)) : resolve());
+                { timeout: 60_000 }, (err) => err ? reject(new Error(`Cannot delete: ${path}`)) : resolve());
         });
     }
 
@@ -416,7 +416,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         return new Promise(resolve => {
             // stat -c %Y prints mtime as seconds since epoch; multiply to get ms.
             execFile('docker', ['exec', this._ctr, 'bash', '-c', `stat -c %Y '${esc}'`],
-                (err, stdout) => resolve(err ? null : (parseInt(stdout.trim(), 10) * 1000) || null));
+                { timeout: 60_000 }, (err, stdout) => resolve(err ? null : (parseInt(stdout.trim(), 10) * 1000) || null));
         });
     }
 }

@@ -2960,6 +2960,10 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
                 // (workers.ts _revertWorkerDiskEdits), clearing the staging map alone left the edits orphaned on disk (opencode §19).
                 (context.onDisk ??= new Set<string>());
                 for (const k of context.staging.keys()) context.onDisk.add(k);
+                // What the workspace holds for each of them now (the staged text, null = deleted), and the binary files the code made: a Stop puts back only what is still as the run left it (harness review 4.3).
+                const _wrote: Map<string, string | null> = (context.diskWrote ??= new Map());
+                for (const [k, v] of context.staging) _wrote.set(k, v);
+                for (const k of context.codeBinary ?? []) context.onDisk.add(k);
             }
         })
         : await _handleExecuteCodeInner(args, context, onProgress);
