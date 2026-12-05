@@ -114,7 +114,7 @@ describe('Requesty cooldowns', () => {
 
     it('a Vercel 402 balance refusal cools a $0 route without a -free name with the -free one (2636d66#3)', () => {
         _markCooldown({ provider: 'vercel', model: 'nvidia/nemotron-3.5-lightning-free' }, null, new Error('HTTP 402: insufficient balance'));
-        expect(getCooldownRemaining('vercel|recursive/flint-v1.0')).toBeGreaterThan(0);
+        expect(getCooldownRemaining('vercel|reflection/beam-contributor')).toBeGreaterThan(0);
     });
 
     it('leaves an upstream provider 429 to the generic per-model handling', () => {

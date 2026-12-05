@@ -279,7 +279,7 @@ async function _fetchMoonmathModels(): Promise<FetchResult> {
 const _VERCEL_FREE_IDS = [
     'reflection/beam-contributor',   // $0 under contributor terms (Reflection may train on prompts); beam-free ended and beam is priced since 2026-12-03
     'nvidia/nemotron-3.5-lightning-free',   // in the catalog: left off this list, a fallback discovery proposed its removal unprobed (Sol 6.2 review of 9608c36)
-    'recursive/flint-v1.0',   // in the catalog: left off this list, the fallback proposed its removal (Codex review of 865c5b8)
+    'recursive/flint-v1.1',   // in the catalog: left off this list, the fallback proposed its removal (Codex review of 865c5b8)
 ];
 // Tool-capable but narrow-domain training — opt-in via 'domain-specific' filter chip.
 const _VERCEL_DOMAIN_SPECIFIC = new Set([
