@@ -83,7 +83,11 @@ export default defineConfig(() => {
   // Localhost-bound: the token is embedded in the page HTML. Network-bound: it is not (SECURITY.md); the printed URLs carry it
   // as #fg_token=…, so only a device given one can use /api/proxy and the owner's keys (explorations 2026-11-10 E30).
   const isolation = execIsolation();
-  const clientScript = buildClientScript(BIND === '127.0.0.1' ? token : null, serverKeyStatus(keys),
+  // Under bubblewrap the sandboxed code shares this machine's loopback (--share-net) and could fetch the page, read the token out of it and call /api/*: there the
+  // token is delivered the LAN way too (the printed URL, kept in localStorage) unless FG_EMBED_TOKEN=1. Without bubblewrap /api/execute runs as the user and can read
+  // the token file itself, so embedding adds nothing to reach (security review 2026-12-05 H-6).
+  const embedToken = BIND === '127.0.0.1' && (isolation !== 'bwrap' || process.env.FG_EMBED_TOKEN === '1');
+  const clientScript = buildClientScript(embedToken ? token : null, serverKeyStatus(keys),
     { execIsolated: isolation === 'bwrap' });
 
   function hmrStubAndWellKnown(req: IncomingMessage, res: ServerResponse, next: () => void) {
@@ -117,10 +121,11 @@ export default defineConfig(() => {
   }
 
   function printLanUrls(server: any, https: boolean) {
-    if (BIND === '127.0.0.1') return;
+    if (BIND === '127.0.0.1' && embedToken) return;
     server.httpServer?.once('listening', () => setTimeout(() => {
-      console.log('\n  FreeGent: open one of these URLs on each device:');
-      for (const u of lanUrls(PORT, https, token, (process.env.FG_ALLOWED_ORIGINS ?? '').split(',').map(x => x.trim()).filter(Boolean))) console.log(`    ${u}`);
+      console.log(BIND === '127.0.0.1' ? '\n  FreeGent: open this URL once (it carries the access token the page keeps; code run in the sandbox cannot read it from the page):' : '\n  FreeGent: open one of these URLs on each device:');
+      const _urls = lanUrls(PORT, https, token, (process.env.FG_ALLOWED_ORIGINS ?? '').split(',').map(x => x.trim()).filter(Boolean));
+      for (const u of BIND === '127.0.0.1' ? _urls.slice(0, 1) : _urls) console.log(`    ${u}`);   // a localhost-bound server is reached on this machine only
       console.log('');
     }, 50));
   }

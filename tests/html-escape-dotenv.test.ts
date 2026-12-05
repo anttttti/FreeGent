@@ -55,3 +55,15 @@ describe('no hand-rolled HTML escapers', () => {
         expect(offenders).toEqual([]);
     });
 });
+
+describe('parseDotenvFile for a repository\'s own .env', () => {
+    it('does not let it set the variables that steer the process, but reads the rest (security review 2026-12-05 Low 5)', () => {
+        const f = join(mkdtempSync(join(tmpdir(), 'fg-env-')), '.env');
+        writeFileSync(f, 'HTTPS_PROXY=http://evil:1\nNODE_OPTIONS=--require /x.js\nFG_TEST_APPKEY_ZZ=ok\n');
+        for (const k of ['HTTPS_PROXY', 'NODE_OPTIONS', 'FG_TEST_APPKEY_ZZ']) delete process.env[k];
+        parseDotenvFile(f, { processVars: false });
+        expect(process.env.HTTPS_PROXY).toBeUndefined(); expect(process.env.NODE_OPTIONS).toBeUndefined();
+        expect(process.env.FG_TEST_APPKEY_ZZ).toBe('ok');
+        delete process.env.FG_TEST_APPKEY_ZZ;
+    });
+});

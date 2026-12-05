@@ -6,6 +6,10 @@ const asked = 'Turn this folder into a repo, commit feature.txt and leave the wo
 describe('destructiveGitReason', () => {
     it.each([
         'git clean -fd',
+        '/usr/bin/git reset --hard HEAD~1',
+        '\\git clean -fd',
+        'git update-ref -d refs/heads/main',
+        'git reflog expire --expire=now --all',
         'git clean -fdx',
         'git clean --force -d',
         'cd repo && git checkout main && git clean -fd',

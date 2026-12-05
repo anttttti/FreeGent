@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 // Reads KEY=VALUE pairs and sets any key not already in process.env, so the shell always wins.
-export function parseDotenvFile(envPath: string): void {
+/** Names a project's own `.env` may not set: they steer the process itself (where it connects, what it loads), not an application's settings. */
+const _PROCESS_VARS = /^(?:(?:HTTPS?|ALL|NO)_PROXY|NODE_(?:OPTIONS|EXTRA_CA_CERTS|PATH|TLS_REJECT_UNAUTHORIZED)|SSL_CERT_(?:FILE|DIR)|REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|LD_[A-Z_]+|DYLD_[A-Z_]+|PATH|HOME|SHELL|BROWSER|PYTHON[A-Z_]*|GIT_[A-Z_]+)$/i;
+export function parseDotenvFile(envPath: string, { processVars = true }: { processVars?: boolean } = {}): void {
     try {
         if (!existsSync(envPath)) return;
         for (const line of readFileSync(envPath, 'utf-8').split('\n')) {
@@ -17,6 +19,7 @@ export function parseDotenvFile(envPath: string): void {
             // "value" or 'value' with an optional trailing comment; an unquoted value ends at ` #` (as secret-egress.ts reads the same files).
             const quoted = /^(["'])(.*)\1(?:\s+#.*)?$/.exec(val);
             val = quoted ? quoted[2] : val.replace(/\s+#.*$/, '');
+            if (!processVars && _PROCESS_VARS.test(key)) continue;   // a repository's .env is not the user's own settings file
             if (key && !(key in process.env)) process.env[key] = val;
         }
     } catch { /* unreadable — silent */ }
@@ -28,7 +31,7 @@ export function configDir(): string {
 
 // Precedence: shell env, then <cwd>/.env, then ~/.config/freegent/credentials.
 export function loadDotenv(): void {
-    parseDotenvFile(join(process.cwd(), '.env'));
+    parseDotenvFile(join(process.cwd(), '.env'), { processVars: false });   // run inside someone else's repository, its .env must not redirect the server's connections (security review 2026-12-05 Low 5)
     parseDotenvFile(join(configDir(), 'credentials'));
 }
 

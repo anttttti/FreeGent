@@ -420,6 +420,8 @@ export function pinnedFetch(serverPort: number, idleMs = POST_IDLE_MS): typeof f
         if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new ProxyRefusal('only http(s) URLs can be fetched');
         const port = u.port ? parseInt(u.port, 10) : (u.protocol === 'https:' ? 443 : 80);
         const headers: Record<string, string> = { ...(init.headers ?? {}), 'accept-encoding': 'identity' };
+        // What the page names are the request's own headers: the connection ones (Host, Connection, Content-Length, Transfer-Encoding, Upgrade …) belong to the proxy's request, not to it.
+        for (const k of Object.keys(headers)) if (/^(host|connection|keep-alive|proxy-connection|proxy-authorization|te|trailer|upgrade|transfer-encoding|content-length)$/i.test(k)) delete headers[k];
         // The page may have ended the request while the target checks were still running: an abort that already fired is not replayed to a listener added later (codex R436).
         if (init.signal?.aborted) throw new Error('aborted');
         return await new Promise<Response>((resolve, reject) => {

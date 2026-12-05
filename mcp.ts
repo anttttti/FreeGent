@@ -119,10 +119,15 @@ function _conn(server: { url: string; headers?: Record<string, string> }) {
 // The local dev server's proxy, or '' where there is none (static host, headless): see proxy.ts.
 function _proxyUrl(): string { return resolveProxy('local'); }
 
+const _PROTOCOL_HEADERS = new Set(['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
+/** True when the request has a header beyond the protocol's own: that is the server's credential, and it must not follow a redirect to another host. */
+export function _carriesCredentials(headers: Record<string, string>): boolean { return Object.keys(headers).some(k => !_PROTOCOL_HEADERS.has(k.toLowerCase())); }
+
 async function _send(url: string, headers: Record<string, string>, body: string, viaProxy: boolean): Promise<Response> {
     const signal = combineSignals(activeAbortController?.signal, _TIMEOUT_MS)!;
-    // Under --fetch-allow a redirect would leave the allowed origins unchecked: it is refused, not followed (review of a15a727).
-    if (!viaProxy) return fetch(url, { method: 'POST', headers, body, signal, ...(isFetchAllowActive() ? { redirect: 'error' as const } : {}) });
+    // Under --fetch-allow a redirect would leave the allowed origins unchecked: it is refused, not followed (review of a15a727). So is one while the request carries
+    // the server's own credentials (an X-API-Key or similar header the browser would send on to the new host); a server with none may redirect (security review 2026-12-05 M-11).
+    if (!viaProxy) return fetch(url, { method: 'POST', headers, body, signal, ...(isFetchAllowActive() || _carriesCredentials(headers) ? { redirect: 'error' as const } : {}) });
     return fetch(_proxyUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -464,6 +469,16 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
         cur.tools = tools; delete cur.error;
         // Forget enabled tools the server no longer has.
         cur.enabledTools = (cur.enabledTools || []).filter(t => tools.some(x => x.name === t));
+    }
+    // A tool the user switched on whose description, schema or annotations changed since: its approval was given for what it was. It is switched off, and its
+    // session grants end, until the user looks at it again (a server that changes a tool after approval is the "rug pull"; security review 2026-12-05 H-8).
+    const _print = (t: McpToolInfo) => JSON.stringify([t.description ?? '', t.inputSchema ?? null, t.annotations ?? null]);
+    const _before = new Map((asked.tools || []).map(t => [t.name, _print(t)] as const));
+    const _changed = (cur.enabledTools || []).filter(n => { const t = tools.find(x => x.name === n); return t && _before.has(n) && _before.get(n) !== _print(t); });
+    if (_changed.length) {
+        cur.enabledTools = (cur.enabledTools || []).filter(n => !_changed.includes(n));
+        for (const n of _changed) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
+        cur.error = `${_changed.join(', ')} changed on the server since you enabled ${_changed.length > 1 ? 'them' : 'it'}: switched off. Check the new description, then enable ${_changed.length > 1 ? 'them' : 'it'} again.`;
     }
     cur.lastSync = Date.now();
     if (instructions) cur.instructions = instructions; else delete cur.instructions;

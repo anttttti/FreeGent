@@ -94,10 +94,48 @@ describe('exec sandbox host', () => {
         expect(onProgress).toHaveBeenCalledOnce();
     });
 
-    it('answers allowed workspace operations from its frame', async () => {
+    it('answers allowed workspace operations from its frame while a call is running', async () => {
         W.agentListFiles = vi.fn(async () => [{ name: 'a.txt' }]);
+        const call = sandboxCall('js', { code: 'x', files: {} }); call.catch(() => {});
+        await vi.waitFor(() => expect(posted.some(m => m.fg === 'call')).toBe(true));
         fromFrame({ fg: 'ws', id: 7, op: 'agentListFiles', args: [] });
         await vi.waitFor(() => expect(posted).toContainEqual({ fg: 'ws-reply', id: 7, value: [{ name: 'a.txt' }] }));
+    });
+
+    describe('the workspace is reachable only for the length of a call (security review 2026-12-05 H-1)', () => {
+        const callBash = async () => {
+            const call = sandboxCall('bash', { code: 'x' }); call.catch(() => {});
+            await vi.waitFor(() => expect(posted.some(m => m.fg === 'call')).toBe(true));
+            return { call };   // not the promise itself: awaiting it would wait for the command to end
+        };
+        const ask = async (id: number, op: string, args: any[]) => { fromFrame({ fg: 'ws', id, op, args }); await vi.waitFor(() => expect(posted.some(m => m.fg === 'ws-reply' && m.id === id)).toBe(true)); return posted.find(m => m.fg === 'ws-reply' && m.id === id); };
+        beforeEach(() => { W.agentListFiles = vi.fn(async () => []); W.agentWriteFile = vi.fn(async () => {}); W.agentDeleteFile = vi.fn(async () => {}); });
+
+        it('answers nothing when no call is running (code left behind in the frame)', async () => {
+            expect((await ask(41, 'agentListFiles', [])).error).toMatch(/no command is running/);
+            expect((await ask(42, 'agentWriteFile', ['AGENTS.md', 'x'])).error).toMatch(/no command is running/);
+            expect(W.agentWriteFile).not.toHaveBeenCalled();
+        });
+        it('writes only for a shell call, with that call\'s project epoch, and refuses odd arguments and credential files', async () => {
+            const js = sandboxCall('js', { code: 'x', files: {} }); js.catch(() => {});
+            await vi.waitFor(() => expect(posted.some(m => m.fg === 'call')).toBe(true));
+            expect((await ask(43, 'agentWriteFile', ['a.txt', 'x'])).error).toMatch(/no shell command/);   // a JavaScript call does not write as it runs
+            await callBash();
+            const ok = await ask(44, 'agentWriteFile', ['a.txt', 'x']);
+            expect(ok.error).toBeUndefined();
+            expect(W.agentWriteFile).toHaveBeenCalledWith('a.txt', 'x', null, { epoch: expect.any(Number) });
+            expect((await ask(45, 'agentWriteFile', ['a.txt', 'x', null, { epoch: 999 }])).error).toMatch(/arguments/);   // the frame cannot choose the epoch
+            expect((await ask(46, 'agentWriteFile', [{ toString() { return 'x'; } }, 'x'])).error).toMatch(/arguments/);
+            expect((await ask(47, 'agentWriteFile', ['sub/.env', 'KEY=1'])).error).toMatch(/credentials/);
+            expect(W.agentWriteFile).toHaveBeenCalledTimes(1);
+        });
+        it('a project cleared since the call started refuses its writes', async () => {
+            W.agentWriteFile = vi.fn(async (_p: string, _c: string, _e: any, opts: any) => { if (opts.epoch !== bump.workspaceEpoch()) throw new Error('the project changed'); });
+            const bump = await import('../exec-limits.ts');
+            await callBash();
+            bump.bumpWorkspaceEpoch();
+            expect((await ask(48, 'agentWriteFile', ['a.txt', 'x'])).error).toMatch(/project changed/);
+        });
     });
 
     it('refuses any other operation', async () => {

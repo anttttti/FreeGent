@@ -87,4 +87,4 @@ Also on this tab:
 
 Everything stored in the browser is lost when you clear site data. Export projects from [Project](project/index.md) and profiles from the Profiles tab to keep a copy.
 
-Besides your model provider, the page loads its libraries (marked, DOMPurify, highlight.js, KaTeX, Bootstrap, CodeMirror) from jsDelivr or esm.sh. The two optional requests under [Privacy](#privacy) are the only others, and [Provider-only and Local](#privacy) switch off everything that goes through FreeGent's Worker.
+Besides your model provider, the page serves its libraries (marked, DOMPurify, highlight.js, KaTeX, Bootstrap, CodeMirror, the counter script) itself; only runtimes such as Pyodide, and a few tools, come from jsDelivr or esm.sh. The two optional requests under [Privacy](#privacy) are the only others, and [Provider-only and Local](#privacy) switch off everything that goes through FreeGent's Worker.

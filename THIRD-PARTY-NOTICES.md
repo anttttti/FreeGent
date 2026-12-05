@@ -8,7 +8,7 @@ The in-browser bash-compatible shell (`shiro/`) is based on [Shiro](https://gith
 
 ## Libraries the web app ships or loads from a CDN
 
-Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF.js, Turndown, SheetJS and jsdiff are copied unmodified into `public/vendor/` and served from the app's own origin, so opening the page contacts no third-party host for styles or scripts. The editor, acorn, 7-Zip and Pyodide still load at pinned versions from jsDelivr or esm.sh when used.
+Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF.js, Turndown, SheetJS, jsdiff and GoatCounter's counter script are copied unmodified into `public/vendor/` and served from the app's own origin, so opening the page contacts no third-party host for styles or scripts. CodeMirror is bundled into the build. Acorn, 7-Zip and Pyodide still load at pinned versions from jsDelivr or esm.sh when used.
 
 | Library | Version | License |
 |---|---|---|
@@ -20,8 +20,9 @@ Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF
 | [mammoth](https://github.com/mwilliamson/mammoth.js) | 1.12.3 | BSD-2-Clause |
 | [PDF.js](https://mozilla.github.io/pdf.js/) (`pdfjs-dist`) | 2.16.105 | Apache-2.0 |
 | [Turndown](https://github.com/mixmark-io/turndown) | 7.2.4 | MIT |
-| [SheetJS Community Edition](https://sheetjs.com/) (`xlsx`) | 0.18.5 | Apache-2.0 |
-| [CodeMirror 6](https://codemirror.net/) (basic-setup and language packs, via esm.sh) | see `editor.ts` | MIT |
+| [SheetJS Community Edition](https://sheetjs.com/) (`xlsx`) | 0.20.3 | Apache-2.0 |
+| [CodeMirror 6](https://codemirror.net/) (`codemirror` and the language packs, bundled by Vite) | see `package.json` | MIT |
+| [GoatCounter](https://www.goatcounter.com/) (`count.js`, `public/vendor/goatcounter-count.js`) | as of 2026-12-05 | ISC |
 | [diff](https://www.npmjs.com/package/diff) (jsdiff, `public/vendor/diff.min.js`) | 9 | BSD-3-Clause |
 | [acorn](https://github.com/acornjs/acorn) (JavaScript parser for the post-edit parse check, via esm.sh) | 8.15.0 | MIT |
 | [7-Zip](https://www.7-zip.org/) through [7z-wasm](https://www.npmjs.com/package/7z-wasm) | 1.2.0 | LGPL-2.1-or-later, with the unRAR restriction described in 7-Zip's license |

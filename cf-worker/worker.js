@@ -852,6 +852,7 @@ function _publicUrlOk(target) {
 function _safeSyncPath(p) {
   if (typeof p !== 'string' || !p || p.length > 1024) return false;
   if (/[\\\u0000-\u001f]/.test(p) || p.startsWith('/') || /^[A-Za-z]:/.test(p)) return false;
+  if (p === '__proto__' || p === 'constructor' || p === 'prototype') return false;
   return p.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..' && seg.toLowerCase() !== '.git');
 }
 

@@ -1,34 +1,41 @@
 // editor.js — FreeGent: lazy-loaded CodeMirror 6 editor for file tabs
-// Loaded dynamically, not at page startup: fetched in the background once the page is idle, so the first file tab
-// does not wait seconds for esm.sh (opening a file before that still loads it on demand).
+// Loaded dynamically, not at page startup: the chunks are fetched in the background once the page is idle, so the first file tab
+// does not wait (opening a file before that still loads them on demand).
 
 import { getPrivacyLevel } from './privacy.js';
 
 let _cmPromise: Promise<{ basicSetup: any; EditorView: any; EditorState: any; langJS: any; langPY: any; langHTML: any; langCSS: any; langMD: any; langJSON: any }> | null = null;
 
 // Load CodeMirror 6 and language packs once, cache the promise.
+// The editor libraries are part of the build (npm packages, split into chunks Vite loads on demand), not scripts fetched from a CDN: a CDN or an upstream release
+// cannot put code of its own into the page, which holds the API keys and the chats (security review 2026-12-05 H-4). Each is named in full, so the bundler finds it.
+const _MODULES: Record<string, () => Promise<any>> = {
+    'codemirror': () => import('codemirror'),
+    '@codemirror/language': () => import('@codemirror/language'),
+    '@codemirror/lang-javascript': () => import('@codemirror/lang-javascript'),
+    '@codemirror/lang-python': () => import('@codemirror/lang-python'),
+    '@codemirror/lang-html': () => import('@codemirror/lang-html'),
+    '@codemirror/lang-css': () => import('@codemirror/lang-css'),
+    '@codemirror/lang-markdown': () => import('@codemirror/lang-markdown'),
+    '@codemirror/lang-json': () => import('@codemirror/lang-json'),
+    '@codemirror/lang-yaml': () => import('@codemirror/lang-yaml'),
+    '@codemirror/lang-sql': () => import('@codemirror/lang-sql'),
+    '@codemirror/lang-xml': () => import('@codemirror/lang-xml'),
+    '@codemirror/lang-cpp': () => import('@codemirror/lang-cpp'),
+    '@codemirror/lang-java': () => import('@codemirror/lang-java'),
+    '@codemirror/lang-go': () => import('@codemirror/lang-go'),
+    '@codemirror/lang-rust': () => import('@codemirror/lang-rust'),
+    '@codemirror/legacy-modes/mode/shell': () => import('@codemirror/legacy-modes/mode/shell'),
+};
+const _bundled = (name: string): Promise<any> => { const load = _MODULES[name]; return load ? load() : Promise.reject(new Error(`no editor module ${name}`)); };
+
 function _loadCM() {
     if (_cmPromise) return _cmPromise;
     _cmPromise = (async () => {
-        // ?deps= pins all lang packs to the same @codemirror/* versions as the setup package,
-        // ensuring one module instance per package (avoids duplicate-extension errors).
-        const BASE = 'https://esm.sh';
-        const DEPS = '?deps=@codemirror/state@6,@codemirror/view@6,@codemirror/language@6,@lezer/highlight@1';
-        // `codemirror` is what @codemirror/basic-setup was renamed to at 6.0. basic-setup@0.20.0 also pulled autocomplete, commands,
-        // lint and search at ^0.20 (pre-6 builds beside state/view 6), and esm.sh printed a deprecation warning for it in every
-        // session that opened a file (console uploads: 67 sessions, v0.71-v1.0.79).
         const [setup, js, py, htm, cssMod, md, json] = await Promise.all([
-            import(/* @vite-ignore */ `${BASE}/codemirror@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-javascript@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-python@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-html@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-css@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-markdown@6${DEPS}`),
-            import(/* @vite-ignore */ `${BASE}/@codemirror/lang-json@6${DEPS}`),
+            _bundled('codemirror'), _bundled('@codemirror/lang-javascript'), _bundled('@codemirror/lang-python'), _bundled('@codemirror/lang-html'),
+            _bundled('@codemirror/lang-css'), _bundled('@codemirror/lang-markdown'), _bundled('@codemirror/lang-json'),
         ]);
-        // EditorView and EditorState must come from the same module instances as basicSetup's keymaps: esm.sh builds a
-        // package again for each ?deps= combination, so `@codemirror/view@6` imported on its own is a second copy, and a
-        // keymap made by the first copy is silently ignored by a view of the second (undo, indent, search: none worked).
         // `codemirror` exports EditorView but not EditorState, so the class is taken from a view's own state.
         const _probe = new setup.EditorView();
         const EditorState = _probe.state.constructor;
@@ -63,8 +70,6 @@ function _pickLanguage(filename, mods) {
 
 // Languages with no pack in the first download: each one is fetched when a file of that type is opened (the setup would otherwise grow by eight
 // downloads, each a way for the editor to fail to load). A pack that fails to load leaves the file editable without colours.
-const _ESM = 'https://esm.sh';
-const _LANG_DEPS = '?deps=@codemirror/state@6,@codemirror/view@6,@codemirror/language@6,@lezer/highlight@1';
 type LazyLang = { pkg: string; fn: string } | { legacy: string; fn: string };
 const _LAZY_BY_EXT: Record<string, LazyLang> = {
     yaml: { pkg: 'lang-yaml', fn: 'yaml' }, yml: { pkg: 'lang-yaml', fn: 'yaml' },
@@ -87,14 +92,14 @@ export const _lazyLanguageOf = (filename: string): LazyLang | null => {
 
 const _lazyCache = new Map<string, Promise<any>>();
 /** The language extension for a lazily loaded type, or null when its pack cannot be had. `importer` is the module loader (replaced in tests). */
-export async function _loadLazyLanguage(spec: LazyLang, importer: (url: string) => Promise<any> = u => import(/* @vite-ignore */ u)): Promise<any> {
+export async function _loadLazyLanguage(spec: LazyLang, importer: (module: string) => Promise<any> = _bundled): Promise<any> {
     const key = 'pkg' in spec ? spec.pkg : spec.legacy;
     let p = _lazyCache.get(key);
     if (!p) {
         p = (async () => {
-            if ('pkg' in spec) return (await importer(`${_ESM}/@codemirror/${spec.pkg}@6${_LANG_DEPS}`))[spec.fn]();
+            if ('pkg' in spec) return (await importer(`@codemirror/${spec.pkg}`))[spec.fn]();
             // Legacy (stream) modes are wrapped by the language package that the editor itself uses.
-            const [lang, mode] = await Promise.all([importer(`${_ESM}/@codemirror/language@6${_LANG_DEPS}`), importer(`${_ESM}/@codemirror/legacy-modes@6/mode/${spec.legacy}${_LANG_DEPS}`)]);
+            const [lang, mode] = await Promise.all([importer('@codemirror/language'), importer(`@codemirror/legacy-modes/mode/${spec.legacy}`)]);
             return lang.StreamLanguage.define(mode[spec.fn]);
         })();
         _lazyCache.set(key, p);

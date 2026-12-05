@@ -19,6 +19,8 @@ import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
 import { sandboxCspMeta } from './privacy.js';
 import { readBytesCapped } from './read-capped.js';
+import { workspaceEpoch } from './exec-limits.js';
+import { isCredentialPath } from './secret-egress.js';
 
 const LOAD_TIMEOUT_MS = 30_000;
 
@@ -30,7 +32,7 @@ let frame: HTMLIFrameElement | null = null;
 let ready: Promise<void> | null = null;
 let boot: { frame: HTMLIFrameElement; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout>; onReady: (e: MessageEvent) => void } | null = null;
 let seq = 0;
-const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer: any; cleanup?: () => void; onProgress?: (message: string) => void; kind?: string }>();
+const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer: any; cleanup?: () => void; onProgress?: (message: string) => void; kind?: string; epoch?: number }>();
 const eventListeners = new Map<string, Set<(data: any) => void>>();
 // Calls already answered to their callers (aborted, timed out) whose code may still be running in the frame.
 const abandoned = new Set<number>();
@@ -74,10 +76,26 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
     try {
         if (!WS_OPS.has(d.op) || !Array.isArray(d.args)) throw new Error(`workspace op not allowed: ${d.op}`);
         if (abandonedBash.size && _WS_WRITES.has(d.op)) throw new Error('the command was stopped (cancelled or timed out): its file changes are not applied');
+        // The frame is one long-lived page: code it left behind (a timer, a patched prototype) must not keep reaching the workspace after its call ended. Reading needs a
+        // call in flight, writing a bash call (the shell is the one that writes as it runs; JavaScript and Python hand their changes back at the end), and a write is made
+        // for the project that call started in (security review 2026-12-05 H-1).
+        if (!pending.size) throw new Error('no command is running: the workspace is not available to the sandbox');
+        let epoch: number | undefined;
+        if (_WS_WRITES.has(d.op)) {
+            const calls = [...pending.values()].filter(p => p.kind === 'bash');
+            if (!calls.length) throw new Error('no shell command is running: the sandbox cannot write the workspace');
+            epoch = calls[calls.length - 1].epoch;
+            const [path, content, encoding] = d.args;
+            if (typeof path !== 'string' || d.args.length > (d.op === 'agentWriteFile' ? 3 : 1) || (d.op === 'agentWriteFile' && (typeof content !== 'string' || (encoding != null && typeof encoding !== 'string'))))
+                throw new Error(`workspace op ${d.op}: the arguments are not (path, content, encoding)`);
+            if (isCredentialPath(path)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
+        }
         // The shell's raw record read goes through the folder for local/ paths, as every other read does (codex R268).
         const fn = (globalThis as any)[d.op === 'readWorkspaceFile' ? 'readWorkspaceRecord' : d.op] ?? (globalThis as any)[d.op];
         if (typeof fn !== 'function') throw new Error(`workspace op unavailable: ${d.op}`);
-        reply({ value: await fn(...d.args) });
+        reply({ value: await (_WS_WRITES.has(d.op)
+            ? (d.op === 'agentWriteFile' ? fn(d.args[0], d.args[1], d.args[2] ?? null, { epoch }) : fn(d.args[0], { epoch }))
+            : fn(...d.args)) });
     } catch (err: any) {
         reply({ error: String(err?.message ?? err) });
     }
@@ -258,13 +276,14 @@ export async function sandboxCall(kind: string, payload: Record<string, any> = {
     else await start;
     if (signal?.aborted) throw cancelled();
     const id = ++seq;
+    const epoch = workspaceEpoch();   // the project this call was started in: its writes are refused once the project is cleared or replaced
     return new Promise((resolve, reject) => {
         const timer = timeoutMs > 0
             ? setTimeout(() => _detach(id, new Error(`timed out after ${Math.round(timeoutMs / 1000)} s — the code sandbox was restarted`)), timeoutMs)
             : null;
         const abort = () => _detach(id, cancelled());
         const cleanup = () => signal?.removeEventListener('abort', abort);
-        pending.set(id, { resolve, reject, timer, cleanup, onProgress, kind });
+        pending.set(id, { resolve, reject, timer, cleanup, onProgress, kind, epoch });
         signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) { abort(); return; }
         try { frame!.contentWindow!.postMessage({ fg: 'call', id, kind, ...payload }, '*'); }

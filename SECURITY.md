@@ -12,7 +12,9 @@ FreeGent has four parts, and they have different exposure:
   serves the app plus an API: `/api/execute` (runs bash/python on your machine, as you),
   `/api/git`, and `/api/proxy` (fetches URLs for the page, to get around CORS).
   - Every `/api/*` request needs a per-install token (`~/.config/freegent/server-token`). On a
-    localhost-bound server the token is embedded in the page. On a LAN-bound server
+    localhost-bound server without bubblewrap the token is embedded in the page. Under bubblewrap
+    (`/api/execute` shares the loopback network, so its code could fetch the page and read the token)
+    it is not: the server prints a `#fg_token=…` URL, as for LAN, unless `FG_EMBED_TOKEN=1`. On a LAN-bound server
     (`npm run dev:lan`) it isn't: the server prints URLs that carry it (`#fg_token=…`), and each
     device keeps it after opening one. The token guards the API, not the page's static files: the
     server refuses the files this checkout keeps out of git (`notes/`, `results/`, `.claude/`, …),

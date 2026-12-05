@@ -304,7 +304,7 @@ function openFileTab(name) {
                 const frame = document.createElement('iframe');
                 frame.setAttribute('sandbox', '');
                 frame.style.cssText = 'flex:1;border:none;width:100%;height:100%;background:#fff;';
-                frame.srcdoc = '<!DOCTYPE html><meta charset="utf-8"><style>body{font:15px/1.55 system-ui,sans-serif;max-width:46em;margin:0 auto;padding:20px;color:#222}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style>' + html;
+                frame.srcdoc = '<!DOCTYPE html><meta charset="utf-8">' + sandboxCspMeta() + '<style>body{font:15px/1.55 system-ui,sans-serif;max-width:46em;margin:0 auto;padding:20px;color:#222}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style>' + html;
                 editorWrap.appendChild(frame);
                 return;
             }

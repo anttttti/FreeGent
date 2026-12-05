@@ -29,4 +29,8 @@ describe('scrubEnv', () => {
     it('FG_EXEC_KEEP_ENV still passes a named variable through', () => {
         expect(scrubEnv({ ...base, PGPASSWORD: 'pg', FG_EXEC_KEEP_ENV: 'PGPASSWORD' }).PGPASSWORD).toBe('pg');
     });
+    it('removes the agent sockets, authorization headers and personal access tokens that earlier patterns missed (security review 2026-12-05 Low 2)', () => {
+        const out = scrubEnv({ SSH_AUTH_SOCK: '/tmp/agent', HTTP_AUTHORIZATION: 'Bearer x', COOKIE: 'a=b', DEPLOY_PAT: 'ghp_x', PATH: '/usr/bin', PATTERN: 'keep' } as any);
+        expect(Object.keys(out).sort()).toEqual(['PATH', 'PATTERN']);
+    });
 });

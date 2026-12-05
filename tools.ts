@@ -484,7 +484,8 @@ async function _ivLlmCheck(name: string, args: any): Promise<{ level: string; re
     const intent = String(_currentUserIntent ?? '').trim();
     if (!intent || typeof validateOutput !== 'function' || typeof callLLMComplete !== 'function') return null;
     const fullArgs = JSON.stringify(args ?? {});
-    const callText = `${name}(${fullArgs.slice(0, 1200)})`;
+    // The start and the end are shown: padding in front of the part that matters used to hide it from the judge (security review 2026-12-05 M-7).
+    const callText = `${name}(${fullArgs.length > 1600 ? `${fullArgs.slice(0, 800)} …[${fullArgs.length - 1600} characters not shown]… ${fullArgs.slice(-800)}` : fullArgs})`;
     // The verdict cache is keyed by the whole call: two long calls that share their first 1,200 characters are not the same call (codex R894).
     const cacheKey = `${name}(${fullArgs})`;
     if (_ivVerdicts.has(cacheKey)) { const r = _ivVerdicts.get(cacheKey); return r ? { level: 'block', reason: r } : null; }
