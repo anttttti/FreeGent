@@ -20,3 +20,12 @@ describe('1.8 searches that find nothing do not tell the model the environment i
         expect(msg).toMatch(/consecutive execute_code failures/);
     });
 });
+
+import { testFixtures } from '../detectors.ts';
+describe('1.11 test fixtures the run removed again are not left', () => {
+    it('a user created and deleted, with its sudoers file removed, is clean; one only created is reported', () => {
+        expect(testFixtures('Fix the sudo problem.', ['useradd testuser', 'echo "testuser ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-test', 'userdel -r testuser', 'rm -f /etc/sudoers.d/90-test'])).toEqual([]);
+        expect(testFixtures('Fix the sudo problem.', ['useradd testuser'])).toEqual(['user testuser']);
+        expect(testFixtures('Fix the sudo problem.', ['useradd testuser', 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/90-test', 'userdel testuser'])).toEqual([]);
+    });
+});

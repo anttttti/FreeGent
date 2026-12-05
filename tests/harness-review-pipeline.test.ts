@@ -91,3 +91,26 @@ describe('2.5 a tool name that ends in </function>', () => {
         expect(msg.tool_calls.map((t: any) => t.function.name)).toEqual(['list_files']);
     });
 });
+
+describe('5.3 _rewriteHunkCounts', () => {
+    it('keeps a removed line that starts with "-- " and a blank context line without its space inside the hunk', async () => {
+        const { _rewriteHunkCounts } = await import('../tools.ts');
+        const patch = '--- a.sql\n+++ a.sql\n@@ -1,4 +1,3 @@\n select 1;\n--- old comment\n\n+-- new\n select 2;\n';
+        const { patch: fixed } = _rewriteHunkCounts(patch);
+        expect(fixed).toMatch(/@@ -1,4 \+1,4 @@/);           // 1 context + removed + blank + added... counted from the body, not cut at "--- old comment"
+        expect(fixed.endsWith('\n')).toBe(true);
+    });
+});
+
+describe('5.2 replace_in_file on a CRLF file', () => {
+    it('matches a multi-line old_string written with \\n and keeps the file\'s line ends', async () => {
+        const W2: any = window;
+        await import('fake-indexeddb/auto');
+        await import('../tools.ts');
+        await W2.agentWriteFile('crlf.txt', 'one\r\ntwo  \r\nthree\r\n');
+        W2._sessionToolFilter = null;
+        const r = await W2.executeToolAsync('replace_in_file', { path: 'crlf.txt', old_string: 'one\ntwo\n', new_string: 'ONE\nTWO\n' }, null);
+        expect(r.error).toBeUndefined();
+        expect(await W2.agentReadFile('crlf.txt')).toBe('ONE\r\nTWO\r\nthree\r\n');
+    });
+});

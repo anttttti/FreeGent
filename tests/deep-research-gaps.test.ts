@@ -86,3 +86,21 @@ describe('deep research counts snippet-only sources apart', () => {
         expect(written[0]).toMatch(/0 sources read, 1 more known from search snippets only/);
     });
 });
+
+// Agy harness review 4.7: Stop ends the run before it spends more calls or writes a report.
+describe('deep research after Stop', () => {
+    it('does not search, synthesise or save once the turn was stopped', async () => {
+        const { runDeepResearch } = await import('../deep-research.ts');
+        const { setActiveAbortController } = await import('../state.ts');
+        const ctrl = new AbortController(); setActiveAbortController(ctrl);
+        const g: any = globalThis; const calls: string[] = [];
+        g.callLLMComplete = async (_p: string, o: any) => { calls.push(o?.label); if (o?.label === 'research:plan') { ctrl.abort(); return '{"sub_questions":["a"]}'; } return '["q1"]'; };
+        g.executeToolAsync = async (t: string) => { calls.push(t); return { results: [] }; };
+        let wrote = false; g.agentWriteFile = async () => { wrote = true; };
+        const out: any = await runDeepResearch('what is x');
+        setActiveAbortController(null);
+        expect(out.error).toMatch(/stopped/);
+        expect(calls).toEqual(['research:plan']);   // nothing after the plan
+        expect(wrote).toBe(false);
+    });
+});

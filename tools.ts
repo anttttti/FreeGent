@@ -823,9 +823,15 @@ export function _rewriteHunkCounts(patch: string): { patch: string; corrections:
         // Collect body until next hunk header or file diff header
         const body: string[] = [];
         let j = i + 1;
-        while (j < lines.length && !lines[j].startsWith('@@ ') && !lines[j].startsWith('--- ') && !lines[j].startsWith('+++ ')) {
+        // `--- ` / `+++ ` end the hunk only as a pair, the header of the next file: a removed line "-- note" (SQL, Lua) or an added "++ x" reads as one by itself and cut the hunk short.
+        const _fileHeaderAt = (k: number) => lines[k].startsWith('--- ') && (lines[k + 1] ?? '').startsWith('+++ ');
+        while (j < lines.length && !lines[j].startsWith('@@ ') && !_fileHeaderAt(j)) {
             body.push(lines[j++]);
         }
+        // A blank context line that lost its leading space (a model's habit, and editors that trim) is one: not at the very end, where it is the patch's own last newline.
+        let _endNewlines = 0;
+        while (body.length && body[body.length - 1] === '' && j >= lines.length) { body.pop(); _endNewlines++; }
+        for (let k = 0; k < body.length; k++) if (body[k] === '') body[k] = ' ';
         let oldCount = 0, newCount = 0;
         for (const l of body) {
             if (l[0] === ' ' || l[0] === '-') oldCount++;
@@ -838,6 +844,7 @@ export function _rewriteHunkCounts(patch: string): { patch: string; corrections:
         }
         out.push(`@@ -${oldStart},${oldCount} +${newStart},${newCount} ${rest}`);
         for (const l of body) out.push(l);
+        for (let k = 0; k < _endNewlines; k++) out.push('');
         i = j;
     }
     return { patch: out.join('\n'), corrections };
@@ -2085,21 +2092,22 @@ async function _handleReplaceInFile(args, context) {
                 return { error: `replace_in_file: old_string occurs ${at.length > 5 ? 'more than 5' : at.length} times in "${args.path}" (lines ${at.slice(0, 5).map(ln).join(', ')}), so nothing was changed. Add surrounding lines to old_string so it matches one place, or give start_line/end_line.` };
             if (at.length > 1) dupNote = `old_string occurs ${at.length > 5 ? 'more than 5' : at.length} times; the first, at line ${ln(at[0])}, was changed (also at line ${at.slice(1, 5).map(ln).join(', ')}). If you meant another, ${_callerHasTool(context)('undo_write') ? 'undo_write' : 'put that line back'} and send it again with more surrounding lines or start_line/end_line. `;
         }
+        let _crlfMatch = false;
         if (idx === -1) {
             // Fallback: allow trailing-whitespace differences per line (editor stripping vs LLM output)
             try {
                 const escaped = args.old_string.replace(/\r\n/g, '\n').split('\n')
                     .map(l => l.trimEnd().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-                    .join('[ \\t]*\\n');
+                    .join('[ \\t]*\\r?\\n');   // \r?: a file with CRLF line ends matched exactly or not at all (harness review 5.2)
                 const re = new RegExp(escaped + '[ \\t]*', 'g');
                 const hits = [...searchText.matchAll(re)];
-                if (hits.length === 1) { idx = hits[0].index; matchLen = hits[0][0].length; }
+                if (hits.length === 1) { idx = hits[0].index; matchLen = hits[0][0].length; _crlfMatch = hits[0][0].includes('\r\n'); }
             } catch {}
         }
         // Escape artifacts: retry with the decoded old_string, same transform on new_string, unique match only.
         let decodedNote = '';
         let decodedOutside = false;
-        let newText: string = args.new_string;
+        let newText: string = _crlfMatch ? args.new_string.replace(/\r?\n/g, '\r\n') : args.new_string;   // the replacement takes the file's line ends
         if (idx === -1 && !runtime.guardOff('replace_decode')) {
             const hasRealNl = args.old_string.includes('\n');
             const modes: Array<'full' | 'backslash' | 'quote'> = hasRealNl ? ['backslash', 'quote'] : ['full', 'backslash', 'quote'];

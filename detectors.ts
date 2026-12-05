@@ -378,6 +378,11 @@ export function testFixtures(task: string, commands: string[]): string[] {
     for (const cmd of commands) for (const line of joined(cmd).split(/\n|&&|;/)) {
         const u = /\b(useradd|adduser|groupadd)\s+(?:-\S+\s+(?:\S+\s+)?)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
         if (u) made.set(u[2], u[1] === 'groupadd' ? 'group' : 'user');   // a group is reported as a group (review of 808820d)
+        // Cleaned up again: a fixture the run removed (userdel, groupdel, rm of its sudoers file) is not left (harness review 1.11).
+        const gone = /\b(?:userdel|deluser|groupdel|delgroup)\s+(?:-\S+\s+)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
+        if (gone) made.delete(gone[1]);
+        const rm = /\brm\s+(?:-\S+\s+)*(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line);
+        if (rm) for (let k = files.length - 1; k >= 0; k--) if (files[k].path === rm[1]) files.splice(k, 1);
         const f = />>?\s*(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line) || /\btee\s+(?:-a\s+)?(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line);
         if (f) files.push({ path: f[1], line });
     }

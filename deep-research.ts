@@ -5,7 +5,10 @@
 // All LLM calls go through callLLMComplete (fully routed: rate limits, retry, rotation).
 // Depends on: config.js, workers.js (callLLMComplete), tools.js (executeToolAsync),
 //             state.js (softStopPending, activePlaceholder).
-import { softStopPending, activePlaceholder } from './state.js';
+import { softStopPending, activePlaceholder, activeAbortController } from './state.js';
+
+// Stop (not only a pause after the step): the turn has gone on, and this run must not search, spend model calls or write a report for it (harness review 4.7).
+const _stopped = (turnSignal: AbortSignal | undefined) => !!turnSignal?.aborted;
 
 const _DR_MAX_ROUNDS        = 4;       // default rounds; arg-overridable up to 6
 const _DR_QUERIES_PER_ROUND = 4;
@@ -197,28 +200,33 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
         pastQueries: new Set(), visited: new Set(), sources: [], snippetSources: new Set<string>(),
     };
 
+    const _turnSignal = activeAbortController?.signal;   // this run's own turn: the next one replaces activeAbortController
     _step(`→ Research: planning "${question.slice(0, 60)}"`);
     state.plan = await _drPlan(question);
+    if (_stopped(_turnSignal)) return { error: 'deep_research: stopped.' };
 
     // Rounds that went through to a synthesis: what the receipt and the saved header count (the loop cursor also steps past an unexecuted round, codex R124).
     let rounds = 0;
     let stoppedBy = '';
     try {
     for (state.round = 1; state.round <= maxRounds; state.round++) {
-        if (softStopPending) break;
+        if (softStopPending || _stopped(_turnSignal)) break;
 
         const queries = await _drQueries(state);
+        if (_stopped(_turnSignal)) break;
         if (!queries.length) break;
         queries.forEach(q => state.pastQueries.add(q));
         _step(`→ Research round ${state.round}/${maxRounds}: ${queries.map(q => `"${q.slice(0, 40)}"`).join(', ')}`);
 
         const results = await _drSearch(queries, state.visited);
+        if (_stopped(_turnSignal)) break;
         if (!results.length) { _step(`→ Research round ${state.round}: no new results`); break; }
 
         const pages = results.slice(0, _DR_PAGES_PER_ROUND);
         pages.forEach(p => state.visited.add(p.url));
         _step(`→ Research round ${state.round}: reading ${pages.length} sources`);
         const extracts = await Promise.all(pages.map(p => _drExtractPage(question, p)));
+        if (_stopped(_turnSignal)) break;   // before the synthesis request
         // A page whose read failed is not read for good: it was marked visited before the read, so a transient failure made every later search hit of it ineligible.
         // It gets one more chance; a second failure stays a skip (the round budget is the bound).
         const retried: Set<string> = state.retried ??= new Set();
@@ -250,6 +258,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
         _step(`→ Research stopped after ${rounds} round(s): ${stoppedBy.slice(0, 100)}`);
     }
 
+    if (_stopped(_turnSignal)) return { error: 'deep_research: stopped; nothing was saved.', ...(state.report ? { partial_report: state.report } : {}) };
     if (!state.report) return { error: 'deep_research: no report could be produced (searches failed or returned nothing)' };
 
     // Persist to research/ so future sessions (researcher memory mining) can reuse it. The name carries a hash of the whole question: the date and the first

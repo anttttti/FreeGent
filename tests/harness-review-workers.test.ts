@@ -56,3 +56,14 @@ describe('4.1 a worker that runs code and then edits the file again is not refus
     });
 });
 });
+
+describe('4.5 a conflict resolution that still holds conflict markers is not used', () => {
+    it('falls back to the longest worker version', async () => {
+        const { resolveFileConflicts } = await import('../workers.ts');
+        const base = 'a\nb\nc\n';
+        const llm = async () => JSON.stringify({ 'f.txt': 'a\n<<<<<<< A\nx\n=======\ny\n>>>>>>> B\nc\n' });
+        const r = await resolveFileConflicts({ 'f.txt': { w1: 'a\nxx\nc\n', w2: 'a\nyyyy\nc\n' } }, new Map([['f.txt', base]]), null, llm);
+        expect(r.resolved['f.txt']).not.toMatch(/<<<<<<</);
+        expect(r.picked).toEqual({ 'f.txt': 'w2' });
+    });
+});

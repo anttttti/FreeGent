@@ -1255,10 +1255,12 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
     // Callers that want a lighter model (title gen, prompt suggestions) pass endpoint explicitly.
     // Every configured model paused: there is nothing to send to. callOAI refuses; this fell back to the built-in default provider and model, which are not
     // among the person's choices (codex R29-001).
-    if (!endpoint && !getActiveMainModelList().length && (getMainModelList().length || mainModelListIsEmptyByChoice()))
+    if (!endpoint && !getActiveMainModelList().length && (getMainModelList().length || mainModelListIsEmptyByChoice())) {
+        if (_own) handle.abort?.();   // the step this call opened would spin for ever (harness review 4.6)
         throw new Error(getMainModelList().length
             ? 'No model can be used: every model in your priority list is paused. Unpause one in Settings, or add a model.'
             : 'No model is selected: the priority list is empty. Add a model in Settings → Models.');
+    }
     let ep = endpoint ?? firstFreeEndpoint() ?? oaiEndpoint();
     handle.setModel(modelFriendlyName(`${ep.provider}|${ep.model}`));
     // Worker/judge calls never think: thinkingBudget 0 → explicit enable_thinking:false on custom.
@@ -1458,7 +1460,10 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         if (!versions) continue;                                       // filename not in the conflict set
         const lens   = Object.values(versions).map(s => String(s ?? '').length);
         const minLen = Math.min(...lens), maxLen = Math.max(...lens);
+        // A merge that still holds conflict markers is not a merge (the prompt shows them, and a model may leave them in); unless a version already had such lines (a file about them).
+        const _markers = (t: string) => /^(?:<{7}(?:\s|$)|={7}\s*$|>{7}(?:\s|$))/m.test(t);
         const bad = typeof content !== 'string'
+            || (_markers(content) && !Object.values(versions).some(v => _markers(String(v ?? ''))))
             || content.length < minLen * 0.5
             || await _mergeLostContent(content, maxLen, llm);
         merged[path] = bad ? _pickLongest(path, versions) : content;
@@ -1541,12 +1546,15 @@ export function _capWorkerRetryWait(handler: (n: number, e: any, d: number) => a
 const WORKER_REDUCE_THRESHOLD = 2000; // chars; if total worker text output exceeds this, synthesise
 
 async function reduceWorkerOutputs(outputs: Array<{id: string; text: string}>, handle: any = null): Promise<string> {
-    const desc   = outputs.map(o => `### Worker: ${o.id}\n${o.text}`).join('\n\n');
+    // Each worker's text is capped: the prompt was every output in full, and a summary that ran into the 2,048-token limit was refused as truncated and asked for again 12 times (harness review 4.6).
+    const _cap = (t: string) => t.length > REDUCE_PER_WORKER_CHARS ? `${t.slice(0, REDUCE_PER_WORKER_CHARS * 0.4)}\n[… ${t.length - REDUCE_PER_WORKER_CHARS} characters not shown …]\n${t.slice(-REDUCE_PER_WORKER_CHARS * 0.6)}` : t;
+    const desc   = outputs.map(o => `### Worker: ${o.id}\n${_cap(o.text)}`).join('\n\n');
     const prompt = `You received outputs from ${outputs.length} parallel worker agents. Synthesise into one concise summary — key findings, decisions, files written, anything the Director needs to continue. Keep every path:line reference, identifier and short code excerpt the workers report (the Director acts on them without reading the files again); compress narration and repetition, and omit detail already captured in written files.\n\n${desc}`;
     // temperature: 0.3 — compression/synthesis; slightly creative for fluency but kept
     // low so the summary doesn't drift from the actual worker outputs.
-    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 2048 }, handle);
+    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 4096, maxAttempts: 3, allowPartial: true }, handle);   // a summary cut at the limit is still the summary
 }
+const REDUCE_PER_WORKER_CHARS = 12000;
 
 /** The first balanced `{…}` in `text` that parses as JSON (braces inside strings do not count), or null.
  *  Bounded (hermes review §26: unmatched braces made it quadratic, 5.8 s on a 60k reply): no scan runs past the last `}`, and at most
