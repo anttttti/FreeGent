@@ -625,6 +625,7 @@ function ModelPanel({ height }: { height: number }) {
         { label: paused.has(spec) ? 'Unpause' : 'Pause', run: togglePause },
         { label: 'Remove', run: removeSelected },
     ] : [];
+    const buttonActions = [...listActions, ...rowActions];
 
     useInput((input, key) => {
         if (confirm || Store.getState().confirm || key.ctrl || key.meta || Store.getState().activePanel !== 'model') return;
@@ -640,7 +641,7 @@ function ModelPanel({ height }: { height: number }) {
             return;
         }
         if (adding) return; // The search field owns its text and Enter.
-        const action = [...listActions, ...rowActions].find(item => item.label[0].toLowerCase() === input.toLowerCase());
+        const action = buttonActions.find(item => item.label[0].toLowerCase() === input.toLowerCase());
         if (action) action.run();
         else if (key.delete) removeSelected();
         else if (key.return && spec) { _setModel(spec); Store.setActivePanel('model'); }
@@ -679,7 +680,7 @@ function ModelPanel({ height }: { height: number }) {
             <Text bold wrap="truncate-end">{models.length ? `Model Priority  (${visible.start + 1}–${visible.end} of ${models.length})` : 'Model Priority'}</Text>
             <Box>
                 {listActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}
-                <Text dimColor wrap="truncate-end">Press a button’s first letter</Text>
+                <Text dimColor wrap="truncate-end">Keys: {buttonActions.map((action, index) => <React.Fragment key={action.label}>{index > 0 && ' · '}<Text underline>{action.label[0].toUpperCase()}</Text> {action.label}</React.Fragment>)}</Text>
             </Box>
             {rowActions.length > 0 && <Box>{rowActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>}
             <Text dimColor wrap="truncate-end">↑/↓ select · Enter use · Space mark · Esc close</Text>
@@ -1388,6 +1389,11 @@ function _historyList(): string[] {
     if (!list) { list = InputHistory.userMessages(getChatHistory()); _histories.set(chat, list); }
     return list;
 }
+/** /clear and Alt+N: the model starts a new chat, but ↑ still recalls what was typed: the new chat's list starts as a copy of the old one's. */
+function clearSession(): void {
+    const kept = [..._historyList()];
+    if (startNewSession()) _histories.set(String(activeChatId ?? ''), kept);
+}
 
 function InputLine({ ready, running, promptSuggestion, activePanel }: {
     ready:           boolean;
@@ -1705,7 +1711,7 @@ async function handleSlash(cmd: string) {
     const parts = cmd.split(' ');
     const base  = parts[0];
     switch (base) {
-        case '/clear':    startNewSession(); break;
+        case '/clear':    clearSession(); break;
         case '/quit':
         case '/exit':     stopAgent(); _exitApp(); break;   // stops a running reply first, like /stop: the running flag lags real work by a moment, so not gated on it
         case '/stop':     stopAgent(); break;
@@ -1859,7 +1865,7 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
         }
         // Alt+key panel toggles and agent controls
         if (key.meta) {
-            if (input === 'n') { Store.setActivePanel(null); startNewSession(); return; }
+            if (input === 'n') { Store.setActivePanel(null); clearSession(); return; }
             if (input === 'p') { Store.setActivePanel('project');  return; }
             if (input === 't') { Store.setActivePanel('tasks');    return; }
             if (input === 'a') { Store.setActivePanel('agent');    return; }

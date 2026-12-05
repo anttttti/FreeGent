@@ -60,7 +60,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 | `Alt+X` | Stop immediately |
 | `Alt+B` | Soft break (stop after the current step) |
 | `Alt+U` | Retry the last turn: the last message is sent again in place of the last answer |
-| `Alt+N` | New session |
+| `Alt+N` | New session; `↑` in the message input still recalls what you typed before |
 | `Alt+M` | Model Priority |
 | `Alt+R` | Role panel |
 | `Alt+A` | Agent panel |
@@ -78,7 +78,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 
 | Command | Effect |
 |---|---|
-| `/clear` | New session. Refused while a reply is running |
+| `/clear` | New session; `↑` in the message input still recalls what you typed before. Refused while a reply is running |
 | `/quit`, `/exit` | Leave the TUI (a running reply is stopped first) |
 | `/stop`, `/break`, `/retry` | Same as `Alt+X`, `Alt+B`, `Alt+U` |
 | `/compact` | Compact the history now. Refused while a reply is running: wait for it or stop it first |

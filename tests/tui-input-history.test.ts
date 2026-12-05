@@ -123,6 +123,12 @@ describe('wired into the TUI', () => {
         expect(app).toMatch(/InputHistory\.record\(_historyList\(\), t\)/);
         expect(app).toMatch(/if \(browseRef\.current\) setBrowsing\(null\)/);
     });
+    it('/clear and Alt+N start a new chat but hand its list the old one\'s messages, so ↑ still recalls them', () => {
+        expect(app).toMatch(/case '\/clear':\s+clearSession\(\)/);
+        expect(app).toMatch(/input === 'n'\) \{ Store\.setActivePanel\(null\); clearSession\(\)/);
+        expect(app).toMatch(/const kept = \[\.\.\._historyList\(\)\];\s+if \(startNewSession\(\)\) _histories\.set\(String\(activeChatId \?\? ''\), kept\)/);
+        expect(app).not.toMatch(/\bstartNewSession\(\); (break|return)/);
+    });
 });
 
 describe('/resume and --resume choose from a list', () => {
