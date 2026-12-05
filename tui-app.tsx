@@ -1707,7 +1707,12 @@ async function runExport(workspaceRoot: string): Promise<void> {
 // Set by TuiApp (useApp's exit lives in the component); /quit and /exit call it.
 let _exitApp: () => void = () => {};
 
+// A command that throws (a failed /export, a write error) is a notice, not an unhandled rejection that ends the TUI (harness review 5.6).
 async function handleSlash(cmd: string) {
+    try { await _handleSlashInner(cmd); }
+    catch (e: any) { try { Store.addNotice(`_${cmd.split(' ')[0]} failed: ${String(e?.message ?? e).slice(0, 300)}_`); } catch {} }
+}
+async function _handleSlashInner(cmd: string) {
     const parts = cmd.split(' ');
     const base  = parts[0];
     switch (base) {

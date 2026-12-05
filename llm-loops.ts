@@ -96,17 +96,19 @@ function _mirrorCompactionToSession(
 ): void {
     try {
         if (oldSurf.length < 2) return; // only anchor or empty — nothing to compact
-        const firstHidden = oldSurf[1];                  // first event after anchor
+        const _hasAnchor = newHistory.findIndex((m: any) => typeof m?.content === 'string' && m.content.startsWith('[SYSTEM: The conversation history')) === 1;
+        const firstHidden = _hasAnchor ? oldSurf[1] : oldSurf[0];   // first event after the anchor, or the first event
         const lastHidden  = oldSurf[oldSurf.length - 1]; // last event in old surface
 
         // newHistory[0] = anchor (already in session as surf[0])
         // newHistory[1] = compaction summary text (starts with '[SYSTEM: The conversation history')
         // Guard: bail if newHistory[1] is not a compaction summary. compactHistory always
         // produces one (a failure stub when the summarizer fails), so this is defensive.
-        const summaryMsg = newHistory[1];
-        if (!summaryMsg?.content) return; // unexpected: no summary
-        if (typeof summaryMsg.content !== 'string' ||
-            !summaryMsg.content.startsWith('[SYSTEM: The conversation history')) return;
+        // Found by its text: with no anchor message (a history that opened on something else) the summary is newHistory[0], and reading [1] mirrored nothing while the
+        // caller reset its token counts, so the compaction ran again at once (harness review 2.2).
+        const _si = newHistory.findIndex((m: any) => typeof m?.content === 'string' && m.content.startsWith('[SYSTEM: The conversation history'));
+        if (_si < 0 || _si > 1) return; // unexpected: no summary
+        const summaryMsg = newHistory[_si];
 
         // Shadow [firstHidden..lastHidden] with the summary.
         compactSurface(sess, summaryMsg.content, firstHidden, lastHidden);
@@ -115,12 +117,10 @@ function _mirrorCompactionToSession(
         // (they were in the old surface and are now shadowed; we create fresh events
         //  so the surface ordering is correct: summary → tail).
         const _sessAppend = sess.append.bind(sess) as _AppendSurface;
-        for (let _ci = 2; _ci < newHistory.length; _ci++) {
+        for (let _ci = _si + 1; _ci < newHistory.length; _ci++) {
             const _cm = newHistory[_ci];
             if (!_cm) continue;
             if (_cm.role === 'user' && _cm.content) {
-                // Skip bare [SYSTEM: Continue...] filler — not needed in session
-                if (_cm.content === '[SYSTEM: Continue where you left off.]') continue;
                 _sessAppend('user/message',
                     { role: 'user', content: _cm.content },
                     { surfaceOp: 'append' });

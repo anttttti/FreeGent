@@ -4,7 +4,8 @@ import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmt
 import { getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
          firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
-import { buildChatPayload, buildRequestMessages, isCustomEndpoint } from './payload-builder.js';
+import { buildChatPayload, buildRequestMessages, isCustomEndpoint, fnTagMessages, modelRefusesImages, stripImageParts } from './payload-builder.js';
+import { getModelToolFormat } from './model-caps.js';
 import { buildOAITools } from './tool-schemas.js';
 import { estimateTokens, getOAIContextTokens, getEndpointContextTokens, getSamplingParams, getActiveMainModelList, getMainModelList, getLocalApiProxy, getAgentProactiveCompact, getAgentCompactAt, getAgentCompactTokens, getPreserveThinking } from './config.js';
 import { sessionCompactHistory } from './session-store.js';
@@ -265,7 +266,13 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
     const _freeEp = (activeEndpoint && !_isCoolingDown(activeEndpoint)) ? null : firstFreeEndpoint();
     const _startEp = (activeEndpoint && !_isCoolingDown(activeEndpoint)) ? activeEndpoint : (_freeEp ?? activeEndpoint ?? null);
     const tail = (() => {
-        let t = _hR.slice(-COMPACT_TAIL).filter((m: any) => m !== _origFirst);
+        // The tail starts at an assistant message, never in the middle of a step: with more than COMPACT_TAIL parallel calls in the last step the slice held only results, which the trim
+        // drops as orphans, and the step was lost (harness review 2.2).
+        let from = Math.max(0, _hR.length - COMPACT_TAIL);
+        while (from > 0 && _hR[from]?.role === 'tool') from--;
+        let t = _hR.slice(from).filter((m: any) => m !== _origFirst);
+        // A trailing reply with calls nobody answered cannot be followed by the continue note: strict endpoints refuse [assistant(tool_calls), user].
+        while (t.length && t[t.length - 1]?.role === 'assistant' && t[t.length - 1].tool_calls?.length) t = t.slice(0, -1);
         return _trimTailToTokenBudget(_capTailToolResults(t, _tailTokenBudget(_startEp)), _tailTokenBudget(_startEp));
     })();
     const facts = _harnessFacts(_hR);
@@ -288,7 +295,14 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
         const _tools = prefix ? prefix.tools : (buildOAITools(false, _s._toolFilter ?? null) as any[]);
         const tools  = _tools?.length ? _tools : null;
         const instr  = { role: 'user', content: COMPACT_PROMPT };
-        let msgs     = buildRequestMessages(_hR, ep.provider ?? 'custom');
+        // The request is the main loop's own projection of the history for this endpoint: text-tag models get the tag shape, endpoints that refuse images get a note (harness review 2.1).
+        const _project = (e: any) => {
+            let h: any[] = _hR;
+            if (getModelToolFormat(e.provider ?? 'custom', e.model) === 'fn-tag') h = fnTagMessages(h);
+            const m = buildRequestMessages(h, e.provider ?? 'custom');
+            return modelRefusesImages(`${e.provider ?? 'custom'}|${e.model}`) ? stripImageParts(m) : m;
+        };
+        let msgs     = _project(ep);
         let maxTok   = _effectiveSummaryTokens(ep);
 
         // Fit prompt + summary into the window: estimate, and drop the oldest messages (keeping
@@ -347,7 +361,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
             return parsed;
         }), _makeCompactRetryHandler({
             getEp: () => ep,
-            setEp: (e: any) => { ep = e; msgs = buildRequestMessages(_hR, e.provider ?? 'custom'); fitToEndpoint(); maxTok = Math.max(256, maxTok); task.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); task.setPrompt(`Compacting… [→ ${e.provider}|${e.model}]`); },
+            setEp: (e: any) => { ep = e; msgs = _project(e); fitToEndpoint(); maxTok = Math.max(256, maxTok); task.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); task.setPrompt(`Compacting… [→ ${e.provider}|${e.model}]`); },
             onNote: (msg: string) => task.setPrompt(`Compacting… ${msg}`),
             onContextOverflow: (max: number) => {
                 maxTok = Math.max(256, Math.min(maxTok, max));

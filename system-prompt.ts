@@ -239,7 +239,9 @@ export function buildSystemPrompt(): string {
     // 1 call per step in 22,331 SWE-bench steps, 27% of them read-only).
     const _batchCtx = runtime.experiment('parallel_hint') ? parallelHintBlock() : '';
     const _leanCtx = runtime.experiment('lean_change') ? leanChangeBlock() : '';
-    return `${_browserCtx}${_mrBody}${_envCtx}${_wsCtx}${_spNote}${_mediaCtx}${_honesty}${_tplCtx}${_deviceCtx}${_skillsCtx}${_mcpCtx}${_coworkCtx}${_coworkSummary}${_batchCtx}${_leanCtx}${_dateCtx}`;
+    // Most stable first, so a server's cached prefix survives as long as it can: what changes with the page's state (the browser bridge, the workspace and Pyodide status, the window size)
+    // comes last, before the date (harness review 3.1; the browser block used to open the prompt, and any change in it re-read every token after).
+    return `${_mrBody}${_envCtx}${_spNote}${_mediaCtx}${_honesty}${_tplCtx}${_skillsCtx}${_mcpCtx}${_coworkCtx}${_coworkSummary}${_batchCtx}${_leanCtx}${_wsCtx}${_browserCtx}${_deviceCtx}${_dateCtx}`;
 }
 
 // Window bridge for classic scripts.

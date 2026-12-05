@@ -1836,8 +1836,12 @@ async function executeWorkers(args: any): Promise<any> {
     // the worker's version would silently replace that edit, and the run was reported complete: such a path is not written and is reported (codex R106). The
     // project epoch does not change for an edit in the same project, so this compares the file itself: it is unchanged when its timestamp and size are those of
     // the run-start listing, or when it already holds what is about to be written (the worker's own code wrote it).
+    // Files the run's own code wrote to the workspace (a worker's execute_code applies its staged edits first): their timestamp is no longer the run-start one, and the
+    // worker that went on to edit one again was refused as "changed by someone else". Files under local/ are not in the run-start listing at all (harness review 4.1).
+    const _runWrote = new Set<string>(_workerContexts.flatMap(c => [...(c.onDisk ?? [])]));
     const changedOutside = async (path: string, content: string | null, encoding: string | null): Promise<boolean> => {
         try {
+            if (_runWrote.has(path) || path.startsWith('local/')) return false;
             const stamp = snapshot.stampOf?.(path);
             let cur: string | null = null;
             try { const c = await agentReadFile(path); cur = typeof c === 'string' ? c : null; } catch { cur = null; }

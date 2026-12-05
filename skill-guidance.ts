@@ -180,9 +180,12 @@ export function syncGuidanceMemory(chatKey: string | null | undefined, historyLe
     if (history) { m.fpFirst = _msgFp(history, 0); m.fpLast = _msgFp(history, historyLen - 1); }
 }
 
+/** Characters of triggered guidance one request may carry (about 2,000 tokens). */
+export const TRIGGERED_GUIDANCE_BUDGET = 8000;
 export function buildTriggeredGuidance(): string {
     if (!currentTurnSkills.size) return '';
     const parts = [];
+    let used = 0;
     const _role = mainAgentRole?.name?.toLowerCase() ?? null;
     for (const n of currentTurnSkills) {
         if (activeSkills.has(n)) continue;
@@ -197,6 +200,10 @@ export function buildTriggeredGuidance(): string {
         if (!s || _skillExcludedForRole(s, _role) || _skillExcludedForMode(s)) continue;
         const body = skillBody(s);
         if (!body.trim()) continue; // body_fn may return '' when tools/env conditions aren't met (e.g. 'documents' without execute_code)
+        // A shared budget for one request's guidance (AGENTS.md): a prompt that matches many skills got ~14K characters in front of it. The first skill is always given; one
+        // that does not fit is left for a later turn (it is not marked as given), in the order the triggers fired (harness review 3.2).
+        if (parts.length && used + body.length > TRIGGERED_GUIDANCE_BUDGET) continue;
+        used += body.length;
         parts.push(`### ${s.name}\n${body}`);
         _guidanceBodies.set(bodyKey, body);
         _reactiveFired.add(n);  // shared dedup: prelude-injected skills won't re-fire as reactive nudges or prelude on later turns

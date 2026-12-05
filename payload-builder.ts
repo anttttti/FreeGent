@@ -59,7 +59,7 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
     if (provider === 'vllm')
         return budget > 0
             ? { chat_template_kwargs: { enable_thinking: true, ...(preserveThinking && { preserve_thinking: true }) }, thinking_token_budget: budget }
-            : { chat_template_kwargs: { enable_thinking: false } };
+            : { chat_template_kwargs: { enable_thinking: false, ...(preserveThinking && { preserve_thinking: true }) } };   // preserve_thinking is part of how earlier replies are rendered: leaving it out re-renders the whole history and loses the server's prefix cache (a compaction request is the case; harness review 2.1)
     // Hosted cloud providers are not local vLLM endpoints — they must NOT receive
     // chat_template_kwargs (a vLLM-internal field). Same for any other hosted provider.
     if (isCustom && provider !== 'openai')

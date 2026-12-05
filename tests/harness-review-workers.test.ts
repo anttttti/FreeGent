@@ -30,4 +30,29 @@ describe('4.4 a worker that ended on a failure sentinel has nothing applied', ()
         expect(await W.agentReadFile('half-done.txt').catch(() => null)).toBeNull();
         setActiveAbortController(null);
     });
+
+describe('4.1 a worker that runs code and then edits the file again is not refused as "changed by someone else"', () => {
+    it('the last version is written', async () => {
+        setActiveAbortController(new AbortController());
+        const g = globalThis as any, prevNative = W.nativeExec;
+        g.nativeExec = W.nativeExec = async () => ({ stdout: '', stderr: '', exit_code: 0 });
+        await W.agentWriteFile('x.txt', 'orig');
+        await new Promise(r => setTimeout(r, 20));
+        let n = 0;
+        const fetchMock = async (url: any) => {
+            if (!String(url).includes('/chat/completions')) return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({}) };
+            n++;
+            return n === 1 ? toolCall('write_file', { path: 'x.txt', content: 'v1' })
+                : n === 2 ? toolCall('execute_code', { language: 'bash', code: 'true' })   // the staged v1 is written to the workspace for the run
+                : n === 3 ? toolCall('write_file', { path: 'x.txt', content: 'v2' })
+                : json({ role: 'assistant', content: 'done\nSTATUS: complete' });
+        };
+        W.fetch = fetchMock; (globalThis as any).fetch = fetchMock;
+        const out = await Promise.race([W.executeWorkers({ agents: [{ id: 'a', role: 'coder', task: 'edit x.txt twice' }] }), new Promise((_, rej) => setTimeout(() => rej(new Error('hung at request ' + n)), 3000))]) as any;
+        expect(await W.agentReadFile('x.txt')).toBe('v2');
+        expect(JSON.stringify(out)).not.toMatch(/changed by someone else/);
+        g.nativeExec = W.nativeExec = prevNative;
+        setActiveAbortController(null);
+    });
+});
 });
