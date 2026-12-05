@@ -97,10 +97,10 @@ describe('the model button follows another tab\'s model change (250)', () => {
         document.body.innerHTML = '<button id="input-model-btn"></button>';
         W.updateInputModelBtn();
         const before = document.getElementById('input-model-btn')!.textContent;
-        const next = 'groq|openai/gpt-oss-120b';
+        const next = 'groq|openai/gpt-oss-20b';   // not the default list's Groq entry, or the button would not change
         localStorage.setItem('fg_main_models', JSON.stringify([next]));
         window.dispatchEvent(new StorageEvent('storage', { key: 'fg_main_models', newValue: JSON.stringify([next]), storageArea: localStorage }));
         await vi.waitFor(() => expect(document.getElementById('input-model-btn')!.textContent).not.toBe(before));
-        expect(document.getElementById('input-model-btn')!.textContent).toMatch(/gpt-oss/i);
+        expect(document.getElementById('input-model-btn')!.textContent).toMatch(/gpt-oss-20b/i);
     });
 });

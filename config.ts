@@ -831,8 +831,10 @@ const _DEFAULT_MAIN_MODELS = [
     // Kilo) is catalog only too: 83.3% on 30 tasks, one conversation per run, ended twice by an upstream 429 (110K, 196K), 44 tok/s. Mistral Large 4 on NVIDIA is catalog only: 87.9% on 33 tasks (one conversation, to 206K, ended by a 300 s read timeout) but
     // a median request of 32 s and a third of them over 100 s. Inkling 2 Small on NVIDIA is catalog only for the same reason: 88.9% on 27 tasks (one conversation, to 193K, ended by a 300 s read timeout), median request 37 s, 15 tok/s.
     // 2026-12-06: Tinsel Alpha (stealth, released 12-04; OpenRouter, Kilo, Vercel, Nous) is catalog only: 70.5% on Vercel (coding 19/46, knowledge 42/43), 250K in all three conversations, 30 tok/s; stealth models have gone without notice before.
-    // Not here: Nemotron 3 Ultra (69% on Kilo, 81% on NVIDIA at 28 tok/s), Requesty's routes (shared free budget that
-    // stayed refused for over an hour; Ling 74.5% there), Dots 3 Note (garbled <dots_function_call> tool calls), stealth models
+    // 2026-12-06: Nous Step 3.7 Flash moved from 8th to the end of the measured models (503 "currently unavailable" in four probes on 12-05 and 12-06; a quota stop at 107K on 15 tasks, where the three Nemotron
+    // routes held 250K). The list now ends with one route for each remaining provider, for when everything above is refused or out of quota (a provider without a key is skipped): Google Gemini 3.5 Flash Lite,
+    // Groq GPT-OSS 120B (8000 tokens a minute on the free tier, so short chats only) and Requesty Nemotron 3 Ultra (78.9% on 19 tasks, quota stop at 141K). All three probe OK 2026-12-06.
+    // Not here: Nemotron 3 Ultra on Kilo and NVIDIA (69% and 81% at 28 tok/s), Requesty's other routes (Ling 74.5%, withdrawn), Dots 3 Note (garbled <dots_function_call> tool calls), stealth models
     // (withdrawn without notice), Ornith 1.5 (no longer free on Nous, 2026-11-05).
     'tokenharbor|deepseek-v4.1-flash:free',            // weekly quota
     'moonmath|deepseek-v4.1-flash',                    // daily Free-plan allowance (about 2M tokens)
@@ -841,11 +843,14 @@ const _DEFAULT_MAIN_MODELS = [
     'nvidia|stepfun-ai/step-5-preview',                // NIM free credits; slow (22 tok/s)
     'kilo|baidu/ernie-5.5-flash-preview:free',         // Kilo's free quota; 89.8% (97 of 108), held the context ceiling in all three conversations, 131 tok/s (2026-11-19)
     'kilo|reflection/beam-contributor',                // same model as the Vercel route (Reflection may train on prompts); 87.5% (56 of 64), Kilo's free-model limit stopped one conversation at 186K, 92 tok/s
-    'nous|stepfun/step-3.7-flash:free',                // 198B MoE, fast reasoning; Nous's hourly token cap
     'nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b',   // 120B MoE, 1M ctx, images
     'openrouter|nvidia/nemotron-3.5-super-vl:free',    // same model; OpenRouter free: about 50 requests a day
     'kilo|nvidia/nemotron-3.5-super-vl:free',
     'tokenharbor|mimo-v2.6-flash:free',                // 1M ctx; same weekly quota as DeepSeek
+    'nous|stepfun/step-3.7-flash:free',                // 198B MoE, fast reasoning; Nous's hourly token cap
+    'google|gemini-3.5-flash-lite',                    // one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
+    'groq|openai/gpt-oss-120b',                        // free tier 8000 tokens a minute: short chats only; not measured at length
+    'requesty|nvidia/nemotron-3-ultra-550b-a55b',      // $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
 ];
 
 export function getDefaultMainModelList(): string[] {
