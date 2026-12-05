@@ -144,7 +144,7 @@ export function odfText(bytes: Uint8Array): string {
     if (!entry) throw new Error('No content.xml in this OpenDocument file');
     const xml = plainXml(utf8(entry()));
     return xml.replace(/<text:(?:tab)\/>/g, '\t').replace(/<text:line-break\/>/g, '\n')
-        .replace(/<text:s(?:\s+text:c="(\d+)")?\s*\/>/g, (_, c) => ' '.repeat(+c || 1))
+        .replace(/<text:s(?:\s+text:c="(\d+)")?\s*\/>/g, (_, c) => ' '.repeat(Math.min(+c || 1, 1024)))
         .replace(/<\/text:(?:p|h)>/g, '\n').replace(/<[^>]+>/g, '')
         .split('\n').map(decodeXml).map(l => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

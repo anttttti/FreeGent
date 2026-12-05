@@ -110,7 +110,8 @@ export function inflateRaw(src: Uint8Array, start = 0, maxOut = Infinity): Uint8
     return out.subarray(0, op);
 }
 
-export function gunzipSync(data: Uint8Array): Uint8Array {
+/** `maxOut`: the most bytes the data may expand to (default 256 MB): a few KB of gzip can otherwise expand to gigabytes. */
+export function gunzipSync(data: Uint8Array, maxOut = 256 * 1024 * 1024): Uint8Array {
     if (data.length < 18 || data[0] !== 0x1f || data[1] !== 0x8b) throw new Error('Not a gzip file');
     const flg = data[3];
     let p = 10;
@@ -118,5 +119,5 @@ export function gunzipSync(data: Uint8Array): Uint8Array {
     if (flg & 8) { while (data[p++]); }
     if (flg & 16) { while (data[p++]); }
     if (flg & 2) p += 2;
-    return inflateRaw(data, p);
+    return inflateRaw(data, p, maxOut);
 }

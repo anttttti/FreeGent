@@ -41,6 +41,10 @@ describe('office-text', () => {
         const pptx = await zipFiles([{ name: 'ppt/slides/slide1.xml', data: enc(slide('<![CDATA[T & U]]>')) }]);
         expect(pptxSlides(pptx)).toEqual(['T & U']);
     });
+    it('a huge text:c space count does not allocate that many spaces', async () => {
+        const zip = await zipFiles([{ name: 'content.xml', data: enc('<office:text><text:p>a<text:s text:c="999999999"/>b</text:p></office:text>') }]);
+        expect(odfText(zip).length).toBeLessThan(2000);
+    });
     it('extracts odt text', async () => {
         const xml = '<office:text><text:h>Head</text:h><text:p>One<text:s text:c="2"/>two<text:tab/>t</text:p><text:p>A &amp; B</text:p></office:text>';
         const zip = await zipFiles([{ name: 'content.xml', data: enc(xml) }]);

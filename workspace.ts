@@ -19,6 +19,8 @@ import { KEYS } from './storage-keys.js';
 import { hashContent, planSync, keepBothName, nextBase, changedSinceImport, type SyncAction, type SyncItem } from './local-sync.js';
 import { PYODIDE_CDN } from './pyodide-version.js';
 import { bumpWorkspaceEpoch, workspaceEpoch } from './exec-limits.js';
+import { readTextCapped } from './read-capped.js';
+import { isCredentialPath } from './secret-egress.js';
 export interface WorkspaceAdapter {
     agentListFiles(): Promise<Array<{name: string; size?: number; lastModified?: number}>>;
     /** List only files inside a specific subdirectory (relative to workspace root). Paths returned are relative to that subdir. Fast path — no stat calls. */
@@ -1285,7 +1287,7 @@ function _bytesToRec(bytes: Uint8Array, asBase64: boolean): { content: string; e
 async function _cloudHashWorkspace(slug: string): Promise<{ files: Record<string, CloudFile>; hashes: Record<string, string> }> {
     const cacheRec: any = await _syncTx('readonly', st => st.get(`hcache:${slug}`));
     const cache: Record<string, [number, number, string]> = cacheRec?.files || {};
-    const names = (await listWorkspaceFileNames()).filter(n => !n.startsWith('local/') && !n.endsWith('/') && !n.split('/').some(sg => SKIP_DIRS.has(sg)));   // the base set only: a project file under out/ or vendor/ was synced and must stay in the comparison (review of fe38c85)
+    const names = (await listWorkspaceFileNames()).filter(n => !n.startsWith('local/') && !n.endsWith('/') && !isCredentialPath(n) && !n.split('/').some(sg => SKIP_DIRS.has(sg)));   // the base set only: a project file under out/ or vendor/ was synced and must stay in the comparison (review of fe38c85)
     const files: Record<string, CloudFile> = {}, hashes: Record<string, string> = {}, next: Record<string, [number, number, string]> = {};
     let i = 0;
     for (const name of names) {
@@ -3501,6 +3503,7 @@ async function _gzipJson(obj) {
     return outPromise;
 }
 
+const PROJECT_JSON_MAX_BYTES = 256 * 1024 * 1024;
 async function _gunzipToJson(buffer) {
     if (typeof DecompressionStream === 'undefined') {
         // Older Safari/iPad: no native streams, decode in JS.
@@ -3508,7 +3511,7 @@ async function _gunzipToJson(buffer) {
     }
     const ds = new DecompressionStream('gzip');
     const writer = ds.writable.getWriter();
-    const textPromise = new Response(ds.readable).text();
+    const textPromise = readTextCapped(new Response(ds.readable), PROJECT_JSON_MAX_BYTES, () => new Error('The compressed project file expands to more than 256 MB.'));   // a few KB of gzip can expand to gigabytes
     // Damaged data rejects the writer's promises and the reader's together. Each rejection must be observed or the
     // browser reports an unhandled one; the reader's carries the cause, so it is the one awaited.
     textPromise.catch(() => {});
@@ -3516,7 +3519,7 @@ async function _gunzipToJson(buffer) {
     writer.close().catch(() => {});
     let text: string;
     try { text = await textPromise; }
-    catch { throw new Error('The compressed project file is damaged and cannot be read.'); }
+    catch (e: any) { if (/expands to more than/.test(e?.message)) throw e; throw new Error('The compressed project file is damaged and cannot be read.'); }
     return JSON.parse(text);
 }
 

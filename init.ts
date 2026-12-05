@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const r = (window as any).steerNextQueued?.((window as any)._readInputText?.(inp) ?? '');
             if (r?.did === 'composer' || r?.did === 'goal') { if (inp) { inp.innerHTML = ''; (window as any).autoResizeTextarea?.(inp); } }
             const short = (r?.text ?? '').length > 80 ? r.text.slice(0, 77) + '…' : (r?.text ?? '');
-            (window as any).appendMessage?.('model', `<em style="color:var(--muted)">${r?.did === 'none' ? 'Nothing waiting to steer. Type a message while the agent works, then press Ctrl+X Ctrl+S.' : `Steering now: ${esc(short)}`}</em>`);
+            (window as any).appendMessage?.('model', `<em style="color:var(--muted)">${r?.did === 'none' ? 'Nothing waiting to steer. Type a message while the agent works, then press Ctrl+X Ctrl+S.' : `Steering now: ${escapeHtml(short)}`}</em>`);
             return;
         }
         // Cmd/Ctrl+K → open chat search

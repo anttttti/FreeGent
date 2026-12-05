@@ -616,20 +616,20 @@ export function execIsolation(): ExecIsolation {
 const _GIT_GLOBAL_REFUSED = /^(-c|--config-env|--exec-path|-C|--git-dir|--work-tree)/;
 //   Subcommands that run programs or rewrite config.
 const _GIT_EXEC_SUBCMDS = new Set(['difftool', 'mergetool', 'filter-branch', 'filter-repo', 'daemon',
-    'instaweb', 'upload-pack', 'receive-pack', 'shell', 'credential', 'credential-store', 'credential-cache', 'hook', 'config', 'fsmonitor--daemon']);   // `git hook run <name>` runs .git/hooks/<name>
+    'instaweb', 'upload-pack', 'receive-pack', 'shell', 'hash-object', 'fast-import', 'fast-export', 'send-email', 'credential', 'credential-store', 'credential-cache', 'hook', 'config', 'fsmonitor--daemon']);   // `git hook run <name>` runs .git/hooks/<name>
 //   Per-subcommand options that name a program to run, set config, or install hook templates.
 const _GIT_SUB_EXEC: Record<string, RegExp> = {
-    clone:       /^(-u|--upload-pack|-c|--config|--template)(=|$)|^-c./,
+    clone:       /^(--upload-pack|--config|--template)(=|$)|^-[A-Za-z]*[uc]/,   // -u<cmd>, -c<k=v> and combined short flags (-nu<cmd>)
     init:        /^--template(=|$)/,
     fetch:       /^--upload-pack(=|$)/,
     pull:        /^--upload-pack(=|$)/,
     'ls-remote': /^--upload-pack(=|$)/,
-    archive:     /^(--exec|--remote)(=|$)/,
+    archive:     /^(--exec|--remote)(=|$)/,   // (its -o is in _GIT_SUB_WRITE_PATH)
     push:        /^(--receive-pack|--exec)(=|$)/,
-    grep:        /^(-O|--open-files-in-pager)|^-[A-Za-z]*f|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines)
+    grep:        /^(--open-files-in-pager)|^-[A-Za-z]*[Of]|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines)
     blame:       /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,   // --contents prints any file's lines as the blamed text; the revs file's first line shows in the error
     annotate:    /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,
-    rebase:      /^(-x|--exec)(=|$)/,
+    rebase:      /^--exec(=|$)|^-[A-Za-z]*x/,   // -x<cmd>, -ix<cmd>
 };
 //   Anywhere: writing output to a path, reading paths outside the repository, or turning back on the programs hardenGitArgs turns off (an
 //   --ext-diff or --textconv after its --no-… wins, and grep --textconv runs the filters too: antigravity AG-01).
@@ -642,9 +642,9 @@ const _GIT_SUB_LONG: Record<string, string[]> = {
     blame: ['contents', 'ignore-revs-file'], annotate: ['contents', 'ignore-revs-file'],
 };
 const _GIT_ANY_LONG = ['output', 'no-index', 'ext-diff', 'textconv'];
-const _GIT_SUB_WRITE_PATH: Record<string, RegExp> = { archive: /^-o/, 'format-patch': /^(-o|--output-directory)/ };
+const _GIT_SUB_WRITE_PATH: Record<string, RegExp> = { archive: /^-[A-Za-z]*o/, 'format-patch': /^(-[A-Za-z]*o|--output-directory)/ };
 function _gitAbbreviatedRefused(sub: string, a: string): boolean {
-    if (!a.startsWith('--') || a.length < 5) return false;
+    if (!a.startsWith('--') || a.length < 4) return false;   // `--ex` (4 characters) is already unambiguous for rebase --exec
     const name = a.slice(2).split('=')[0];
     if (name === 'text') return false;
     return [...(_GIT_SUB_LONG[sub] ?? []), ..._GIT_ANY_LONG].some(l => l.startsWith(name));
@@ -674,7 +674,7 @@ export function gitReadOnlyRefusal(args: string[]): string | null {
     const allowed = _GIT_READONLY.has(sub)
         && (sub !== 'stash'    || _GIT_READONLY_STASH_OPS.has(sub2))
         && (sub !== 'worktree' || _GIT_READONLY_WORKTREE_OPS.has(sub2))
-        && (sub !== 'remote'   || _GIT_READONLY_REMOTE_OPS.has(sub2))
+        && (sub !== 'remote'   || _remoteReadOnly(rest))
         && (sub !== 'reflog'   || rest.length === 0 || (rest[0] === 'show' && !rest.some(a => /^--(expire|delete|rewrite|updateref|stale-fix)/.test(a))) || rest[0] === 'exists');
     if (!allowed) return `git ${sub}: mutating git commands are disabled when the server is network-bound (multiple clients share one working tree). Use a local sandbox or access via localhost.`;
     const listOnly = _LIST_ONLY_OPTS[sub];
@@ -737,7 +737,12 @@ const _GIT_READONLY_STASH_OPS    = new Set(['list', 'show']);
 const _GIT_READONLY_WORKTREE_OPS = new Set(['list']);
 // 'remote' is in _GIT_READONLY because querying remotes is safe, but mutating
 // subcommands write .git/config — exactly the file _refuseGitMetadata protects.
-const _GIT_READONLY_REMOTE_OPS   = new Set(['-v', '--verbose', 'show', 'get-url']);
+const _GIT_READONLY_REMOTE_OPS   = new Set(['show', 'get-url']);
+/** `git remote` alone, or `-v`, lists; a verb after `-v` (`remote -v add …`, `set-url`, `remove`) still changes the config. */
+function _remoteReadOnly(rest: string[]): boolean {
+    const verbs = rest.filter(a => a !== '-v' && a !== '--verbose');
+    return verbs.length === 0 || _GIT_READONLY_REMOTE_OPS.has(verbs[0]);
+}
 
 // ── HTTP helpers ──────────────────────────────────────────────────────────────
 

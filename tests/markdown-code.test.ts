@@ -132,3 +132,14 @@ describe('remote media at Local privacy', () => {
         for (const v of ['data:image/png;base64,AA', 'blob:x', 'pics/a.png', 'http://localhost:5000/a.png', 'http://192.168.1.4/a.png']) expect(img('src', v), v).toBe(v);
     });
 });
+
+describe('the fallback renderer (no marked)', () => {
+    it('escapes a slot-shaped tag that carries an event handler', () => {
+        const saved = W.marked; W.marked = undefined;
+        try {
+            const html = W.renderMarkdown('<div class="md-img-slot" onmouseover="alert(1)"></div> and ![a](https://x.test/a.png)');
+            expect(html).not.toContain('<div class="md-img-slot" onmouseover');
+            expect(html).toContain('&lt;div class=&quot;md-img-slot&quot; onmouseover');
+        } finally { W.marked = saved; }
+    });
+});

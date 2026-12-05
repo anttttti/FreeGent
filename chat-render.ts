@@ -416,8 +416,8 @@ export function renderMarkdown(text: any): any {
     }
     // Fallback: escape everything but preserve our short placeholder divs
     return preprocessed
-        .split(/(<div class="md-img-slot"[^>]*><\/div>)/g)
-        .map(chunk => chunk.startsWith('<div class="md-img-slot"') ? chunk :
+        .split(/(<div class="md-img-slot" data-slot="\d+"><\/div>)/g)   // exactly what is emitted above: any other attribute is the author's, and is escaped
+        .map(chunk => /^<div class="md-img-slot" data-slot="\d+"><\/div>$/.test(chunk) ? chunk :
             escapeHtml(chunk)
                  .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                  .replace(/`([^`]+)`/g, '<code>$1</code>')

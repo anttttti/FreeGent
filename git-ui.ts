@@ -178,7 +178,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 const dirty = sum?.status && (sum.status.added.length + sum.status.modified.length + sum.status.deleted.length) > 0;
                 const p = act === 'do-publish' ? await ctl.publish() : await ctl.pages();
                 view = 'publish';
-                const link = (u: string) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u)}</a>`;
+                const link = (u: string) => /^https?:\/\//i.test(u) ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u)}</a>` : `<code>${escapeHtml(u)}</code>`;   // an address from a response is a link only when it is http(s)
                 extra = `<p>${p.info.enabled ? `GitHub Pages serves <code>${escapeHtml(p.info.branch ?? '')}</code>${p.info.build ? ` — build: <b>${escapeHtml(p.info.build)}</b>` : ''}.` : 'GitHub Pages is not enabled for this repository.'}</p>` +
                     (p.info.buildError ? `<p class="fg-git-error" style="color:#c0392b">${escapeHtml(p.info.buildError)}</p>` : '') +
                     (p.info.githubUrl ? `<p>GitHub address: ${link(p.info.githubUrl)}</p>` : '') +

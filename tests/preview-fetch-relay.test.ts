@@ -47,6 +47,13 @@ describe('parent-side relay', () => {
         expect(new TextDecoder().decode(replies[0].body)).toBe('{"chart":{"result":[1]}}');
     });
 
+    it('refuses a server-key placeholder in the address or a header, and sends nothing (security review 2026-12-05 M-4)', async () => {
+        await send({ type: 'fg-fetch', id: 5, url: 'https://generativelanguage.googleapis.com/v1/models?key=__fgsk__fg_gemini_key__' });
+        await send({ type: 'fg-fetch', id: 6, url: 'https://x.test/a', headers: { Accept: '__fgsk__fg_gemini_key__' } });
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(replies.map(r => r.error)).toEqual([expect.stringMatching(/placeholder/), expect.stringMatching(/placeholder/)]);
+    });
+
     it('turns a proxy-generated error into an error reply, not a response', async () => {
         fetchSpy.mockResolvedValueOnce(new Response('{"error":"Origin not allowed"}',
             { status: 403, headers: { 'X-FG-Proxy-Error': '1' } }));

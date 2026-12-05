@@ -427,7 +427,9 @@ async function _reviewFileEdit(path, oldContent, newContent) {
 }
 
 
-const _IV_HIGH_RISK = new Set(['fetch_url', 'execute_code', 'write_file', 'delete_file', 'run_git', 'apply_patch']);
+const _IV_HIGH_RISK_NAMES = new Set(['fetch_url', 'execute_code', 'write_file', 'delete_file', 'run_git', 'apply_patch', 'replace_in_file', 'append_file']);
+// A tool of a third-party MCP server acts with the user's credentials, and a page the agent read can steer it: screened like the built-in ones (security review 2026-12-05 H-8).
+const _IV_HIGH_RISK = { has: (name: string) => _IV_HIGH_RISK_NAMES.has(name) || name.startsWith('mcp__') };
 
 // No plain `new task:` here: it is everyday text ("Initialize a new task: …", a quoted skill description) and blocked an agent's own script (self-analysis P3, 2026-11-05); `your new task` stays.
 const _IV_INJECTION_PATTERNS = [
@@ -705,7 +707,7 @@ function _approvalKey(name: string, args: any): string {
 }
 
 export function _runsOnHost(name: string, args: any, pyodide: string = pyodideStatus): boolean {   // `pyodide`: the status to judge by (tests)
-    if (runtime.hasNativeExec) return false;   // headless: the runner's own sandboxing applies
+    if (runtime.hasNativeExec && !(window as any)._fgTui) return false;   // headless: the runner's own sandboxing applies. The TUI is headless too, but runs on the user's own machine and asks first
     if (name === 'run_git') return true;
     if (name !== 'execute_code' || getSandboxProvider() !== 'local') return false;
     const lang = _execView(args).language;   // a call without a language is run as bash: it is judged as bash, not as Python (review of de28506)

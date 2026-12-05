@@ -102,7 +102,7 @@ export function createNativeExec({ workspaceRoot, targetContainer }: { workspace
                     const m = preSnap.get(rel);
                     let before = m && m !== 'gone' ? Number(m.split(':').pop()) : NaN;
                     // A clean tracked file has no mark: its size is the committed one.
-                    if (!Number.isFinite(before) && !m) { try { before = Number(execFileSync('git', ['-C', workspaceRoot, 'cat-file', '-s', `HEAD:${rel}`], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).toString().trim()); } catch { before = NaN; } }
+                    if (!Number.isFinite(before) && !m) { try { before = Number(execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-C', workspaceRoot, 'cat-file', '-s', `HEAD:${rel}`], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, env: { ...scrubEnv(process.env), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } as any }).toString().trim()); } catch { before = NaN; } }
                     let after = -1; try { after = statSync(join(workspaceRoot, rel)).size; } catch {}
                     return { path: rel, before: Number.isFinite(before) && after >= 0 ? before : null, after: Math.max(after, 0) };
                 }), (result.exit_code ?? 0) !== 0);

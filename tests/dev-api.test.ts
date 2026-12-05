@@ -161,6 +161,16 @@ describe('gitArgsRefusal', () => {
             expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();
     });
 
+    it('refuses attached and combined short flags, 4-character prefixes and the plumbing that reads files (security review 2026-12-05 M-1)', () => {
+        for (const a of [['rebase', '-xtouch X', 'HEAD~1'], ['rebase', '-ixsh', 'HEAD~1'], ['clone', '-ush', 'r'], ['clone', '-nushsh', 'r'], ['clone', '-cprotocol.ext.allow=always', 'x'],
+                         ['grep', '-nOsh', 'x'], ['archive', '-no/tmp/a.tar', 'HEAD'], ['format-patch', '-qo/tmp/p', 'HEAD~1'],
+                         ['rebase', '--ex', 'sh', 'HEAD~1'], ['archive', '--ex', 'sh', 'HEAD'], ['diff', '--ou=/tmp/x'],
+                         ['hash-object', '-w', '/home/u/.config/freegent/credentials'], ['fast-export', '--export-marks=/tmp/m'], ['fast-import'], ['send-email']])
+            expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();
+        expect(gitArgsRefusal(['rebase', '-i', 'HEAD~2'])).toBeNull();   // the same letters elsewhere in the word are not the option
+        expect(gitArgsRefusal(['clone', '--depth', '1', 'r'])).toBeNull();
+    });
+
     it('a pathspec after -- is not an option (git diff -- --textconv), and the option before it is still refused', () => {
         expect(gitArgsRefusal(['diff', '--', '--textconv'])).toBeNull();
         expect(gitArgsRefusal(['log', '--', '--output=x'])).toBeNull();
@@ -657,6 +667,8 @@ describe('hermes C5 and opencode §3.2: the read-only git gate', () => {
         expect(gitSubcommand(['--no-pager', 'log', '-1'])).toMatchObject({ sub: 'log', rest: ['-1'] });
         expect(gitSubcommand(['--namespace', 'status', 'push'])).toMatchObject({ sub: 'push', rest: [] });   // the value of --namespace is not the subcommand
         expect(gitReadOnlyRefusal(['--namespace', 'status', 'push'])).not.toBeNull();
+        for (const a of [['remote', '-v', 'add', 'x', 'http://h'], ['remote', '--verbose', 'set-url', 'origin', 'x'], ['remote', '-v', 'remove', 'origin']]) expect(gitReadOnlyRefusal(a), a.join(' ')).not.toBeNull();
+        for (const a of [['remote'], ['remote', '-v'], ['remote', '-v', 'show', 'origin'], ['remote', 'get-url', 'origin']]) expect(gitReadOnlyRefusal(a), a.join(' ')).toBeNull();
         for (const a of [['status'], ['--no-pager', 'status'], ['-p', 'status'], ['--no-pager', 'log', '-1'], ['--no-pager', 'stash', 'list'], ['--no-pager', 'remote', '-v'], ['worktree', 'list'], ['annotate', '--', 'f']])
             expect(gitReadOnlyRefusal(a), a.join(' ')).toBeNull();
     });

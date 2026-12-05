@@ -3,7 +3,7 @@ import { patchPrefs } from './prefs.js';
 // profiles.js — FreeGent settings profiles
 // Depends on config.js (ls, getters), settings-ui.js (populateSettingsForm, updateProviderFields)
 import { escapeHtml } from './html-escape.js';
-import { credentialFreeSettings, stripModelKeys } from './profile-keys.js';
+import { credentialFreeSettings, stripModelKeys, urlCarriesCredential } from './profile-keys.js';
 export { stripModelKeys };
 import { SETTINGS } from './settings-defs.js';
 
@@ -103,7 +103,7 @@ function captureCurrentProfile() {
     const p = {};
     for (const k of PROFILE_KEYS) {
         const v = localStorage.getItem(k);
-        if (v !== null) p[k] = v;
+        if (v !== null && !urlCarriesCredential(v)) p[k] = v;   // an address with user:password@ in it is a credential, and a saved profile is exported and shared
     }
     return p;
 }
@@ -174,7 +174,7 @@ function _dropKeysIfEndpointMoves(patch: Record<string, string | null>, settings
         const models = JSON.parse(localStorage.getItem('fg_custom_models') || '[]');
         let n = 0;
         if (Array.isArray(models)) {
-            for (const m of models) if (m && m.key && !m.url) { delete m.key; n++; }
+            for (const m of models) if (m && (m.key || m.apiKey) && !m.url && !m.baseUrl) { delete m.key; delete m.apiKey; n++; }   // either spelling of the key (profile-keys.ts, stored-credentials.ts)
             if (n) { patch.fg_custom_models = JSON.stringify(models); cleared.push(`${n} custom model key${n > 1 ? 's' : ''}`); }
         }
     } catch {}

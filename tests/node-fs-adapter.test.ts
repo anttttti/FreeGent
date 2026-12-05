@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { NodeFsAdapter } from '../node-fs-adapter.js';
@@ -43,5 +43,22 @@ describe('NodeFsAdapter agentReadFile', () => {
         await expect(fs.agentReadFile('bin.dat')).rejects.toThrow(/Binary file.*file "bin.dat"/);
         await expect(fs.agentReadFile('doc.pdf')).rejects.toThrow(/pdftotext "doc.pdf"/);
         await expect(fs.agentReadFile('missing.txt')).rejects.toThrow(/File not found: missing.txt/);
+    });
+});
+
+describe('NodeFsAdapter and symbolic links that leave the workspace (security review 2026-12-05 H-3)', () => {
+    it('writes and deletes through such a link are refused, links inside the workspace still work, reads follow', async () => {
+        const outside = mkdtempSync(join(tmpdir(), 'fg-out-')); writeFileSync(join(outside, 'secret.txt'), 'S');
+        const root = mkdtempSync(join(tmpdir(), 'fg-ws-')); mkdirSync(join(root, 'real'));
+        symlinkSync(outside, join(root, 'out')); symlinkSync(join(outside, 'secret.txt'), join(root, 'f.txt')); symlinkSync(join(root, 'real'), join(root, 'alias'));
+        const a = new NodeFsAdapter(root);
+        await expect(a.agentWriteFile('out/new.txt', 'x')).rejects.toThrow(/symbolic link/);
+        await expect(a.agentWriteFile('f.txt', 'x')).rejects.toThrow(/symbolic link/);
+        await expect(a.agentDeleteFile('out/secret.txt')).rejects.toThrow();
+        expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('S');
+        expect(existsSync(join(outside, 'new.txt'))).toBe(false);
+        await a.agentWriteFile('alias/ok.txt', 'ok'); expect(readFileSync(join(root, 'real/ok.txt'), 'utf8')).toBe('ok');
+        await a.agentWriteFile('fresh/dir/x.txt', 'n'); expect(readFileSync(join(root, 'fresh/dir/x.txt'), 'utf8')).toBe('n');
+        expect(await a.agentReadFile('f.txt')).toBe('S');
     });
 });

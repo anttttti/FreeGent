@@ -104,12 +104,19 @@ const NET_TIMEOUT_MS = 30_000;
 // Room for the largest pinned WASI package, Ruby at 34.3 MB: at 25 MB its download failed whenever the CDN's CORS refusal sent it this way (codex R213).
 export const NET_MAX_BYTES = 48 * 1024 * 1024;
 
+/** True when a request a page or sandbox composed names a server-key placeholder (`__fgsk__…`): the dev server substitutes the real key into it, so page code could use the key or probe which are configured. */
+export function mentionsServerKey(url: unknown, headers?: unknown): boolean {
+    const hit = (v: unknown) => { let t = String(v ?? ''); try { t = decodeURIComponent(t); } catch {} return /__fgsk__/i.test(t); };
+    return hit(url) || Object.values((headers && typeof headers === 'object' ? headers : {}) as Record<string, unknown>).some(hit);
+}
+
 async function _answerNet(d: any, target:Window): Promise<void> {
     const reply = (msg: any, transfer: Transferable[] = []) =>
         target.postMessage({ fg: 'net-reply', id: d.id, ...msg }, '*', transfer);
     try {
         const url = String(d.url ?? '');
         if (!/^https?:\/\//i.test(url)) throw new Error('only http(s) URLs can be fetched');
+        if (mentionsServerKey(url, d.headers)) throw new Error('a server-key placeholder cannot be used from sandboxed code');
         const denied = checkFetchAllowed(url);
         if (denied) throw new Error(denied);
         const proxy = typeof getEffectiveProxy === 'function' ? getEffectiveProxy() : '';

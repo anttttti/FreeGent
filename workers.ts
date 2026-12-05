@@ -1813,7 +1813,15 @@ async function executeWorkers(args: any): Promise<any> {
     // Stop pressed while the workers ran: the turn has already abandoned this call (_untilAborted), so applying the staged edits, and the merge and
     // synthesis requests after them, would change the project and spend tokens for a turn that ended, possibly under the next one.
     if (_turnSignal?.aborted) {
-        for (const c of _workerContexts) await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
+        for (const c of _workerContexts) {
+            // Only a file still holding what the worker's code wrote is put back: the next turn may have edited it since (this call was abandoned at Stop, a sibling can settle late).
+            for (const p of [...(c.onDisk ?? [])]) {
+                const mine = c.staging?.get(p);
+                const cur = await agentReadFile(p).catch(() => null);
+                if (typeof mine !== 'string' || cur !== mine) c.onDisk.delete(p);
+            }
+            await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
+        }
         return { error: 'Stopped: the workers\' staged edits were not applied.', status: 'stopped' };
     }
 

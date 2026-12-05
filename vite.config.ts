@@ -301,6 +301,10 @@ export default defineConfig(() => {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
         'Expires': '0',
+        // The app is never framed (a framed page could be clicked through: tool approvals, the Local Folder grant); the preview iframes inside it are unaffected.
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "frame-ancestors 'none'",
+        'X-Content-Type-Options': 'nosniff',
         // COOP/COEP only work on secure origins (HTTPS or localhost).
         // On plain-HTTP LAN (FG_HTTP=1) browsers log a warning and ignore them,
         // so we only send them when we know the origin is trustworthy.

@@ -1,7 +1,7 @@
 // node-fs-adapter.js — NodeFsAdapter: filesystem backend for agent workspace ops (Node.js only).
 // Never imported by browser code. Injected via window.setWorkspaceAdapter() in the headless runner.
 import { SKIP_DIRS } from './skip-dirs.js';
-import { readFile, writeFile, mkdir, unlink, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, unlink, readdir, stat, realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { scrubEnv } from './secret-env.js';
@@ -166,6 +166,25 @@ export class NodeFsAdapter implements WorkspaceAdapter {
         return abs;
     }
 
+    /** The path to change, after its real location (symlinks followed, as a write follows them) is checked to be inside the workspace: a link in the project that points
+     *  elsewhere (a cloned repository's, an archive's, one the code made) would otherwise let write_file and delete_file change any file the user can. `unlinking` is for
+     *  a delete, which removes the link itself and so looks at the directory holding it. Reads are not held to this: a project may link to its data. */
+    async _resolveForChange(path: any, unlinking = false): Promise<string> {
+        const abs = this._resolve(path);
+        const root = (this._sidecarRoot && abs.startsWith(this._sidecarRoot + '/')) ? this._sidecarRoot : this._root;
+        const real = async (p: string): Promise<string> => {   // the nearest existing ancestor, resolved, with the not-yet-existing rest put back
+            let cur = p, rest = '';
+            for (;;) {
+                try { return join(await realpath(cur), rest); }
+                catch (e: any) { if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') throw e; const up = dirname(cur); if (up === cur) return p; rest = rest ? join(cur.slice(up.length + 1), rest) : cur.slice(up.length + 1); cur = up; }
+            }
+        };
+        const target = await real(unlinking ? dirname(abs) : abs), base = await real(root);
+        if (target !== base && !target.startsWith(base.endsWith('/') ? base : base + '/'))
+            throw new Error(`Path '${path}' goes through a symbolic link that leaves the workspace`);
+        return abs;
+    }
+
     /** The files kept in the sidecar (the redirected prefixes, such as fg-tasks/ and memory/), listed under their workspace names. Reads and writes of
      *  those paths go there, so a listing that walked only the project root never found a task that had just been written (codex R47-001). */
     async _sidecarFiles(withStat: boolean): Promise<Array<{ name: string; size?: number; lastModified?: number }>> {
@@ -275,7 +294,7 @@ export class NodeFsAdapter implements WorkspaceAdapter {
     }
 
     async agentWriteFile(path: any, content: any, encoding: string | null = null) {
-        const abs = this._resolve(path);
+        const abs = await this._resolveForChange(path);
         await mkdir(dirname(abs), { recursive: true });
         if (encoding === 'base64') {
             await writeFile(abs, Buffer.from(content ?? '', 'base64'));
@@ -286,7 +305,7 @@ export class NodeFsAdapter implements WorkspaceAdapter {
 
     async agentDeleteFile(path: any) {
         try {
-            await unlink(this._resolve(path));
+            await unlink(await this._resolveForChange(path, true));
         } catch (e) {
             throw new Error(`Cannot delete: ${path}`);
         }

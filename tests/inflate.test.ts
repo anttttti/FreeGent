@@ -12,4 +12,9 @@ describe('inflate fallback', () => {
             }
         }
     }, 30_000);   // 2 s on a fast machine: it was the test that timed out at 5 s on the CI runner (exploration G01)
+    it('refuses gzip data that expands past the limit', () => {
+        const bomb = new Uint8Array(gzipSync(new Uint8Array(4 * 1024 * 1024)));
+        expect(() => gunzipSync(bomb, 1024 * 1024)).toThrow(/expands past/);
+        expect(gunzipSync(bomb).length).toBe(4 * 1024 * 1024);
+    });
 });

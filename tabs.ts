@@ -8,6 +8,10 @@ import { buildSheetTable, SHEET_TABLE_CSS } from './sheet-table.js';
 import { previewKindOfName, mimeOfName } from './mime.js';
 import { pptxSlides, odfText, fixXlsxCharRefs } from './office-text.js';
 import { sandboxCspMeta } from './privacy.js';
+import { checkFetchAllowed } from './fetch-allow.js';
+import { combineSignals } from './abort.js';
+import { readBytesCapped } from './read-capped.js';
+import { NET_MAX_BYTES, mentionsServerKey } from './exec-sandbox-host.js';
 import { wantsCheckWindow, ensureCheckWindow, releaseCheckWindow, loadInCheckWindow, checkWindowAlive, type CheckWindowSession } from './check-window.js';
 import { redactForLog } from './dev-log.js';
 import { beginPageCheck, endPageCheck, notePageCheck, crashedBefore, describePageCheckCrash, recordIsolatedPageCrash } from './page-check-guard.js';
@@ -957,13 +961,17 @@ async function _relayFetch(d: any, reply: (msg: any, transfer?: Transferable[]) 
         // Address policy lives in the proxy (dev-api.ts publicGet / the CF Worker's _publicUrlOk):
         // relayed GETs reach public addresses only, checked when the connection is made.
         if (_parsedRelayUrl.host === window.location.host) throw new Error('the FreeGent server itself cannot be relayed');
+        const denied = checkFetchAllowed(d.url);
+        if (denied) throw new Error(denied);
+        if (mentionsServerKey(d.url, d.headers)) throw new Error('a server-key placeholder cannot be used from a page');   // the dev server would substitute the key into the request
         let url = `${proxy}?url=${encodeURIComponent(d.url)}`;
         const headers: Record<string, string> = {};
         for (const [k, v] of Object.entries(d.headers || {}))
             if (_RELAY_SAFE_HEADERS.has(k.toLowerCase()) && typeof v === 'string') headers[k] = v;
         if (Object.keys(headers).length) url += `&h=${btoa(JSON.stringify(headers))}`;
-        const resp = await fetch(url);
-        const body = await resp.arrayBuffer();
+        const resp = await fetch(url, { signal: combineSignals(activeAbortController?.signal, 30_000) });
+        const read = await readBytesCapped(resp, NET_MAX_BYTES, () => new Error(`response is larger than ${NET_MAX_BYTES >> 20} MB`));
+        const body = (read.buffer.byteLength === read.byteLength ? read.buffer : read.slice().buffer) as ArrayBuffer;
         // The proxy's own failures (blocked URL, upstream unreachable) must not look like the
         // upstream's response, or apps parse the proxy's {"error": …} JSON as data.
         if (resp.headers.get('X-FG-Proxy-Error')) {

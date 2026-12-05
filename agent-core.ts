@@ -1540,15 +1540,17 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
             const ph = activePlaceholder;
             const _compactCtl = activeAbortController;
             try {
-                setChatHistory(await compactHistory(ph));
-                // Stop during the summary leaves the history as it was: say so (codex R65).
+                const _compacted = await compactHistory(ph);
+                // Stop during the summary leaves the history as it was: say so (codex R65). The stopped call's snapshot is not put back: a new turn may have added to the history since.
+                if (!_compactCtl?.signal?.aborted) setChatHistory(_compacted);
                 ph.finalize(_compactCtl?.signal?.aborted ? 'Compaction stopped.' : 'Compacted.');
             } catch (e) {
                 ph.finalize(`**Compaction error:** ${e.message}`);
                 console.error('[compact]', e);
+            } finally {
+                if (activeAbortController === _compactCtl) saveHistory();
+                _tearDownTurn(undefined, _compactCtl);
             }
-            saveHistory();
-            _tearDownTurn(undefined, _compactCtl);
             _focusComposer(input);
             return;
         }
@@ -1567,6 +1569,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     if (rawText.trim()) _userInputHistory.push(rawText);
     endPreparation(_prep);
     setAgentStreaming(true);
+    setActiveAbortController(new AbortController());   // owns the turn from here: a stopped turn that is still unwinding must not clear the streaming and input state set below (its teardown sees another controller)
     const _stopSeq0 = _stopSeq;   // a Stop from here on, before the turn's AbortController exists, must still end this turn (codex R649)
     setInputState(false);
 

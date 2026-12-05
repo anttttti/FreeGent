@@ -1,6 +1,6 @@
 // execute_code arguments are read once, the way the dispatcher reads them, by every gate: the host-approval decision, the destructive-git check,
 // the credential-read taint and the approval summary. Raw reads of args.code / args.language let an alias or `sh` past each of them.
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { setCurrentUserIntent } from '../state.ts';
 
 const W: any = window;
@@ -24,6 +24,17 @@ describe('host approval is decided on the canonical language', () => {
         expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'ready')).toBe(false);
         for (const language of ['bash', 'sh', 'shell', 'BASH']) expect(tools._runsOnHost('execute_code', { language, code: 'ls' }, 'ready'), language).toBe(true);
         expect(tools._runsOnHost('execute_code', { lang: 'sh', command: 'ls' }, 'ready')).toBe(true);
+    });
+});
+
+describe('the TUI runs commands on the user\'s computer and asks first', () => {
+    beforeEach(() => { localStorage.setItem('fg_sandbox_provider', 'local'); W.nativeExec = vi.fn(); });
+    afterEach(() => { delete W.nativeExec; delete W._fgTui; });
+    it('native Python and run_git count as host runs in the TUI, but not in a plain headless run', () => {
+        expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'ready')).toBe(false);   // headless: the runner's own sandboxing
+        W._fgTui = true;
+        expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'loading')).toBe(true);
+        expect(tools._runsOnHost('run_git', {})).toBe(true);
     });
 });
 
