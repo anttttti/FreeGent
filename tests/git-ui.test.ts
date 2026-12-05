@@ -115,4 +115,12 @@ describe('Git panel selection after an action', () => {
         click('[data-act="pull"]'); await tick(80);                                                 // the same panel reloads the status
         expect((document.querySelector('input[data-path="b.txt"]') as HTMLInputElement).checked).toBe(true);
     });
+    it('opening Branches and going Back keeps an unticked file unticked (it would be committed otherwise)', async () => {
+        const { ctl } = await open({ 'a.txt': 'A2', 'doc.txt': L('1', '2', '3') });
+        await ctl.link('o/r'); await openGitPanel({ controller: ctl }); await tick();
+        (document.querySelector('input[data-path="a.txt"]') as HTMLInputElement).click();
+        click('[data-act="show-branches"]'); await tick(80);
+        click('[data-act="back"]'); await tick(80);
+        expect((document.querySelector('input[data-path="a.txt"]') as HTMLInputElement).checked).toBe(false);
+    });
 });

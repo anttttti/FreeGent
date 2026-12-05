@@ -1736,12 +1736,14 @@ async function executeWorkers(args: any): Promise<any> {
     const forkBase: ForkBase | null = args._parentRequest
         ?? (typeof getLastMainRequest === 'function' ? getLastMainRequest() : null);
 
+    const _workerContexts: any[] = [];   // kept so a Stop can put back what a finished worker's execute_code wrote to the workspace
     const agentResults = await Promise.all(agents.map(async (agent, i) => {
         const staging = new Map();
         // binary: base64 write_file content, held back like staging (which holds text only).
         const binary = new Map<string, string>();
         // codeBinary: binary files the worker's own code wrote. They are on disk already, so they are reported, not applied.
         const context = { snapshot, staging, binary, depth, codeBinary: new Set<string>() } as any;
+        _workerContexts.push(context);
         const handle  = handles[i];
         handle.setPrompt(agent.task);
         // If a rotation endpoint was pre-assigned, mark it busy for the duration.
@@ -1810,7 +1812,10 @@ async function executeWorkers(args: any): Promise<any> {
 
     // Stop pressed while the workers ran: the turn has already abandoned this call (_untilAborted), so applying the staged edits, and the merge and
     // synthesis requests after them, would change the project and spend tokens for a turn that ended, possibly under the next one.
-    if (_turnSignal?.aborted) return { error: 'Stopped: the workers\' staged edits were not applied.', status: 'stopped' };
+    if (_turnSignal?.aborted) {
+        for (const c of _workerContexts) await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
+        return { error: 'Stopped: the workers\' staged edits were not applied.', status: 'stopped' };
+    }
 
     // Every write the run makes at the end goes through here: stamped with the run's project, and a failure is recorded, not swallowed (a failed
     // binary write or delete used to leave the run "complete" with the path listed as applied: codex R10-001) and not thrown (one bad file used to

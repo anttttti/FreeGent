@@ -26,10 +26,10 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
     const picks = new Map<string, Pick>();   // "path#n" -> choice
     let selection: Set<string> | null = null;   // paths chosen for the next commit; null = every changed file (an empty set = none)
 
-    const run = async (label: string, f: () => Promise<void>) => {
+    const run = async (label: string, f: () => Promise<void>, keep = false) => {
         if (busy) return;
         busy = true; error = ''; note = label; draw();
-        try { await f(); note = ''; selection = null; } catch (e: any) { error = String(e?.message ?? e); note = ''; }   // after an action the files are others: tick all again
+        try { await f(); note = ''; if (!keep) selection = null; } catch (e: any) { error = String(e?.message ?? e); note = ''; }   // after an action that changes files, they are others: tick all again; opening a read-only view keeps the ticks
         busy = false; await load(false); draw();
     };
     const load = async (remote: boolean) => { try { sum = await ctl.summary(remote); } catch (e: any) { error = error || String(e?.message ?? e); } };
@@ -134,7 +134,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 const msg = v('fg-git-msg'), only = selection ? [...selection] : undefined;
                 await run('Committing…', async () => {
                     const r = await ctl.commit(msg, only);
-                    if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : r.reason === 'empty-workspace' ? 'This workspace has none of the repository\'s files, so committing would delete them all. Pull, or unlink and link again, to bring them in.' : `Cannot commit: ${r.reason}`);
+                    if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : r.reason === 'empty-workspace' ? 'This workspace has none of the repository\'s files, so committing would delete them all. Use Discard on its files to bring them back from the last sync.' : `Cannot commit: ${r.reason}`);
                     selection = null; note = ''; error = '';
                 });
                 return;
@@ -144,7 +144,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 const bs = await ctl.branches(); view = 'branches';
                 extra = `<div>${bs.map(x => `<div class="fg-git-row"><span>${x.current ? '● ' : ''}<code>${escapeHtml(x.name)}</code></span><span>${x.current ? '' : `<button type="button" class="fg-modal-btn" data-act="switch" data-path="${escapeHtml(x.name)}">Switch</button> <button type="button" class="fg-modal-btn" data-act="merge-from" data-path="${escapeHtml(x.name)}">Merge into current</button>`}</span></div>`).join('')}</div>` +
                     `<p><input id="fg-git-newbranch" placeholder="new-branch-name" style="width:50%"> <button type="button" class="fg-modal-btn" data-act="new-branch">New branch from here</button></p>`;
-            }); return;
+            }, true); return;
             case 'switch': await run('Switching…', async () => {
                 const r = await ctl.switchTo(path);
                 if (r.ok === false) throw new Error(r.reason === 'dirty' ? 'There are uncommitted changes: commit, stash or discard them before switching branch.' : `Branch ${path} no longer exists`);
@@ -162,7 +162,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 const ss = await ctl.stashes(); view = 'stash';
                 extra = `<p><input id="fg-git-stashmsg" placeholder="stash message (optional)" style="width:60%"> <button type="button" class="fg-modal-btn" data-act="stash-save">Stash changes</button></p>` +
                     (ss.length ? ss.map(s => `<div class="fg-git-row"><span>${escapeHtml(s.message || '(no message)')} <small>${new Date(s.created).toLocaleString()} · ${Object.keys(s.changes).length} files</small></span><span><button type="button" class="fg-modal-btn" data-act="stash-pop" data-path="${escapeHtml(s.id)}">Apply</button> <button type="button" class="fg-modal-btn" data-act="stash-drop" data-path="${escapeHtml(s.id)}">Delete</button></span></div>`).join('') : '<p>No stashes.</p>');
-            }); return;
+            }, true); return;
             case 'stash-save': { const m = v('fg-git-stashmsg'); await run('Stashing…', async () => { if (!(await ctl.stash(m))) throw new Error('Nothing to stash'); view = 'main'; extra = ''; }); return; }
             case 'stash-pop': await run('Applying stash…', async () => {
                 const r = await ctl.popStash(path);
@@ -173,7 +173,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
             case 'show-history': await run('Loading history…', async () => {
                 const h = await ctl.history(); view = 'history';
                 extra = h.map(c => `<div class="fg-git-row"><span><code>${escapeHtml(c.sha.slice(0, 7))}</code> ${escapeHtml(c.message)}</span><small>${escapeHtml(c.author)} · ${escapeHtml(c.date.slice(0, 10))}</small></div>`).join('') || '<p>No commits.</p>';
-            }); return;
+            }, true); return;
             case 'show-publish': case 'do-publish': await run(act === 'do-publish' ? 'Publishing…' : 'Checking Pages…', async () => {
                 const dirty = sum?.status && (sum.status.added.length + sum.status.modified.length + sum.status.deleted.length) > 0;
                 const p = act === 'do-publish' ? await ctl.publish() : await ctl.pages();
@@ -185,7 +185,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                     ('url' in p.site ? (p.info.enabled ? `<p>Address on this Worker: ${link(p.site.url)}</p>` : `<p>After publishing: <code>${escapeHtml(p.site.url)}</code></p>`) : `<p style="opacity:.7">${escapeHtml(p.site.reason)}.</p>`) +
                     (dirty ? '<p style="font-size:12px">You have uncommitted changes: Commit &amp; push to publish them.</p>' : '') +
                     `<button type="button" class="fg-modal-btn fg-modal-btn-ok" data-act="do-publish">${p.info.enabled && p.info.branch === p.branch ? 'Check again' : `Publish <code>${escapeHtml(p.branch)}</code>`}</button>`;
-            }); return;
+            }, true); return;
             case 'cancel-conflicts': conflicts = null; draw(); return;
             case 'apply-resolutions': {
                 const c = conflicts!; conflicts = null;

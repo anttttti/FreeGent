@@ -41,4 +41,27 @@ describe('executeWorkers and Stop', () => {
         expect(JSON.stringify(out)).toMatch(/Stopped/);
         setActiveAbortController(null);
     });
+
+    it('puts back a file a finished worker\'s execute_code wrote to the workspace when the turn was stopped', async () => {
+        const ctrl = new AbortController();
+        setActiveAbortController(ctrl);
+        const calls = { a: 0, b: 0 };
+        const fetchMock = async (url: any, init: any) => {
+            if (!String(url).includes('/chat/completions')) return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({}) };
+            const who = JSON.stringify(JSON.parse(init.body).messages).includes('TASK-B') ? 'b' : 'a';
+            const n = ++calls[who];
+            if (who === 'a') return n === 1 ? toolCall('write_file', { path: 'staged-by-a.txt', content: 'A was here' })
+                : n === 2 ? toolCall('execute_code', { language: 'javascript', code: 'console.log(1)' })   // running code writes the staged files into the real workspace
+                : json({ role: 'assistant', content: 'done\nSTATUS: complete' });
+            if (n === 1) { await new Promise(r => setTimeout(r, 400)); return toolCall('list_files', {}); }
+            ctrl.abort();
+            throw new DOMException('Aborted', 'AbortError');
+        };
+        W.fetch = fetchMock; (globalThis as any).fetch = fetchMock;
+        const out = await W.executeWorkers({ agents: [{ id: 'a', role: 'coder', task: 'TASK-A: write staged-by-a.txt' }, { id: 'b', role: 'coder', task: 'TASK-B: look around' }] });
+        expect(calls.a).toBe(3);                                                                  // the first worker finished, its code ran
+        expect(await W.agentReadFile('staged-by-a.txt').catch(() => null)).toBeNull();            // and the file it left on disk was put back
+        expect(JSON.stringify(out)).toMatch(/Stopped/);
+        setActiveAbortController(null);
+    });
 });

@@ -706,6 +706,7 @@ async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise
     const _ph: RenderAdapter = makePlaceholder();
     setActivePlaceholder(_ph);
     setActiveAbortController(new AbortController());
+    const _ctrl0 = activeAbortController;
     const placeholder = activePlaceholder;
     if (!mainAgentRole) setMainAgentRole('director');
     try {
@@ -718,7 +719,7 @@ async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise
         updateChatMetaLastAt(activeChatId);
         saveHistory();
     } finally {
-        _tearDownTurn();
+        _tearDownTurn(undefined, _ctrl0);
     }
     runPostTurnAgents().catch(() => {});
     setTimeout(() => _processQueue(), 0);
@@ -1547,10 +1548,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
                 console.error('[compact]', e);
             }
             saveHistory();
-            setActivePlaceholder(null);
-            setActiveAbortController(null);
-            setAgentStreaming(false);
-            setInputState(true);
+            _tearDownTurn(undefined, _compactCtl);
             _focusComposer(input);
             return;
         }
@@ -1678,6 +1676,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     _earlyPlaceholder = null;
     setActivePlaceholder(_ph);
     setActiveAbortController(new AbortController());
+    const _ctrl1 = activeAbortController;
     if (_stopSeq !== _stopSeq0) activeAbortController?.abort();   // Stop came in during the preparation awaits: the new controller starts aborted
     const placeholder     = activePlaceholder;
 
@@ -1726,7 +1725,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
         updateChatMetaLastAt(activeChatId);
         saveHistory();
     } finally {
-        _tearDownTurn();
+        _tearDownTurn(undefined, _ctrl1);
         _focusComposer(input);
     }
 
@@ -1770,6 +1769,7 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     const _ph: RenderAdapter = workflowMode ? NULL_RENDER_ADAPTER : createResponsePlaceholder(container);
     setActivePlaceholder(_ph);
     setActiveAbortController(new AbortController());
+    const _ctrl2 = activeAbortController;
     const placeholder     = activePlaceholder;
 
     let _regenCompleted = false;
@@ -1785,7 +1785,7 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     try {
         saveHistory();
     } finally {
-        _tearDownTurn();
+        _tearDownTurn(undefined, _ctrl2);
         if (!container) _focusComposer();
     }
     if (_regenCompleted) _fireSuggestion('retry');
