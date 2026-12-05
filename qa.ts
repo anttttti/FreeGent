@@ -967,6 +967,7 @@ export async function forceTaskStatus(taskPath: string, toStatus: string, becaus
 }
 
 async function _transitionTask(taskPath, toStatus) {
+    const _turnSignal = activeAbortController?.signal;   // this call's own turn: the next one replaces activeAbortController while a gate is still settling
     // fg-tasks/current.md is a chat's scratch note, not a board task: the review, test and page gates are for tasks someone plans and
     // follows (logs of 2026-11-07: a plain chat's `done` on current.md ran 281 s and took the tab down).
     if (!getQaEnabled() || isScratchTask(taskPath)) {
@@ -1020,7 +1021,7 @@ async function _transitionTask(taskPath, toStatus) {
             if (e?.name === 'AbortError') return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };   // Stop is not "a gate that could not decide" (that moves the task on, unverified; harness review 4.8)
             result = { blocks: false, outcome: 'unknown', detail: `Gate error: ${e.message}` };
         }
-        if (activeAbortController?.signal.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
+        if (_turnSignal?.aborted || activeAbortController?.signal.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
 
         const ts = new Date().toISOString().slice(0, 16) + 'Z';
         if (result.outcome === 'stale') { stale = result.detail || 'The task changed while it was being checked.'; break; }
@@ -1069,6 +1070,7 @@ async function _transitionTask(taskPath, toStatus) {
     else if (toStatus === 'done' && /^qa:[ \t]*unverified[ \t]*$/m.test(content)) {
         try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified')); } catch {}
     }
+    if (_turnSignal?.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
     await setTaskStatus(taskPath, toStatus);
     await appendMemoryLog(taskPath, fromStatus, toStatus, passed, unknown.map(u => u.gate), skipped);
     try { await refreshTasks(); } catch {}

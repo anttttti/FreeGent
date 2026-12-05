@@ -55,11 +55,14 @@ describe('2.1 / 2.2 compaction', () => {
 describe('3.1 the system prompt starts with what does not change', () => {
     it('the browser-bridge block no longer opens it, and two prompts that differ only in that block share their start', async () => {
         const { buildSystemPrompt } = await import('../system-prompt.ts');
-        W.browserPromptGuidance = () => 'BROWSER-BRIDGE-BLOCK';
-        const a = buildSystemPrompt();
-        W.browserPromptGuidance = () => 'BROWSER-BRIDGE-BLOCK changed after a page action';
-        const b = buildSystemPrompt();
-        delete W.browserPromptGuidance;
+        const savedBridge = W.browserPromptGuidance;
+        let a: string, b: string;
+        try {
+            W.browserPromptGuidance = () => 'BROWSER-BRIDGE-BLOCK';
+            a = buildSystemPrompt();
+            W.browserPromptGuidance = () => 'BROWSER-BRIDGE-BLOCK changed after a page action';
+            b = buildSystemPrompt();
+        } finally { W.browserPromptGuidance = savedBridge; }
         expect(a.startsWith('BROWSER-BRIDGE-BLOCK')).toBe(false);
         let i = 0; while (i < a.length && a[i] === b[i]) i++;
         expect(i).toBeGreaterThan(a.length * 0.5);   // everything before the volatile blocks is shared
@@ -107,10 +110,70 @@ describe('5.2 replace_in_file on a CRLF file', () => {
         const W2: any = window;
         await import('fake-indexeddb/auto');
         await import('../tools.ts');
-        await W2.agentWriteFile('crlf.txt', 'one\r\ntwo  \r\nthree\r\n');
+        await W2.agentWriteFile('crlf.txt', 'one\r\ntwo  \r\n    three\r\n');
         W2._sessionToolFilter = null;
         const r = await W2.executeToolAsync('replace_in_file', { path: 'crlf.txt', old_string: 'one\ntwo\n', new_string: 'ONE\nTWO\n' }, null);
         expect(r.error).toBeUndefined();
-        expect(await W2.agentReadFile('crlf.txt')).toBe('ONE\r\nTWO\r\nthree\r\n');
+        expect(await W2.agentReadFile('crlf.txt')).toBe('ONE\r\nTWO\r\n    three\r\n');   // the next line keeps its indentation
+    });
+});
+
+describe('3.4 the code-first skill and the system prompt agree on local/', () => {
+    it('the skill text no longer calls local/foo and foo the same file, and task-continuity keeps the log out of ledger.md', async () => {
+        const { readFileSync } = await import('node:fs');
+        const src = readFileSync('skills.ts', 'utf8');
+        expect(src).not.toMatch(/"local\/foo" and "foo" are the same file/);
+        expect(src).not.toMatch(/append a one-line entry/);
+        expect(src).toMatch(/never to \\`ledger\.md\\`/);
+    });
+});
+
+describe('review of c55d7d4: audio in the estimate', () => {
+    it('an audio part\'s raw base64 is capped like an image', () => {
+        const part = { type: 'input_audio', input_audio: { data: 'A'.repeat(1_000_000), format: 'wav' } };
+        const t = estimateTokens([{ role: 'user', content: [{ type: 'text', text: 'hear' }, part] }]);
+        expect(t).toBeLessThan(1500);
+    });
+});
+
+describe('review of b0d3862', () => {
+    it('a skill the person asked for by name is first in the turn\'s set, so a budget does not leave it out', async () => {
+        const { applyTurnTriggers, forceSkillsNextTurn } = await import('../turn-context.ts');
+        W.skillsRegistry.set('forced-probe', { name: 'forced-probe', type: 'skill', body: 'FORCED BODY', description: 'p', trigger_on_message_pattern: '' });
+        W.skillsRegistry.set('auto-probe', { name: 'auto-probe', type: 'skill', body: 'AUTO BODY', description: 'a', trigger_on_message_pattern: 'zzprobe' });
+        try {
+            forceSkillsNextTurn(['forced-probe']);
+            applyTurnTriggers({ rawText: 'zzprobe please' });
+            expect([...W.currentTurnSkills].slice(0, 2)).toEqual(['forced-probe', 'auto-probe']);   // the automatic one fired too, and comes after
+        } finally { W.skillsRegistry.delete('forced-probe'); W.skillsRegistry.delete('auto-probe'); }
+    });
+    it('a snapshot keeps the stamp of a file of the attached folder without listing it as a worker file', async () => {
+        const { LazySnapshot } = await import('../workers.ts');
+        const snap = new LazySnapshot([{ name: 'a.txt', size: 1, lastModified: 1 }], { stampsOnly: [{ name: 'local/b.txt', size: 2, lastModified: 7 }] });
+        expect(snap.stampOf('local/b.txt')).toEqual({ size: 2, mtime: 7 });
+        expect(snap.has('local/b.txt')).toBe(false); expect(snap.list().map(f => f.name)).toEqual(['a.txt']);
+    });
+    it('a compaction request is made without a trailing reply whose calls have no results, and with the text-tag shape for such a model', async () => {
+        const bodies = serve();
+        const h: any[] = [{ role: 'user', content: 'Task.' }, { role: 'assistant', content: null, tool_calls: [{ id: 'k1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'k1', name: 'read_file', content: 'r' }, { role: 'assistant', content: null, tool_calls: [{ id: 'k2', type: 'function', function: { name: 'read_file', arguments: '{}' } }] }];
+        await W.compactHistory(NULL_RENDER_ADAPTER, VLLM, W.createSession({ workflowMode: true }), h, PREFIX);
+        const sent = bodies[0].messages;
+        sent.forEach((m: any, i: number) => { if (m.role === 'assistant' && m.tool_calls?.length) expect(sent[i + 1]?.role).toBe('tool'); });
+        expect(sent[sent.length - 1].content).toMatch(/summar/i);
+    });
+});
+
+describe('review of cb33032: hunk counts', () => {
+    it('a blank line between two hunks is a gap, not context; a blank context line inside a hunk is context', async () => {
+        const { _rewriteHunkCounts } = await import('../tools.ts');
+        const patch = '--- a.txt\n+++ a.txt\n@@ -1,2 +1,2 @@\n-one\n+uno\n two\n\n@@ -10,2 +10,2 @@\n-ten\n+diez\n eleven\n';
+        const { patch: fixed, corrections } = _rewriteHunkCounts(patch);
+        expect(corrections).toEqual([]);                                // the headers were right: nothing to correct
+        expect(fixed).toBe(patch);
+    });
+    it('a replaced "-- i;" line followed by "++ i;" is not read as a file header', async () => {
+        const { _rewriteHunkCounts } = await import('../tools.ts');
+        const patch = '--- a.c\n+++ a.c\n@@ -1,2 +1,2 @@\n--- i;\n+++ i;\n x\n';
+        expect(_rewriteHunkCounts(patch).corrections).toEqual([]);   // "-- i;" removed, "++ i;" added, one context line: the header is right
     });
 });

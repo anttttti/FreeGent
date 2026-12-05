@@ -481,7 +481,7 @@ async function _refuseLinkLocal(rawUrl: string): Promise<void> {
 const _CREDENTIAL_HEADERS = /^(?:authorization|proxy-authorization|cookie)$|api[-_]?key|token|secret|auth|subscription/i;   // by name, not a list: Brave's X-Subscription-Token was missing from it (e653578#1)
 export async function guardedFetch(
     url: string, init: RequestInit & { method: string }, serverPort: number,
-    keyUsed: boolean, fetchImpl: typeof fetch = fetch, hopRefusal: (url: string) => string | null = () => null,
+    keyUsed: boolean, fetchImpl: typeof fetch = fetch, hopRefusal: (url: string) => string | null = () => null, noRedirect = false,
 ): Promise<Response> {
     let cur = url, req = { ...init };
     for (let hop = 0; hop <= 5; hop++) {
@@ -492,6 +492,7 @@ export async function guardedFetch(
         if (![301, 302, 303, 307, 308].includes(resp.status)) return resp;
         const loc = resp.headers.get('location');
         if (!loc) return resp;
+        if (noRedirect) { try { await resp.body?.cancel(); } catch { /* ignore */ } throw new ProxyRefusal('redirect refused: the caller asked for none (its request carries a credential)'); }
         const next = new URL(loc, cur).toString();
         try { await resp.body?.cancel(); } catch { /* ignore */ }
         if (keyUsed && new URL(next).origin !== new URL(cur).origin)
@@ -1011,7 +1012,7 @@ export function createDevApi(opts: DevApiOptions) {
             const upstreamAbort = new AbortController();
             res.on('close', () => { if (!res.writableEnded) upstreamAbort.abort(); });
             const upstream = await guardedFetch(s.url, { method, headers: s.headers, body: reqBody as any, signal: upstreamAbort.signal }, port, s.used, fetchImpl,
-                next => postTargetRefusal(next, process.env.FG_PROXY_POST_ALLOW));
+                next => postTargetRefusal(next, process.env.FG_PROXY_POST_ALLOW), body.noRedirect === true);
             _copyRespHeaders(upstream, res);
             res.setHeader('Content-Type', upstream.headers.get('Content-Type') ?? 'application/octet-stream');
             res.writeHead(upstream.status);
@@ -1073,7 +1074,7 @@ export function createDevApi(opts: DevApiOptions) {
             _recordTokenFailure(clientIp);
             jsonErr(res, 401, lan
                 ? 'Missing or wrong FreeGent token. Open the URL printed by the dev server (it includes #fg_token=…).'
-                : 'Missing or wrong FreeGent token. Reload the page.');
+                : 'Missing or wrong FreeGent token. Reload the page; if that does not help, open the URL the dev server printed (it includes #fg_token=…).');
             return;
         }
         _tokenFailures.delete(clientIp); // clear failure count on successful auth

@@ -20,7 +20,7 @@ Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF
 | [mammoth](https://github.com/mwilliamson/mammoth.js) | 1.12.3 | BSD-2-Clause |
 | [PDF.js](https://mozilla.github.io/pdf.js/) (`pdfjs-dist`) | 2.16.105 | Apache-2.0 |
 | [Turndown](https://github.com/mixmark-io/turndown) | 7.2.4 | MIT |
-| [SheetJS Community Edition](https://sheetjs.com/) (`xlsx`) | 0.20.3 | Apache-2.0 |
+| [SheetJS Community Edition](https://sheetjs.com/) (`xlsx`) | 0.20.3 (the page's own copy; the code sandbox's pinned tool copy from jsDelivr stays 0.18.5, the last version on npm, and parses only what agent code gives it, in an opaque-origin frame) | Apache-2.0 |
 | [CodeMirror 6](https://codemirror.net/) (`codemirror` and the language packs, bundled by Vite) | see `package.json` | MIT |
 | [GoatCounter](https://www.goatcounter.com/) (`count.js`, `public/vendor/goatcounter-count.js`) | as of 2026-12-05 | ISC |
 | [diff](https://www.npmjs.com/package/diff) (jsdiff, `public/vendor/diff.min.js`) | 9 | BSD-3-Clause |

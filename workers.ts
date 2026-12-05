@@ -720,8 +720,10 @@ export class LazySnapshot {
     /** False when the run-start listing could not be taken: a name missing from it then proves nothing about whether the file existed. */
     readonly inventoryKnown: boolean;
     private _stamps  = new Map<string, { size: number; mtime: number | null }>();   // the listing's size and timestamp at the start
-    constructor(files: Array<{ name: string; size?: number; lastModified?: number | null }>, opts: { inventoryKnown?: boolean } = {}) {
+    constructor(files: Array<{ name: string; size?: number; lastModified?: number | null }>, opts: { inventoryKnown?: boolean; stampsOnly?: Array<{ name: string; size?: number; lastModified?: number | null }> } = {}) {
         this.inventoryKnown = opts.inventoryKnown !== false;
+        // Files the run does not work on as listed ones (the attached folder's): only their size and timestamp are kept, so an edit made to one meanwhile is noticed at the commit.
+        for (const f of opts.stampsOnly ?? []) this._stamps.set(f.name, { size: f.size ?? 0, mtime: typeof f.lastModified === 'number' ? f.lastModified : null });
         for (const f of files) {
             this._sizes.set(f.name, f.size ?? 0); this._initial.add(f.name);
             this._stamps.set(f.name, { size: f.size ?? 0, mtime: typeof f.lastModified === 'number' ? f.lastModified : null });
@@ -816,11 +818,13 @@ export async function _revertWorkerDiskEdits(context: any, epoch: number): Promi
 
 async function takeWorkspaceSnapshot(): Promise<LazySnapshot> {
     try {
-        const files = (await agentListFiles()).filter(f => !f.isLocal);
+        const listed = await agentListFiles();
+        const files = listed.filter(f => !f.isLocal);
+        const localStamps = listed.filter(f => f.isLocal);
         // A listing that says it was cut ("[listing truncated …]" / "[listing failed …]", the Docker adapter's markers) is not the whole workspace:
         // a path beyond the cut must not read as "absent" when a worker's code changes it (codex R579).
         const cut = files.some(f => /^\[listing (?:truncated|failed)/.test(String(f.name)));
-        return new LazySnapshot(files.filter(f => !/^\[listing (?:truncated|failed)/.test(String(f.name))), cut ? { inventoryKnown: false } : {});
+        return new LazySnapshot(files.filter(f => !/^\[listing (?:truncated|failed)/.test(String(f.name))), { ...(cut ? { inventoryKnown: false } : {}), stampsOnly: localStamps.filter(f => !/^\[listing/.test(String(f.name))) });
     }
     catch { return new LazySnapshot([], { inventoryKnown: false }); }   // not an empty workspace: nothing may be inferred from a name's absence
 }
@@ -899,6 +903,7 @@ function _userRequestMsgs(messages: any[], roleName: string | null = null): { ro
 let _workerSessionSeq = 0;
 
 async function runWorkerTurn(task: string, context: any, taskHandle: any, workerModelSpec: string | null = null, role: any = null, forkBase: ForkBase | null = null, rotateEndpoints = false, explicitModel = false): Promise<{ output: string; toolCalls: { name: string; label: string }[] }> {
+    const _workerTurnSignal = activeAbortController?.signal ?? null;   // the turn that started this worker: a later turn's controller must not decide whether the rest of its batch runs (review of c55d7d4)
     const wSpec = resolveWorkerModelSpec(workerModelSpec, role);
     let endpoint = wSpec ? specToEndpoint(wSpec) : null;
     taskHandle.setModel(modelFriendlyName(wSpec || `${getProvider()}|${getActiveModel()}`));
@@ -1147,7 +1152,7 @@ async function runWorkerTurn(task: string, context: any, taskHandle: any, worker
             const _exec = _wRefused
                 ? _normCalls.map(({ name, args }) => ({ name, args, result: _repeatRefusalResult(_repeatCount(_wRepeatGuard, _wCallSig)) }))
                 : await _runToolCalls(_normCalls, null, {
-                    forWorker: true, context, repeatCache: _workerRepeatCache,
+                    forWorker: true, context, repeatCache: _workerRepeatCache, signal: _workerTurnSignal,
                     onStart: (name, args) => taskHandle.append(`→ ${toolLabel(name, args)}\n`, 'thinking'),
                 });
             _wRepeatGuard = _wRefused
@@ -1155,7 +1160,7 @@ async function runWorkerTurn(task: string, context: any, taskHandle: any, worker
                 : _updateRepeatGuard(_wRepeatGuard, _wCallSig, _resultSig(_exec));
             // Record every tool call this step into the per-worker log (name + compact label).
             for (const c of _normCalls) _wToolCalls.push({ name: c.name, label: toolLabel(c.name, c.args) });
-            const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, result: r.result }));
+            const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
             // Shell sent as Python ran as bash: record the call as bash (see the main loop).
             recordCallsAsBash(localOH, collectRanAsBash(results.map(r => ({ tc: r.tc, result: r.result }))));
             const _wsbc = parseInt((typeof ls === 'function' ? ls(KEYS.AGENT_STEP_BUDGET, String(getAgentMaxToolResult())) : '100000'), 10);
@@ -1243,7 +1248,7 @@ async function runWorkerTurn(task: string, context: any, taskHandle: any, worker
 // system prompt at position 0). Used by history-aware judges (completion verify): the
 // judge sees the full conversation — tool calls AND results — and the request shares the
 // main loop's prefix in the server's KV cache, so the marginal cost is ~the output tokens.
-async function callLLMComplete(prompt: string, { temperature = getTemperature(), maxTokens = 1024, endpoint = null as any, label = 'worker:llm:text', history = null as any[] | null, maxAttempts = 12 as number, allowPartial = false } = {}, handle: any = null): Promise<string> {
+async function callLLMComplete(prompt: string, { temperature = getTemperature(), maxTokens = 1024, endpoint = null as any, label = 'worker:llm:text', history = null as any[] | null, maxAttempts = 12 as number, allowPartial = false, allowTokenCap = false } = {}, handle: any = null): Promise<string> {
     const _own = !handle;
     if (!handle) {
         handle = activePlaceholder?.addToolStep([label])?.[0] ?? NULL_TASK_HANDLE;
@@ -1332,7 +1337,8 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                 // complete (codex R28-001). It is retried like an empty reply and, when attempts run out, reported. A caller that asks for a short answer
                 // on purpose (a title, a suggestion, a yes/no) says `allowPartial`.
                 const _fr = (_data as any)?.finish_reason;
-                if (!allowPartial && _fr && (FINISH_TOKEN_CAP.has(_fr) || FINISH_FILTERED.has(_fr) || FINISH_ERROR.has(_fr))) {
+                // `allowTokenCap`: only a reply cut at the limit is taken (a summary); a filtered or failed one is still retried.
+                if (!allowPartial && _fr && ((FINISH_TOKEN_CAP.has(_fr) && !allowTokenCap) || FINISH_FILTERED.has(_fr) || FINISH_ERROR.has(_fr))) {
                     const _e: any = new Error(`TruncatedResponse(finish_reason:${_fr})`);
                     _e.isTruncated = true;
                     throw _e;
@@ -1461,7 +1467,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         const lens   = Object.values(versions).map(s => String(s ?? '').length);
         const minLen = Math.min(...lens), maxLen = Math.max(...lens);
         // A merge that still holds conflict markers is not a merge (the prompt shows them, and a model may leave them in); unless a version already had such lines (a file about them).
-        const _markers = (t: string) => /^(?:<{7}(?:\s|$)|={7}\s*$|>{7}(?:\s|$))/m.test(t);
+        const _markers = (t: string) => /^(?:<{7}(?:\s|$)|>{7}(?:\s|$))/m.test(t);   // not a lone `=======`: that is a heading underline in Markdown and reStructuredText
         const bad = typeof content !== 'string'
             || (_markers(content) && !Object.values(versions).some(v => _markers(String(v ?? ''))))
             || content.length < minLen * 0.5
@@ -1552,7 +1558,7 @@ async function reduceWorkerOutputs(outputs: Array<{id: string; text: string}>, h
     const prompt = `You received outputs from ${outputs.length} parallel worker agents. Synthesise into one concise summary — key findings, decisions, files written, anything the Director needs to continue. Keep every path:line reference, identifier and short code excerpt the workers report (the Director acts on them without reading the files again); compress narration and repetition, and omit detail already captured in written files.\n\n${desc}`;
     // temperature: 0.3 — compression/synthesis; slightly creative for fluency but kept
     // low so the summary doesn't drift from the actual worker outputs.
-    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 4096, maxAttempts: 3, allowPartial: true }, handle);   // a summary cut at the limit is still the summary
+    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 4096, maxAttempts: 3, allowTokenCap: true }, handle);   // a summary cut at the limit is still the summary
 }
 const REDUCE_PER_WORKER_CHARS = 12000;
 
@@ -1845,11 +1851,11 @@ async function executeWorkers(args: any): Promise<any> {
     // project epoch does not change for an edit in the same project, so this compares the file itself: it is unchanged when its timestamp and size are those of
     // the run-start listing, or when it already holds what is about to be written (the worker's own code wrote it).
     // Files the run's own code wrote to the workspace (a worker's execute_code applies its staged edits first): their timestamp is no longer the run-start one, and the
-    // worker that went on to edit one again was refused as "changed by someone else". Files under local/ are not in the run-start listing at all (harness review 4.1).
+    // worker that went on to edit one again was refused as "changed by someone else" (harness review 4.1). A file of the attached folder is judged by the stamp it had in the listing.
     const _runWrote = new Set<string>(_workerContexts.flatMap(c => [...(c.onDisk ?? [])]));
     const changedOutside = async (path: string, content: string | null, encoding: string | null): Promise<boolean> => {
         try {
-            if (_runWrote.has(path) || path.startsWith('local/')) return false;
+            if (_runWrote.has(path)) return false;
             const stamp = snapshot.stampOf?.(path);
             let cur: string | null = null;
             try { const c = await agentReadFile(path); cur = typeof c === 'string' ? c : null; } catch { cur = null; }

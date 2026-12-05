@@ -32,6 +32,14 @@ describe('syntax_watch', () => {
         expect(openSyntaxErrors()).toEqual([]);
     });
 
+    it("a worker's staged ES module .js is not refused for its import and export, and a real error in it still is (harness review 5.4)", async () => {
+        const context = { staging: new Map(), snapshot: new Map(), binary: new Map(), codeBinary: new Set() };
+        const ok = await W.executeToolAsync('write_file', { path: 'src/m.js', content: "import { a } from './a.js';\nexport const b = a + 1;\n" }, context);
+        expect(ok.syntax_error).toBeUndefined();
+        const bad = await W.executeToolAsync('write_file', { path: 'src/n.js', content: "import { a } from './a.js';\nexport const b = (;\n" }, context);
+        expect(bad.syntax_error).toMatch(/src\/n\.js/);
+    });
+
     it("checks a worker's staged Python edit, which is not on disk, under the file's own name", async () => {
         const context = { staging: new Map(), snapshot: new Map(), binary: new Map(), codeBinary: new Set() };
         const r = await W.executeToolAsync('write_file', { path: 'pkg/w.py', content: 'def f(:\n    pass\n' }, context);

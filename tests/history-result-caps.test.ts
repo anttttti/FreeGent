@@ -89,3 +89,18 @@ describe('harness review of 2026-12-05, 1.7', () => {
         expect(r.stdout.length).toBeLessThan(1200);
     });
 });
+
+describe('review of c55d7d4: stderr and error results', () => {
+    it('a long stderr with an empty stdout keeps its end, where the exception is', () => {
+        localStorage.setItem('fg_agent_max_tool_result', '1000');
+        const err = 'Traceback start\n' + 'frame\n'.repeat(1500) + 'ValueError: the real cause';
+        const r = truncateResultForHistory('execute_code', { stdout: '', stderr: err, exit_code: 1 });
+        expect(r.stderr).toContain('ValueError: the real cause'); expect(r.stderr.startsWith('Traceback start')).toBe(true); expect(r.stderr.length).toBeLessThan(1200);
+    });
+    it('an error result with no text is not taken for a charged one (the generic cap charges it)', () => {
+        localStorage.setItem('fg_agent_max_tool_result', '100000');
+        const stepBudget = { remaining: 10000 };
+        truncateResultForHistory('read_file', { path: 'a.js', error: 'x'.repeat(600) }, { stepBudget });
+        expect(10000 - stepBudget.remaining).toBeGreaterThan(500);
+    });
+});

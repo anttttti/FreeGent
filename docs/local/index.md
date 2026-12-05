@@ -24,6 +24,8 @@ freegent -p "…"      # headless run (same as npx tsx fg-run.ts)
 
 `npm link` is optional; `npm run tui` and `npx tsx fg-run.ts --help` work from the clone without it.
 
+On Linux with bubblewrap installed (the default isolation for commands the agent runs), the page does not carry the server's access token, because a command could fetch the page and read it. The first time, open the URL `npm run dev` prints (it ends in `#fg_token=…`); the browser keeps the token. `FG_EMBED_TOKEN=1 npm run dev` puts it in the page as before.
+
 Put your keys in a file outside the repository so they cannot be committed:
 
 ```bash

@@ -344,12 +344,13 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
             if (typeof out.stderr === 'string') charge(out.stderr.length);
             return out;
         }
-        charge(effectiveLen);
+        if (typeof val === 'string') charge(effectiveLen);   // an error result has no text: it must not read as charged
     }
     if (name === 'execute_code' && typeof result.stderr === 'string') {
         if (result.stderr.length > limit) {
             charge(limit);
-            return { ...result, stderr: result.stderr.slice(0, limit) + `\n[…${result.stderr.length - limit} chars not shown]` };
+            const _h = Math.floor(limit * 0.3);   // as for stdout: a traceback is at the end
+            return { ...result, stderr: result.stderr.slice(0, _h) + `\n[…${result.stderr.length - limit} chars not shown…]\n` + result.stderr.slice(result.stderr.length - (limit - _h)) };
         }
         charge(result.stderr.length);
     }

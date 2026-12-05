@@ -488,7 +488,7 @@ or ask for a readable text or image version when those tools cannot process it.`
             const rm = typeof isToolActive !== 'function' || isToolActive('repo_map');
             return `## Working in the codebase
 0. **Code-first.** When a question is about what this project does, has, or lacks — read workspace files before consulting external sources. Verify with search_workspace or read_file first. External research anchors wrong assumptions.
-1. **Orient once.** ${rm ? 'Use **repo_map** for code tasks (file structure + symbols), or **list_files** for doc/data tasks.' : 'Use **list_files** (and **search_workspace** for code) to see what is there.'} Never call either again if already in context. **"local/foo" and "foo" are the same file — never read twice.**
+1. **Orient once.** ${rm ? 'Use **repo_map** for code tasks (file structure + symbols), or **list_files** for doc/data tasks.' : 'Use **list_files** (and **search_workspace** for code) to see what is there.'} Never call either again if already in context. **Never read a file twice** unless it changed since (a file under "local/" is the attached folder's copy, not the workspace file of the same name).
 2. **File search hard stops:**
    - NEVER use execute_code to list or search. Use list_files or search_workspace — faster, no sandbox startup.
    - NEVER grep or read files sequentially. "The grep was truncated, let me read the file" — forbidden.
@@ -608,7 +608,7 @@ A test suite is present. Before COMPLETED:
         body: `## Task Ledger
 Task files live in \`fg-tasks/NNN-slug.md\`; \`fg-tasks/ledger.md\` indexes them by ID, status, and title. Use \`update_task_status\` to change status — the ledger updates automatically. Call it as your **first action** when starting any task, and **last action** when finishing.
 
-**Task continuity:** read \`fg-tasks/ledger.md\` before any tool calls — it records what has already been confirmed done. After confirming a fix works, append a one-line entry: \`DONE [timestamp]: description\`. This prevents re-investigating already-resolved bugs.`
+**Task continuity:** read \`fg-tasks/ledger.md\` before any tool calls — it records what has already been confirmed done. After confirming a fix works, add a one-line entry \`DONE [timestamp]: description\` to the **task's own file** (under its Progress or notes section), never to \`ledger.md\`, which is rebuilt automatically. This prevents re-investigating already-resolved bugs.`
     },
     {
         name: 'workers',

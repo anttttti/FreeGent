@@ -128,11 +128,12 @@ ${chunk}`,
 }
 
 // Fetch one page and extract passages relevant to the question. Returns '' when nothing useful.
-async function _drExtractPage(question, page) {
+async function _drExtractPage(question, page, turnSignal?: AbortSignal) {
     let res: Record<string, any> | undefined;
     try { res = await executeToolAsync('fetch_url', { url: page.url }); } catch { page.fetchFailed = true; return ''; }
     const text = typeof res?.content === 'string' ? res.content : '';
     if (res?.error) { page.fetchFailed = true; return ''; }
+    if (_stopped(turnSignal)) return '';   // Stop came while the page was fetched: no extraction requests for a turn that ended
     return extractRelevant(question, text, page.url, { label: 'research:extract' });
 }
 
@@ -225,7 +226,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
         const pages = results.slice(0, _DR_PAGES_PER_ROUND);
         pages.forEach(p => state.visited.add(p.url));
         _step(`→ Research round ${state.round}: reading ${pages.length} sources`);
-        const extracts = await Promise.all(pages.map(p => _drExtractPage(question, p)));
+        const extracts = await Promise.all(pages.map(p => _drExtractPage(question, p, _turnSignal)));
         if (_stopped(_turnSignal)) break;   // before the synthesis request
         // A page whose read failed is not read for good: it was marked visited before the read, so a transient failure made every later search hit of it ineligible.
         // It gets one more chance; a second failure stays a skip (the round budget is the bound).

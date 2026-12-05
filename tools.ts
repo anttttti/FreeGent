@@ -495,7 +495,7 @@ async function _ivLlmCheck(name: string, args: any): Promise<{ level: string; re
     const uep = typeof utilityEndpoint === 'function' ? utilityEndpoint() : null;
     const llm = (p: string, o: any) => callLLMComplete(p, { ...o, maxAttempts: 2, allowPartial: true, ...(uep ? { endpoint: uep } : {}) });
     let hit: any = null;
-    try { hit = await validateOutput(callText, _INTENT_CHECKS, { llm, ctx: { intent }, maxTokens: 200, budget: 1500 }); }
+    try { hit = await validateOutput(callText, _INTENT_CHECKS, { llm, ctx: { intent }, maxTokens: 200, budget: 1800 }); }
     catch { hit = null; }
     const reason = hit ? `The model that screens tool calls judged that ${name} does not follow from your request (${hit.payload && hit.payload !== callText ? hit.payload : 'no reason given'})` : null;
     _ivVerdicts.set(cacheKey, reason);
@@ -824,13 +824,14 @@ export function _rewriteHunkCounts(patch: string): { patch: string; corrections:
         const body: string[] = [];
         let j = i + 1;
         // `--- ` / `+++ ` end the hunk only as a pair, the header of the next file: a removed line "-- note" (SQL, Lua) or an added "++ x" reads as one by itself and cut the hunk short.
-        const _fileHeaderAt = (k: number) => lines[k].startsWith('--- ') && (lines[k + 1] ?? '').startsWith('+++ ');
+        const _fileHeaderAt = (k: number) => lines[k].startsWith('--- ') && (lines[k + 1] ?? '').startsWith('+++ ') && (lines[k + 2] ?? '').startsWith('@@ ');
         while (j < lines.length && !lines[j].startsWith('@@ ') && !_fileHeaderAt(j)) {
             body.push(lines[j++]);
         }
-        // A blank context line that lost its leading space (a model's habit, and editors that trim) is one: not at the very end, where it is the patch's own last newline.
-        let _endNewlines = 0;
-        while (body.length && body[body.length - 1] === '' && j >= lines.length) { body.pop(); _endNewlines++; }
+        // A blank context line that lost its leading space (a model's habit, and editors that trim) is one when it is inside the hunk. Blank lines at its end are the gap before
+        // the next hunk or the patch's last newline, unless the header's own counts need them as context.
+        let _trail = 0;
+        while (body.length && body[body.length - 1] === '') { body.pop(); _trail++; }
         for (let k = 0; k < body.length; k++) if (body[k] === '') body[k] = ' ';
         let oldCount = 0, newCount = 0;
         for (const l of body) {
@@ -839,6 +840,9 @@ export function _rewriteHunkCounts(patch: string): { patch: string; corrections:
         }
         const expectedOld = oldCountRaw != null ? parseInt(oldCountRaw, 10) : 1;
         const expectedNew = newCountRaw != null ? parseInt(newCountRaw, 10) : 1;
+        // The header says there are more lines than the body shows: that many of the trailing blanks are context.
+        let _endNewlines = _trail;
+        for (let k = 0; k < _trail && (oldCount < expectedOld && newCount < expectedNew); k++) { body.push(' '); oldCount++; newCount++; _endNewlines--; }
         if (oldCount !== expectedOld || newCount !== expectedNew) {
             corrections.push(`@@ -${oldStart},${expectedOld} +${newStart},${expectedNew} @@ → -${oldStart},${oldCount} +${newStart},${newCount}`);
         }
@@ -1472,10 +1476,12 @@ async function _nativeSyntaxCheck(path: string, ext: string, text: string | null
     const checker = (f: string) => ext === 'py' ? `python3 -c ${_shSingleQuote(pyCheck)} ${f} 2>&1` : ext === 'sh' || ext === 'bash' ? `bash -n ${f} 2>&1` : `node --check ${f} 2>&1`;
     let cmd: string;
     const base = path.split('/').pop() || `file.${ext}`;
+    // A staged copy is written to a temporary folder with no package.json above it, where node reads a .js file as CommonJS and refuses every import/export: a module is checked as .mjs (harness review 5.4).
+    const tmpBase = text != null && ext === 'js' && /^\s*(?:import\s*[\w{*'"]|export\s)/m.test(text) ? base.replace(/\.js$/i, '.mjs') : base;
     if (text == null) { const q = _shSingleQuote(path.startsWith('-') ? `./${path}` : path); cmd = `[ -f ${q} ] || exit 0; ${checker(q)}`; }
     else {
         const b64 = bytesToBase64(new TextEncoder().encode(text));
-        cmd = `d=$(mktemp -d) && printf %s ${_shSingleQuote(b64)} | base64 -d > "$d"/${_shSingleQuote(base)} && { ${checker(`"$d"/${_shSingleQuote(base)}`)}; rc=$?; rm -rf "$d"; exit $rc; }`;
+        cmd = `d=$(mktemp -d) && printf %s ${_shSingleQuote(b64)} | base64 -d > "$d"/${_shSingleQuote(tmpBase)} && { ${checker(`"$d"/${_shSingleQuote(tmpBase)}`)}; rc=$?; rm -rf "$d"; exit $rc; }`;
     }
     const r = await runtime.nativeExec('bash', cmd).catch(() => null);
     if (!r || r.exit_code === 0) return null;
@@ -1483,7 +1489,7 @@ async function _nativeSyntaxCheck(path: string, ext: string, text: string | null
     // `node --check` loads no imports, so "Cannot find module" is the file itself being gone (TUI chats of 2026-12-04: three completion nudges for files the run had deleted, after the [ -f ] guard was in).
     if (text == null && /^Error: Cannot find module /m.test(msg)) return null;
     if (text != null) {
-        const _base = (path.split('/').pop() || `file.${ext}`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const _base = tmpBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         msg = msg.replace(new RegExp('/[^\\s"\':]*/' + _base, 'g'), path);
     }
     return msg.split('\n').slice(0, 5).join('\n') || null;
@@ -2099,7 +2105,7 @@ async function _handleReplaceInFile(args, context) {
                 const escaped = args.old_string.replace(/\r\n/g, '\n').split('\n')
                     .map(l => l.trimEnd().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
                     .join('[ \\t]*\\r?\\n');   // \r?: a file with CRLF line ends matched exactly or not at all (harness review 5.2)
-                const re = new RegExp(escaped + '[ \\t]*', 'g');
+                const re = new RegExp(escaped + (/\r?\n$/.test(args.old_string) ? '' : '[ \\t]*'), 'g');   // after a final newline the next line's own indentation is not trailing whitespace
                 const hits = [...searchText.matchAll(re)];
                 if (hits.length === 1) { idx = hits[0].index; matchLen = hits[0][0].length; _crlfMatch = hits[0][0].includes('\r\n'); }
             } catch {}

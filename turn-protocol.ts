@@ -67,7 +67,7 @@ export function _stripTerminal(text: string): string {
 // e.g. "BLOCKED: <reason>" or "**Blocked:**" — not the bare word "blocked" appearing in prose
 // (a real incident: a response discussing "hard block"/"blocks completion" as ordinary
 // technical content was misdetected as a blocked-exit declaration by a plain \bBLOCKED\b match).
-export const _BLOCKED_DECLARATION_RE = /^\*{0,2}BLOCKED\*{0,2}:/im;
+export const _BLOCKED_DECLARATION_RE = /^\*{0,2}(?:BLOCKED\*{0,2}:|STATUS:\s*blocked\b)/im;   // `STATUS: blocked` (the worker-style footer) is a declared block at every check that reads this, not only the last (harness review 1.10, review of c55d7d4)
 
 // Returns true when text looks like a genuine final answer that should not be intercepted.
 export function _isComplete(text: string): boolean {

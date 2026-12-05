@@ -417,6 +417,29 @@ describe('dispatch through executeToolAsync', () => {
         expect(via).toContain('proxy:tools/list');
     });
 
+    it('a request with the server\'s own credential header that falls back to the proxy tells it to follow no redirect (review of 7bfbf6c)', async () => {
+        W.fetch.mockReset();
+        const proxied: any[] = [];
+        W.fetch.mockImplementation(async (url: string, init: any) => {
+            if (!String(url).endsWith('/api/proxy')) throw new TypeError('Failed to fetch');   // a refused redirect looks like a network failure to the page
+            const outer = JSON.parse(init.body); proxied.push(outer);
+            const msg = JSON.parse(outer.body);
+            if (msg.id === undefined) return new Response(null, { status: 202 });
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...standardHandler(msg) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        });
+        await W.addMcpServer({ name: 'cred', url: 'https://cred.example.com/mcp', headers: { 'X-Key': 'secret-key-123456' } });
+        expect(proxied.length).toBeGreaterThan(0); expect(proxied.every(b => b.noRedirect === true)).toBe(true);
+        W.fetch.mockReset(); proxied.length = 0;
+        W.fetch.mockImplementation(async (url: string, init: any) => {
+            if (!String(url).endsWith('/api/proxy')) throw new TypeError('Failed to fetch');
+            const outer = JSON.parse(init.body); proxied.push(outer); const msg = JSON.parse(outer.body);
+            if (msg.id === undefined) return new Response(null, { status: 202 });
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...standardHandler(msg) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        });
+        await W.addMcpServer({ name: 'open2', url: 'https://open2.example.com/mcp' });
+        expect(proxied.every(b => b.noRedirect === undefined)).toBe(true);
+    });
+
     it('a 404 that carries a tool call\'s own answer is not replayed through the proxy (e93fcb9#3)', async () => {
         mockServer(standardHandler, { session: '' });
         const s = await W.addMcpServer({ name: 'stateless', url: 'https://stateless.example.com/mcp' });

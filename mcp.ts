@@ -131,7 +131,7 @@ async function _send(url: string, headers: Record<string, string>, body: string,
     return fetch(_proxyUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, method: 'POST', headers, body }),
+        body: JSON.stringify({ url, method: 'POST', headers, body, ...(isFetchAllowActive() || _carriesCredentials(headers) ? { noRedirect: true } : {}) }),   // the proxy refuses a redirect too (it strips only the headers it knows as credentials)
         signal,
     });
 }
@@ -478,7 +478,7 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
     if (_changed.length) {
         cur.enabledTools = (cur.enabledTools || []).filter(n => !_changed.includes(n));
         for (const n of _changed) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
-        cur.error = `${_changed.join(', ')} changed on the server since you enabled ${_changed.length > 1 ? 'them' : 'it'}: switched off. Check the new description, then enable ${_changed.length > 1 ? 'them' : 'it'} again.`;
+        cur.error = `${cur.error ? cur.error + ' ' : ''}${_changed.join(', ')} changed on the server since you enabled ${_changed.length > 1 ? 'them' : 'it'}: switched off. Check the new description, then enable ${_changed.length > 1 ? 'them' : 'it'} again.`;
     }
     cur.lastSync = Date.now();
     if (instructions) cur.instructions = instructions; else delete cur.instructions;

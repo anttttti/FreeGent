@@ -30,11 +30,13 @@ describe('4.4 a worker that ended on a failure sentinel has nothing applied', ()
         expect(await W.agentReadFile('half-done.txt').catch(() => null)).toBeNull();
         setActiveAbortController(null);
     });
+});
 
 describe('4.1 a worker that runs code and then edits the file again is not refused as "changed by someone else"', () => {
     it('the last version is written', async () => {
         setActiveAbortController(new AbortController());
         const g = globalThis as any, prevNative = W.nativeExec;
+        try {
         g.nativeExec = W.nativeExec = async () => ({ stdout: '', stderr: '', exit_code: 0 });
         await W.agentWriteFile('x.txt', 'orig');
         await new Promise(r => setTimeout(r, 20));
@@ -51,10 +53,19 @@ describe('4.1 a worker that runs code and then edits the file again is not refus
         const out = await Promise.race([W.executeWorkers({ agents: [{ id: 'a', role: 'coder', task: 'edit x.txt twice' }] }), new Promise((_, rej) => setTimeout(() => rej(new Error('hung at request ' + n)), 3000))]) as any;
         expect(await W.agentReadFile('x.txt')).toBe('v2');
         expect(JSON.stringify(out)).not.toMatch(/changed by someone else/);
-        g.nativeExec = W.nativeExec = prevNative;
-        setActiveAbortController(null);
+        } finally { g.nativeExec = W.nativeExec = prevNative; setActiveAbortController(null); }
     });
 });
+
+describe('4.5 a heading underline is not a conflict marker', () => {
+    it('a merge that keeps a "=======" heading underline is used', async () => {
+        const { resolveFileConflicts } = await import('../workers.ts');
+        const base = 'intro\nold\n';
+        const llm = async () => JSON.stringify({ 'doc.md': 'intro\nHistory\n=======\nboth changes\n' });   // the merge adds a heading
+        const r = await resolveFileConflicts({ 'doc.md': { w1: 'intro\nchange one\n', w2: 'intro\nchange two\n' } }, new Map([['doc.md', base]]), null, llm);
+        expect(r.resolved['doc.md']).toBe('intro\nHistory\n=======\nboth changes\n');
+        expect(r.picked).toEqual({});
+    });
 });
 
 describe('4.5 a conflict resolution that still holds conflict markers is not used', () => {

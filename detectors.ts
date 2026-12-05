@@ -372,24 +372,23 @@ export function isQuestionOnlyTask(task: string): boolean {
 const _USER_TASK_RE = /\b(?:users?|accounts?|groups?|useradd|adduser|sudoers?\.d)\b/i;
 export function testFixtures(task: string, commands: string[]): string[] {
     if (_USER_TASK_RE.test(task)) return [];
-    const made = new Map<string, 'user' | 'group'>(), files: Array<{ path: string; line: string }> = [];
+    const made = new Map<string, 'user' | 'group'>(), files: Array<{ path: string; line: string }> = [], created = new Set<string>();   // `created` keeps the users that were deleted again: their sudoers files are the run's too
     // A heredoc body is part of the command that opens it: `cat > /etc/sudoers.d/90-test <<EOF` and the rule on the next line are one write (review of 808820d).
     const joined = (cmd: string) => String(cmd).replace(/(<<-?\s*['"]?(\w+)['"]?)[ \t]*\n([\s\S]*?)\n[ \t]*\2\b/g, (_m, open, _t, body) => `${open} ${String(body).replace(/\n/g, ' ')}`);
     for (const cmd of commands) for (const line of joined(cmd).split(/\n|&&|;/)) {
         const u = /\b(useradd|adduser|groupadd)\s+(?:-\S+\s+(?:\S+\s+)?)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
-        if (u) made.set(u[2], u[1] === 'groupadd' ? 'group' : 'user');   // a group is reported as a group (review of 808820d)
+        if (u) { made.set(u[2], u[1] === 'groupadd' ? 'group' : 'user'); if (u[1] !== 'groupadd') created.add(u[2]); }   // a group is reported as a group (review of 808820d)
         // Cleaned up again: a fixture the run removed (userdel, groupdel, rm of its sudoers file) is not left (harness review 1.11).
         const gone = /\b(?:userdel|deluser|groupdel|delgroup)\s+(?:-\S+\s+)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
         if (gone) made.delete(gone[1]);
-        const rm = /\brm\s+(?:-\S+\s+)*(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line);
-        if (rm) for (let k = files.length - 1; k >= 0; k--) if (files[k].path === rm[1]) files.splice(k, 1);
+        if (/\brm\b/.test(line)) for (const rm of line.matchAll(/\/etc\/sudoers\.d\/[\w.-]+/g)) for (let k = files.length - 1; k >= 0; k--) if (files[k].path === rm[0]) files.splice(k, 1);
         const f = />>?\s*(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line) || /\btee\s+(?:-a\s+)?(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line);
         if (f) files.push({ path: f[1], line });
     }
-    if (!made.size) return [];
+    if (!created.size && !made.size) return [];
     const out = [...made].map(([n, kind]) => `${kind} ${n}`);
     // A sudoers rule belongs to a created user when it names that user as a whole word: `ops` is not `devops` (no lookbehind: this file ships to Safari < 16.4).
-    const names = (line: string) => [...made].some(([n, kind]) => kind === 'user' && new RegExp(`(?:^|[^\\w.-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`).test(line));
+    const names = (line: string) => [...created].some(n => new RegExp(`(?:^|[^\\w.-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`).test(line));
     for (const f of files) if (names(f.line) && !out.includes(f.path)) out.push(f.path);
     return out;
 }
@@ -444,7 +443,7 @@ const _GIT_ASK: Record<_GitOp, RegExp> = {
     branch: /\bgit\s+branch\s+(?:-D|-d|--delete)\b|\b(?:delete|remove|drop)\b[^.\n]{0,40}\bbranch(?:es)?\b/gi,
     push: /\bgit\s+push\b[^.\n]*?(?:--force|\s-f\b|--delete|--mirror)|\bforce[\s-]push\w*/gi,
     tag: /\bgit\s+tag\s+(?:-d|--delete)\b|\b(?:delete|remove|drop)\b[^.\n]{0,40}\btags?\b/gi,
-    ref: /\bgit\s+(?:update-ref|reflog)\b/gi,
+    ref: /\bgit\s+(?:update-ref\s+(?:-d|--delete)|reflog\s+(?:expire|delete))\b/gi,   // asking to look at the reflog is not asking to expire it
 };
 // Words that turn a mention in the request into something other than permission, when they come earlier in its clause.
 const _NOT_ASKED_RE = /\b(?:not|never|don'?t|no|without|avoid|explain\w*|describe\w*|what\s+(?:does|would|is)|how\s+does|why)\b/i;
@@ -735,7 +734,7 @@ export function _updateEnvFailureDetector(
     const _execFails = results.filter(r =>
         r.name === 'execute_code' && r.result?.exit_code != null && r.result.exit_code !== 0 && !isNegativeProbe(r.args, r.result));   // a grep with no match exits 1: that is an answer, not a broken environment (harness review 1.8)
     if (!_execFails.length) {
-        const _anyExec = results.some(r => r.name === 'execute_code');
+        const _anyExec = results.some(r => r.name === 'execute_code' && !isNegativeProbe(r.args, r.result));   // an empty grep between two failures does not clear the streak
         if (_anyExec) { envFailSig = ''; envFailCount = 0; envFailTotal = 0; }
         return { envFailSig, envFailCount, envFailTotal, envFailMsg: null };
     }

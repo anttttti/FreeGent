@@ -23,9 +23,41 @@ describe('1.8 searches that find nothing do not tell the model the environment i
 
 import { testFixtures } from '../detectors.ts';
 describe('1.11 test fixtures the run removed again are not left', () => {
-    it('a user created and deleted, with its sudoers file removed, is clean; one only created is reported', () => {
-        expect(testFixtures('Fix the sudo problem.', ['useradd testuser', 'echo "testuser ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-test', 'userdel -r testuser', 'rm -f /etc/sudoers.d/90-test'])).toEqual([]);
-        expect(testFixtures('Fix the sudo problem.', ['useradd testuser'])).toEqual(['user testuser']);
-        expect(testFixtures('Fix the sudo problem.', ['useradd testuser', 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/90-test', 'userdel testuser'])).toEqual([]);
+    const task = 'Fix the sudo problem.';
+    const mk = 'echo "testuser ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-test';
+    it('a user and its sudoers file, both removed again, are clean; a user only created is reported', () => {
+        expect(testFixtures(task, ['useradd testuser', mk, 'userdel -r testuser', 'rm -f /etc/sudoers.d/90-test'])).toEqual([]);
+        expect(testFixtures(task, ['useradd testuser'])).toEqual(['user testuser']);
+    });
+    it('a user deleted but its sudoers file left is still reported, and so is a file left when only some were removed', () => {
+        expect(testFixtures(task, ['useradd testuser', mk, 'userdel testuser'])).toEqual(['/etc/sudoers.d/90-test']);
+        expect(testFixtures(task, ['useradd testuser', mk, 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/91-more', 'rm /etc/sudoers.d/90-test /etc/sudoers.d/91-more'])).toEqual(['user testuser']);
+    });
+});
+
+import { destructiveGitReason } from '../detectors.ts';
+describe('asking to look at the reflog is not asking to expire it (review of 7bfbf6c)', () => {
+    it('blocks expire and update-ref -d, lets a request that only names git reflog read it', () => {
+        const asked = 'Check git reflog to find the lost commit.';
+        expect(destructiveGitReason('git reflog expire --expire=now --all', asked)).toMatch(/cannot restore/);
+        expect(destructiveGitReason('git update-ref -d refs/heads/x', asked)).toMatch(/cannot restore/);
+        expect(destructiveGitReason('git reflog', asked)).toBeNull();
+        expect(destructiveGitReason('git reflog expire --expire=now --all', 'Run git reflog expire --expire=now --all to shrink the repo.')).toBeNull();
+    });
+});
+
+import { _BLOCKED_DECLARATION_RE, _isComplete } from '../turn-protocol.ts';
+describe('review of c55d7d4', () => {
+    it('STATUS: blocked is a blocked declaration at every check that reads the pattern', () => {
+        expect(_BLOCKED_DECLARATION_RE.test('Tried everything.\nSTATUS: blocked — no network')).toBe(true);
+        expect(_BLOCKED_DECLARATION_RE.test('The status is not blocked.')).toBe(false);
+        expect(_isComplete('x\nSTATUS: blocked')).toBe(true);
+    });
+    it('a grep that finds nothing between two failures does not clear the failure streak', () => {
+        const fail = (n: number) => ({ name: 'execute_code', args: { language: 'bash', code: `make t${n}` }, result: { exit_code: 2, stdout: '', stderr: 'error same' } });
+        const probe = { name: 'execute_code', args: { language: 'bash', code: 'grep -rn x src/' }, result: { exit_code: 1, stdout: '', stderr: '' } };
+        let st: any = { envFailSig: '', envFailCount: 0, envFailTotal: 0 };
+        for (const r of [fail(1), probe, fail(2)]) st = _updateEnvFailureDetector([r], st.envFailSig, st.envFailCount, st.envFailTotal);
+        expect(st.envFailCount).toBe(2);   // it was 1: the probe reset it
     });
 });

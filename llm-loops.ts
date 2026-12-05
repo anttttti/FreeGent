@@ -2169,6 +2169,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const { bad: _badArgCalls, norm: _normCalls, hasEmptyCode: _hasEmptyCode } = repairAllToolCalls(calls);
         // The assistant message was logged before this repair: what the model's call was repaired to (a fenced argument string, a normalised name) goes into the log too,
         // or the next request shows the call as it was damaged (harness review of 2026-12-05, 1.1).
+        for (let _i = 0; _i < calls.length; _i++) if (typeof _normCalls[_i]?.name === 'string' && _normCalls[_i].name && calls[_i]?.function) calls[_i].function.name = _normCalls[_i].name;   // the repaired name, not only the repaired arguments
         {
             const _sess = _getEvtSession(_s), _last = _sess ? (_sess.events[_sess.surface[_sess.surface.length - 1]]?.data as any)?.message : null;
             const sameCalls = Array.isArray(_last?.tool_calls) && _last.tool_calls.length === calls.length && calls.every((c: any, i: number) => c?.function?.name === _last.tool_calls[i]?.function?.name && c?.function?.arguments === _last.tool_calls[i]?.function?.arguments);
@@ -2496,6 +2497,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
         if (softStopPending) return '*(break)*';
     }
+    // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
+    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax);
     return await _gracefulSynthesis('maximum step limit reached');
 }
 

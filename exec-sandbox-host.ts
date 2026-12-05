@@ -86,9 +86,12 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             if (!calls.length) throw new Error('no shell command is running: the sandbox cannot write the workspace');
             epoch = calls[calls.length - 1].epoch;
             const [path, content, encoding] = d.args;
+            if (new Set(calls.map(p => p.epoch)).size > 1) throw new Error('shell commands of different projects are running: the sandbox cannot tell which one this write belongs to');   // (a write is checked against one project; harness security review)
             if (typeof path !== 'string' || d.args.length > (d.op === 'agentWriteFile' ? 3 : 1) || (d.op === 'agentWriteFile' && (typeof content !== 'string' || (encoding != null && typeof encoding !== 'string'))))
                 throw new Error(`workspace op ${d.op}: the arguments are not (path, content, encoding)`);
-            if (isCredentialPath(path)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
+            // On the raw path and on the path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file).
+            const _norm = (() => { const out: string[] = []; for (const seg of path.split('/')) { if (!seg || seg === '.') continue; if (seg === '..') out.pop(); else out.push(seg); } return out.join('/'); })();
+            if (isCredentialPath(path) || isCredentialPath(_norm)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
         }
         // The shell's raw record read goes through the folder for local/ paths, as every other read does (codex R268).
         const fn = (globalThis as any)[d.op === 'readWorkspaceFile' ? 'readWorkspaceRecord' : d.op] ?? (globalThis as any)[d.op];

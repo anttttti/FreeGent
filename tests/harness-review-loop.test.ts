@@ -63,3 +63,18 @@ describe('1.3 a whole reply that fills the token limit is discarded twice, then 
         expect(String(out)).toMatch(/hi/);
     });
 });
+
+describe('review of c55d7d4: a repaired tool name is repaired in the log', () => {
+    it('the next request shows read_file where the model wrote Read_File', async () => {
+        const s = W.createSession({ workflowMode: true });
+        pushHistory(s, { role: 'user', content: 'Read a.txt.' });
+        const bodies: any[] = [];
+        W.fetch = makeReplayFetch([
+            { tool_calls: [tc('c1', 'Read_File', '{"path":"a.txt"}')] },
+            { content: 'done\nCOMPLETED' },
+        ], { onRequest: b => bodies.push(b) });
+        await W.runTurn(FAKE_EP, NULL_RENDER_ADAPTER, { session: s });
+        const call = bodies[1].messages.find((m: any) => m.role === 'assistant' && m.tool_calls?.length).tool_calls[0];
+        expect(call.function.name).toBe('read_file');
+    });
+});

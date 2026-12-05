@@ -1245,7 +1245,11 @@ function getActiveModel() {
 // started a compaction at once; harness review 3.3).
 const _IMAGE_TOKENS_CHARS = 4000;
 export function estimateTokens(obj) {
-    const json = JSON.stringify(obj, (_k, v) => typeof v === 'string' && v.length > _IMAGE_TOKENS_CHARS && /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v);
+    const json = JSON.stringify(obj, function (this: any, k, v) {
+        if (typeof v !== 'string' || v.length <= _IMAGE_TOKENS_CHARS) return v;
+        // a data: URI, or an audio part's raw base64 (`input_audio: { data, format }`)
+        return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && typeof this?.format === 'string') ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
+    });
     return Math.ceil((json ?? '').length / 4);   // undefined has no JSON text
 }
 

@@ -160,9 +160,10 @@ export function applyTurnTriggers({
         wsExts, wsNames, wsAllPaths, msgMedia, histTools,
     });
     // Forcing a skill does not switch on the setting it requires (R37), nor the tools it needs: its procedure could not run (codex R249).
-    for (const n of _forcedSkills) { const sk = skillsRegistry.get(n); if (sk && !_skillUnavailable(sk)) _fired.add(n); }
+    // First in the set: guidance is given in this order under a size budget (skill-guidance.ts), and what the person asked for by name must not be the one left out.
+    const _forced = [..._forcedSkills].filter(n => { const sk = skillsRegistry.get(n); return sk && !_skillUnavailable(sk); });
     _forcedSkills.clear();
-    setCurrentTurnSkills(_fired);
+    setCurrentTurnSkills(new Set([..._forced, ..._fired]));
 }
 
 // ── Turn prelude ───────────────────────────────────────────────────────────

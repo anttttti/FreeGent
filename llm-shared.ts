@@ -297,7 +297,8 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
         const instr  = { role: 'user', content: COMPACT_PROMPT };
         // The request is the main loop's own projection of the history for this endpoint: text-tag models get the tag shape, endpoints that refuse images get a note (harness review 2.1).
         const _project = (e: any) => {
-            let h: any[] = _hR;
+            let h: any[] = _hR.slice();
+            while (h.length && h[h.length - 1]?.role === 'assistant' && h[h.length - 1].tool_calls?.length) h.pop();   // calls nobody answered: the instruction that follows would make [assistant(tool_calls), user], which strict endpoints refuse
             if (getModelToolFormat(e.provider ?? 'custom', e.model) === 'fn-tag') h = fnTagMessages(h);
             const m = buildRequestMessages(h, e.provider ?? 'custom');
             return modelRefusesImages(`${e.provider ?? 'custom'}|${e.model}`) ? stripImageParts(m) : m;

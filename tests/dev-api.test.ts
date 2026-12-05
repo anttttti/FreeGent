@@ -262,6 +262,19 @@ describe('proxy deadlines', () => {
             } finally { srv.closeAllConnections(); srv.close(); }
         }
     });
+    it('the POST transport drops Host and the connection headers a page names, and keeps the rest (security review Low 1)', async () => {
+        let seen: any = null;
+        const { srv, port } = await listen((req, res) => { seen = req.headers; res.writeHead(200); res.end('ok'); });
+        try {
+            await pinnedFetch(1, 3000)(`http://127.0.0.1:${port}/x`, { method: 'POST', body: '{}', headers: { Host: 'evil.test', 'Transfer-Encoding': 'chunked', 'X-Keep': 'yes', Connection: 'upgrade', 'Content-Length': '999' } });
+            expect(seen.host).toBe(`127.0.0.1:${port}`); expect(seen['x-keep']).toBe('yes'); expect(seen.connection).not.toBe('upgrade');
+        } finally { srv.closeAllConnections(); srv.close(); }
+    });
+    it('guardedFetch refuses any redirect when the caller said its request carries a credential', async () => {
+        const f: any = async () => new Response(null, { status: 302, headers: { location: 'https://other.example/x' } });
+        await expect(guardedFetch('https://public.example/r', { method: 'POST', headers: { 'x-key': 'k' } }, 5000, false, f, () => null, true)).rejects.toThrow(/redirect refused/);
+        await expect(guardedFetch('https://public.example/r', { method: 'POST' }, 5000, false, f, () => null, false)).rejects.not.toThrow(/redirect refused: the caller/);
+    });
     it('the POST transport opens no connection for a request that was already ended (codex R436)', async () => {
         let connected = 0;
         const { srv, port } = await listen(() => { connected++; });
