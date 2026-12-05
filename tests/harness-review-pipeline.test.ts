@@ -153,7 +153,7 @@ describe('review of b0d3862', () => {
         expect(snap.stampOf('local/b.txt')).toEqual({ size: 2, mtime: 7 });
         expect(snap.has('local/b.txt')).toBe(false); expect(snap.list().map(f => f.name)).toEqual(['a.txt']);
     });
-    it('a compaction request is made without a trailing reply whose calls have no results, and with the text-tag shape for such a model', async () => {
+    it('a compaction request is made without a trailing reply whose calls have no results', async () => {
         const bodies = serve();
         const h: any[] = [{ role: 'user', content: 'Task.' }, { role: 'assistant', content: null, tool_calls: [{ id: 'k1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'k1', name: 'read_file', content: 'r' }, { role: 'assistant', content: null, tool_calls: [{ id: 'k2', type: 'function', function: { name: 'read_file', arguments: '{}' } }] }];
         await W.compactHistory(NULL_RENDER_ADAPTER, VLLM, W.createSession({ workflowMode: true }), h, PREFIX);
@@ -175,5 +175,23 @@ describe('review of cb33032: hunk counts', () => {
         const { _rewriteHunkCounts } = await import('../tools.ts');
         const patch = '--- a.c\n+++ a.c\n@@ -1,2 +1,2 @@\n--- i;\n+++ i;\n x\n';
         expect(_rewriteHunkCounts(patch).corrections).toEqual([]);   // "-- i;" removed, "++ i;" added, one context line: the header is right
+    });
+});
+
+describe('review of bd39fc1: /steer <text>', () => {
+    it('steers with the text itself even when another message is queued, and says nothing is running otherwise', async () => {
+        await import('../agent-core.ts');
+        const { setAiJob } = await import('../state.ts');
+        expect(W.steerWithText('use postgres').did).toBe('none');       // nothing is running
+        const q = W.msgQueue;
+        q.clear?.();
+        setAiJob('turn');
+        try {
+            q.enqueue('an older message', 'queued', W.activeChatId);
+            const r = W.steerWithText('use postgres');
+            expect(r).toEqual({ did: 'composer', text: 'use postgres' });
+            const head = q.getAll()[0];
+            expect(head.text).toBe('use postgres'); expect(head.mode).toBe('steering');   // first in line, not the older one promoted
+        } finally { setAiJob(''); q.clear?.(); }
     });
 });

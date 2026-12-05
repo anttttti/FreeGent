@@ -2963,7 +2963,8 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
                 // What the workspace holds for each of them now (the staged text, null = deleted), and the binary files the code made: a Stop puts back only what is still as the run left it (harness review 4.3).
                 const _wrote: Map<string, string | null> = (context.diskWrote ??= new Map());
                 for (const [k, v] of context.staging) _wrote.set(k, v);
-                for (const k of context.codeBinary ?? []) context.onDisk.add(k);
+                const _bin: Map<string, number | null> = (context.binWrote ??= new Map());
+                for (const k of context.codeBinary ?? []) { context.onDisk.add(k); _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // the timestamp the code left: a later change to it is not the run's
             }
         })
         : await _handleExecuteCodeInner(args, context, onProgress);
@@ -3022,10 +3023,10 @@ async function _stageRunChanges(staging: Map<string, string | null>, before: _Ru
             ? await readWorkspaceFile(f.name).catch(() => null) : null;
         const text = rec ? (rec.encoding === 'base64' ? null : rec.content)
                          : await agentReadFile(f.name).then((c: any) => typeof c === 'string' && !c.includes('\0') ? c : null, () => null);
-        if (text !== null) staging.set(f.name, text);
+        if (text !== null) { staging.set(f.name, text); codeBinary?.delete(f.name); }   // a path that became text is no longer a binary file the code made
         else { staging.delete(f.name); context_snapshot_note(f.name, f.size ?? 0); codeBinary?.add(f.name); }
     }
-    if (!truncated) for (const name of before.files.keys()) if (!seen.has(name)) { staging.set(name, null); _invalidateReadDedup(name); snapshot?.noteMutated?.(name); }
+    if (!truncated) for (const name of before.files.keys()) if (!seen.has(name)) { staging.set(name, null); codeBinary?.delete(name); _invalidateReadDedup(name); snapshot?.noteMutated?.(name); }
 }
 
 async function _handleExecuteCodeInner(args, context, onProgress?: (message:string)=>void) {

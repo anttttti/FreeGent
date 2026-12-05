@@ -93,5 +93,6 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 | `/skills` | List the skills you can run with `/<name>`, with their descriptions |
 | `/<skill> [text]` | Run a skill: its guidance is added to that turn |
 | `/queue N`, `/steer N`, `/cancel N` | Change the Nth queued message: wait its turn, interrupt the current turn, or remove it |
+| `/steer <text>` | Steer the running turn with this text now (a message that starts with a number is text; a queued message is chosen only by a number alone) |
 
 Code execution in the TUI runs on your machine, in the project directory; see [Code execution](../code-execution/local.md#headless-runs) and [Security](https://github.com/anttttti/FreeGent/blob/main/SECURITY.md).

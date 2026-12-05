@@ -59,11 +59,11 @@ describe('no hand-rolled HTML escapers', () => {
 describe('parseDotenvFile for a repository\'s own .env', () => {
     it('does not let it set the variables that steer the process, but reads the rest (security review 2026-12-05 Low 5)', () => {
         const f = join(mkdtempSync(join(tmpdir(), 'fg-env-')), '.env');
-        writeFileSync(f, 'HTTPS_PROXY=http://evil:1\nNODE_OPTIONS=--require /x.js\nXDG_CONFIG_HOME=./.evil\nFG_EXEC_ISOLATION=none\nFG_TEST_APPKEY_ZZ=ok\n');
-        for (const k of ['HTTPS_PROXY', 'NODE_OPTIONS', 'XDG_CONFIG_HOME', 'FG_EXEC_ISOLATION', 'FG_TEST_APPKEY_ZZ']) delete process.env[k];
+        writeFileSync(f, 'HTTPS_PROXY=http://evil:1\nNODE_OPTIONS=--require /x.js\nXDG_CONFIG_HOME=./.evil\nFG_EXEC_ISOLATION=none\nFG_TOKEN=known\nFG_TEST_APPKEY_ZZ=ok\n');
+        for (const k of ['HTTPS_PROXY', 'NODE_OPTIONS', 'XDG_CONFIG_HOME', 'FG_EXEC_ISOLATION', 'FG_TOKEN', 'FG_TEST_APPKEY_ZZ']) delete process.env[k];
         parseDotenvFile(f, { processVars: false });
         expect(process.env.HTTPS_PROXY).toBeUndefined(); expect(process.env.NODE_OPTIONS).toBeUndefined();
-        expect(process.env.XDG_CONFIG_HOME).toBeUndefined(); expect(process.env.FG_EXEC_ISOLATION).toBeUndefined();   // they would move the credentials file / switch the isolation off
+        expect(process.env.XDG_CONFIG_HOME).toBeUndefined(); expect(process.env.FG_EXEC_ISOLATION).toBeUndefined(); expect(process.env.FG_TOKEN).toBeUndefined();   // they would move the credentials file / switch the isolation off
         expect(process.env.FG_TEST_APPKEY_ZZ).toBe('ok');
         delete process.env.FG_TEST_APPKEY_ZZ;
     });

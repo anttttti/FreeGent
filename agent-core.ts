@@ -2118,6 +2118,18 @@ function steerNextQueued(composerText = ''): { did: 'queued' | 'composer' | 'goa
     return { did: 'composer', text };
 }
 
+/** `/steer <text>` in the TUI: the text itself steers the running turn (or goal), whatever is waiting in the queue; steerNextQueued would promote a queued message and drop it. */
+function steerWithText(text: string): { did: 'composer' | 'goal' | 'none'; text: string } {
+    text = String(text ?? '').trim();
+    if (!text) return { did: 'none', text };
+    if (aiJob === 'goal') return steerGoal(text) ? { did: 'goal', text } : { did: 'none', text };
+    if (!aiBusy()) return { did: 'none', text };
+    MsgQueue.enqueue(text, 'steering', activeChatId);
+    const item = MsgQueue.getAll().filter(_queuedHere).find(m => m.text === text && m.mode === 'steering');
+    if (item) while (MsgQueue.getAll()[0]?.id !== item.id) { const before = MsgQueue.getAll()[0]?.id; MsgQueue.move(item.id, -1); if (MsgQueue.getAll()[0]?.id === before) break; }   // steering acts when the message reaches the head
+    return { did: 'composer', text };
+}
+
 // ── /goal ───────────────────────────────────────────────────────────────────
 // goal.ts owns the loop; this is the browser's end of it: a turn in the open chat, the record in the workspace, a line on the screen.
 const GOAL_WAIT_MS = 300_000;
@@ -2218,7 +2230,7 @@ async function refreshGoalStatus(): Promise<void> {
     try { _setGoalStatus(await loadGoal(_webGoalHost(activeChatId as string | null))); } catch {}
 }
 
-Object.assign(window, { steerNextQueued, runGoalCommand, refreshGoalStatus, _processQueue, cancelSendPreparation, stopTurnAndWait, turnsInFlight, restoreChatWorkspace, _htmlToMarkdown, _readInputText, _setInputText, showCheckpointDiff, rewindToCheckpoint, rerunCheckpoint, clearCheckpoints, deleteChatCheckpoints, migrateCheckpointAttachments, setInputState, _updateSendBtnVisibility, autoResizeTextarea, agentSend, userSend, runAgentTurn, retryLastTurn, stopAfterStep, stopNow, handleSendButton, createNewChat, newChat, _startEditUserMsg, msgQueue: MsgQueue, _userInputHistory });
+Object.assign(window, { steerWithText, steerNextQueued, runGoalCommand, refreshGoalStatus, _processQueue, cancelSendPreparation, stopTurnAndWait, turnsInFlight, restoreChatWorkspace, _htmlToMarkdown, _readInputText, _setInputText, showCheckpointDiff, rewindToCheckpoint, rerunCheckpoint, clearCheckpoints, deleteChatCheckpoints, migrateCheckpointAttachments, setInputState, _updateSendBtnVisibility, autoResizeTextarea, agentSend, userSend, runAgentTurn, retryLastTurn, stopAfterStep, stopNow, handleSendButton, createNewChat, newChat, _startEditUserMsg, msgQueue: MsgQueue, _userInputHistory });
 
 // §7: named ES module exports alongside window bridge (headless / harness adapter paths).
 export { runAgentTurn, stopNow, createNewChat, turnsInFlight, stopTurnAndWait, _closeSoftStop };

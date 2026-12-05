@@ -813,6 +813,7 @@ export async function _revertWorkerDiskEdits(context: any, epoch: number): Promi
             else if (!unrestored.includes(p)) unrestored.push(p);   // a binary original, or one no copy was taken of: left as the code left it, and said so
         } catch { if (!unrestored.includes(p)) unrestored.push(p); /* best effort: the file stays as the code left it */ }
     }
+    for (const p of [...paths]) if (context.codeBinary?.has(p) && !unrestored.includes(p)) context.codeBinary.delete(p);   // put back or deleted: no longer a file this worker made (it was still reported as written, and read-back was demanded of a file that is gone)
     paths.clear();
 }
 
@@ -1833,10 +1834,15 @@ async function executeWorkers(args: any): Promise<any> {
         for (const c of _workerContexts) {
             // Only a file still holding what the worker's code wrote is put back: the next turn may have edited it since (this call was abandoned at Stop, a sibling can settle late).
             for (const p of [...(c.onDisk ?? [])]) {
-                if (c.codeBinary?.has(p)) continue;                       // a file the code made as bytes: put back from the run-start copy (absent: deleted)
+                if (c.codeBinary?.has(p)) {                               // a file the code made as bytes: put back from the run-start copy (absent: deleted), unless it changed since
+                    if (c.binWrote?.has(p) && (await agentFileMtime(p).catch(() => null)) !== c.binWrote.get(p)) c.onDisk.delete(p);
+                    continue;
+                }
                 const mine = c.diskWrote?.get(p);                         // what the run left there: text, or null for a deletion
                 const cur = await agentReadFile(p).then((t: any) => typeof t === 'string' ? t : null, () => null);
-                if (mine === undefined || cur !== mine) c.onDisk.delete(p);
+                // A deletion is still in place only when the file is absent: a read that fails because a binary file now stands there is not "absent".
+                const stillGone = mine === null && cur === null && (await agentFileMtime(p).catch(() => null)) === null;
+                if (mine === undefined || (mine === null ? !stillGone : cur !== mine)) c.onDisk.delete(p);
             }
             await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
         }
@@ -1858,6 +1864,8 @@ async function executeWorkers(args: any): Promise<any> {
         try {
             if (_runWrote.has(path)) return false;
             const stamp = snapshot.stampOf?.(path);
+            // A file of the attached folder is stamped from a listing that can be up to a poll interval old (about 1.5 s): a difference inside that is not an edit.
+            const _slack = path.startsWith('local/') ? 2000 : 0;
             let cur: string | null = null;
             try { const c = await agentReadFile(path); cur = typeof c === 'string' ? c : null; } catch { cur = null; }
             const exists = cur !== null || (await agentFileMtime(path).catch(() => null)) !== null;
@@ -1868,7 +1876,7 @@ async function executeWorkers(args: any): Promise<any> {
             if (!exists) return content !== null;                            // removed by someone else; a second delete changes nothing
             if (encoding !== 'base64' && cur === content) return false;      // already what the worker wants
             const mt = await agentFileMtime(path).catch(() => null);
-            if (mt !== null && stamp.mtime !== null) return mt !== stamp.mtime;
+            if (mt !== null && stamp.mtime !== null) return _slack ? mt > stamp.mtime + _slack : mt !== stamp.mtime;
             const base = await snapshot.get(path);                           // no timestamps: the text the worker started from, if it was read
             return base !== undefined && cur !== null && cur !== base;
         } catch { return false; }

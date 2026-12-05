@@ -818,8 +818,8 @@ export async function envConfigEdits(task: string, edited: Iterable<string> = []
 
 // Final message when an interactive turn reaches its step limit. The pending tool call of the
 // last step was not run; saying so keeps the user from assuming it was.
-async function _stepBudgetStopMessage(max: number): Promise<string> {
-    const lines = [`**Paused:** this turn reached its limit of ${max} steps (Settings → Agent Loop → Max steps per turn). The last requested tool call was not run. Send **continue** to pick up where it left off.`];
+async function _stepBudgetStopMessage(max: number, droppedCall = true): Promise<string> {
+    const lines = [`**Paused:** this turn reached its limit of ${max} steps (Settings → Agent Loop → Max steps per turn).${droppedCall ? ' The last requested tool call was not run.' : ''} Send **continue** to pick up where it left off.`];
     if (typeof getMode === 'function' && getMode() === 'cowork' && typeof loadTaskFiles === 'function') {
         try {
             const open = (await loadTaskFiles()).filter((t: any) =>
@@ -2501,7 +2501,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (softStopPending) return '*(break)*';
     }
     // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
-    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax);
+    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax, false);   // the last step's calls ran: nothing was dropped
     return await _gracefulSynthesis('maximum step limit reached');
 }
 

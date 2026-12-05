@@ -1010,7 +1010,7 @@ const HELP_LINES = [
     '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
     '  /approval [off|high|all|default]   when a tool asks first',
-    '  /steer N  /queue N  /cancel N',
+    '  /steer N  /queue N  /cancel N   (/steer <text> steers the running turn with it)',
     '  Ctrl+X Ctrl+S — steer: send the next waiting message now',
 ];
 
@@ -1792,12 +1792,12 @@ async function _handleSlashInner(cmd: string) {
         case '/steer': case '/queue': case '/cancel': {
             // `/steer <text>` (not a number) steers the running turn with that text, as Ctrl+X Ctrl+S does with the composer's; it did nothing at all.
             const _rest = parts.slice(1).join(' ').trim();
-            if (base === '/steer' && _rest && !/^\d+$/.test(parts[1] ?? '')) {
-                const r = (dom.window as any).steerNextQueued?.(_rest);
+            if (base === '/steer' && _rest && !/^\d+$/.test(_rest)) {
+                const r = (dom.window as any).steerWithText?.(_rest);
                 Store.addNotice(r && r.did !== 'none' ? `_Steering now: ${String(r.text ?? _rest).slice(0, 80)}_` : '_Nothing is running to steer; send the message instead._');
                 break;
             }
-            const idx = parseInt(parts[1] ?? '1', 10) - 1;
+            const idx = parseInt(_rest || '1', 10) - 1;   // the number alone (extra spaces between the command and it do not matter)
             const q   = Store.getState().queue;
             const item = q[idx];
             if (item) {

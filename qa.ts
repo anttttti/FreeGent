@@ -1059,6 +1059,7 @@ async function _transitionTask(taskPath, toStatus) {
         return { transitioned: false, reason: failures.map(f => `[${f.gate}] ${f.reason}`).join(' | ') };
     }
 
+    if (_turnSignal?.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };   // before the `qa:` marks below are written
     // A gate that could not decide is not a pass. The task may still move (a flaky reviewer must not
     // strand the board), but the file, the memory log and the tool answer all say it was not verified.
     if (unknown.length && toStatus === 'done') {

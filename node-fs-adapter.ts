@@ -339,7 +339,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         }
         return new Promise((resolve, reject) => {
             execFile('docker', ['exec', this._ctr, 'bash', '-c', `cat '${esc}'`],
-                { maxBuffer: 10_000_000, encoding: 'buffer' },
+                { maxBuffer: 10_000_000, encoding: 'buffer', timeout: 60_000 },
                 (err, stdout) => {
                     if (err) {
                         const big = (err as any).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';

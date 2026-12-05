@@ -90,7 +90,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             if (typeof path !== 'string' || d.args.length > (d.op === 'agentWriteFile' ? 3 : 1) || (d.op === 'agentWriteFile' && (typeof content !== 'string' || (encoding != null && typeof encoding !== 'string'))))
                 throw new Error(`workspace op ${d.op}: the arguments are not (path, content, encoding)`);
             // On the raw path and on the path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file).
-            const _norm = (() => { const out: string[] = []; for (const seg of path.split('/')) { if (!seg || seg === '.') continue; if (seg === '..') out.pop(); else out.push(seg); } return out.join('/'); })();
+            const _norm = (() => { const out: string[] = []; for (const raw of path.trim().replace(/^[A-Za-z]:[\\/]/, '').replace(/\\/g, '/').split('/')) { const seg = raw.trim(); if (!seg || seg === '.') continue; if (seg === '..') out.pop(); else out.push(seg); } return out.join('/'); })();
             if (isCredentialPath(path) || isCredentialPath(_norm)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
         }
         // The shell's raw record read goes through the folder for local/ paths, as every other read does (codex R268).
