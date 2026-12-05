@@ -14,6 +14,7 @@
 import { vi } from 'vitest';
 
 export interface ScriptedStep {
+    finish_reason?: string;
     content?: string | null;
     tool_calls?: Array<{
         id:       string;
@@ -59,7 +60,7 @@ export function makeReplayFetch(steps: ScriptedStep[], opts: ReplayFetchOptions 
             ok:      true,
             headers: { get: (h: string) => h === 'content-type' ? 'application/json' : null },
             json:    async () => ({
-                choices: [{ message: msg }],
+                choices: [{ message: msg, ...(step.finish_reason ? { finish_reason: step.finish_reason } : {}) }],
                 usage:   {
                     prompt_tokens:     step.usage?.prompt_tokens     ?? 50,
                     completion_tokens: step.usage?.completion_tokens ?? 20,

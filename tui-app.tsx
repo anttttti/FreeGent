@@ -1790,6 +1790,13 @@ async function _handleSlashInner(cmd: string) {
         case '/help':     Store.setActivePanel('help'); break;
         // Queue management: /steer N  /queue N  /cancel N  (1-based index)
         case '/steer': case '/queue': case '/cancel': {
+            // `/steer <text>` (not a number) steers the running turn with that text, as Ctrl+X Ctrl+S does with the composer's; it did nothing at all.
+            const _rest = parts.slice(1).join(' ').trim();
+            if (base === '/steer' && _rest && !/^\d+$/.test(parts[1] ?? '')) {
+                const r = (dom.window as any).steerNextQueued?.(_rest);
+                Store.addNotice(r && r.did !== 'none' ? `_Steering now: ${String(r.text ?? _rest).slice(0, 80)}_` : '_Nothing is running to steer; send the message instead._');
+                break;
+            }
             const idx = parseInt(parts[1] ?? '1', 10) - 1;
             const q   = Store.getState().queue;
             const item = q[idx];
@@ -1797,7 +1804,7 @@ async function _handleSlashInner(cmd: string) {
                 const mq = dom.window.msgQueue as any;
                 if (base === '/cancel') mq?.cancel(item.id);
                 else mq?.setMode(item.id, base === '/steer' ? 'steering' : 'queued');
-            }
+            } else Store.addNotice(`_No queued message ${Number.isFinite(idx + 1) ? '#' + (idx + 1) : ''}. Type a message while the agent works to queue one._`);
             break;
         }
         default: {

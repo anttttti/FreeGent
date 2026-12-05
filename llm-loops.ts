@@ -1314,7 +1314,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
     // between setting and sending, leaked a forced tool call into the next turn (review 2026-10-14).
     let _forceToolCall = !!forceToolCall;
-    let _stepCount = 0, resultHashes = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _cutOffStreak = 0, _emptyStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
+    let _stepCount = 0, resultHashes = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
     const _repeatCache = new Map();
     const _dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
@@ -1913,6 +1913,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
                 // withRetry already backed off (retry.ts EMPTY_REPLY_ATTEMPTS, same delays as any transient
                 // failure). A whole round that still ends empty twice means the endpoint is not answering.
+                // A stream that went silent three rounds in a row (each round is already several tries) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
+                if (e.streamStalled && ++_stallStreak >= 3)
+                    return await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '');
                 if (!e.outputCapHit && !e.streamStalled && ++_emptyStreak >= _MAX_EMPTY_STREAK)
                     return await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '');
                 continue;
@@ -2010,7 +2013,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }
             throw e;
         }
-        _cutOffStreak = 0; _emptyStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
+        _cutOffStreak = 0; _emptyStreak = 0; _stallStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
         _endpointNeedsProbe.delete(_epKey);
         recordSuccess(activeEndpoint ?? _defaultEndpoint());

@@ -78,3 +78,16 @@ describe('review of c55d7d4: a repaired tool name is repaired in the log', () =>
         expect(call.function.name).toBe('read_file');
     });
 });
+
+describe('M-1.1 a stream that stalls round after round ends the turn', () => {
+    it('stops after three stalled rounds instead of asking for ever', async () => {
+        const s = W.createSession({ workflowMode: true });
+        pushHistory(s, { role: 'user', content: 'Say hi.' });
+        let n = 0;
+        const stalled = { content: 'hi th', finish_reason: 'idle_timeout' };
+        W.fetch = makeReplayFetch(Array(40).fill(stalled), { onRequest: () => { if (++n > 30) throw new Error('retry loop'); } });
+        const out = await W.runTurn(FAKE_EP, NULL_RENDER_ADAPTER, { session: s });
+        expect(String(out)).toMatch(/stalled|BLOCKED/i);
+        expect(n).toBeLessThanOrEqual(30);
+    });
+});

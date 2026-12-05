@@ -1337,8 +1337,8 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                 // complete (codex R28-001). It is retried like an empty reply and, when attempts run out, reported. A caller that asks for a short answer
                 // on purpose (a title, a suggestion, a yes/no) says `allowPartial`.
                 const _fr = (_data as any)?.finish_reason;
-                // `allowTokenCap`: only a reply cut at the limit is taken (a summary); a filtered or failed one is still retried.
-                if (!allowPartial && _fr && ((FINISH_TOKEN_CAP.has(_fr) && !allowTokenCap) || FINISH_FILTERED.has(_fr) || FINISH_ERROR.has(_fr))) {
+                // `allowTokenCap`: only a reply cut at the limit is taken (a summary); a filtered, failed or stalled one (the stream went silent: a fragment) is still retried.
+                if (!allowPartial && _fr && ((FINISH_TOKEN_CAP.has(_fr) && !allowTokenCap) || FINISH_FILTERED.has(_fr) || FINISH_ERROR.has(_fr) || _fr === 'idle_timeout')) {
                     const _e: any = new Error(`TruncatedResponse(finish_reason:${_fr})`);
                     _e.isTruncated = true;
                     throw _e;
