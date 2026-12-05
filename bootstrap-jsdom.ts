@@ -93,7 +93,7 @@ const windowProxy = new Proxy(window, {
         const val = target[prop];
         if (typeof val !== 'function') return val;
         let b = _bound.get(val);
-        if (!b) { b = val.bind(target); _bound.set(val, b); }
+        if (!b) { b = val.bind(target) as Function; _bound.set(val, b); }
         return b;
     },
     set(target, prop, value) {
