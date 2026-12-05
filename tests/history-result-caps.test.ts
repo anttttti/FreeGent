@@ -68,3 +68,24 @@ describe('read bookkeeping keeps the workspace and the Local Folder apart (EV029
         expect(r.content).toBe('the folder copy');
     });
 });
+
+describe('harness review of 2026-12-05, 1.7', () => {
+    it('a result that fits is charged to the step budget once', () => {
+        localStorage.setItem('fg_agent_max_tool_result', '100000');
+        const stepBudget = { remaining: 10000 };
+        truncateResultForHistory('read_file', { path: 'a.js', content: 'x'.repeat(1000) }, { stepBudget });
+        expect(10000 - stepBudget.remaining).toBeLessThan(1500);          // it was 2 000 and more: charged where measured, and again by the generic cap
+        const b2 = { remaining: 10000 };
+        truncateResultForHistory('execute_code', { stdout: 'y'.repeat(1000), stderr: 'z'.repeat(500) }, { stepBudget: b2 });
+        expect(10000 - b2.remaining).toBeLessThan(1700);
+    });
+    it('a long command output keeps its end, where the traceback is', () => {
+        localStorage.setItem('fg_agent_max_tool_result', '1000');
+        const out = 'start ' + 'noise '.repeat(2000) + '\nTraceback: AssertionError at the end';
+        const r = truncateResultForHistory('execute_code', { stdout: out, stderr: '', exit_code: 1 });
+        expect(r.stdout).toContain('AssertionError at the end');
+        expect(r.stdout.startsWith('start ')).toBe(true);
+        expect(r.stdout).toMatch(/chars not shown/);
+        expect(r.stdout.length).toBeLessThan(1200);
+    });
+});

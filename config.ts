@@ -1241,8 +1241,12 @@ function getActiveModel() {
 }
 
 // (A WeakMap cache keyed by the array was removed: every caller passes a fresh array, it hit 5 times in 1,392 lookups, exploration F05.)
+// An image carried as a data: URI is counted as about 1,000 tokens, what a provider charges for one, not by its base64 length (a 1 MB picture was ~333,000 tokens and
+// started a compaction at once; harness review 3.3).
+const _IMAGE_TOKENS_CHARS = 4000;
 export function estimateTokens(obj) {
-    return Math.ceil(JSON.stringify(obj).length / 4);
+    const json = JSON.stringify(obj, (_k, v) => typeof v === 'string' && v.length > _IMAGE_TOKENS_CHARS && /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v);
+    return Math.ceil((json ?? '').length / 4);   // undefined has no JSON text
 }
 
 export function getContextThreshold() {

@@ -728,7 +728,7 @@ export function _updateEnvFailureDetector(
     envFailTotal: number = 0,
 ): { envFailSig: string; envFailCount: number; envFailTotal: number; envFailMsg: string | null } {
     const _execFails = results.filter(r =>
-        r.name === 'execute_code' && r.result?.exit_code != null && r.result.exit_code !== 0);
+        r.name === 'execute_code' && r.result?.exit_code != null && r.result.exit_code !== 0 && !isNegativeProbe(r.args, r.result));   // a grep with no match exits 1: that is an answer, not a broken environment (harness review 1.8)
     if (!_execFails.length) {
         const _anyExec = results.some(r => r.name === 'execute_code');
         if (_anyExec) { envFailSig = ''; envFailCount = 0; envFailTotal = 0; }

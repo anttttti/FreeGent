@@ -231,7 +231,8 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
     const configLimit = _directorCap !== null ? (_directorCap > 0 ? _directorCap : Infinity) : getAgentMaxToolResult();
     // What a result keeps is charged to the step's budget, whichever tool made it: results that were free let one step's mixed batch
     // hold far more than the budget (a repository map, a research report and stderr cost nothing: codex R42-001).
-    const charge = (n: number) => { if (stepBudget) stepBudget.remaining = Math.max(0, stepBudget.remaining - Math.max(0, n)); };
+    let _charged = false;   // a result that was charged where it was measured is not charged again by the generic cap at the end (read_file, execute_code and search_workspace were charged twice: harness review 1.7)
+    const charge = (n: number) => { _charged = true; if (stepBudget) stepBudget.remaining = Math.max(0, stepBudget.remaining - Math.max(0, n)); };
     // Per-result limit: min of configLimit and remaining step budget (if tracking).
     const limit = stepBudget ? Math.min(configLimit, Math.max(0, stepBudget.remaining)) : configLimit;
     const _rf = seenReadFiles ?? _seenReadFiles;
@@ -334,10 +335,12 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
                     : `use start_line=${shownEnd + 1} to read more`;
                 return { ...result, [strField]: truncated + `\n[…lines ${shownEnd + 1}–${totalEnd} not shown — ${_hint}]` };
             }
-            const out = { ...result, [strField]: truncated + `\n[…${effectiveLen - limit} chars not shown]` };
+            // The end of command output is where the traceback and the test summary are: a third of the room goes to the start, the rest to the end.
+            const _head = Math.floor(limit * 0.3);
+            const out = { ...result, [strField]: val.slice(0, _head) + `\n[…${effectiveLen - limit} chars not shown…]\n` + val.slice(effectiveLen - (limit - _head)) };
             // stderr has its own cap below, which this return used to skip.
             if (typeof out.stderr === 'string' && out.stderr.length > limit)
-                out.stderr = out.stderr.slice(0, limit) + `\n[…${out.stderr.length - limit} chars not shown]`;
+                out.stderr = out.stderr.slice(0, _head) + `\n[…${out.stderr.length - limit} chars not shown…]\n` + out.stderr.slice(out.stderr.length - (limit - _head));
             if (typeof out.stderr === 'string') charge(out.stderr.length);
             return out;
         }
@@ -400,7 +403,7 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
     // no single result can exceed it. Handler-side caps normally keep these far below it.
     // With the step's budget in play the cap is what is left of it (never below a floor: a result is cut, not dropped), and what is kept is charged.
     const capped = _capAnyResult(result, stepBudget ? Math.min(configLimit, Math.max(limit, GENERIC_RESULT_FLOOR)) : configLimit);
-    if (stepBudget) { try { charge(JSON.stringify(capped)?.length ?? 0); } catch {} }
+    if (stepBudget && !_charged) { try { charge(JSON.stringify(capped)?.length ?? 0); } catch {} }
     return capped;
 }
 const GENERIC_RESULT_FLOOR = 2000;

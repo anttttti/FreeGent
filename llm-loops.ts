@@ -182,6 +182,18 @@ function _replaceLastAssistantSurface(
 }
 
 
+/** A turn that ends right after a reply with tool calls, before their results were logged, leaves calls nobody answered: a strict endpoint refuses every later request
+ *  with them in it (HTTP 400), and an isolated session never goes through repairOAIHistory. The calls are taken off the logged reply; its text stays (harness review 1.2). */
+function _dropUnansweredCalls(s: AgentSession, step: number): void {
+    _replaceLastAssistantSurface(s, step, m => {
+        if (!m?.tool_calls?.length) return m;
+        const { tool_calls: _gone, ...rest } = m;
+        return rest;
+    }, 'unanswered-calls');
+}
+
+const _WRITE_TOOLS_FOR_MODULES = new Set(['write_file', 'replace_in_file', 'append_file', 'apply_patch', 'edit_file']);
+
 // Timestamp of the last streamed token received from the LLM — updated by callOAI
 // on every onChunk call. Used by init.ts to distinguish OS suspend (no chunks arrive
 // while JS is frozen) from a benign desktop tab switch (chunks keep arriving).
@@ -570,7 +582,7 @@ export function _recordRead(ledger: _ReadLedger, args: any, result: any): void {
 
 const _isFetchRead = (name: string, args: any) => name === 'fetch_url' && /^(GET|HEAD)$/i.test(String(args?.method ?? 'GET'));
 
-async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTasks: any[] | null, { forWorker, context = null as any, onStart = null as ((name: string, args: any, i: number) => void) | null, onTaskDone = null as (() => void) | null, onResult = null as ((name: string, args: any, result: any) => void) | null, onRepeat = null as ((name: string) => void) | null, repeatCache = null as Map<string, any> | null, replFails = null as Map<string, number> | null, blockedTools = null as Set<string> | null, pausedTools = null as Set<string> | null, onPause = null as ((name: string) => number) | null }): Promise<Array<{name: string; args: any; result: any}>> {
+async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTasks: any[] | null, { forWorker, context = null as any, onStart = null as ((name: string, args: any, i: number) => void) | null, onTaskDone = null as (() => void) | null, onResult = null as ((name: string, args: any, result: any) => void) | null, onRepeat = null as ((name: string) => void) | null, repeatCache = null as Map<string, any> | null, replFails = null as Map<string, number> | null, blockedTools = null as Set<string> | null, pausedTools = null as Set<string> | null, onPause = null as ((name: string) => number) | null, signal = null as AbortSignal | null }): Promise<Array<{name: string; args: any; result: any}>> {
     const _ledger: _ReadLedger | null = repeatCache
         ? (_readLedgers.get(repeatCache) ?? (_readLedgers.set(repeatCache, new Map()), _readLedgers.get(repeatCache)!))
         : null;
@@ -760,7 +772,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
     // read listed after a write returned the old content, and "write the file, then run it" raced.
     if (normCalls.length > 1 && !normCalls.every(_isReadOnlyCall)) {
         const out: Array<{ name: string; args: any; result: any }> = [];
-        const _sig = activeAbortController?.signal;   // this batch's own turn: after Stop the rest of the batch does not start
+        const _sig = signal ?? activeAbortController?.signal;   // this batch's own turn (the caller's when it has one: the next turn replaces activeAbortController): after Stop the rest of the batch does not start
         for (let i = 0; i < normCalls.length; i++) { if (_sig?.aborted) break; out.push(await _runOne(normCalls[i], i)); }
         return out;
     }
@@ -1308,7 +1320,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
     let _repeatGuard = newRepeatGuard();   // same call + same result streak (detectors.ts)
     let _stuckCallSigs: string[] = [];     // calls of the last 3 steps, for the stuck nudge's wording
-    const ps: { finalCheck: number; cont: number; saved: any; substCheck: number; checkFires: Record<string, number>; scratchOnlyCheck?: number; inventedDataCheck?: number; noEditCheck?: number; verifCheck?: number; savedByStateLine?: boolean; lastWasNarration?: boolean; emptyBodyCount?: number; _lastCompactionStep?: number; _postCompactionTurns?: number; brokenCallRetries?: number; envConfigCheck?: number; envConfigAt?: number } = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
+    const ps: { finalCheck: number; cont: number; saved: any; substCheck: number; checkFires: Record<string, number>; scratchOnlyCheck?: number; inventedDataCheck?: number; noEditCheck?: number; verifCheck?: number; savedByStateLine?: boolean; lastWasNarration?: boolean; emptyBodyCount?: number; _lastCompactionStep?: number; _postCompactionTurns?: number; brokenCallRetries?: number; textCutoffRetries?: number; envConfigCheck?: number; envConfigAt?: number } = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
     let _editsThisRun = false;      // any successful write_file/replace_in_file/apply_patch — feeds the completion gate
     const _editedPaths = new Set<string>();   // files changed this run (scratch-only completion check)
     const _rewrites = newRewriteState();      // full rewrites per file since a check passed (rewrite_loop nudge)
@@ -1480,7 +1492,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         nudge: (text: string) => any,
     ): Promise<StepAction> {
         // Output at the max_tokens callOAI actually sent (set on every response) → truncated.
-        if (_lastMaxTokensSent > 0 && (usage?.completion_tokens ?? 0) >= _lastMaxTokensSent * _TOKEN_FILL_RATIO && step < _loopMax - 1) {
+        if (_lastMaxTokensSent > 0 && (usage?.completion_tokens ?? 0) >= _lastMaxTokensSent * _TOKEN_FILL_RATIO && step < _loopMax - 1 && (ps.textCutoffRetries ?? 0) < 2) {
+            ps.textCutoffRetries = (ps.textCutoffRetries ?? 0) + 1;   // a reply that fills the limit and still ends normally is discarded twice a turn, not for ever: no step is counted while it repeats (harness review 1.3)
             thinkTask.append('\n[output cut off at token limit — discarding response, compacting before retry]\n', 'error');
             // tombstone the last assistant event so deriveMessages() excludes it.
             _replaceLastAssistantSurface(_s, step, _m => ({ role: 'assistant', content: null }), 'pop-tombstone');
@@ -2045,7 +2058,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const textContent = typeof rawContent === 'string' ? rawContent
             : (Array.isArray(rawContent) ? rawContent.map(p => p.text || '').join('') : String(rawContent ?? ''));
 
-        if (softStopPending) return textContent || '*(break)*';
+        if (softStopPending) { _dropUnansweredCalls(_s, step); return textContent || '*(break)*'; }
 
         let calls = message.tool_calls || [];
 
@@ -2105,10 +2118,13 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Role mode gets a tighter, explicit cap that emits BLOCKED rather than a silent synthesis.
         if (_s.workflowMode && _s.role) {
             const _roleCap = Math.min(_ROLE_STEP_CAP, _loopMax);
-            if (_stepCount + 1 >= _roleCap)
+            if (_stepCount + 1 >= _roleCap) {
+                _dropUnansweredCalls(_s, step);
                 return await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent);
+            }
         }
         if (++_stepCount >= _loopMax) {
+            _dropUnansweredCalls(_s, step);
             // Interactive chat: the user can simply continue, so say that plainly (with the open
             // tasks in Cowork) — the 160-token synthesis came back empty and left a bare
             // "*(stopped: …)*" after a 100-step Cowork build (fg-chat 2026-09-27-01-29-29).
@@ -2129,6 +2145,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (calls.length > _MAX_CALLS_PER_TURN) {
             _overflowStreak++;
             if (_overflowStreak >= 3) {
+                _dropUnansweredCalls(_s, step);
                 // Recurring overflow: model ignores the batch-size nudge. Synthesise and exit
                 // rather than looping indefinitely (mirrors the step-budget exhaustion path).
                 return await _gracefulSynthesis('repeated tool-call overflow', textContent);
@@ -2150,6 +2167,13 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // a targeted nudge explains the actual cause so the model re-emits valid JSON.
         // repairAllToolCalls owns the ordering: raw repair → normalize → name/envelope/execcode.
         const { bad: _badArgCalls, norm: _normCalls, hasEmptyCode: _hasEmptyCode } = repairAllToolCalls(calls);
+        // The assistant message was logged before this repair: what the model's call was repaired to (a fenced argument string, a normalised name) goes into the log too,
+        // or the next request shows the call as it was damaged (harness review of 2026-12-05, 1.1).
+        {
+            const _sess = _getEvtSession(_s), _last = _sess ? (_sess.events[_sess.surface[_sess.surface.length - 1]]?.data as any)?.message : null;
+            const sameCalls = Array.isArray(_last?.tool_calls) && _last.tool_calls.length === calls.length && calls.every((c: any, i: number) => c?.function?.name === _last.tool_calls[i]?.function?.name && c?.function?.arguments === _last.tool_calls[i]?.function?.arguments);
+            if (_last && !sameCalls) _replaceLastAssistantSurface(_s, step, m => ({ ...m, tool_calls: calls.map((c: any) => ({ ...c, function: { ...c.function } })) }), 'call-repair');
+        }
         const labels    = calls.map(tc => toolLabel(tc.function.name, parseArgs(tc.function.arguments)));
         const toolTasks = placeholder.addToolStep(labels, { main: true });
 
@@ -2191,9 +2215,10 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 repeatCache: _repeatCache,
                 onRepeat: (name) => _repeatedNames.push(name),
                 replFails: _s._replaceFailures,
+                signal: _myAbort?.signal ?? null,
             }));
         // Stopped while the tools ran: nothing of this step may reach the history (the next turn may already be running).
-        if (_myAbort?.signal.aborted) { toolTasks?.forEach?.((t: any) => t?.abort?.()); return '*(break)*'; }   // a soft stop (pause after the step) still records the step
+        if (_myAbort?.signal.aborted) { toolTasks?.forEach?.((t: any) => t?.abort?.()); _dropUnansweredCalls(_s, step); return '*(break)*'; }   // a soft stop (pause after the step) still records the step
         // A read-only refusal is free only while there is budget left and the tool hasn't already been
         // taken away for the rest of the turn; after that it counts, so the turn ends cleanly instead
         // of cycling pause → re-ask → pause to the step cap (sympy-15875, scikit-learn-12471, django-15957).
@@ -2213,7 +2238,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _prevToolFails = consecutiveToolFails;
         // Python files this step wrote or edited, for the "module has no attribute" check.
         noteAgentFiles(_exec.flatMap((r: any) => [
-            ...(r.result?.error ? [] : [r.args?.path ?? r.args?.filename ?? r.args?.file]),
+            ...(r.result?.error || !_WRITE_TOOLS_FOR_MODULES.has(r.name) ? [] : [r.args?.path ?? r.args?.filename ?? r.args?.file]),   // only a file the agent wrote: the path a read_file named is a library's, not its own
             ...(Array.isArray(r.result?.files_written) ? r.result.files_written : []),
         ]));
         consecutiveToolFails = updateFailStreak(consecutiveToolFails, _exec, _READ_ONLY_TOOLS);
@@ -2232,7 +2257,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         _noteStopAttempts(_exec);   // before any stop below, so the step that ends the run is included
         _updateLogBadge?.();
         // Checked after the log row, so the step that ends the run is in the step log.
-        if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent);
+        if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(_s, step); return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent); }
         const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
         _noteStopOutputs(results);
 

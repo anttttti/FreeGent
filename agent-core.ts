@@ -2039,7 +2039,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
     // for both defaultSession and dedicated sessions, since setLastTurnDoneToken updates the global
     // which defaultSession proxies, and dedicated sessions are single-threaded).
     const _finish = (): FinishSignal =>
-        softStopPending              ? 'stopped'  :
+        (softStopPending || _ctrl.signal.aborted) ? 'stopped'  :   // stopNow() clears softStopPending and aborts: that is a stop too, or directorLoop starts another turn (harness review 1.4)
         // The prompt is rolled back on error, so a continuation turn would run without it.
         _errored                     ? 'error'    :
         // _lastTurnBlockedToken: set in llm-loops before _stripTerminal removes "BLOCKED:" —

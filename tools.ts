@@ -2012,6 +2012,8 @@ async function _handleReplaceInFile(args, context) {
         new_string: args.new_string ?? args.new_content ?? args.new_str ?? args.new_text ?? args.replacement_text ?? args.replace ?? args.replacement ?? args.new ?? args.content ?? args.text ?? '',
     };
     args.path = await _rootRelativeToolPath(args.path);
+    // Line numbers sent as strings ("55") are numbers: end_line + 3 was the text "553" in the edit helpers (harness review 5.2).
+    for (const k of ['start_line', 'end_line'] as const) if (typeof args[k] === 'string' && /^\s*\d+\s*$/.test(args[k])) args[k] = Number(args[k]);
     // Without one, the reply was `old_string not found in ""` (antigravity AG-02). Other names for it are mapped by _repairPathArg.
     if (!args.path && _pathLostToQuote(args.new_string, args.old_string)) return { error: _PATH_LOST_MSG('replace_in_file', '{"path": "src/app.py", "old_string": "…", "new_string": "…"}') };
     if (!args.path) return { error: 'replace_in_file: "path" is required — the file to edit, e.g. {"path": "src/app.py", "old_string": "…", "new_string": "…"}.' };

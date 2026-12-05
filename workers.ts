@@ -1778,6 +1778,9 @@ async function executeWorkers(args: any): Promise<any> {
                 }
                 if (rotationSpec) _busyEndpointSpecs.delete(rotationSpec);
                 const _agentStatus = isFailed ? 'blocked' : status;
+                // A worker that ended on a failure sentinel (stalled, loop detected, broken off, step limit) is reported, and what it staged is not applied: a half-done edit from a worker
+                // that did not finish would otherwise be committed, and could override or conflict with a sibling that did (harness review 4.4).
+                if (isFailed) { await _revertWorkerDiskEdits(context, epoch); staging.clear(); binary.clear(); }
                 return { id: agent.id, output: output || '', staging, binary, codeBinary: [...context.codeBinary] as string[], error: isFailed ? output : null, status: _agentStatus, note, toolCalls: _wCalls };
             } catch (e) {
                 lastError = e;

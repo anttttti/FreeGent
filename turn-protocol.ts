@@ -223,7 +223,7 @@ export async function _handleTurnState(textContent: string, step: number, ps: an
         // An accepted "BLOCKED: <reason>" ends the turn here, before the loop's own check for the
         // declaration: without this the turn's finish signal read 'complete'. A reply that ends
         // with COMPLETED is a finished task even if a line of its report starts with "BLOCKED:".
-        if (_BLOCKED_DECLARATION_RE.test(textContent) && !_TERMINAL_RE.test(textContent)) setLastTurnBlockedToken(true);
+        if ((_BLOCKED_DECLARATION_RE.test(textContent) || /^STATUS:\s*blocked\b/im.test(textContent)) && !_TERMINAL_RE.test(textContent)) setLastTurnBlockedToken(true);   // the worker-style footer is a declared block too (harness review 1.10)
         // When accepting a bounce-retry COMPLETED, prefer the saved pre-bounce answer over an
         // empty body (the model often ends a retry with bare "COMPLETED" — use ps.saved so the
         // actual result isn't lost).

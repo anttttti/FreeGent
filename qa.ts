@@ -9,6 +9,7 @@ import { validateOutput, judgeDecision } from './step-validator.js';
 import { runtime } from './runtime.js';
 import { isCredentialPath } from './secret-egress.js';
 import { workspaceEpoch } from './exec-limits.js';
+import { activeAbortController } from './state.js';
 import { noteToolStage, toolCrashCount, toolCallRunning, beginToolCall, endToolCall } from './page-check-guard.js';
 
 const QA_DEFAULT_GATES = {
@@ -1015,7 +1016,11 @@ async function _transitionTask(taskPath, toStatus) {
         let result: { blocks: boolean; reason?: string; detail?: string; outcome?: 'unknown' | 'skipped' | 'stale' };
         noteToolStage('update_task_status', `gate ${gateName}`);   // a crash report then names the gate that was running
         try   { result = await gateFn(taskPath, content); }
-        catch (e) { result = { blocks: false, outcome: 'unknown', detail: `Gate error: ${e.message}` }; }
+        catch (e) {
+            if (e?.name === 'AbortError') return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };   // Stop is not "a gate that could not decide" (that moves the task on, unverified; harness review 4.8)
+            result = { blocks: false, outcome: 'unknown', detail: `Gate error: ${e.message}` };
+        }
+        if (activeAbortController?.signal.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
 
         const ts = new Date().toISOString().slice(0, 16) + 'Z';
         if (result.outcome === 'stale') { stale = result.detail || 'The task changed while it was being checked.'; break; }
