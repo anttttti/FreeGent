@@ -41,9 +41,9 @@ const TOOL_DESCRIPTIONS = {
     append_file:               'Append text to a file',
     update_task_status:        'Update task status and optionally log a note',
 
-    web_search:                'Search the internet; source param selects engine (web/wikipedia/hackernews/github/stackoverflow/devto/gdelt/duckduckgo)',
+    web_search:                'Search the internet; source param selects engine (web, tavily, brave, wikipedia, hackernews, github, stackoverflow, devto, gdelt, duckduckgo)',
     deep_research:             'Multi-round research: plan, search, read sources, synthesize a cited report',
-    academic_search:           'Search academic papers; source param selects database (arxiv/semantic_scholar/crossref/pubmed)',
+    academic_search:           'Search academic papers; source param selects database (arxiv, semantic_scholar, crossref, pubmed)',
     package_search:            'Search package registries; registry param selects npm or pypi',
     fetch_url:                 'Fetch a web page or JSON API as text',
     execute_code:              'Execute Python, Bash, or JavaScript code in a sandbox',

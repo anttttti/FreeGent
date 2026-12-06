@@ -987,6 +987,14 @@ html, body {
 .settings-input-label { font-size: 12px; color: var(--muted); margin-bottom: 3px; display: block; }
 /* Field labels in Settings tables (API Credentials, Voice, model forms): the same size as .settings-input-label. */
 .settings-table-label { font-size: 12px; color: var(--muted); padding-right: 10px; white-space: nowrap; }
+/* Narrow phones (iPhone SE 320px, Android 360px): label, field and link side by side were 4-44px wider than the screen. The label takes its own line, the field and its link share the next. */
+@media (max-width: 370px) {
+    .settings-table, .settings-table tbody { display: block; width: 100%; }
+    .settings-table tr { display: flex; flex-wrap: wrap; align-items: center; }
+    .settings-table td { flex: 1 1 0; min-width: 0; }
+    .settings-table td:nth-child(n+3) { flex: 0 0 auto; }
+    .settings-table td.settings-table-label { flex: 0 0 100%; white-space: normal !important; }
+}
 .settings-hint { font-size: 11px; color: var(--muted); margin-top: -5px; margin-bottom: 8px; }
 .settings-version { margin-top: 24px; }
 /* Cloudflare Turnstile for the Worker's page fetches (relay-session.ts): invisible unless Cloudflare wants a click. */
@@ -999,8 +1007,8 @@ html, body {
 .btn-save { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 8px 20px; font-size: 13px; cursor: pointer; font-weight: 600; }
 .btn-save:hover { background: var(--accent-dark); }
 .model-item-info { flex: 1; min-width: 0; }
-.model-item-name { font-size: 13px; color: var(--text); font-weight: 500; }
-.model-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.model-item-name { font-size: 13px; color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.model-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }   /* a slash-joined list has no break points */
 
 /* ── Tools two-column checklist ── */
 .tools-checklist-header,
@@ -1931,7 +1939,11 @@ body.fg-viewing-other #chat-welcome { display: none !important; }
 /* Phone: the ten Settings sub-tabs are one 694px row inside a 264px panel, so the whole panel (forms included)
    slid sideways to reach Tools or Voice. The row scrolls by itself and the page stays put. */
 @media (max-width: 700px) {
-    .settings-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    /* overflow-x: auto also makes the row scroll vertically, and the buttons' -2px margin (the underline over the row's border) is 2px of
+       overflow, so the row could be dragged up and down. The row's own 2px of bottom padding takes that overflow, its border becomes an inset
+       line the active underline still covers, and it no longer scrolls vertically. */
+    .settings-tabs { overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+                     border-bottom: 0; padding-bottom: 2px; box-shadow: inset 0 -2px 0 var(--border); }
     .settings-tab-btn { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; }
 }
 
