@@ -227,10 +227,13 @@ describe('browser chat flow on the Session-backed history', () => {
             ],
         };
         const before = W.activeChatId;
-        const input: any = { click() {}, files: [{ text: async () => JSON.stringify(exported) }] };
+        const input: any = document.createElement('input');   // a real element: importChat puts it in the page while the picker is open
+        input.click = () => {}; Object.defineProperty(input, 'files', { value: [{ text: async () => JSON.stringify(exported) }] });
         vi.spyOn(document, 'createElement').mockImplementationOnce(() => input);
         await W.importChat();
+        expect(input.isConnected).toBe(true);   // iOS Safari drops the change event of an input that is not in the page
         await input.onchange();
+        expect(input.isConnected).toBe(false);
         expect(W.activeChatId).not.toBe(before);
         expect(roles()).toEqual(['user', 'user', 'assistant', 'tool', 'assistant']);
         expect(texts()[1]).toBe('<nudge>keep it short</nudge>');
@@ -247,10 +250,13 @@ describe('browser chat flow on the Session-backed history', () => {
                 { ts: '2026-10-20T01:00:05.000Z', chatId: 'old', model: 'm-one', step: 1, promptTokens: 6, responseTokens: 3 },
             ],
         };
-        const input: any = { click() {}, files: [{ text: async () => JSON.stringify(exported) }] };
+        const input: any = document.createElement('input');   // a real element: importChat puts it in the page while the picker is open
+        input.click = () => {}; Object.defineProperty(input, 'files', { value: [{ text: async () => JSON.stringify(exported) }] });
         vi.spyOn(document, 'createElement').mockImplementationOnce(() => input);
         await W.importChat();
+        expect(input.isConnected).toBe(true);
         await input.onchange();
+        expect(input.isConnected).toBe(false);
         const id = W.activeChatId;
         const stored = JSON.parse(localStorage.getItem(`fg_chat_${id}_log`) ?? localStorage.getItem(Object.keys(localStorage).find(k => k.includes(id) && k.includes('log')) ?? '') ?? '[]');
         expect(stored.map((e: any) => e.ts)).toEqual(['2026-10-20T01:00:00.000Z', '2026-10-20T01:00:05.000Z']);

@@ -385,11 +385,18 @@ async function exportChatMarkdown(id) {
 
 // ── Import chat history from JSON export ──────────────────────────────────
 
+// iOS Safari drops a file input that is neither in the page nor referenced while its picker is open, and the chosen file never arrives
+// (more likely just after an export, which leaves a big heap to collect). So the input stays in the page, and in this variable, until a file is chosen.
+let _importInput: HTMLInputElement | null = null;
+
 async function importChat() {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = '.json';
+    _importInput?.remove();   // one left by a picker that was cancelled
+    const input = _importInput = document.createElement('input');
+    input.type = 'file'; input.accept = '.json'; input.style.display = 'none';
+    document.body.appendChild(input);
     input.onchange = async () => {
         const file = input.files?.[0];
+        input.remove(); if (_importInput === input) _importInput = null;
         if (!file) return;
         let data: any;
         try { data = JSON.parse(await file.text()); }
