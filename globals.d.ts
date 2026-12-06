@@ -679,7 +679,7 @@ declare global {
     var _buildEnvContext: () => string;
     // ── bridged by tabs.ts ──
     var openArtifactTab: any;
-    var runPageCheck: (path: string, opts?: { actions?: any[]; probes?: string[]; waitMs?: number; expect?: any[]; askToOpenWindow?: boolean }) => Promise<any>;
+    var runPageCheck: (path: string, opts?: { actions?: any[]; probes?: string[]; waitMs?: number; expect?: any[]; askToOpenWindow?: boolean; quiet?: boolean }) => Promise<any>;
     // ── bridged by tasks.ts ──
     var loadTaskFiles: any;
     var syncLedgerWithTaskFiles: any;

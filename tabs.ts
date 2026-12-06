@@ -1089,7 +1089,7 @@ export async function pageCheckContent(path: string, html: string, { actions = [
 }
 
 let _windowTurn: Promise<void> = Promise.resolve();   // the check currently using the separate window (it resolves when that check is done)
-async function runPageCheck(path: string, { actions = [] as any[], probes = [] as string[], waitMs = 1500, expect = [] as Expectation[], askToOpenWindow = true } = {}) {
+async function runPageCheck(path: string, { actions = [] as any[], probes = [] as string[], waitMs = 1500, expect = [] as Expectation[], askToOpenWindow = true, quiet = false } = {}) {
     const html = await agentReadFile(path);
     if (typeof html !== 'string' || !html.trim()) return { error: `check_page: "${path}" is empty or could not be read` };
     let { content, fingerprint } = await pageCheckContent(path, html, { actions, probes, expect });
@@ -1144,6 +1144,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     const label = document.createElement('div');
     label.style.cssText = 'height:18px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     label.textContent = `check_page · ${path}`;
+    if (quiet) wrap.style.display = 'none';   // the baseline load when a task starts: its start-up errors are all it needs, and a card moved on the board should not flash a check preview
     iframe.style.cssText = `display:block;width:${_W}px;height:${_H}px;border:0;background:#fff;transform:scale(${_SCALE});transform-origin:0 0`;
     wrap.append(label, iframe);
 

@@ -806,7 +806,7 @@ async function _rootPageErrors(root: '' | 'local/' = ''): Promise<{ page: string
     const names = ((await agentListFiles()) || []).map((f: any) => f?.name).filter(Boolean) as string[];
     const page = _rootPageIn(names, root);
     if (!page) return null;
-    const r: any = await runPageCheck(page, { waitMs: 1500, askToOpenWindow: false });
+    const r: any = await runPageCheck(page, { waitMs: 1500, askToOpenWindow: false, quiet: true });
     if (r?.crashed || r?.error) return null;
     return { page, errors: (r?.errors ?? []).map((e: any) => _errKey(String(e.text ?? e))) };
 }
