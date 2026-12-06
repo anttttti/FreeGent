@@ -133,6 +133,9 @@ describe('classification & policy', () => {
     it('fmtDelay renders human units', () => {
         expect(fmtDelay(30_000)).toBe('30s');
         expect(fmtDelay(120_000)).toBe('2m');
+        expect(fmtDelay(3_725_000)).toBe('1h 2m 5s');
+        expect(fmtDelay(183_600_000)).toBe('2d 3h');
+        expect(fmtDelay(0)).toBe('0s');
     });
 });
 

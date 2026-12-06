@@ -593,7 +593,7 @@ function updateActiveModelDisplay() {
 
     const label = modelFriendlyName(activeKey) || activeKey;
     const rem   = getCooldownRemaining(activeKey);
-    mainEl.textContent = rem > 0 ? `${label} ⏳${rem}s` : label;
+    mainEl.textContent = rem > 0 ? `${label} ⏳${fmtDelay(rem * 1000)}` : label;
     mainEl.classList.toggle('hdr-model-cooling', rem > 0);
 
     updateReasoningSelect();
@@ -803,17 +803,17 @@ function renderModelCatalogTable() {
         const _lnk = (text: string, url: string, ttl = url) =>
             url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(ttl)}" class="model-table-link">${escapeHtml(text)}</a>` : escapeHtml(text);
         html += `<tr data-key="${escapeHtml(key)}">
-  <td>${_lnk(_providerLabel(m.provider), _pageUrl)}</td>
+  <td class="mt-prov">${_lnk(_providerLabel(m.provider), _pageUrl)}</td>
   <td class="model-table-id">${_lnk(_idText, _pageUrl, m.model)}</td>
-  <td>${escapeHtml(m.label)}</td>
-  <td class="model-table-params">${_fmtParams(m.params ?? null)}</td>
-  <td>${m.contextK}K</td>
-  <td${m.releasedEstimated ? ' style="color:var(--muted)" title="Estimated: the provider gave no release date, so this is when the model was first found"' : ''}>${escapeHtml(m.released || '')}</td>
-  <td>${m.tools ? '✓' : ''}</td>
-  <td>${m.thinking ? '✓' : ''}</td>
-  <td>${entryNeedsNoKey(m) ? '<span title="No API key needed (free tier / open access)">—</span>' : _modelHasKey(m) ? '<span style="color:var(--ok,#4a4)" title="Key configured (local or CF Worker)">✓</span>' : '<span style="color:var(--err,#c44)" title="Key required — configure in Settings → Credentials or add to CF Worker">✗</span>'}</td>
+  <td class="mt-label">${escapeHtml(m.label)}</td>
+  <td class="model-table-params" data-l="Params">${_fmtParams(m.params ?? null)}</td>
+  <td data-l="Context">${m.contextK}K</td>
+  <td data-l="Released"${m.releasedEstimated ? ' style="color:var(--muted)" title="Estimated: the provider gave no release date, so this is when the model was first found"' : ''}>${escapeHtml(m.released || '')}</td>
+  <td data-l="Tools">${m.tools ? '✓' : ''}</td>
+  <td data-l="Think">${m.thinking ? '✓' : ''}</td>
+  <td data-l="Key">${entryNeedsNoKey(m) ? '<span title="No API key needed (free tier / open access)">—</span>' : _modelHasKey(m) ? '<span style="color:var(--ok,#4a4)" title="Key configured (local or CF Worker)">✓</span>' : '<span style="color:var(--err,#c44)" title="Key required — configure in Settings → Credentials or add to CF Worker">✗</span>'}</td>
   <td class="model-table-note">${escapeHtml(m.note || '')}</td>
-  <td style="white-space:nowrap">${editBtn}${delBtn}</td>
+  <td class="mt-act" style="white-space:nowrap">${editBtn}${delBtn}</td>
 </tr>`;
     }
 
@@ -1345,7 +1345,7 @@ function _renderPriorityList(containerId, list) {
         const selected = _prioritySelected.has(key);
         const lbl = modelFriendlyName(key) || key;
         const rem = typeof getCooldownRemaining === 'function' ? getCooldownRemaining(key) : 0;
-        const coolTag = rem > 0 ? `<span class="model-priority-cool">⏳${rem}s</span>` : '';
+        const coolTag = rem > 0 ? `<span class="model-priority-cool">⏳${fmtDelay(rem * 1000)}</span>` : '';
         const keyTag  = blocked ? `<span class="model-priority-cool" title="Settings → Privacy (${escapeHtml(PRIVACY_LABELS[getPrivacyLevel()])}) does not allow this provider. Set Privacy to Routed to use it.">blocked by Privacy</span>`
                       : noKey ? `<span class="model-priority-cool" title="No API key for this provider — add one in Settings → Credentials">no key</span>` : '';
         const rankCls     = (i === 0 && !_inactive(key)) ? ' model-priority-rank-1' : '';
@@ -1443,7 +1443,7 @@ function updateInputModelBtn(): void {
     const provider = idx !== -1 ? active.slice(0, idx) : active;
     const modelId  = idx !== -1 ? active.slice(idx + 1) : active;
     const rem      = typeof getCooldownRemaining === 'function' ? getCooldownRemaining(active) : 0;
-    const coolSfx  = rem > 0 ? ` ⏳${rem}s` : '';
+    const coolSfx  = rem > 0 ? ` ⏳${fmtDelay(rem * 1000)}` : '';
     const trim     = (s: string, n: number) => s.length > n ? s.slice(0, n - 1) + '…' : s;
     btn.innerHTML  = active
         ? `<span class="ibtn-provider">${escapeHtml(trim(provider, 16))}</span><span class="ibtn-model">${escapeHtml(trim(modelId, 28))}${coolSfx}</span>`

@@ -196,11 +196,11 @@ export function retryDelay(attempt, e) {
     return Math.min(base * Math.pow(2, attempt), MAX_BACKOFF_MS);
 }
 
+// A wait or cooldown in mixed units, the largest first, skipping empty ones: 45s, 2m, 1h 2m 5s, 2d 3h.
 export function fmtDelay(ms) {
-    if (ms < 60_000)    return `${Math.round(ms / 1000)}s`;
-    if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m`;
-    if (ms < 86_400_000) return `${(ms / 3_600_000).toFixed(1)}h`;
-    return `${(ms / 86_400_000).toFixed(1)}d`;
+    let s = Math.max(0, Math.round(ms / 1000));
+    const parts = ([[86_400, 'd'], [3_600, 'h'], [60, 'm'], [1, 's']] as [number, string][]).map(([n, u]) => { const q = Math.floor(s / n); s -= q * n; return q ? `${q}${u}` : ''; });
+    return parts.filter(Boolean).join(' ') || '0s';
 }
 
 // Sleep for `ms` ms, resolving early if the abort signal fires.
