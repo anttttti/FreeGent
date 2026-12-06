@@ -1473,6 +1473,9 @@ function toggleInputModelPicker(): void {
     }
     _renderInputModelPicker(picker);
     picker.classList.add('picker-open');
+    // It opens upward from the composer, which sits mid-page in a new phone chat: at its full 320px the top models were above the screen.
+    // Its bottom edge stays put, so the room above is known; the list scrolls inside that.
+    picker.style.maxHeight = `${Math.max(64, Math.min(320, picker.getBoundingClientRect().bottom - 8))}px`;
     (picker.querySelector('.picker-active, .picker-model-item') as HTMLElement | null)?.focus();   // keyboard: start on the current model
 }
 
