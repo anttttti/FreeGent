@@ -202,6 +202,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
     };
 
     const _turnSignal = activeAbortController?.signal;   // this run's own turn: the next one replaces activeAbortController
+    if (_stopped(_turnSignal)) return { error: 'deep_research: stopped.' };   // a Stop pressed while the call was still streaming: no plan request for a turn that ended
     _step(`→ Research: planning "${question.slice(0, 60)}"`);
     state.plan = await _drPlan(question);
     if (_stopped(_turnSignal)) return { error: 'deep_research: stopped.' };

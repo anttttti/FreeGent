@@ -193,7 +193,7 @@ function _applySandboxProviderUI(val) {
 // Settings → Privacy and the sidebar's Privacy button: one of 'routed' | 'provider' | 'local' (privacy.ts). Takes effect at once.
 const _PRIVACY_NOTES: Record<string, string> = {
     routed:   '',
-    provider: 'Models that browsers cannot call directly (NVIDIA, Kilo) are left out of the rotation on a hosted page. The Worker\'s keys and its guest quota are not available.',
+    provider: 'Models that browsers cannot call directly (NVIDIA, Kilo, Numes) are left out of the rotation on a hosted page. The Worker\'s keys and its guest quota are not available.',
     local:    'Only local models are usable. Add one under Models → Add custom model (for example http://localhost:11434/v1).',
 };
 function _applyPrivacyLevelUI(level: string) {
@@ -1468,6 +1468,12 @@ function _noModelReason(): string {
     return 'Every model in the priority list is paused or has no API key: resume one or add a key in Settings → Credentials.';
 }
 
+let _pickerResizeBound = false;
+/** The list scrolls in the room above the composer, below the top of the panel that clips it (the tab bar sits above that panel when a file tab is open). */
+function _sizeInputModelPicker(picker: HTMLElement): void {
+    const clipTop = Math.max(0, picker.closest('.tab-panel')?.getBoundingClientRect().top ?? 0);
+    picker.style.maxHeight = `${Math.max(64, Math.min(320, picker.getBoundingClientRect().bottom - clipTop - 8))}px`;
+}
 function toggleInputModelPicker(): void {
     const picker = document.getElementById('input-model-picker');
     if (!picker) return;
@@ -1479,7 +1485,11 @@ function toggleInputModelPicker(): void {
     picker.classList.add('picker-open');
     // It opens upward from the composer, which sits mid-page in a new phone chat: at its full 320px the top models were above the screen.
     // Its bottom edge stays put, so the room above is known; the list scrolls inside that.
-    picker.style.maxHeight = `${Math.max(64, Math.min(320, picker.getBoundingClientRect().bottom - 8))}px`;
+    _sizeInputModelPicker(picker);
+    if (!_pickerResizeBound) {   // a rotation or a resize while it is open: the room above has changed
+        _pickerResizeBound = true;
+        window.addEventListener('resize', () => { const p = document.getElementById('input-model-picker'); if (p?.classList.contains('picker-open')) _sizeInputModelPicker(p); });
+    }
     (picker.querySelector('.picker-active, .picker-model-item') as HTMLElement | null)?.focus();   // keyboard: start on the current model
 }
 

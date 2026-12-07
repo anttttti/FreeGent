@@ -434,8 +434,11 @@ export function _dropRemoteMedia(node: any): void {
         if (urls.some(isRemote)) node.removeAttribute(a);
     }
     // An inline style loads what its url(...) names (a background image) as surely as an <img> does (codex review of 8d0f00b).
-    const style = node.getAttribute?.('style');
-    if (style && [...style.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)|@import\s+(['"])(.*?)\3/gi)].some((m: RegExpMatchArray) => isRemote((m[2] ?? m[4] ?? '').trim()))) node.removeAttribute('style');
+    // Comments are read away first, and a form this cannot judge (image-set(), @import, a backslash escape, a url( that does not close) goes with the attribute: a style
+    // that a CSS parser reads as a remote image must not get past a regex (agy review of 55f34fc).
+    const style = (node.getAttribute?.('style') ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+    if (style && (/image-set\s*\(|@import|\\/i.test(style) || (style.match(/url\(/gi) ?? []).length !== [...style.matchAll(/url\(\s*(['"]?)[^'")]*\1\s*\)/gi)].length
+        || [...style.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)].some(m => isRemote(m[2].trim())))) node.removeAttribute('style');
 }
 
 // Build a self-contained HTML page showing Python execution output.

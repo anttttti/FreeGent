@@ -11,8 +11,10 @@ const _CRED_FILE_RE = /(?:^|[/\\])(?:\.env(?:\.(?!example\b|sample\b|template\b|
  *  a comment after it goes, quotes inside the comment do not matter), unquoted up to ` #`. */
 export function assignmentValue(raw: string): string {
     const v = raw.trim();
-    const q = /^(["'])((?:(?!\1).)*)\1(?:\s+#.*)?$/.exec(v);
-    return q ? q[2] : v.replace(/\s+#.*$/, '').trim();
+    const dq = /^"((?:\\.|[^"\\])*)"(?:\s+#.*)?$/.exec(v);   // a backslash escapes the next character inside double quotes (PASS="abc\"def")
+    if (dq) return dq[1].replace(/\\(["\\])/g, '$1');
+    const sq = /^'([^']*)'(?:\s+#.*)?$/.exec(v);
+    return sq ? sq[1] : v.replace(/\s+#.*$/, '').trim();
 }
 export function isCredentialPath(path: string): boolean { return _CRED_FILE_RE.test(String(path ?? '').trim()); }
 

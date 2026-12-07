@@ -103,11 +103,15 @@ const inventedData: CompletionGate = {
 // trivial 001 and said "All tasks complete" with the project unbuilt (kanbanflow 2026-11-08, 3 of 8 planning turns). Once; the second COMPLETED passes.
 // The files the request names (calc.js, test_calc.mjs, index.html) that no task file mentions: a plan that leaves one out ends "All tasks complete"
 // with that file never written (kanbanflow 2026-11-08, WebKit: 4 of 12 runs). Only in the planning turn.
-/** A tool call that writes a numbered task file: write_file of fg-tasks/NNN-…, or a shell command that redirects into one. The plan came out of a shell command in 4 of 16
+/** A tool call that writes a numbered task file: write_file or append_file of fg-tasks/NNN-…, or a shell command that redirects into one. The plan came out of a shell command in 4 of 16
  *  chat-planned runs (kanbanflow 2026-11-17) and the board checks below did not run for them. */
 export function writesTaskFile(call: any): boolean {
     const name = call?.function?.name, args = String(call?.function?.arguments ?? '');
-    if (name === 'write_file' || name === 'append_file') return /fg-tasks\/\d+-/.test(args);
+    if (name === 'write_file' || name === 'append_file') {
+        // The path argument, not the whole JSON: the text appended to a file may quote a task path (codex review of d126f9f).
+        try { const p = JSON.parse(args)?.path; if (typeof p === 'string') return /fg-tasks\/\d+-/.test(p); } catch {}
+        return /fg-tasks\/\d+-/.test(args);
+    }
     return name === 'execute_code' && /(?:>|\btee\b)[^\n]*fg-tasks\/\d+-/.test(args.replace(/\\n/g, '\n'));
 }
 /** A task file whose criteria cannot be checked: no "## Acceptance Criteria" heading, or no "- [ ]" item at all (a plain bullet cannot be ticked). */

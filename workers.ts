@@ -1846,7 +1846,9 @@ async function executeWorkers(args: any): Promise<any> {
             }
             await _revertWorkerDiskEdits(c, epoch);   // a finished worker's execute_code had already written its files
         }
-        return { error: 'Stopped: the workers\' staged edits were not applied.', status: 'stopped' };
+        // What the revert could not put back stays as the code left it: named, so "nothing changed" is not what the caller reads (harness review of fe23fc4).
+        const _left = [...new Set(_workerContexts.flatMap(c => c.unrestored ?? []))] as string[];
+        return { error: `Stopped: the workers' staged edits were not applied.${_left.length ? `\n[The workers' code had changed these files and they could not be put back: ${_left.slice(0, 10).join(', ')}${_left.length > 10 ? ` and ${_left.length - 10} more` : ''}.]` : ''}`, status: 'stopped' };
     }
 
     // Every write the run makes at the end goes through here: stamped with the run's project, and a failure is recorded, not swallowed (a failed

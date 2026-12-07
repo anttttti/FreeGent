@@ -179,6 +179,8 @@ describe('planned_tasks_missing: files the request names that no task covers', (
         expect(writesTaskFile(call('execute_code', { code: 'echo x | tee fg-tasks/002-b.md' }))).toBe(true);
         expect(writesTaskFile(call('execute_code', { code: 'cat fg-tasks/001-a.md' }))).toBe(false);
         expect(writesTaskFile(call('read_file', { path: 'fg-tasks/001-a.md' }))).toBe(false);
+        expect(writesTaskFile(call('append_file', { path: 'fg-tasks/001-a.md', content: 'x' }))).toBe(true);
+        expect(writesTaskFile(call('append_file', { path: 'notes.md', content: 'see fg-tasks/042-x.md' }))).toBe(false);   // a quoted task path in the text is not a plan (codex review of d126f9f)
         expect(lacksCriteria('# A\n## Acceptance Criteria\n- [ ] works\n')).toBe(false);
         expect(lacksCriteria('# A\n## Acceptance Criteria\n- [x] works\n')).toBe(false);
         expect(lacksCriteria('# A\n## Acceptance Criteria\n- works\n')).toBe(true);

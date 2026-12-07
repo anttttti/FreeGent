@@ -470,7 +470,7 @@ export function getWorkerThinkingBudget()  {
 }
 // preserve_thinking: pass reasoning_content back to vLLM so the chat template re-inserts
 // <think> blocks in subsequent turns (multi-turn reasoning continuity). Default on.
-// Only has effect for provider:vllm with a thinking budget > 0.
+// Only has effect for provider:vllm; sent with thinking on and also with thinking off (budget 0), where it keeps the prefix cache of the earlier turns.
 export function getPreserveThinking() { return ls('fg_preserve_thinking', 'true') !== 'false'; }
 
 // ── Model catalog ──────────────────────────────────────────────────────────

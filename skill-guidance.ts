@@ -202,9 +202,10 @@ export function buildTriggeredGuidance(): string {
         if (!body.trim()) continue; // body_fn may return '' when tools/env conditions aren't met (e.g. 'documents' without execute_code)
         // A shared budget for one request's guidance (AGENTS.md): a prompt that matches many skills got ~14K characters in front of it. The first skill is always given; one
         // that does not fit is left for a later turn (it is not marked as given), in the order the triggers fired (harness review 3.2).
-        if (parts.length && used + body.length > TRIGGERED_GUIDANCE_BUDGET) continue;
-        used += body.length;
-        parts.push(`### ${s.name}\n${body}`);
+        const part = `### ${s.name}\n${body}`;   // counted as it is sent, the heading included
+        if (parts.length && used + part.length > TRIGGERED_GUIDANCE_BUDGET) continue;
+        used += part.length;
+        parts.push(part);
         _guidanceBodies.set(bodyKey, body);
         _reactiveFired.add(n);  // shared dedup: prelude-injected skills won't re-fire as reactive nudges or prelude on later turns
     }

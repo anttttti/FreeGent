@@ -134,6 +134,9 @@ describe('remote media at Local privacy', () => {
         expect(div("background-image: url( '//evil.example/p.png' )")).toBeNull();
         expect(div('color:red;background:url("data:image/png;base64,AA")')).toBe('color:red;background:url("data:image/png;base64,AA")');
         expect(div('color:red')).toBe('color:red');
+        // Forms a regex cannot judge go with the attribute (agy review of 55f34fc): image-set, a comment inside url(), a backslash escape, an unclosed url(.
+        for (const st of ["background:image-set('https://evil.example/p.png' 1x)", "background:url(/*x*/'https://evil.example/p.png')", "background:url('\\68 ttps://evil.example/p.png')", 'background:url(https://evil.example/p.png', "@import 'https://evil.example/a.css'"])
+            expect(div(st), st).toBeNull();
         for (const v of ['data:image/png;base64,AA', 'blob:x', 'pics/a.png', 'http://localhost:5000/a.png', 'http://192.168.1.4/a.png']) expect(img('src', v), v).toBe(v);
     });
 });

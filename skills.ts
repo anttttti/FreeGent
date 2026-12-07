@@ -967,11 +967,12 @@ const enabledBuiltinRules = new Set(_names(_readPref('fg_builtin_rules', null), 
 // The in-memory sets are read from storage once, at load. A profile Apply (this tab) or another tab's change to the same
 // keys left them as they were, and the next toggle wrote the old set back over the new one (codex report 8, cases 251-255).
 function rehydrateSkillPrefs() {
-    const fill = (set: Set<any>, names: any) => { set.clear(); for (const n of Array.isArray(names) ? names : []) set.add(n); };
+    // A stored value that is not an array (an imported profile, a hand edit) is the default, not an empty list: all built-in skills off by accident.
+    const fill = (set: Set<any>, names: any, dflt: any[] = []) => { set.clear(); for (const n of Array.isArray(names) ? names : dflt) set.add(n); };
     fill(activeSkills, _readPref('fg_active_skills', []));
     fill(disabledRoles, _readPref('fg_disabled_roles', []));
-    fill(enabledBuiltinSkills, _readPref('fg_builtin_skills', BUILTIN_SKILLS.map(x => x.name)));
-    fill(enabledBuiltinRules, _readPref('fg_builtin_rules', BUILTIN_RULES.map(x => x.name)));
+    fill(enabledBuiltinSkills, _readPref('fg_builtin_skills', BUILTIN_SKILLS.map(x => x.name)), BUILTIN_SKILLS.map(x => x.name));
+    fill(enabledBuiltinRules, _readPref('fg_builtin_rules', BUILTIN_RULES.map(x => x.name)), BUILTIN_RULES.map(x => x.name));
 }
 onPrefChange(/^fg_(active_skills|disabled_roles|builtin_skills|builtin_rules|skill_triggers)$/, () => {
     rehydrateSkillPrefs();

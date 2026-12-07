@@ -625,14 +625,14 @@ const _GIT_EXEC_SUBCMDS = new Set(['difftool', 'mergetool', 'filter-branch', 'fi
     'instaweb', 'upload-pack', 'receive-pack', 'shell', 'hash-object', 'fast-import', 'fast-export', 'send-email', 'credential', 'credential-store', 'credential-cache', 'hook', 'config', 'fsmonitor--daemon']);   // `git hook run <name>` runs .git/hooks/<name>
 //   Per-subcommand options that name a program to run, set config, or install hook templates.
 const _GIT_SUB_EXEC: Record<string, RegExp> = {
-    clone:       /^(--upload-pack|--config|--template)(=|$)|^-[A-Za-z]*[uc]/,   // -u<cmd>, -c<k=v> and combined short flags (-nu<cmd>)
+    clone:       /^(--upload-pack|--config|--template)(=|$)|^-[lsqvn46]*[uc]/,   // -u<cmd>, -c<k=v> and combined value-less short flags (-nu<cmd>); after -b or -o the rest is that flag's value (-bfeature)
     init:        /^--template(=|$)/,
     fetch:       /^--upload-pack(=|$)/,
     pull:        /^--upload-pack(=|$)/,
     'ls-remote': /^--upload-pack(=|$)/,
     archive:     /^(--exec|--remote)(=|$)/,   // (its -o is in _GIT_SUB_WRITE_PATH)
     push:        /^(--receive-pack|--exec)(=|$)/,
-    grep:        /^(--open-files-in-pager)|^-[A-Za-z]*[Of]|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines)
+    grep:        /^(--open-files-in-pager)|^-[abcdghiIlLnoqrsuvwxzEFGHPRTUVZ]*[Of]|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines)
     blame:       /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,   // --contents prints any file's lines as the blamed text; the revs file's first line shows in the error
     annotate:    /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,
     rebase:      /^--exec(=|$)|^-[A-Za-z]*x/,   // -x<cmd>, -ix<cmd>

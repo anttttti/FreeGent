@@ -35,6 +35,8 @@ describe('assignment values are read as the dotenv loader reads them (codex revi
         expect(assignmentValue('"example" # use "production"')).toBe('example');
         expect(assignmentValue('"abc # def"')).toBe('abc # def');
         expect(assignmentValue('abc # note')).toBe('abc');
+        expect(assignmentValue('"abc\\"def" # prod')).toBe('abc"def');   // an escaped quote stays in the value (agy review of 55f34fc)
+        expect(assignmentValue("'it\\'s'")).toBe("'it\\'s'");   // no escapes in single quotes: unterminated, so read as bare
         expect(secretValues('API_KEY="abcdef1234567890XYZ" # prod')).toEqual(['abcdef1234567890XYZ']);
     });
 });

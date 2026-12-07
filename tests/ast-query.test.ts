@@ -48,6 +48,11 @@ describe('ast_query on Python (review of 3dcee09)', () => {
         const s = "# a note with \"\"\" in it\nimport os\nfrom sys import path\n";
         expect(q(s, 'python', 'imports').map((r: any) => r.name)).toEqual(['import os', 'from sys import path']);
     });
+    it('a # inside a one-line string is not a comment: a triple quote after it still opens a string (agy review of 55f34fc)', () => {
+        const s = 'c = "#fff"; doc = \"\"\"\nnot code\n\"\"\"\nimport sys\ndef f():\n    pass\n';
+        expect(q(s, 'python', 'imports').map((r: any) => r.name)).toEqual(['import sys']);
+        expect(q(s, 'python', 'functions').map((r: any) => r.name)).toEqual(['f']);
+    });
     it('a block of imports is one entry per line, each with its own line number', () => {
         const r = q("import os\nimport sys, re\nfrom a import b\n\nx = 1\n", 'python', 'imports');
         expect(r.map((x: any) => [x.line, x.name])).toEqual([[1, 'import os'], [2, 'import sys, re'], [3, 'from a import b']]);
