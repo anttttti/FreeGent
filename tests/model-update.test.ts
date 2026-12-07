@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { showModelUpdateModal } from '../model-update.ts';
 
 const W = window as any;
-const removed = 'openrouter|baidu/ernie-5.5-flash-preview:free';
+const removed = 'openrouter|nvidia/nemotron-3.5-super-vl:free';
 const kept = 'kilo|nvidia/nemotron-3.5-lightning:free';
 const paused = 'kilo|nvidia/nemotron-3-ultra-550b-a55b:free';
 const noKey = 'nvidia|nvidia/nemotron-3-ultra-550b-a55b';
