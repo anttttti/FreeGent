@@ -76,7 +76,7 @@ FreeGent has four parts, and they have different exposure:
   `allow-same-origin` too. Previews can fetch cross-origin URLs through the page's relay, which
   refuses private addresses and the dev server itself.
 - If you find a way out of these sandboxes, please report it.
-- Third-party scripts load from jsDelivr at pinned versions with Subresource Integrity hashes.
+- The UI libraries are served from the app's own origin. The few scripts still loaded from a CDN (for example Pyodide) use pinned versions, with Subresource Integrity hashes where the loader sets them.
 
 ## Known limitations
 

@@ -498,7 +498,10 @@ function _serverSecrets(server: { url: string; headers?: Record<string, string> 
         if (u.password) out.__userinfo_password = decodeURIComponent(u.password);
         if (u.username) out.__userinfo_user = decodeURIComponent(u.username);
         // A fragment is not sent to the server, but it goes to the local proxy inside `?url=`, whose error text can quote the address (exploration I021).
-        for (const [k, v] of new URLSearchParams(u.hash.slice(1))) out[`__q${i++}`] = v || k;   // `#token=X` or a bare `#X`
+        // The raw fragment too: URLSearchParams turns `+` into a space and splits a bare base64 `X==` at its `=`.
+        const frag = u.hash.slice(1);
+        if (frag) out[`__q${i++}`] = frag;
+        for (const [k, v] of new URLSearchParams(frag)) out[`__q${i++}`] = v || k;   // `#token=X` or a bare `#X`
     } catch {}
     return out;
 }

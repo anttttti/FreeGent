@@ -426,13 +426,16 @@ export function renderMarkdown(text: any): any {
 }
 
 export function _dropRemoteMedia(node: any): void {
+    const isRemote = (u: string) => { try { return /^(?:https?:)?\/\//i.test(u) && !isLocalAddress(new URL(u, 'http://x').hostname); } catch { return true; } };
     for (const a of ['src', 'srcset', 'poster']) {
         const v = node.getAttribute?.(a);
         if (!v) continue;
         const urls = a === 'srcset' ? v.split(',').map((x: string) => x.trim().split(/\s+/)[0]) : [v.trim()];
-        const remote = urls.some((u: string) => { try { return /^(?:https?:)?\/\//i.test(u) && !isLocalAddress(new URL(u, 'http://x').hostname); } catch { return true; } });
-        if (remote) node.removeAttribute(a);
+        if (urls.some(isRemote)) node.removeAttribute(a);
     }
+    // An inline style loads what its url(...) names (a background image) as surely as an <img> does (codex review of 8d0f00b).
+    const style = node.getAttribute?.('style');
+    if (style && [...style.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)|@import\s+(['"])(.*?)\3/gi)].some((m: RegExpMatchArray) => isRemote((m[2] ?? m[4] ?? '').trim()))) node.removeAttribute('style');
 }
 
 // Build a self-contained HTML page showing Python execution output.

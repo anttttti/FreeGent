@@ -7,6 +7,13 @@
 
 // Files that hold credentials by name. Templates (.env.example, .sample, .template, .dist) hold placeholders and are left out.
 const _CRED_FILE_RE = /(?:^|[/\\])(?:\.env(?:\.(?!example\b|sample\b|template\b|dist\b)[\w.-]+)?|\.npmrc|\.pypirc|[._]netrc|\.git-credentials|\.pgpass|\.htpasswd|\.aws[/\\](?:credentials|config)|\.docker[/\\]config\.json|credentials(?:\.json)?|secrets?\.(?:json|ya?ml|toml|env)|id_(?:rsa|dsa|ecdsa|ed25519)|[^/\\\s]+\.(?:pem|key|p12|pfx))$/i;
+/** The value of `KEY=value` as the dotenv loader reads it, so the guard and the loader see the same credential: quoted up to the first closing quote (a ` #` inside stays,
+ *  a comment after it goes, quotes inside the comment do not matter), unquoted up to ` #`. */
+export function assignmentValue(raw: string): string {
+    const v = raw.trim();
+    const q = /^(["'])((?:(?!\1).)*)\1(?:\s+#.*)?$/.exec(v);
+    return q ? q[2] : v.replace(/\s+#.*$/, '').trim();
+}
 export function isCredentialPath(path: string): boolean { return _CRED_FILE_RE.test(String(path ?? '').trim()); }
 
 /** Credential files named in program text (`cat .env`, `open('config/.npmrc')`). */
@@ -55,7 +62,7 @@ export function secretValues(text: string): string[] {
         const kv = /^\s*(?:export\s+)?([^=\s][^=]*?)\s*=\s*(.+?)\s*$/.exec(line) ?? /^\s*([^:\s][^:]*?)\s*:\s*(.+?)\s*$/.exec(line);
         if (!kv) continue;
         const [, key, value] = kv;
-        const v = value.replace(/^(['"])(.*)\1$/, '$2').replace(/\s+#.*$/, '').trim();
+        const v = assignmentValue(value);
         if (/^(?:true|false|null|none|yes|no|\d+)$/i.test(v)) continue;
         if ((_SECRET_KEY_RE.test(key) && v.length >= 6 && !_isPlace(v, key)) || _looksRandom(v)) add(v);
     }

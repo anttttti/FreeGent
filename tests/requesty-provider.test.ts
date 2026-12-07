@@ -79,7 +79,7 @@ describe('Requesty cooldowns', () => {
         _markCooldown(W.specToEndpoint(LING), err.retryAfterMs, err);
         expect(getCooldownRemaining(LING)).toBe(5);
         expect(getCooldownRemaining(ULTRA)).toBe(5);
-        expect(getCooldownRemaining('kilo|reflection/beam-free')).toBe(0);
+        expect(getCooldownRemaining('kilo|nvidia/nemotron-3.5-super-vl:free')).toBe(0);
     });
 
     it('cools only the priced model on a low-balance 402, leaving the $0 routes usable', () => {
@@ -102,7 +102,7 @@ describe('Requesty cooldowns', () => {
         _markCooldown(W.specToEndpoint(LING), null, new Error("HTTP 429: You've hit the rate limit for free models. Retry later or switch to a paid model, which requires a positive account balance"));
         expect(getCooldownRemaining(LING)).toBe(3_600);
         expect(getCooldownRemaining(ULTRA)).toBe(3_600);
-        expect(getCooldownRemaining('kilo|reflection/beam-free')).toBe(0);
+        expect(getCooldownRemaining('kilo|nvidia/nemotron-3.5-super-vl:free')).toBe(0);
     });
 
     it('a concurrency refusal arriving later does not shorten the hour set by the free-model limit (12934ef#3)', () => {

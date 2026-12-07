@@ -96,7 +96,8 @@ function _astQueryJS({ content, lineOf, results, wantFn, wantCls, wantImp, wantE
 }
 
 // Triple-quoted strings (docstrings, test fixtures) blanked, newlines kept: a `def` inside one is text, not a definition (review of 3dcee09).
-const _pyMaskStrings = (src: string): string => src.replace(/('''|""")[\s\S]*?(?:\1|$)/g, t => t.replace(/[^\n]/g, ' '));
+// A comment is blanked too, and first in the scan: a `"""` inside a comment opens no string, which used to blank the rest of the file (codex review of 4f3068d).
+const _pyMaskStrings = (src: string): string => src.replace(/#[^\n]*|('''|""")[\s\S]*?(?:\1|$)/g, t => t.replace(/[^\n]/g, ' '));
 function _astQueryPython({ content, lineOf, results, wantFn, wantCls, wantImp, callMatch, refMatch }: AstCtx): void {
     let m: RegExpExecArray | null;
     const code = _pyMaskStrings(content);

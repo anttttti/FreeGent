@@ -3433,7 +3433,7 @@ async function _collectCheckpoints(chats: any[]): Promise<{ records: any[]; omit
         try { chain = await _getCkptsForChat(c.id); } catch { omitted.push(String(c.name || c.id)); continue; }
         if (!chain.length) continue;
         const slim = chain.map(r => ({ chatId: r.chatId, ckptId: r.ckptId, ts: r.ts, idbDelta: r.idbDelta, idbHashes: r.idbHashes }));
-        const size = slim.reduce((n, r) => n + r.idbDelta.reduce((m: number, f: any) => m + f.name.length + (f.content?.length ?? 0) + 32, 0), 0);
+        const size = slim.reduce((n, r) => n + r.idbDelta.reduce((m: number, f: any) => m + f.name.length + (f.content?.length ?? 0) + 32, 0) + Object.keys(r.idbHashes ?? {}).length * 80, 0);   // the hashes of every file count too
         if (bytes + size > PROJECT_CKPT_MAX_BYTES) { omitted.push(String(c.name || c.id)); continue; }
         bytes += size;
         records.push(...slim);
@@ -3819,7 +3819,7 @@ async function _restoreProjectData(data) {
     loadSkills?.();
     // After the folder was detached and the new files written: the final refresh left roles out (review of 08bc946). Then the restored chat's own role is selected: the
     // registry was new but the main role stayed the replaced chat's until a reload (codex A42).
-    try { await loadRoles?.(); if (activeId) restoreRoleForChat?.(activeId); } catch {}
+    try { await loadRoles?.(); if (activeId) restoreRoleForChat?.(activeId); else clearMainAgentRole?.(false); } catch {}
     // The board still showed the replaced workspace's tasks until something else refreshed it.
     try { await (window as any).syncLedgerWithTaskFiles?.(); } catch { try { await (window as any).refreshTasks?.(); } catch {} }
     if (notSaved.length) console.warn(`[import] the session store refused the history of ${notSaved.length} imported chat(s): ${notSaved.join(', ')}; the imported cache is kept as the newer copy and is saved again with the next message`);

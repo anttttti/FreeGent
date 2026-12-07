@@ -361,6 +361,8 @@ export class DockerFsAdapter implements WorkspaceAdapter {
                 { timeout: 60_000 }, (err) => err
                     ? reject(new Error(`write to container failed: ${err.message}`))
                     : resolve());
+            // The timeout kills docker while a large write is still pending: the pipe then fails with EPIPE, and an 'error' nobody listens to ends the process.
+            child.stdin?.on('error', () => {});
             if (encoding === 'base64') {
                 child.stdin?.write(Buffer.from(content ?? '', 'base64'));
             } else {
@@ -407,7 +409,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         return new Promise((resolve, reject) => {
             // Without -f, as the local adapter: deleting a file that is not there is an error to report.
             execFile('docker', ['exec', this._ctr, 'bash', '-c', `rm '${esc}'`],
-                { timeout: 60_000 }, (err) => err ? reject(new Error(`Cannot delete: ${path}`)) : resolve());
+                { timeout: 60_000 }, (err) => err ? reject(new Error(`Cannot delete: ${path}${(err as any).killed ? ' (the container did not answer in 60 s)' : ''}`)) : resolve());
         });
     }
 

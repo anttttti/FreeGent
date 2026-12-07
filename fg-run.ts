@@ -40,8 +40,8 @@ for (let i = 0; i < args.length; i++) {
     if (args[i] !== '-p' && args[i] !== '--print') continue;
     printMode = true;
     const next = args[i + 1];
-    // The text is the next argument unless that is an option: "-5 degrees in F?" is a request (hermes review §62: it was dropped).
-    if (next !== undefined && !_OPTION_NAMES.has(next)) { printText = next; args.splice(i, 2); } else args.splice(i, 1);
+    // The text is the next argument unless that is an option, known or not (an unknown one must reach the check below, not become the prompt): "-5 degrees in F?" is a request (hermes review §62: it was dropped).
+    if (next !== undefined && !_OPTION_NAMES.has(next) && !/^--?[A-Za-z][\w-]*(=|$)/.test(next)) { printText = next; args.splice(i, 2); } else args.splice(i, 1);
     break;
 }
 // stdout is the answer (or the metrics lines); startup diagnostics such as the endpoint's context-window probe go to stderr.

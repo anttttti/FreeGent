@@ -115,7 +115,7 @@ export function privacyBlockReason(target: string, level: PrivacyLevel, ctx: Pri
 }
 
 /** Providers whose API sends no CORS headers (checked 2026-10-18), so a browser cannot call them without the Worker. */
-const NO_BROWSER_CORS_PROVIDERS: ReadonlySet<string> = new Set(['nvidia', 'kilo']);
+const NO_BROWSER_CORS_PROVIDERS: ReadonlySet<string> = new Set(['nvidia', 'kilo', 'numes']);
 
 /** True when a model cannot be used at this level, so it should not enter the rotation. */
 export function providerBlockedByPrivacy(provider: string, level: PrivacyLevel, opts: { staticHost: boolean; url?: string }): boolean {

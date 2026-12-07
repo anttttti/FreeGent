@@ -15,6 +15,7 @@ Free-tier limits are set by the providers and change often, so check each provid
 | Vercel AI Gateway | `VERCEL_API_KEY` | Selected models at $0 per token (Beam 1.0 Contributor is free under terms that let Reflection use prompts and outputs for training) |
 | MoonMath | `MOONMATH_API_KEY` | [Free plan](https://zro.moonmath.ai/pricing): daily allowance on DeepSeek V4.1 Flash and GLM-5.3; key required. Paid plans meter usage. |
 | Requesty | `REQUESTY_API_KEY` | A few $0 models among 800+ priced ones; they work on a $0 balance, about 2 requests at a time. See [models](https://www.requesty.ai/models). |
+| Numes | `NUMES_API_KEY` (also `NUMES_AI_KEY`) | OpenAI-compatible gateway with a free DeepSeek V4.1 Flash route; its API sends no CORS headers, so browsers need the proxy |
 | Groq | `GROQ_API_KEY` | Rate-limited free tier |
 | OpenAI | `OPENAI_API_KEY` | Paid. Also the key slot for any other OpenAI-compatible endpoint you add |
 | Hugging Face | `HF_API_KEY` (also `HUGGINGFACE_API_KEY`) | Image generation fallback |
@@ -82,7 +83,7 @@ Its public `GET /v1/models` lists over 800 models with per-token prices. On 2026
 Those work on an organization with a $0 balance; priced ones answer `402` "Your organization's balance is too low to run this request".
 Streamed tool calls were checked on the free routes the catalog includes: Nemotron 3 Ultra, Nemotron 3.5
 Lightning, Nemotron 3 Nano Omni and Gemma 4 31B. Nano Omni reads
-an image with a random code. Gemma 4 is listed with vision but answered `400` to images, so it is text-only. Three $0 routes are listed
+an image with a random code. Gemma 4 is listed with vision but answered `400` to images, so it is text-only. Four $0 routes are listed
 but gone upstream (Ling 3.0 Tiny, Nemotron 3 Super and, on 2026-12-03, Muse Glimmer 30B: `404`; Nemotron 3 Nano 30B: `410`) and are blacklisted. Two Laguna routes have no
 tool support, and Nemotron 3.5 Content Safety is a classifier. Requesty's metadata marks the NVIDIA-served routes as possibly used for
 training, with 30-day retention; each catalog note says so.

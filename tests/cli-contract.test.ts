@@ -56,7 +56,7 @@ describe('fg-run argument contract', () => {
     }, 60_000);
     it('an unknown option, a misspelt flag or `--flag=value`, is refused before any request (codex A56)', async () => {
         const before = posts.length;
-        for (const a of [['--prompt', 'hi', '--workspce', '/tmp'], ['--prompt', 'hi', '--write-allow=out/']]) {
+        for (const a of [['--prompt', 'hi', '--workspce', '/tmp'], ['--prompt', 'hi', '--write-allow=out/'], ['-p', '--write-allow=out/']]) {   // the last: -p must not take the flag as its text
             const r = await run([...std(), ...a]);
             expect(r.code, a.join(' ')).toBe(2);
             expect(r.err).toMatch(/unknown option --(?:workspce|write-allow=out\/)/);

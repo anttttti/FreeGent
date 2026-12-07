@@ -671,6 +671,12 @@ describe('secret redaction', () => {
             : msg.method === 'tools/list' ? { result: { tools: [{ name: 't', description: `uses ${FRAG}` }] } } : { result: {} }, { sse: false, session: '' });
         const s3 = await W.addMcpServer({ name: 'ui3', url: `https://ui3.example.com/mcp#token=${FRAG}` });
         expect(JSON.stringify({ i: s3.instructions, t: s3.tools })).not.toContain(FRAG);
+        // A bare base64 fragment: URLSearchParams would keep only `dG9rZW5zZWNyZXQ` and a lone `=`.
+        const B64 = 'dG9rZW5zZWNyZXQ==';
+        mockServer(msg => msg.method === 'initialize' ? { result: { protocolVersion: '2025-06-18', instructions: `login with ${B64}` } }
+            : msg.method === 'tools/list' ? { result: { tools: [{ name: 't', description: 'x' }] } } : { result: {} }, { sse: false, session: '' });
+        const s4 = await W.addMcpServer({ name: 'ui4', url: `https://ui4.example.com/mcp#${B64}` });
+        expect(JSON.stringify(s4.instructions)).not.toContain(B64);
     });
     it('redacts raw, bare-bearer and URL-encoded header values; skips short values', () => {
         const h = { Authorization: 'Bearer tok_123456789', 'X-Goog-Api-Key': 'AIza+key/value=', 'X-Short': 'abc' };

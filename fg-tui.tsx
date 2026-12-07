@@ -128,7 +128,7 @@ dom.window._fgTui = true;   // before setup(): the privacy level is the saved on
 // Worker's key list when the requests go through it. The code calls the bare fetch, which in Node is not the DOM window's.
 // The terminal asks before a tool the Tool approval setting covers (/approval, Settings → Agent): without this handler nothing here asks.
 // --yolo or --dangerously-skip-permissions (as in other coding agents) answers every question with Allow for this run; `/approval <level>` ends that.
-(dom.window as any)._fgYolo = args.includes('--yolo') || args.includes('--dangerously-skip-permissions');
+(dom.window as any)._fgYolo = args.some((a, i) => (a === '--yolo' || a === '--dangerously-skip-permissions') && args[i - 1] !== '--prompt');   // not the text of --prompt
 setApprovalHandler(req => (dom.window as any)._fgYolo ? Promise.resolve('once') : Store.askToolApproval(req), Store.dismissToolApproval);
 
 function _applyRouting(): void {
@@ -348,7 +348,9 @@ function goalHost(): GoalHost {
             setSoftStopPending(false);
             Store.addUserMessage(visible);
             const r: any = await (globalThis as any).runAgentTurn(prompt, null);
-            return { text: String(r?.text ?? ''), finishSignal: r?.finishSignal ?? 'running', edited: r?.stop?.edited };
+            // Messages waiting in the queue panel join the goal's next turn; one that was steering ended this turn early, which is not a stop of the goal (as in the WebUI host).
+            const steered = !!(dom.window as any)._goalTakeQueued?.();
+            return { text: String(r?.text ?? ''), finishSignal: steered && r?.finishSignal === 'stopped' ? 'running' : r?.finishSignal ?? 'running', edited: r?.stop?.edited };
         },
         read: () => (dom.window as any).agentReadFile(GOAL_PATH).catch(() => null),
         write: (c) => (dom.window as any).agentWriteFile(GOAL_PATH, c, null, { epoch }),
@@ -356,11 +358,12 @@ function goalHost(): GoalHost {
         notify: (m) => Store.addNotice(m.includes('\n') ? m : `_${m}_`),
         async waitQuiet() {
             const t0 = Date.now();
-            // Not the message queue: it does not drain while the goal holds the chat (see agent-core _goalIdle, opencode ODR-04).
+            // The queue is not what is waited on (it does not drain while the goal holds the chat: agent-core _goalIdle, opencode ODR-04), but what is in it now goes into the next turn.
             while (((globalThis as any).turnsInFlight?.() ?? 0) > 0) {
                 if (Date.now() - t0 > 300_000) return false;
                 await new Promise(r => setTimeout(r, 200));
             }
+            (dom.window as any)._goalTakeQueued?.();
             return true;
         },
     };
@@ -383,7 +386,11 @@ export async function runGoal(arg: string): Promise<void> {
         const loop = cmd.op === 'resume' ? (await resumeGoal(host))?.done ?? null : startGoal(cmd.text, host);
         if (loop) await loop;
     } catch (e: any) { Store.addNotice(`Error: ${e?.message ?? String(e)}`); }
-    finally { setAiJob(''); Store.syncRunning(); }
+    finally {
+        setAiJob(''); Store.syncRunning();
+        // What was typed during the goal and could not join it waited in the queue; nothing else would start it (as at the end of /compact, and of the WebUI's goal).
+        setTimeout(() => { try { (dom.window as any)._processQueue?.(); } catch {} }, 0);
+    }
 }
 
 export function stopAgent(): void {
@@ -412,8 +419,8 @@ export async function retryLast(): Promise<void> {
     if (isTurnBusy()) { Store.addNotice('_A reply is still running — stop it (Ctrl+C or /stop) before retrying._'); return; }
     const history = getChatHistory();
     let idx = history.length - 1;
-    // The message the person typed, by the same test the screen and ↑/↓ use: a text-format tool result, a compaction note or a /goal turn is a "user" message in
-    // the history too, and /retry sent the tool result as if it were the request (codex N17).
+    // The message the person typed (typedText; ↑/↓ also read back the /goal command a goal-loop turn came from, which a retry does not resend): a text-format tool result,
+    // a compaction note or a /goal turn is a "user" message in the history too, and /retry sent the tool result as if it were the request (codex N17).
     while (idx >= 0 && typedText(history[idx]) === null) idx--;
     const text = idx >= 0 ? (typedText(history[idx]) ?? '') : '';
     if (!text) { Store.addNotice('_Nothing to retry._'); return; }

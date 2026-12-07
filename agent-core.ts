@@ -698,6 +698,7 @@ async function rerunFromStep(btn: HTMLElement): Promise<void> {
 // the history back (the WebUI continues the step graph in a new bubble; the TUI continues the turn it cut). `makePlaceholder` builds the
 // turn's display.
 async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise<void> {
+    (window as any).reopenApprovals?.();   // a Stop closed the gate; a rerun may ask again (codex review of cacfd79)
     setSoftStopPending(false);
     if (typeof _resetModelWarmup === 'function') _resetModelWarmup();   // a browser global: the terminal UI has none (a bare call there is a ReferenceError)
     setAgentStreaming(true);
@@ -729,7 +730,7 @@ async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise
 function bindRerunButton(btn: HTMLElement): void {
     btn.onclick = (e: MouseEvent) => { e.stopPropagation(); void rerunFromStep(btn); };
 }
-Object.assign(window, { rerunFromStep, bindRerunButton, rerunTurnFromHistory: runTurnFromHistory });
+Object.assign(window, { rerunFromStep, bindRerunButton, rerunTurnFromHistory: runTurnFromHistory, _goalTakeQueued });
 
 window.rewindToCheckpoint  = rewindToCheckpoint;
 (window as any).rewindWithConfirm = rewindWithConfirm;
@@ -2158,7 +2159,7 @@ function _setGoalStatus(rec: GoalRecord | null): void {
         + (running ? `<button type="button" data-goal="stop">Stop</button>` : `<button type="button" data-goal="resume">Resume</button><button type="button" data-goal="clear">Clear</button>`);
 }
 /** Messages waiting in the queue panel while a goal runs go into the goal's next turn. Returns whether one was a steering one (it ended the turn early). */
-function _goalTakeQueued(): boolean {
+function _goalTakeQueued(): boolean {   // also on window, for the terminal's goal host (fg-tui.tsx)
     let steered = false;
     for (let m = MsgQueue.peekWhere(_queuedHere); m; m = MsgQueue.peekWhere(_queuedHere)) {
         if (!steerGoal(m.text)) break;   // the goal is finishing: the message stays queued and runs when the goal lets go

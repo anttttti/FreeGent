@@ -81,9 +81,16 @@ describe('binding storage', () => {
 describe('projectKey', () => {
     const keyOf = (name: string) => { localStorage.setItem('fg_project_name', name); return projectKey(); };
     it('gives every project name its own key (a slug made them one: codex A47)', () => {
-        const names = ['Release 1.0', 'Release 1-0', '日本語', 'العربية', 'Проект', 'Project', 'my-app'];
+        const names = ['Release 1.0', 'Release 1-0', '日本語', 'العربية', 'Проект', 'Project2', 'my-app'];
         expect(new Set(names.map(keyOf)).size).toBe(names.length);
         expect(keyOf('my-app')).toBe('my-app');   // a name that was its own slug keeps the key it had
+    });
+    it('the default name `Project` and a project linked under its old slug keep their key', () => {
+        expect(keyOf('Project')).toBe('project');
+        localStorage.setItem('fg_git_binding_my-app', '{}');
+        expect(keyOf('My App')).toBe('my-app');
+        localStorage.removeItem('fg_git_binding_my-app');
+        expect(keyOf('My App')).toBe('My%20App');
     });
     it('an unnamed project keeps the key `project`', () => {
         localStorage.removeItem('fg_project_name');

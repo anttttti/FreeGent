@@ -58,6 +58,7 @@ describe('providerBlockedByPrivacy', () => {
     it('provider drops NVIDIA and Kilo on a static host only', () => {
         expect(providerBlockedByPrivacy('nvidia', 'provider', { staticHost: true })).toBe(true);
         expect(providerBlockedByPrivacy('kilo', 'provider', { staticHost: true })).toBe(true);
+        expect(providerBlockedByPrivacy('numes', 'provider', { staticHost: true })).toBe(true);
         expect(providerBlockedByPrivacy('nvidia', 'provider', { staticHost: false })).toBe(false);
         expect(providerBlockedByPrivacy('groq', 'provider', { staticHost: true })).toBe(false);
     });

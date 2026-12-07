@@ -129,6 +129,11 @@ describe('remote media at Local privacy', () => {
         expect(img('src', 'https://evil.example/p.png?q=secret')).toBeNull();
         expect(img('src', '//evil.example/p.png')).toBeNull();
         expect(img('srcset', 'a.png 1x, http://8.8.8.8/b.png 2x')).toBeNull();
+        const div = (style: string) => { const e = document.createElement('div'); e.setAttribute('style', style); _dropRemoteMedia(e); return e.getAttribute('style'); };
+        expect(div('background:url(https://evil.example/p.png?q=secret)')).toBeNull();
+        expect(div("background-image: url( '//evil.example/p.png' )")).toBeNull();
+        expect(div('color:red;background:url("data:image/png;base64,AA")')).toBe('color:red;background:url("data:image/png;base64,AA")');
+        expect(div('color:red')).toBe('color:red');
         for (const v of ['data:image/png;base64,AA', 'blob:x', 'pics/a.png', 'http://localhost:5000/a.png', 'http://192.168.1.4/a.png']) expect(img('src', v), v).toBe(v);
     });
 });

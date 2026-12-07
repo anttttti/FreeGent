@@ -2,7 +2,7 @@
 // Values read from credential files are remembered, and a call that reaches outside (fetch_url, the search tools, a browser page, an MCP
 // server) carrying one is refused unless the request names the file.
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { isCredentialPath, credentialFilesIn, secretValues, noteSecrets, resetSecrets, secretEgressReason } from '../secret-egress.ts';
+import { isCredentialPath, credentialFilesIn, secretValues, assignmentValue, noteSecrets, resetSecrets, secretEgressReason } from '../secret-egress.ts';
 import { setCurrentUserIntent } from '../state.ts';
 
 const W: any = window;
@@ -26,6 +26,16 @@ describe('which files and values', () => {
         expect(secretValues('//registry.npmjs.org/:_authToken=npm_A1b2C3d4E5f6G7h8')).toContain('npm_A1b2C3d4E5f6G7h8');
         expect(secretValues(JSON.stringify({ DATABASE_URL: 'postgres://app:S3cretPw@db.example/app' }))).toContain('S3cretPw');   // a connection URL inside JSON (review of a15a727)
         expect(secretValues('machine api.host login me password s3cr3t-pw')).toContain('s3cr3t-pw');
+    });
+});
+
+describe('assignment values are read as the dotenv loader reads them (codex review of 4f3068d)', () => {
+    it('a quoted value with a trailing comment loses the quotes and the comment, whatever the comment holds', () => {
+        expect(assignmentValue('"abc" # prod')).toBe('abc');
+        expect(assignmentValue('"example" # use "production"')).toBe('example');
+        expect(assignmentValue('"abc # def"')).toBe('abc # def');
+        expect(assignmentValue('abc # note')).toBe('abc');
+        expect(secretValues('API_KEY="abcdef1234567890XYZ" # prod')).toEqual(['abcdef1234567890XYZ']);
     });
 });
 

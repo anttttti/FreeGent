@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { assignmentValue } from './secret-egress.js';
 
 // Reads KEY=VALUE pairs and sets any key not already in process.env, so the shell always wins.
 /** Names a project's own `.env` may not set: they steer the process itself (where it connects, what it loads), not an application's settings. */
@@ -15,10 +16,7 @@ export function parseDotenvFile(envPath: string, { processVars = true }: { proce
             if (!t || t.startsWith('#') || !t.includes('=')) continue;
             const idx = t.indexOf('=');
             const key = t.slice(0, idx).trim();
-            let val = t.slice(idx + 1).trim();
-            // "value" or 'value' with an optional trailing comment; an unquoted value ends at ` #` (as secret-egress.ts reads the same files).
-            const quoted = /^(["'])(.*)\1(?:\s+#.*)?$/.exec(val);
-            val = quoted ? quoted[2] : val.replace(/\s+#.*$/, '');
+            const val = assignmentValue(t.slice(idx + 1));   // the same reading as secret-egress.ts, which guards what these files hold
             if (!processVars && _PROCESS_VARS.test(key)) continue;   // a repository's .env is not the user's own settings file
             if (key && !(key in process.env)) process.env[key] = val;
         }

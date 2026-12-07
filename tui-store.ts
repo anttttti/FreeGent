@@ -197,7 +197,7 @@ export function dismissToolApproval(): void { if (_state.confirm?.onCancel) askC
 
 /** The tool-approval question: Allow once (y), Allow for the session (s), Deny (n, Esc or Ctrl+C). The summary is one line: the prompt has one row. */
 export function askToolApproval(req: { toolName: string; summary: string }): Promise<'once' | 'session' | 'deny'> {
-    const one = req.summary.replace(/\s+/g, ' ').trim();
+    const one = req.summary.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();   // model-written paths and code must not repaint the line the person answers (an ESC sequence, a carriage return)
     return new Promise(resolve => {
         const answer = (a: 'once' | 'session' | 'deny') => () => resolve(a);
         askConfirm({

@@ -90,7 +90,12 @@ export async function remoteState(call: GhCall, b: GitBinding): Promise<RemoteSt
 // lower-case letters, digits and hyphens keeps the key it had. Clearing the project removes this binding (workspace.ts).
 export function projectKey(): string {
     const name = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || (() => { try { return localStorage.getItem('fg_project_name') || ''; } catch { return ''; } })();
-    return name ? encodeURIComponent(name.normalize('NFC')) : 'project';
+    // 'Project' is the name Save and Export fill in for an unnamed project: it keeps the key the unnamed project had (its link and stashes did not vanish with the first Save).
+    const enc = name && name !== 'Project' ? encodeURIComponent(name.normalize('NFC')) : 'project';
+    // A project linked before keys were percent-encoded keeps its link and stashes under the old slug until it is unlinked.
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    try { if (slug && slug !== enc && !localStorage.getItem(key(enc)) && localStorage.getItem(key(slug))) return slug; } catch {}
+    return enc;
 }
 
 // The binding lives with the project, in this browser.

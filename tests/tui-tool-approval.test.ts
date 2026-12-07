@@ -20,6 +20,15 @@ describe('TUI tool approval', () => {
         expect(await T.requestToolApproval('delete_file', { path: 'a.txt' })).toBe(true);
     });
 
+    it('the question carries no control characters from a model-written path (an ESC sequence could repaint it)', async () => {
+        T.setApprovalHandler(Store.askToolApproval, Store.dismissToolApproval);
+        const p = T.requestToolApproval('delete_file', { path: 'a\x1b[2K\rsafe.txt' });
+        await tick();
+        expect(Store.getState().confirm?.text).not.toMatch(/[\x00-\x1f\x7f]/);
+        press('n');
+        expect(await p).toBe(false);
+    });
+
     it('asks, and Allow once lets the call run and asks again the next time', async () => {
         T.setApprovalHandler(Store.askToolApproval, Store.dismissToolApproval);
         const p = T.requestToolApproval('delete_file', { path: 'a.txt' });

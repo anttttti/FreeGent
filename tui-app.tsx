@@ -578,9 +578,19 @@ function ModelPanel({ height }: { height: number }) {
 
     function removeSelected() {
         if (!spec || Store.getState().confirm) return;
-        removeMainModel(spec);
-        setMarked(previous => new Set([...previous].filter(item => item !== spec)));
-        Store.movePanelCursor(0, models.length - 1);
+        const target = spec;
+        // Asked first: the panel opens on a bare `m` in Settings, and the letters of a message typed there ('more') are its row keys (codex review of acd0295).
+        Store.askConfirm({
+            text: `Remove ${target} from the priority list?`,
+            choices: [
+                { key: 'y', label: 'Remove', run: () => {
+                    removeMainModel(target);
+                    setMarked(previous => new Set([...previous].filter(item => item !== target)));
+                    Store.movePanelCursor(0, models.length - 1);
+                } },
+                { key: 'n', label: 'Cancel', run: () => {} },
+            ],
+        });
     }
 
     function togglePause() {
@@ -1858,6 +1868,7 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
         // A question is open (Rewind, Rerun from a step): its keys answer it, everything else waits.
         const pending = Store.getState().confirm;
         if (pending) {
+            if (key.meta && input === 'x') { Store.askConfirm(null); pending.onCancel?.(); stopAgent(); return; }   // the documented hard stop also answers an approval
             if (key.ctrl || key.meta) return;
             const choice = pending.choices.find(c => c.key === input.toLowerCase());
             // Let the other input handlers see the pending question for this keypress as well.
