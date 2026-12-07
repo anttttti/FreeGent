@@ -127,7 +127,7 @@ describe('exec sandbox host', () => {
             expect((await ask(45, 'agentWriteFile', ['a.txt', 'x', null, { epoch: 999 }])).error).toMatch(/arguments/);   // the frame cannot choose the epoch
             expect((await ask(46, 'agentWriteFile', [{ toString() { return 'x'; } }, 'x'])).error).toMatch(/arguments/);
             expect((await ask(47, 'agentWriteFile', ['sub/.env', 'KEY=1'])).error).toMatch(/credentials/);
-            for (const [i, p] of ['.env/', './.env', 'a/../.env', 'x//.env/.', '.env\\', '.env\\.', '.env/ ', ' .env', 'C:\\.env'].entries()) expect((await ask(60 + i, 'agentWriteFile', [p, 'K=1'])).error, p).toMatch(/credentials/);   // the same file under another spelling
+            for (const [i, p] of ['.env/', './.env', 'a/../.env', 'x//.env/.', '.env\\', '.env\\.', '.env/ ', ' .env', 'C:\\.env', '.env.', 'x/.env. .'].entries()) expect((await ask(60 + i, 'agentWriteFile', [p, 'K=1'])).error, p).toMatch(/credentials/);   // the same file under another spelling
             expect(W.agentWriteFile).toHaveBeenCalledTimes(1);
         });
         it('refuses a write while shell commands of two projects run (the epoch of one would be applied to the other)', async () => {

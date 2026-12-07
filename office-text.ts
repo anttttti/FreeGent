@@ -13,7 +13,7 @@ const ZIP_ENTRY_MAX_BYTES = 256 * 1024 * 1024;
 
 /** An entry's inflater, with the uncompressed size the central directory declares for it (ZIP64's 0xFFFFFFFF: unknown). */
 export type ZipEntry = (() => Uint8Array) & { size: number };
-/** Entries of a ZIP archive by name; each value inflates on demand, to no more than its declared size. Throws on a non-ZIP input. */
+/** Entries of a ZIP archive by name; each value inflates on demand, to no more than its declared size and never past ZIP_ENTRY_MAX_BYTES (an unknown size, ZIP64's 0xFFFFFFFF, is that cap). Throws on a non-ZIP input. */
 export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
     let eocd = -1;
     for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--)

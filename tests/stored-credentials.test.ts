@@ -37,6 +37,12 @@ describe('credentials inside saved URLs (exploration I025, I026, I028)', () => {
         for (const v of ['opaque-mcp-pass', 'user:opaque-mcp-pass', 'opaque-mcp-query', 'opaque-model-query', 'opaque-user-token']) expect(vals).toContain(v);
         expect(vals).not.toContain('2');   // a query value that is not named like a credential
     });
+    it('a bad percent sequence in the password does not hide the query key; the encoded spelling and a scheme-less proxy are listed too (codex review of 8424213)', () => {
+        localStorage.setItem('fg_mcp_servers', JSON.stringify([{ id: 'a', url: 'https://user:pa%zz@mcp.example/x?api_key=opaque%2fvalue&page=2' }]));
+        localStorage.setItem('fg_search_proxy', 'proxy.example/path?key=opaque-proxy-token');
+        const vals = storedCredentialValues();
+        for (const v of ['opaque/value', 'opaque%2fvalue', 'opaque-proxy-token']) expect(vals, v).toContain(v);
+    });
 });
 
 describe('provider error text', () => {

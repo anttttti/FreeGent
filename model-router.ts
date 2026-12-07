@@ -121,7 +121,7 @@ function _getKnownLimits(key: string) {
 const _ACCOUNT_DAILY_FREE = new Set(['openrouter']);
 const _dayKey = (key: string): string => {
     const bar = key.indexOf('|');
-    return _ACCOUNT_DAILY_FREE.has(key.slice(0, bar)) && /(:|-)free$/i.test(key.slice(bar + 1)) ? `${key.slice(0, bar)}|*free` : key;
+    return _ACCOUNT_DAILY_FREE.has(key.slice(0, bar)) && /^stealth\/|(:|-)free$/i.test(key.slice(bar + 1)) ? `${key.slice(0, bar)}|*free` : key;
 };
 export function knownLimitWaitMs(endpoint: any): number {
     if (!endpoint?.model) return 0;
@@ -297,7 +297,7 @@ export function parseRetryHintMs(msg: string): number | null {
 // suffixes; a provider with bare free IDs shares with all its catalog models. RPM can cover paid IDs too.
 function _cooldownSiblings(endpoint: any, ms: number, freeOnly = true): void {
     const mods = typeof getAllModels === 'function' ? getAllModels() : [];
-    const isFree = (id: string) => /^free\/|(:|-)free$/i.test(id);
+    const isFree = (id: string) => /^(?:free|stealth)\/|(:|-)free$/i.test(id);   // a stealth route is free on the providers that carry it
     const failingFree = isFree(endpoint.model);
     for (const m of mods) {
         if (m.provider !== endpoint.provider || m.model === endpoint.model) continue;

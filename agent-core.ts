@@ -2126,7 +2126,8 @@ function steerWithText(text: string): { did: 'composer' | 'goal' | 'none'; text:
     if (!text) return { did: 'none', text };
     if (aiJob === 'goal') return steerGoal(text) ? { did: 'goal', text } : { did: 'none', text };
     if (!aiBusy()) return { did: 'none', text };
-    MsgQueue.enqueue(text, 'steering', activeChatId);
+    // The same text already waiting to steer is not queued again: `/steer use postgres` twice would fire it twice (opencode review of 88c3326).
+    if (!MsgQueue.getAll().filter(_queuedHere).some(m => m.text === text && m.mode === 'steering')) MsgQueue.enqueue(text, 'steering', activeChatId);
     const item = MsgQueue.getAll().filter(_queuedHere).find(m => m.text === text && m.mode === 'steering');
     if (item) while (MsgQueue.getAll()[0]?.id !== item.id) { const before = MsgQueue.getAll()[0]?.id; MsgQueue.move(item.id, -1); if (MsgQueue.getAll()[0]?.id === before) break; }   // steering acts when the message reaches the head
     return { did: 'composer', text };

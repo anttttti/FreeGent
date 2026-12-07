@@ -1144,7 +1144,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     const label = document.createElement('div');
     label.style.cssText = 'height:18px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     label.textContent = `check_page · ${path}`;
-    if (quiet) wrap.style.display = 'none';   // the baseline load when a task starts: its start-up errors are all it needs, and a card moved on the board should not flash a check preview
+    if (quiet) wrap.style.opacity = '0';   // the baseline load when a task starts: nothing flashes on a card move. Not display:none: a frame that is not rendered gets no requestAnimationFrame (see above), and a start-up error thrown in one would never be seen
     iframe.style.cssText = `display:block;width:${_W}px;height:${_H}px;border:0;background:#fff;transform:scale(${_SCALE});transform-origin:0 0`;
     wrap.append(label, iframe);
 

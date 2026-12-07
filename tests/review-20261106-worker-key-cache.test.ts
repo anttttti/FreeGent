@@ -15,6 +15,16 @@ it('clears manual Worker access when Provider-only returns to the local same-ori
   expect(guestModeOn()).toBe(false);
   expect(specHasKey('groq|openai/gpt-oss-120b')).toBe(false);
 });
+it('as a guest the shared OpenRouter key counts for :free models only (the Worker answers any other with 403)', async () => {
+  configure('https://review-worker.invalid');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ guestMode: true, guestQuota: true, OPENROUTER_API_KEY: true }), { status: 200 })));
+  await loadCfWorkerKeys();
+  expect(specHasKey('openrouter|nvidia/nemotron-3.5-super-vl:free')).toBe(true);
+  expect(specHasKey('openrouter|stealth/tinsel-alpha')).toBe(false);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ guestMode: false, guestQuota: false, OPENROUTER_API_KEY: true }), { status: 200 })));
+  await loadCfWorkerKeys();
+  expect(specHasKey('openrouter|stealth/tinsel-alpha')).toBe(true);   // the Developer key: the Worker allows every model
+});
 it('does not let an older Worker response overwrite the current Workers access', async () => {
   let release!: (r: Response) => void;
   const old = new Promise<Response>(r => { release = r; });

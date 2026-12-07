@@ -1084,7 +1084,8 @@ export function specHasKey(spec: string): boolean {
     const _k = (fn: any) => typeof fn === 'function' && !!fn();
     if (provider === 'google')      return _k(getGeminiKey)    || !!_cfWorkerKeys[_CF_PROVIDER_ENV.google];
     if (provider === 'groq')        return _k(getGroqKey)      || !!_cfWorkerKeys[_CF_PROVIDER_ENV.groq];
-    if (provider === 'openrouter')  return _k(getOpenRouterKey)|| !!_cfWorkerKeys[_CF_PROVIDER_ENV.openrouter];
+    // As a guest the Worker answers an OpenRouter model whose name does not end in :free (or openrouter/free) with 403, so the shared key is no key for it (guest-access review of f50e93c).
+    if (provider === 'openrouter')  return _k(getOpenRouterKey)|| (!!_cfWorkerKeys[_CF_PROVIDER_ENV.openrouter] && (!guestQuotaOn() || model.endsWith(':free') || model === 'openrouter/free'));
     if (provider === 'nvidia')      return _k(getNvidiaKey)    || !!_cfWorkerKeys[_CF_PROVIDER_ENV.nvidia];
     if (provider === 'nous')        return _k(getNousKey)      || !!_cfWorkerKeys[_CF_PROVIDER_ENV.nous];
     if (provider === 'tokenharbor') return _k(getTokenHarborKey) || !!_cfWorkerKeys[_CF_PROVIDER_ENV.tokenharbor];

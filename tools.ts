@@ -1654,7 +1654,7 @@ async function _handleListFiles(args, context) {
     };
     const _cap = (all) => {
         // Chat 7s65e4 (2026-12-03): a bare word ("2026-12") matched nothing and the empty list gave the model no way to tell why; it tried again with other guesses.
-        if (!all.length && pathFilter) return { files: all, note: `No file or folder starts with "${pathFilter}". A path is a folder or the start of a name from the workspace root ("notes/2026-12"), not a word inside a name; search_workspace finds names and contents.` };
+        if (!all.length && pathFilter) return { files: all, note: `No file starts with "${pathFilter}" (a folder with no file in it is not listed). A path is a folder or the start of a name from the workspace root ("notes/2026-12"), not a word inside a name${_callerHasTool(context)('search_workspace') ? '; search_workspace finds names and contents' : ''}.` };
         if (all.length <= _LIST_FILES_CAP) return { files: all };
         return { files: all.slice(0, _LIST_FILES_CAP), note: `Showing first ${_LIST_FILES_CAP} of ${all.length} files. Use a more specific path filter to narrow results.` };
     };
@@ -2966,7 +2966,7 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
                 const _wrote: Map<string, string | null> = (context.diskWrote ??= new Map());
                 for (const [k, v] of context.staging) _wrote.set(k, v);
                 const _bin: Map<string, number | null> = (context.binWrote ??= new Map());
-                for (const k of context.codeBinary ?? []) { context.onDisk.add(k); _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // the timestamp the code left: a later change to it is not the run's
+                for (const k of context.codeBinary ?? []) { context.onDisk.add(k); if (!_bin.has(k)) _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // the first stamp stays: a later call of the same turn must not absorb a change made between the two   // the timestamp the code left: a later change to it is not the run's
             }
         })
         : await _handleExecuteCodeInner(args, context, onProgress);

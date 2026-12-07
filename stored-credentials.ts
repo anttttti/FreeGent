@@ -19,14 +19,25 @@ const STRUCTURED = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg
  *  query (?key=…, ?api_key=…, ?access_token=…) named by the same rule as saved settings (opencode ODR-05, exploration I025, I026, I028). */
 function _urlSecrets(raw: string): string[] {
     const out: string[] = [];
-    try {
-        const u = new URL(raw);
-        if (u.password) {
-            out.push(decodeURIComponent(u.password));
-            if (u.username) out.push(decodeURIComponent(u.username) + ':' + decodeURIComponent(u.password));
-        } else if (u.username) out.push(decodeURIComponent(u.username));
-        for (const [k, v] of u.searchParams) if (v && isCredentialKey(k)) out.push(v);
-    } catch {}
+    // A part that is not valid percent-encoding is its own spelling: one bad `%` in a password must not end the scan of the query behind it.
+    const dec = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
+    const add = (x: string) => { if (x) out.push(x); };
+    let u: URL;
+    try { u = new URL(raw); } catch {
+        // A saved address without a scheme (the search proxy: getSearchProxy() supplies https://) is read the way it is used.
+        try { u = new URL(`https://${raw}`); } catch { return out; }
+    }
+    if (u.password) {
+        add(dec(u.password)); add(u.password);   // as typed (the URL parser keeps the percent spelling) and decoded
+        if (u.username) add(dec(u.username) + ':' + dec(u.password));
+    } else if (u.username) { add(dec(u.username)); add(u.username); }
+    // The query by its raw text too: URLSearchParams gives the decoded value, and the original spelling (`opaque%2fvalue`, lower case) is what an error may echo.
+    for (const pair of u.search.replace(/^\?/, '').split('&')) {
+        const eq = pair.indexOf('='), k = dec((eq < 0 ? pair : pair.slice(0, eq)).replace(/\+/g, ' '));
+        if (eq < 0 || !isCredentialKey(k)) continue;
+        const rawV = pair.slice(eq + 1);
+        add(dec(rawV.replace(/\+/g, ' '))); add(rawV);
+    }
     return out;
 }
 

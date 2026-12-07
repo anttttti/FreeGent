@@ -486,7 +486,8 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
                     updated: new Date().toISOString().slice(0, 10),
                 });
                 // Criteria this form did not edit keep their exact text: rebuilding from the bullet lines flattened nesting and dropped prose, evidence notes and numbered items (codex A04).
-                const critEdited = $('atd-criteria').value !== parsed.criteria.map(c => c.text).join('\n');   // the raw box against what it was filled with: a criterion that starts with `*` or `-` is changed by stripBullet (Codex review of 7200042)
+                const _lines = (t: string) => t.split('\n').map(l => l.trim()).filter(Boolean).join('\n');   // a blank line added or removed is not an edit of a criterion
+                const critEdited = _lines($('atd-criteria').value) !== _lines(parsed.criteria.map(c => c.text).join('\n'));   // the raw box against what it was filled with: a criterion that starts with `*` or `-` is changed by stripBullet (Codex review of 7200042)
                 const out = `---\n${lines.join('\n')}\n---\n# ${titleOut}\n${descOut}\n## Acceptance Criteria\n`
                     + (critEdited ? crit.map(c => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '') : latest.critBlock)
                     + attachmentsBlock(attachedOut)

@@ -344,7 +344,9 @@ export class DockerFsAdapter implements WorkspaceAdapter {
                     if (err) {
                         const big = (err as any).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
                         const dir = /Is a directory/i.test(String((err as any).stderr ?? err.message));
+                        const slow = (err as any).killed === true;   // the 60 s timeout ended docker: the file may well be there
                         reject(new Error(big || dir ? readFailureMessage({ code: big ? 'ERR_FS_FILE_TOO_LARGE' : 'EISDIR' }, path)
+                                                    : slow ? `Reading ${path} in the container timed out after 60 s: try again`
                                                     : `File not found in container: ${path}`));
                         return;
                     }

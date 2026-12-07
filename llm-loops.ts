@@ -2501,7 +2501,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (softStopPending) return '*(break)*';
     }
     // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
-    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax, false);   // the last step's calls ran: nothing was dropped
+    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax, _droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
     return await _gracefulSynthesis('maximum step limit reached');
 }
 

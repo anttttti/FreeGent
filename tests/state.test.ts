@@ -9,12 +9,6 @@ import {
     aiBusy,
 } from '../state.ts';
 
-const W = window as any;
-
-function sessionFields(s: any): string[] {
-    return Object.keys(s).filter(k => !['_session', 'role'].includes(k));
-}
-
 describe('createSession / defaultSession field parity', () => {
     it('every createSession field is proxied or owned on defaultSession', () => {
         const c: any = createSession();
@@ -133,5 +127,6 @@ describe('_replaceFailures / _replaceNudgeSent per-session isolation', () => {
         defaultSession._replaceFailures.set('replace_in_file', 1);
         const c = createSession();
         expect(c._replaceFailures.get('replace_in_file')).toBeUndefined();
+        defaultSession._replaceFailures.clear();   // the shared singleton: leave it as found
     });
 });
