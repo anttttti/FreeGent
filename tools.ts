@@ -2967,6 +2967,7 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
                 const _wrote: Map<string, string | null> = (context.diskWrote ??= new Map());
                 for (const [k, v] of context.staging) _wrote.set(k, v);
                 const _bin: Map<string, number | null> = (context.binWrote ??= new Map());
+                for (const k of [..._bin.keys()]) if (!context.codeBinary?.has(k)) _bin.delete(k);   // a later call made it text or deleted it: diskWrote judges it now, a stale timestamp would call the run's own file someone else's
                 for (const k of context.codeBinary ?? []) { context.onDisk.add(k); if (touchedBinary.has(k) || !_bin.has(k)) _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // a call stamps what it wrote itself; a path it did not touch keeps its stamp, so a change made between two calls is not absorbed   // the timestamp the code left: a later change to it is not the run's
             }
         })

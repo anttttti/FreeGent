@@ -112,7 +112,7 @@
         var done = false;
         window.addEventListener('error', function(e){
             var t = e.target, u = t && (t.src || t.href);
-            if (done || !u || document.readyState === 'complete' || !/\/assets\//.test(u) || u.indexOf(location.origin) !== 0 || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+            if (done || !u || document.readyState === 'complete' || !/\/assets\//.test(u) || u.indexOf(location.origin + '/') !== 0 || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
             done = true;
             var reload = false;
             try { if (Date.now() - (+sessionStorage.getItem('fg_stale_reload') || 0) > 60000) { sessionStorage.setItem('fg_stale_reload', Date.now()); reload = true; } } catch (x) {}
@@ -129,7 +129,7 @@
         var _noop = function(){};
         // toggleDarkMode is also exposed at module level in init.ts, but stub here as
         // belt-and-suspenders in case the module hasn't executed yet on first click.
-        'activateTab toggleRailExpanded newChat expandChatToolbar toggleChatsDropdown toggleChatToolbar handleSendButton agentSend stopAfterStep retryLastTurn showModelCooldownPopup hideModelCooldownPopup toggleDarkMode togglePrivacyMenu pickPrivacyLevel setMode switchSettingsTab renderProfilesTab renderMcpTab'
+        'activateTab toggleRailExpanded newChat expandChatToolbar toggleChatsDropdown toggleChatToolbar handleSendButton agentSend stopAfterStep retryLastTurn showModelCooldownPopup hideModelCooldownPopup toggleDarkMode togglePrivacyMenu pickPrivacyLevel setMode switchSettingsTab renderProfilesTab renderMcpTab renderRolesTab populateVoiceTab'
             .split(' ').forEach(function(n){ if (!window[n]) window[n] = _noop; });
     })();
     </script>

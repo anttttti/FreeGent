@@ -43,6 +43,14 @@ describe('findLocalModel', () => {
         const named = await findLocalModel({ fetch: machine({ 'gpu:8000': { '/v1/models': {} } }).fetch, apiUrl: 'http://gpu:8000/v1' });
         expect(named.error).toMatch(/lists no models/);
     });
+    it('does not ask an address off the network at the Local privacy level (the guard is not installed yet)', async () => {
+        const m = machine({ 'gpu.example.com:8000': vllm, 'gpu:8000': vllm });
+        const r = await findLocalModel({ fetch: m.fetch, apiUrl: 'https://gpu.example.com:8000/v1', key: 'sk', level: 'local' });
+        expect(r.found).toBeNull();
+        expect(r.error).toMatch(/not on this machine or your local network/);
+        expect(m.seen).toEqual([]);
+        expect((await findLocalModel({ fetch: m.fetch, apiUrl: 'http://gpu:8000/v1', level: 'local' })).found).not.toBeNull();   // a LAN name is fine
+    });
     it('sends the key only to an address that was named, never to the ports it probes', async () => {
         const probed = machine({ 'localhost:8000': vllm });
         await findLocalModel({ fetch: probed.fetch, key: 'sk-secret' });
@@ -105,6 +113,26 @@ describe('useLocalModel', () => {
         s2.set('fg_openai_context', '8000');   // changed in Settings during the run
         undo2();
         expect(s2.get('fg_openai_context')).toBe('8000');
+    });
+    it('goes before an older entry of the same model ID, which the router would otherwise pick first', () => {
+        const older = { provider: 'vllm', model: 'qwen3', url: 'http://old:1/v1' };
+        const { w, arr } = state({ fg_custom_models: JSON.stringify([older]) });
+        const undo = useLocalModel(w, local);
+        expect(arr('fg_custom_models').map((m: any) => m.url)).toEqual(['http://localhost:8000/v1', 'http://old:1/v1']);
+        undo();
+        expect(arr('fg_custom_models')).toEqual([older]);
+    });
+    it('the undo takes out a pause made in the session and does not double one that was there', () => {
+        const a = state();
+        const undoA = useLocalModel(a.w, local);
+        a.w.savePausedMainModels(['custom|qwen3']);
+        undoA();
+        expect(a.w.getPausedMainModels()).toEqual([]);
+        const b = state({ fg_paused_main: JSON.stringify(['custom|qwen3']) });
+        const undoB = useLocalModel(b.w, local);
+        b.w.savePausedMainModels(['custom|qwen3']);
+        undoB();
+        expect(b.w.getPausedMainModels()).toEqual(['custom|qwen3']);
     });
     it('a server that reports no window leaves the shared one alone', () => {
         const { w, store } = state({ fg_openai_context: '50000' });

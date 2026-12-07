@@ -768,12 +768,12 @@ declare global {
     var writeFsaFile: any;
     var writeWorkspaceFile: any;
     // ── CDN / environment globals ──
-    var TurndownService: any; // turndown CDN
-    var XLSX: any; // xlsx CDN
+    var TurndownService: any; // turndown, vendored (public/vendor/)
+    var XLSX: any; // xlsx, vendored (public/vendor/)
     var importScripts: any; // WebWorker global (pyodide-worker.ts)
     var loadPyodide: any; // pyodide CDN
-    var mammoth: any; // mammoth CDN
-    var marked: any; // marked CDN
+    var mammoth: any; // mammoth, vendored (public/vendor/)
+    var marked: any; // marked, vendored (public/vendor/)
     var pdfjsLib: any; // pdf.js, vendored (public/vendor/pdf.min.js)
 
     // ── File System Access API — not (yet) in lib.dom.d.ts ──

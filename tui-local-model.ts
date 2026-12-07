@@ -2,13 +2,19 @@
 // listening; this picks the model and puts it first for this run only: the undo that useLocalModel returns takes it out again before the profile is saved.
 import { detectEndpoint, LOCAL_ENDPOINT_PRESETS, type DetectResult, type DetectedModel } from './endpoint-detect.js';
 import { KEYS } from './storage-keys.js';
+import { isLocalAddress } from './privacy.js';
 
 export interface LocalModel { server: string; baseUrl: string; apiFormat: DetectResult['apiFormat']; model: DetectedModel }
 export interface LocalSearch { found: LocalModel | null; also: string[]; error?: string }
 
 /** The usual ports of vLLM, Ollama, LM Studio and llama.cpp (or the one address named), asked at once; the first that lists a model wins. `wanted` is a model
  *  ID the server must list. The key goes only to a named address: a server that was found by probing never gets one (a stray listener on :8080 is not sent a cloud key). */
-export async function findLocalModel(opts: { apiUrl?: string; key?: string; wanted?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<LocalSearch> {
+export async function findLocalModel(opts: { apiUrl?: string; key?: string; wanted?: string; level?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<LocalSearch> {
+    // At the Local privacy level an address off this machine and network is not asked (the guard is installed only after setup(), so the check is made here).
+    if (opts.apiUrl && opts.level === 'local') {
+        let host = ''; try { host = new URL(opts.apiUrl).hostname; } catch {}
+        if (!isLocalAddress(host)) return { found: null, also: [], error: `${opts.apiUrl} is not on this machine or your local network, and Privacy is Local` };
+    }
     const urls = opts.apiUrl ? [opts.apiUrl] : LOCAL_ENDPOINT_PRESETS.map(p => p.url);
     const results = await Promise.all(urls.map(u => detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 })));
     const up = results.filter(r => r.ok);
@@ -37,9 +43,11 @@ export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => voi
     const before = { custom: read(KEYS.CUSTOM_MODELS).find(isIt), stored: ls.getItem(KEYS.MAIN_MODELS) !== null, context: ls.getItem(KEYS.OPENAI_CONTEXT),
         rank: w.getMainModelList().indexOf(spec), paused: w.getPausedMainModels().includes(spec) };
 
-    ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify([...read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m)),
+    ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify([
         { provider: 'custom', model: id, label: id, released: '', contextK: l.model.contextK ?? 128, params: 0, media: ['text'], tools: true, thinking: false,
-          note: 'local', url: l.baseUrl, key, apiFormat: l.apiFormat }]));
+          note: 'local', url: l.baseUrl, key, apiFormat: l.apiFormat },
+        // First: _customEndpoint takes the first custom or vllm entry of the model ID, so an older entry of the same ID (a --provider vllm run) must not shadow this one.
+        ...read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m))]));
     // The shared window is what the loop clamps to: the server's own number (the entry's K is rounded), left alone when the server did not say.
     if (tokens) ls.setItem(KEYS.OPENAI_CONTEXT, String(tokens));
     w.saveMainModelList([spec, ...w.getMainModelList().filter(s => s !== spec)]);
@@ -53,7 +61,10 @@ export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => voi
         // A ranking that was never stored stays unstored while it is still the default, so later changes of the defaults reach this profile.
         if (!before.stored && JSON.stringify(rest) === JSON.stringify(w.getDefaultMainModelList())) ls.removeItem(KEYS.MAIN_MODELS);
         else w.saveMainModelList(rest);
-        if (before.paused) w.savePausedMainModels([...w.getPausedMainModels(), spec]);
+        // Paused again in the session or not, the list holds the model once, and only when it was paused before the run.
+        const paused = w.getPausedMainModels().filter(s => s !== spec);
+        if (before.paused) paused.push(spec);
+        if (paused.length !== w.getPausedMainModels().length || before.paused) w.savePausedMainModels(paused);
         if (tokens && ls.getItem(KEYS.OPENAI_CONTEXT) === String(tokens)) {
             if (before.context === null) ls.removeItem(KEYS.OPENAI_CONTEXT); else ls.setItem(KEYS.OPENAI_CONTEXT, before.context);
         }

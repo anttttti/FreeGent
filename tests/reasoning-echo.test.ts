@@ -70,6 +70,12 @@ describe('reasoning echo', () => {
         expect(out[0]).toEqual({ role: 'user', content: 'x' });
         expect(out[1].reasoning_content).toBe(REASONING_NOT_KEPT);
     });
+    it('the stand-in is cut by code point: an emoji at the cut is whole or absent, never half', () => {
+        const text = 'a'.repeat(299) + '😀 and more';
+        const r = (withReasoningEcho([{ role: 'assistant', content: text }]) as any)[0].reasoning_content;
+        expect(r).toBe('a'.repeat(299) + '😀');
+        expect(/[\ud800-\udbff](?![\udc00-\udfff])/.test(r)).toBe(false);
+    });
     it('a reply without kept reasoning goes back with its own text, not the canned line the model would copy as its own reasoning', () => {
         const [a, b, c, d] = withReasoningEcho([
             { role: 'assistant', content: 'Let me read the notes.', reasoning_content: '' },

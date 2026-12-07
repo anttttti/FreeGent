@@ -43,7 +43,7 @@ Until you choose, the level is **Routed**. Saved privacy choices are preserved. 
 
 Switching takes effect at once and re-checks which models are usable. In Local, add a model under **Models → Add custom model**; from freegent.ai the model server must allow the page's origin (Ollama: `OLLAMA_ORIGINS=https://freegent.ai`).
 
-Two limits apply at every level. The few runtimes and tools the page loads from jsdelivr and esm.sh (Pyodide, Acorn, 7-Zip) are fetched once and then cached by your browser. In Local, HTML previews can still load images, scripts and styles from the web; only their `fetch` and XHR calls are blocked.
+Two limits apply at every level. The few runtimes and tools the page loads from jsdelivr and esm.sh (Pyodide, Acorn, 7-Zip, and the sandbox's file tools: pdf-lib, SQL.js, mammoth, xlsx, JSZip, DuckDB, Tesseract, ffmpeg) are fetched once and then cached by your browser. In Local, HTML previews can still load images, scripts and styles from the web; only their `fetch` and XHR calls are blocked.
 
 Also on this tab:
 

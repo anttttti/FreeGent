@@ -8,7 +8,7 @@
 // before any other module body runs. headless-runner re-exports dom for us.
 import './tui-env.js';
 import { detectProviderEnv, loadDotenv } from './dotenv.js';
-import { setup, dom, saveProfile, listWorkspaceSessions, resumeSession } from './headless-runner.js';
+import { setup, dom, saveProfile, PROFILE_PATH, listWorkspaceSessions, resumeSession } from './headless-runner.js';
 import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
 import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
 import { parsePrivacyLevel } from './privacy.js';
@@ -22,7 +22,7 @@ import { createMouseSplitter } from './mouse-input.js';
 import { takeSnapshot, restoreSnapshot, dropSnapshot, type Snapshot } from './tui-checkpoint.js';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
-import { rmSync } from 'node:fs';
+import { rmSync, readFileSync } from 'node:fs';
 import { startGoal, resumeGoal, stopGoal, loadGoal, clearGoal, describeGoal, parseGoalCommand, GOAL_PATH, type GoalHost } from './goal.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { startLoopWatch, stallAnnouncer } from './loop-watch.js';
@@ -561,8 +561,11 @@ async function main() {
     let _local: LocalSearch | null = null, _localKey = '';
     if (_detectLocal) {
         _localKey = opts.apiUrl ? _flag('--api-key') : '';
-        _local = await findLocalModel({ apiUrl: opts.apiUrl, key: _localKey, wanted: opts.model });
-        if (_local.found) { opts.model = ''; opts.apiUrl = ''; }
+        let _level = _privacy;
+        if (!_level) try { const p = JSON.parse(readFileSync(PROFILE_PATH, 'utf8')); _level = parsePrivacyLevel((p.settings ?? p)[KEYS.PRIVACY_LEVEL]) ?? ''; } catch {}
+        _local = await findLocalModel({ apiUrl: opts.apiUrl, key: _localKey, wanted: opts.model, level: _level });
+        // The key was for the address that was named: setup() would write it into the slot of the provider that was detected (a cloud key of the same name).
+        if (_local.found) { opts.model = ''; opts.apiUrl = ''; if (_localKey) opts.apiKey = _detected?.apiKey || ''; }
         _t('main:after_detect_local');
     }
     await setup(opts);
