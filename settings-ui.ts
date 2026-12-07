@@ -1464,7 +1464,7 @@ function _noModelReason(): string {
     const list = typeof getMainModelList === 'function' ? getMainModelList() : [];
     if (!list.length) return 'The priority list is empty: add a model in Settings → Models.';
     if (list.some(k => specBlockedByPrivacy(k)))
-        return `Settings → Privacy is ${PRIVACY_LABELS[getPrivacyLevel()]}, which rules out ${getPrivacyLevel() === 'local' ? 'every cloud model' : 'Kilo and NVIDIA (they cannot be called from a browser without the Worker)'}. Set Privacy to Routed, or add a model from another provider.`;
+        return `Settings → Privacy is ${PRIVACY_LABELS[getPrivacyLevel()]}, which rules out ${getPrivacyLevel() === 'local' ? 'every cloud model' : 'Kilo, NVIDIA and Numes (they cannot be called from a browser without the Worker)'}. Set Privacy to Routed, or add a model from another provider.`;
     return 'Every model in the priority list is paused or has no API key: resume one or add a key in Settings → Credentials.';
 }
 
