@@ -648,7 +648,7 @@ function _renderCooldownPopup() {
         const rem   = getCooldownRemaining(k);
         const label = modelFriendlyName(k) || k.split('|').pop();
         const isActive = i === (activeIdx === -1 ? 0 : activeIdx);
-        // A quota that resets in hours or days reads as "3.2h", not "11520s".
+        // A quota that resets in hours or days reads as "3h 12m", not "11520s".
         const badge = rem > 0 ? `<span class="mcp-cooling">${fmtDelay(rem * 1000)}</span>` : `<span class="mcp-ok">✓</span>`;
         rows.push(`<div class="mcp-row"><span class="mcp-name${isActive ? ' mcp-active' : ''}">${escapeHtml(label)}</span>${badge}</div>`);
     });
@@ -1939,8 +1939,8 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
         .filter(_choiceUsable).map((spec: string) => ({ value: spec, label: modelFriendlyName(spec) }));
     const allOpts = fixedOpts.concat(modelOpts);
     const labelOf = (v: string) => allOpts.find(o => o.value === v)?.label ?? (v.includes('|') ? modelFriendlyName(v) : v);
-    // The reason is the one that holds: a model with a key that the privacy level rules out is not waiting for a key (codex A13).
-    const why = saved.includes('|') && specBlockedByPrivacy(saved) && specHasKey(saved)
+    // The reason is the one that holds: a model the privacy level rules out is not waiting for a key, whether it has one or not (codex A13).
+    const why = saved.includes('|') && specBlockedByPrivacy(saved)
         ? `is not allowed at the current privacy level: ${'{x}'} is used instead, until the level allows it.`
         : `has no API key: ${'{x}'} is used instead, until a key for it is set.`;
     const note = effective !== saved

@@ -201,7 +201,8 @@ export function askToolApproval(req: { toolName: string; summary: string }): Pro
     return new Promise(resolve => {
         const answer = (a: 'once' | 'session' | 'deny') => () => resolve(a);
         askConfirm({
-            text: `Allow ${one.length > 160 ? one.slice(0, 159) + '…' : one}?`,
+            // The one line keeps both ends of a long call: the part that does harm may be at the tail (`… && rm -rf ~`), and a head-only cut hid it.
+            text: `Allow ${one.length > 160 ? `${one.slice(0, 90)} … ${one.slice(-66)}` : one}?`,
             choices: [
                 { key: 'y', label: 'Allow once', run: answer('once') },
                 { key: 's', label: `Allow ${req.toolName} for this session`, run: answer('session') },
@@ -379,7 +380,8 @@ export function toggleTurnCollapse(turn: TurnState): void {
 export function shownSection(step: StepState): StepSection | null {
     if (step.openSection !== 'auto') return step.openSection;
     if (step.thinking || step._buf.thinking) return 'Thinking';
-    return step.output && /^Thinking/i.test(step.label) ? 'Output' : null;
+    // A model-call step: the main agent's, a worker's (worker:<id>:<role>) and the compaction request. A tool step carries a tool name as its label and keeps its result closed.
+    return step.output && /^(?:Thinking|worker:|compacting)/i.test(step.label) ? 'Output' : null;
 }
 
 export function toggleStepSection(step: StepState, section: StepSection): void {

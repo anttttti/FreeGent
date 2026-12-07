@@ -12,7 +12,8 @@ import { setup, dom, saveProfile, listWorkspaceSessions, resumeSession } from '.
 import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
 import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
 import { parsePrivacyLevel } from './privacy.js';
-import { loadCfWorkerKeys } from './config.js';
+import { loadCfWorkerKeys, getDefaultMainModelList } from './config.js';
+import { findLocalModel, useLocalModel, type LocalSearch } from './tui-local-model.js';
 import { KEYS } from './storage-keys.js';
 export { listWorkspaceSessions, resumeSession };
 import { makeTuiPlaceholder } from './tui-placeholder.js';
@@ -78,7 +79,7 @@ process.stdin.pipe(stdinFilter);
 const args  = process.argv.slice(2);
 const _flag = (name: string, fallback = '') => {
     const idx = args.indexOf(name);
-    // The next word is the value unless it is another option (`--model --yolo` used to set the model to "--yolo" and turn YOLO on, as fg-run.ts's _arg refuses).
+    // The next word is the value unless it is another option (`--model --yolo` used to set the model to "--yolo" and turn YOLO on). It then falls back to the environment, where fg-run.ts's _arg refuses with an error.
     if (idx >= 0 && args[idx + 1] && !args[idx + 1].startsWith('--')) return args[idx + 1];
     const envKey = `FREEWORKER_${name.replace(/^--/, '').toUpperCase().replace(/-/g, '_')}`;
     return process.env[envKey] ?? fallback;
@@ -117,6 +118,8 @@ const initialPrompt = _flag('--prompt');
 const _privacyArg = _flag('--privacy');
 const _privacy    = parsePrivacyLevel(_privacyArg) ?? '';
 const _devKey     = _flag('--developer-key') || _flag('--developer_key');
+// --detect-local: the model server on this machine (a named --api-url, else vLLM, Ollama, LM Studio or llama.cpp on their usual ports) is the first model of this run only.
+const _detectLocal = args.some((a, i) => a === '--detect-local' && args[i - 1] !== '--prompt');   // not the text of --prompt
 if (args.includes('--api-key'))
     process.stderr.write('freegent: --api-key puts the key in the process list where other users of this machine can read it; prefer the environment, ./.env or ~/.config/freegent/credentials.\n');
 if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes routed, provider or local, not "${_privacyArg}".\n`); process.exit(2); }
@@ -553,9 +556,27 @@ async function main() {
     // (Previously render() came first to hide npm warnings, but a frozen UI is
     // worse UX.  console.log is already redirected above, so no agent output
     // leaks to stdout during setup.)
+    // --detect-local asks before setup(), which then starts without the model and address it replaces. --model picks among the server's models, and --api-key goes
+    // only to an address that was named (see findLocalModel). When nothing is found, the run starts as it would have without the flag.
+    let _local: LocalSearch | null = null, _localKey = '';
+    if (_detectLocal) {
+        _localKey = opts.apiUrl ? _flag('--api-key') : '';
+        _local = await findLocalModel({ apiUrl: opts.apiUrl, key: _localKey, wanted: opts.model });
+        if (_local.found) { opts.model = ''; opts.apiUrl = ''; }
+        _t('main:after_detect_local');
+    }
     await setup(opts);
     _t('main:after_setup');
     _applyRouting();
+    if (_local) {
+        const f = _local.found, w: any = dom.window;
+        if (!f) Store.addNotice(`_\`--detect-local\`: ${_local.error}. The usual models are used._`);
+        else {
+            _undoLocal = useLocalModel({ localStorage: w.localStorage, getMainModelList: w.getMainModelList, saveMainModelList: w.saveMainModelList,
+                getPausedMainModels: w.getPausedMainModels, savePausedMainModels: w.savePausedMainModels, getDefaultMainModelList }, f, _localKey);
+            Store.addNotice(`_Local model: \`custom|${f.model.id}\` on ${f.server} at ${f.baseUrl}${f.model.contextK ? `, ${f.model.contextK}K context` : ''}. It is first in the priority list for this run only.${_local.also.length ? ` Also answering: ${_local.also.join(', ')}.` : ''}_`);
+        }
+    }
     if ((dom.window as any)._fgYolo) Store.addNotice('_Permissions are skipped for this run (`--yolo`): no tool asks first. `/approval high` or `/approval all` makes them ask again._');
     _t('main:after_routing');
 
@@ -634,7 +655,8 @@ async function main() {
 
 // Save settings on exit, clear timers, and disable mouse protocol.
 let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose 'exit' event calls it again
-const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l'); saveProfile(); _dropCheckpoints(); } catch {} };
+let _undoLocal: (() => void) | null = null;   // --detect-local: the model it put first is not part of the saved profile
+const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l'); try { _undoLocal?.(); } catch {} saveProfile(); _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
 process.on('SIGTERM', () => { _cleanup(); process.exit(0); });
 process.on('SIGINT',  () => { _cleanup(); process.exit(0); });

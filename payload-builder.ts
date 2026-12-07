@@ -174,7 +174,7 @@ export function withReasoningEcho(messages: any[]): any[] {
     // A reply that begins with the stand-in is a copy of it (the model went on writing after it): never sent back as reasoning, or it primes the next copy.
     const _text = (v: unknown) => typeof v === 'string' && v.trim() && !v.trim().startsWith(REASONING_NOT_KEPT) ? v : '';
     return messages.map(m => m.role !== 'assistant' ? m
-        : { ...m, reasoning_content: _text(m.reasoning_content) || _text(m.content).trim().slice(0, STAND_IN_CHARS) || REASONING_NOT_KEPT });
+        : { ...m, reasoning_content: _text(m.reasoning_content) || Array.from(_text(m.content).trim()).slice(0, STAND_IN_CHARS).join('') || REASONING_NOT_KEPT });   // by code point: a cut inside an emoji left a lone surrogate
 }
 /** The request without the thinking controls (the resend after a model refused them). */
 export function stripThinkingFields(payload: any): any {

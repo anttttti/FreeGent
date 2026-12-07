@@ -2253,7 +2253,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             promptTokens: usage?.prompt_tokens, responseTokens: usage?.completion_tokens,
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
             response: textContent,
-            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !(r.result?.error || r.result?.ok === false || (r.result?.exit_code != null && r.result.exit_code !== 0)) })),   // a command that exited non-zero or a refused transition is not a success
+            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !(r.result?.error || r.result?.ok === false || (r.result?.exit_code != null && r.result.exit_code !== 0) || (r.result?.returncode != null && r.result.returncode !== 0)) })),   // run_git reports its exit as returncode   // a command that exited non-zero or a refused transition is not a success
             loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5, ..._reqMeta,
             ..._loggedSystemPrompt(),
             lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),

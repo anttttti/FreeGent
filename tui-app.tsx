@@ -13,6 +13,7 @@
 //   │  > user input_                                               │ ← always visible
 //   └──────────────────────────────────────────────────────────────┘
 
+import { fmtDelay } from './retry.js';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Text, useInput, useWindowSize, useApp } from 'ink';
 import * as Store from './tui-store.js';
@@ -279,7 +280,7 @@ function SectionLabel({ step, section }: { step: Store.StepState; section: Store
         section === 'Output'   ? !step._buf.thinking :
         false
     );
-    const open = Store.shownSection(step) === section;
+    const open = _openSection(step) === section;
     const tick = useAnimTick(streaming);
     // Glow applies when streaming but not open (open sections show cyan, no pulse)
     const glow = streaming && !open ? _GLOW[tick] : null;
@@ -636,6 +637,8 @@ function ModelPanel({ height }: { height: number }) {
         { label: 'Remove', run: removeSelected },
     ] : [];
     const buttonActions = [...listActions, ...rowActions];
+    // Each row of buttons carries the keys of its own buttons: one line for all of them was cut at the right edge of an 80-column terminal.
+    const keyHint = (actions: Array<{ label: string }>) => <>Keys: {actions.map((action, index) => <React.Fragment key={action.label}>{index > 0 && ' · '}<Text underline>{action.label[0].toUpperCase()}</Text> {action.label}</React.Fragment>)}</>;
 
     useInput((input, key) => {
         if (confirm || Store.getState().confirm || key.ctrl || key.meta || Store.getState().activePanel !== 'model') return;
@@ -690,16 +693,16 @@ function ModelPanel({ height }: { height: number }) {
             <Text bold wrap="truncate-end">{models.length ? `Model Priority  (${visible.start + 1}–${visible.end} of ${models.length})` : 'Model Priority'}</Text>
             <Box>
                 {listActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}
-                <Text dimColor wrap="truncate-end">Keys: {buttonActions.map((action, index) => <React.Fragment key={action.label}>{index > 0 && ' · '}<Text underline>{action.label[0].toUpperCase()}</Text> {action.label}</React.Fragment>)}</Text>
+                <Text dimColor wrap="truncate-end">{keyHint(listActions)}</Text>
             </Box>
-            {rowActions.length > 0 && <Box>{rowActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}</Box>}
+            {rowActions.length > 0 && <Box>{rowActions.map(action => <ClickText key={action.label} label={action.label} onClick={action.run} mnemonic />)}<Text dimColor wrap="truncate-end">{keyHint(rowActions)}</Text></Box>}
             <Text dimColor wrap="truncate-end">↑/↓ select · Enter use · Space mark · Esc close</Text>
             {models.length === 0 && <Text dimColor wrap="truncate-end">No models in the ranking. Add a model or restore defaults.</Text>}
             {models.slice(visible.start, visible.end).map((item, index) => {
                 const rank = visible.start + index;
                 const cooldown = getCooldownRemaining(item);
                 const status = paused.has(item) ? 'paused' : specBlockedByPrivacy(item) ? 'blocked by Privacy' :
-                    !specHasKey(item) ? 'no key' : cooldown ? `cooldown ${cooldown}s` : active === item ? 'active' : '';
+                    !specHasKey(item) ? 'no key' : cooldown ? `cooldown ${fmtDelay(cooldown * 1000)}` : active === item ? 'active' : '';
                 const label = `${rank === cursor ? '▸' : ' '}${marked.has(item) ? '*' : ' '} ${rank + 1}. ${stripControls(item)}${status ? ` [${status}]` : ''}`;
                 return (
                     <ClickText key={item} label={label} truncate color={rank === cursor ? 'yellow' : status === 'active' ? 'green' : undefined}

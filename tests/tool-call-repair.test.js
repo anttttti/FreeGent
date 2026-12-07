@@ -299,6 +299,7 @@ describe('_repairPathArg — other names for the path argument of file tools', (
             { name: 'read_file', args: { path: 'src/data/levels.js, start_line=1180, end_line=1290' } },
             { name: 'read_file', args: { path: 'src/player.js" start_line="100" end_line="140' } },
             { name: 'read_file', args: { path: 'src/main.js, start_line=5' } },
+            { name: 'read_file', args: { path: 'src/a.js, end_line=100' } },
         ];
         _repairPathArg(calls);
         expect(calls.map(c => c.args)).toEqual([
@@ -306,6 +307,7 @@ describe('_repairPathArg — other names for the path argument of file tools', (
             { path: 'src/data/levels.js', start_line: 1180, end_line: 1290 },
             { path: 'src/player.js', start_line: 100, end_line: 140 },
             { path: 'src/main.js', start_line: 5 },
+            { path: 'src/a.js', end_line: 100 },
         ]);
     });
     it('leaves a range the model sent properly, and other tools, alone', () => {

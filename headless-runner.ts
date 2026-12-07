@@ -13,7 +13,7 @@ import { KEYS, isChatDataKey } from './storage-keys.js';
 import { newVerification, noteStep, verdict } from './verification.js';
 import { checkChangedFiles, type ChangedFile } from './finish-summary.js';
 import { appendLedger } from './request-ledger.js';
-import { readFileSync, writeFileSync, existsSync, statSync, renameSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, statSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
 import { logAppend, defaultLogPath } from './safe-log.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -278,6 +278,15 @@ export function saveProfile(): void {
     // Written beside the profile and renamed over it: a write that fails half way (a full disk) used to leave the old profile truncated, and the next run read
     // the damaged file as empty (codex M08). Owner-only: the file sits in the module directory, where the umask would make it group-readable (codex R1074).
     const tmp = `${PROFILE_PATH}.${process.pid}.tmp`;
+    // A run killed between the write and the rename leaves its temp file behind under its own pid: those of runs that are gone are removed here.
+    try {
+        for (const n of readdirSync(dirname(PROFILE_PATH))) {
+            const m = /^fg-current-profile\.json\.(\d+)\.tmp$/.exec(n);
+            if (!m || Number(m[1]) === process.pid) continue;
+            let alive = true; try { process.kill(Number(m[1]), 0); } catch (e: any) { alive = e?.code === 'EPERM'; }
+            if (!alive) { try { unlinkSync(join(dirname(PROFILE_PATH), n)); } catch {} }
+        }
+    } catch {}
     try {
         writeFileSync(tmp,
             JSON.stringify({ name: 'current', version: 1, savedAt: new Date().toISOString(), settings }, null, 2), { mode: 0o600 });

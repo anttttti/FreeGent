@@ -16,7 +16,7 @@ beforeAll(async () => {
 beforeEach(() => {
     document.body.innerHTML = '<div id="tab-bar"></div><div id="tab-content"><div class="tab-panel active" data-panel="chat"></div></div>';
     files = {}; writes = []; readGate = null;
-    W.agentReadFile = async (n: string) => { if (readGate) await readGate; if (!(n in files)) throw new Error('not found'); return files[n]; };
+    W.agentReadFile = async (n: string) => { if (readGate) await readGate; if (!(n in files)) throw new Error(`File not found: ${n}`); return files[n]; };
     W.agentWriteFile = async (n: string, c: string) => { writes.push([n, c]); files[n] = c; };
     W.createEditor = async (_wrap: any, _n: string, content: string, o: any) => {
         editor = { text: content.replace(/\r\n?/g, '\n'), onSave: o.onSave, onChange: o.onChange };
@@ -61,6 +61,14 @@ describe('Save when the stored file cannot be compared (codex A08)', () => {
         delete files['c.txt'];                         // the file was deleted: saving recreates it
         await editor.onSave('v1');
         expect(files['c.txt']).toBe('v1');
+    });
+    it('a file named "not found.txt" that cannot be read is not taken for a deleted one (codex review of 5cc399e)', async () => {
+        const btn = await open('not found.txt', 'v0');
+        type('v1');
+        W.agentReadFile = async () => { throw new Error('Cannot read not found.txt: storage error'); };
+        await editor.onSave('v1');
+        expect(writes).toEqual([]);
+        expect(btn.textContent).toBe('✗ Error');
     });
 });
 

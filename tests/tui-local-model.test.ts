@@ -1,0 +1,114 @@
+import { findLocalModel, useLocalModel, type LocalModel, type ModelState } from '../tui-local-model.js';
+
+const json = (body: any, status = 200) => ({ ok: status < 400, status, json: async () => body }) as any;
+// A machine where only some of the usual servers are up: `up` maps "host:port" to routes. Every request is recorded.
+const machine = (up: Record<string, Record<string, any>>) => {
+    const seen: Array<{ url: string; auth?: string }> = [];
+    const fetch = (async (url: any, init: any) => {
+        seen.push({ url: String(url), auth: init?.headers?.Authorization });
+        const m = /^https?:\/\/([^/]+)(\/.*)$/.exec(String(url));
+        const routes = m && up[m[1]];
+        if (!routes) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+        return m![2] in routes ? json(routes[m![2]]) : json({}, 404);
+    }) as any;
+    return { fetch, seen };
+};
+const vllm = { '/v1/models': { data: [{ id: 'Qwen/Qwen3-32B', max_model_len: 20000 }] } };
+const ollama = { '/v1/models': { data: [{ id: 'nomic-embed-text' }, { id: 'qwen3:8b' }] }, '/api/tags': { models: [] },
+    '/api/show': { model_info: { 'qwen3.context_length': 40960 } } };
+
+describe('findLocalModel', () => {
+    it('takes the first server of the usual ports that lists a model, with the real window, and names the others', async () => {
+        const { fetch } = machine({ 'localhost:11434': ollama, 'localhost:8000': vllm });
+        const r = await findLocalModel({ fetch });
+        expect(r.found).toMatchObject({ server: 'vLLM', baseUrl: 'http://localhost:8000/v1', apiFormat: 'vllm', model: { id: 'Qwen/Qwen3-32B', contextTokens: 20000, contextK: 20 } });
+        expect(r.also).toEqual(['Ollama at http://localhost:11434/v1']);
+    });
+    it('skips an embedding model when the server lists it first', async () => {
+        const r = await findLocalModel({ fetch: machine({ 'localhost:11434': ollama }).fetch });
+        expect(r.found?.model.id).toBe('qwen3:8b');
+        expect(r.found?.model.contextTokens).toBe(40960);
+    });
+    it('--model picks the server that lists it, and an unlisted one is reported', async () => {
+        const { fetch } = machine({ 'localhost:8000': vllm, 'localhost:11434': ollama });
+        expect((await findLocalModel({ fetch, wanted: 'nomic-embed-text' })).found).toMatchObject({ server: 'Ollama', model: { id: 'nomic-embed-text' } });
+        const miss = await findLocalModel({ fetch, wanted: 'nope' });
+        expect(miss.found).toBeNull();
+        expect(miss.error).toMatch(/nope is not listed by vLLM \(Qwen\/Qwen3-32B\) or Ollama/);
+    });
+    it('reports when nothing answers, and why a named address failed', async () => {
+        const none = await findLocalModel({ fetch: machine({}).fetch });
+        expect(none.found).toBeNull();
+        expect(none.error).toMatch(/no model server answered at http:\/\/localhost:8000\/v1, .*:11434.*:1234.*:8080/);
+        const named = await findLocalModel({ fetch: machine({ 'gpu:8000': { '/v1/models': {} } }).fetch, apiUrl: 'http://gpu:8000/v1' });
+        expect(named.error).toMatch(/lists no models/);
+    });
+    it('sends the key only to an address that was named, never to the ports it probes', async () => {
+        const probed = machine({ 'localhost:8000': vllm });
+        await findLocalModel({ fetch: probed.fetch, key: 'sk-secret' });
+        expect(probed.seen.length).toBeGreaterThan(0);
+        expect(probed.seen.filter(s => s.auth)).toEqual([]);
+        const named = machine({ 'gpu:8000': vllm });
+        await findLocalModel({ fetch: named.fetch, key: 'sk-secret', apiUrl: 'http://gpu:8000/v1' });
+        expect(named.seen.every(s => s.auth === 'Bearer sk-secret')).toBe(true);
+    });
+});
+
+// The window's model state, kept in memory with the catalog check of getMainModelList (a spec must have a registered custom model).
+const DEFAULTS = ['google|gemma-4-31b-it', 'groq|openai/gpt-oss-120b'];
+function state(initial: Record<string, string> = {}) {
+    const store = new Map(Object.entries(initial));
+    const localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    const arr = (k: string) => JSON.parse(store.get(k) ?? '[]');
+    const w: ModelState = {
+        localStorage,
+        getMainModelList: () => store.has('fg_main_models') ? arr('fg_main_models').filter((s: string) => DEFAULTS.includes(s) || arr('fg_custom_models').some((m: any) => `${m.provider}|${m.model}` === s)) : [...DEFAULTS],
+        saveMainModelList: l => void store.set('fg_main_models', JSON.stringify(l)),
+        getPausedMainModels: () => arr('fg_paused_main'),
+        savePausedMainModels: l => void store.set('fg_paused_main', JSON.stringify(l)),
+        getDefaultMainModelList: () => [...DEFAULTS],
+    };
+    return { w, store, arr };
+}
+const local: LocalModel = { server: 'vLLM', baseUrl: 'http://localhost:8000/v1', apiFormat: 'vllm', model: { id: 'qwen3', contextK: 20, contextTokens: 20000 } };
+
+describe('useLocalModel', () => {
+    it('registers the model with its own address, format and window and puts it first', () => {
+        const { w, store, arr } = state();
+        useLocalModel(w, local);
+        expect(w.getMainModelList()).toEqual(['custom|qwen3', ...DEFAULTS]);
+        expect(arr('fg_custom_models')).toMatchObject([{ provider: 'custom', model: 'qwen3', url: 'http://localhost:8000/v1', apiFormat: 'vllm', contextK: 20, key: '' }]);
+        expect(store.get('fg_openai_context')).toBe('20000');
+        expect(store.has('fg_openai_url')).toBe(false);   // the global address is not touched
+    });
+    it('the undo leaves the profile as it was: an unstored ranking stays unstored, the window and the model entry go', () => {
+        const { w, store } = state();
+        useLocalModel(w, local)();
+        expect([...store.keys()].sort()).toEqual(['fg_custom_models']);
+        expect(store.get('fg_custom_models')).toBe('[]');
+    });
+    it('the undo keeps what changed in the session, restores an entry and a pause it replaced, and a window the user set', () => {
+        const old = { provider: 'custom', model: 'qwen3', label: 'qwen3', note: 'headless', contextK: 128 };
+        const { w, store } = state({ fg_main_models: JSON.stringify([DEFAULTS[1], 'custom|qwen3', DEFAULTS[0]]), fg_custom_models: JSON.stringify([old]), fg_paused_main: JSON.stringify(['custom|qwen3']), fg_openai_context: '50000' });
+        const undo = useLocalModel(w, local, 'sk-named');
+        expect(w.getMainModelList()).toEqual(['custom|qwen3', DEFAULTS[1], DEFAULTS[0]]);
+        expect(w.getPausedMainModels()).toEqual([]);
+        expect(JSON.parse(store.get('fg_custom_models')!)[0]).toMatchObject({ url: 'http://localhost:8000/v1', key: 'sk-named' });
+        w.saveMainModelList(['custom|qwen3', DEFAULTS[0], DEFAULTS[1]]);   // the other two swapped in the session
+        undo();
+        expect(w.getMainModelList()).toEqual([DEFAULTS[0], 'custom|qwen3', DEFAULTS[1]]);   // the others as the session left them, the model back at its old place
+        expect(JSON.parse(store.get('fg_custom_models')!)).toEqual([old]);
+        expect(w.getPausedMainModels()).toEqual(['custom|qwen3']);
+        expect(store.get('fg_openai_context')).toBe('50000');
+        const { w: w2, store: s2 } = state({ fg_openai_context: '50000' });
+        const undo2 = useLocalModel(w2, local);
+        s2.set('fg_openai_context', '8000');   // changed in Settings during the run
+        undo2();
+        expect(s2.get('fg_openai_context')).toBe('8000');
+    });
+    it('a server that reports no window leaves the shared one alone', () => {
+        const { w, store } = state({ fg_openai_context: '50000' });
+        useLocalModel(w, { ...local, model: { id: 'x' } })();
+        expect(store.get('fg_openai_context')).toBe('50000');
+    });
+});

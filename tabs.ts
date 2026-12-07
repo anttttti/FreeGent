@@ -166,7 +166,7 @@ function openFileTab(name) {
                 // stored file no longer matches what this tab opened, the user decides.
                 // A file that is gone is written again; a read that failed for another reason (a storage error) says nothing about what is stored, so nothing is written over it (codex A08).
                 let current: string | null = null, unreadable: unknown = null;
-                try { current = await agentReadFile(name); } catch (e) { if (!/not found/i.test(String((e as any)?.message ?? e))) unreadable = e; }
+                try { current = await agentReadFile(name); } catch (e) { if (!/^File not found:/i.test(String((e as any)?.message ?? e))) unreadable = e; }   // the prefix, not any 'not found' (a file named 'not found.txt' that cannot be read is not a deleted file)
                 if (fileTabs.get(name) !== ft || workspaceEpoch() !== ft.epoch) return 'stale';
                 if (unreadable) throw unreadable;
                 if (typeof current === 'string' && !_sameText(current, ft.savedContent) && !_sameText(current, content)) {

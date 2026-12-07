@@ -112,14 +112,14 @@
         var done = false;
         window.addEventListener('error', function(e){
             var t = e.target, u = t && (t.src || t.href);
-            if (done || !u || document.readyState === 'complete' || !/\/assets\//.test(u) || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+            if (done || !u || document.readyState === 'complete' || !/\/assets\//.test(u) || u.indexOf(location.origin) !== 0 || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
             done = true;
             var reload = false;
             try { if (Date.now() - (+sessionStorage.getItem('fg_stale_reload') || 0) > 60000) { sessionStorage.setItem('fg_stale_reload', Date.now()); reload = true; } } catch (x) {}
             if (reload) { location.reload(); return; }
             var b = document.createElement('div');
             b.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:99999;padding:10px 16px;background:#b00020;color:#fff;font:14px sans-serif;text-align:center');
-            b.textContent = 'FreeGent could not load part of the app (a newer version may have just been deployed). Reload the page with Ctrl+Shift+R.';
+            b.textContent = 'FreeGent could not load part of the app (a newer version may have just been deployed). Reload the page without the cache (Ctrl+Shift+R, or Cmd+Shift+R on a Mac).';
             document.documentElement.appendChild(b);
         }, true);
     })();
@@ -129,7 +129,7 @@
         var _noop = function(){};
         // toggleDarkMode is also exposed at module level in init.ts, but stub here as
         // belt-and-suspenders in case the module hasn't executed yet on first click.
-        'activateTab toggleRailExpanded newChat expandChatToolbar toggleChatsDropdown toggleChatToolbar handleSendButton agentSend stopAfterStep retryLastTurn showModelCooldownPopup hideModelCooldownPopup toggleDarkMode togglePrivacyMenu pickPrivacyLevel setMode'
+        'activateTab toggleRailExpanded newChat expandChatToolbar toggleChatsDropdown toggleChatToolbar handleSendButton agentSend stopAfterStep retryLastTurn showModelCooldownPopup hideModelCooldownPopup toggleDarkMode togglePrivacyMenu pickPrivacyLevel setMode switchSettingsTab renderProfilesTab renderMcpTab'
             .split(' ').forEach(function(n){ if (!window[n]) window[n] = _noop; });
     })();
     </script>

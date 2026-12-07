@@ -1,7 +1,8 @@
 // Detects what an OpenAI-compatible model server is: its models, its API flavour and the context window, so that the
-// Settings → Models forms need not be filled in by hand. One address and key go in; nothing is scanned.
+// Settings → Models forms need not be filled in by hand. One address and key go in; nothing is scanned (the terminal UI's --detect-local, tui-local-model.ts, asks the usual local addresses).
 
-export interface DetectedModel { id: string; contextK?: number }
+/** contextK is the window in K (1024 tokens, rounded) for the forms; contextTokens is what the server reported, for a limit that must not be exceeded. */
+export interface DetectedModel { id: string; contextK?: number; contextTokens?: number }
 export interface DetectResult {
     ok: boolean;
     models: DetectedModel[];
@@ -19,9 +20,9 @@ export const LOCAL_ENDPOINT_PRESETS = [
     { label: 'llama.cpp', url: 'http://localhost:8080/v1' },
 ];
 
-const kOf = (tokens: any): number | undefined => {
+const ctxOf = (tokens: any): Pick<DetectedModel, 'contextK' | 'contextTokens'> => {
     const n = Number(tokens);
-    return Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n / 1024)) : undefined;
+    return Number.isFinite(n) && n > 0 ? { contextK: Math.max(1, Math.round(n / 1024)), contextTokens: Math.floor(n) } : {};
 };
 
 async function getJson(f: typeof fetch, url: string, headers: Record<string, string>, timeoutMs: number, init: RequestInit = {}): Promise<any> {
@@ -64,7 +65,7 @@ export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: t
     // Rows that are not objects (a null among them) are dropped; a list with no usable id is an answer to report, not a crash in the form (Y006).
     const data: any[] = (Array.isArray(list?.data) ? list.data : Array.isArray(list?.models) ? list.models : []).filter((m: any) => m && typeof m === 'object');
     if (!data.length) return fail('The server answered, but lists no models (is a model loaded?).');
-    const models: DetectedModel[] = data.map(m => ({ id: String(m.id ?? m.name ?? m.model), contextK: kOf(m.max_model_len) })).filter(m => m.id && m.id !== 'undefined');
+    const models: DetectedModel[] = data.map(m => ({ id: String(m.id ?? m.name ?? m.model), ...ctxOf(m.max_model_len) })).filter(m => m.id && m.id !== 'undefined');
     if (!models.length) return fail('The server lists models, but none has an id (the list has no "id" or "name" fields).');
 
     let server = 'OpenAI-compatible';
@@ -80,7 +81,7 @@ export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: t
                     try {
                         const info = await getJson(f, `${root}/api/show`, headers, timeoutMs, { method: 'POST', body: JSON.stringify({ model: m.id }), headers: { 'Content-Type': 'application/json' } });
                         const ctxKey = Object.keys(info?.model_info ?? {}).find(k => k.endsWith('.context_length'));
-                        m.contextK = kOf(ctxKey ? info.model_info[ctxKey] : undefined);
+                        Object.assign(m, ctxOf(ctxKey ? info.model_info[ctxKey] : undefined));
                     } catch { /* the context stays unknown */ }
                 }));
             }
@@ -90,7 +91,7 @@ export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: t
                 const lm = await getJson(f, `${root}/api/v0/models`, headers, timeoutMs);
                 if (Array.isArray(lm?.data)) {
                     server = 'LM Studio';
-                    for (const m of models) m.contextK = kOf(lm.data.find((x: any) => x.id === m.id)?.max_context_length) ?? m.contextK;
+                    for (const m of models) Object.assign(m, ctxOf(lm.data.find((x: any) => x.id === m.id)?.max_context_length));
                 }
             } catch { /* not LM Studio */ }
         }
@@ -98,7 +99,7 @@ export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: t
             try {
                 const props = await getJson(f, `${root}/props`, headers, timeoutMs);
                 const n = props?.default_generation_settings?.n_ctx ?? props?.n_ctx;
-                if (n != null) { server = 'llama.cpp'; for (const m of models) m.contextK = kOf(n); }
+                if (n != null) { server = 'llama.cpp'; for (const m of models) Object.assign(m, ctxOf(n)); }
             } catch { /* not llama.cpp */ }
         }
     }

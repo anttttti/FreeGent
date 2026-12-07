@@ -29,6 +29,17 @@ describe('TUI tool approval', () => {
         expect(await p).toBe(false);
     });
 
+    it('a long command shows both its head and its tail in the question (the harmful part may be last)', async () => {
+        T.setApprovalHandler(Store.askToolApproval, Store.dismissToolApproval);
+        const p = T.requestToolApproval('execute_code', { language: 'bash', code: 'echo ' + 'x'.repeat(250) + ' && rm -rf /precious' });
+        await tick();
+        const t = Store.getState().confirm?.text ?? '';
+        expect(t).toContain('echo xxx');
+        expect(t).toContain('rm -rf /precious');
+        press('n');
+        expect(await p).toBe(false);
+    });
+
     it('asks, and Allow once lets the call run and asks again the next time', async () => {
         T.setApprovalHandler(Store.askToolApproval, Store.dismissToolApproval);
         const p = T.requestToolApproval('delete_file', { path: 'a.txt' });

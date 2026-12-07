@@ -6,6 +6,9 @@ describe('task roots', () => {
     it('a task belongs to the root its path starts in', () => {
         expect(taskRootOf('fg-tasks/001-a.md')).toBe('');
         expect(taskRootOf('local/fg-tasks/001-a.md')).toBe('local/');
+        expect(taskRootOf('./local/fg-tasks/001-a.md')).toBe('local/');   // other spellings of the same path (codex review of 7200042)
+        expect(taskRootOf('/workspace/local/fg-tasks/001-a.md')).toBe('local/');
+        expect(taskRootOf('./fg-tasks/001-a.md')).toBe('');
     });
     it('a new task goes where the board\'s tasks are: the folder only when every task is there', () => {
         expect(newTaskRoot([])).toBe('');

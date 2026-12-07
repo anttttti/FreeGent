@@ -32,6 +32,7 @@ describe('1.11 test fixtures the run removed again are not left', () => {
     it('only the paths an rm names are removed from the report (a grep for the word rm is not an rm)', () => {
         const base = ['useradd testuser', mk, 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/91-more', 'userdel testuser'];
         expect(testFixtures(task, [...base, 'rm /etc/sudoers.d/90-test'])).toEqual(['/etc/sudoers.d/91-more']);
+        expect(testFixtures(task, [...base, '  rm -f /etc/sudoers.d/90-test'])).toEqual(['/etc/sudoers.d/91-more']);   // an indented rm (a heredoc script, a wrapped line) is an rm too
         expect(testFixtures(task, [...base, 'grep rm /etc/sudoers.d/90-test']).sort()).toEqual(['/etc/sudoers.d/90-test', '/etc/sudoers.d/91-more']);
     });
     it('cleanup spelled with a redirect, || true or quotes is still cleanup', () => {

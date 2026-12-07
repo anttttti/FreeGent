@@ -135,8 +135,9 @@ describe('workspaceWriter and the project epoch (harness review of 613053c)', ()
         const { workspaceWriter } = await import('../git-sync.ts');
         const { bumpWorkspaceEpoch } = await import('../exec-limits.ts');
         const w = await workspaceWriter();
+        await w.write('ok.txt', enc('x'));   // before the epoch moves, a write goes through
         bumpWorkspaceEpoch();
-        await expect(w.write('late.txt', enc('x'))).rejects.toThrow();
-        await expect(w.remove('late.txt')).rejects.toThrow();
+        await expect(w.write('late.txt', enc('x'))).rejects.toThrow(/cleared or replaced|project/i);
+        await expect(w.remove('ok.txt')).rejects.toThrow(/cleared or replaced|project/i);
     });
 });

@@ -3,6 +3,9 @@ import { chooseGhAuth, makeGhCall, commitIdentity } from '../git-transport.ts';
 const res = (status: number, body: any, headers: Record<string, string> = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers });
 
 describe('chooseGhAuth', () => {
+    it('a placeholder token with no proxy at all is no auth, not a literal placeholder sent to GitHub (agy review of 6a15c93)', () => {
+        expect(chooseGhAuth({ token: '__fgsk__fg_github_token__' })).toEqual({ mode: 'none' });
+    });
     it('own token wins, then the shared one needs a Developer key and a proxy, else none', () => {
         expect(chooseGhAuth({ token: 'ghp_x', devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'own', token: 'ghp_x' });
         expect(chooseGhAuth({ devKey: 'k', proxy: 'https://w' })).toEqual({ mode: 'shared', proxy: 'https://w', devKey: 'k' });

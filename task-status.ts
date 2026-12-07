@@ -39,7 +39,7 @@ export function dedupeTasksByTitle<T extends { path: string; fm: any }>(tasks: T
 export const TASK_DIRS = ['fg-tasks/', 'local/fg-tasks/'];
 /** The root a task belongs to: `local/` for a task kept in the attached Local Folder, '' for the workspace. Its project files, package.json,
  *  tests and ledger are in the same root (codex R381, R384). */
-export const taskRootOf = (taskPath: string): '' | 'local/' => String(taskPath).startsWith('local/') ? 'local/' : '';
+export const taskRootOf = (taskPath: string): '' | 'local/' => _canonPath(String(taskPath)).startsWith('local/') ? 'local/' : '';   // './local/…' and '/workspace/local/…' are the same root
 /** Where a new task goes: with the board's tasks all in the Local Folder (and none in the workspace), there; otherwise the workspace (codex R383). */
 export const newTaskRoot = (existing: Array<{ path: string }>): '' | 'local/' =>
     existing.length > 0 && existing.every(t => taskRootOf(t.path) === 'local/') ? 'local/' : '';

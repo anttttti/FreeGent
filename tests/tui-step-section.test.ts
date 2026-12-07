@@ -16,6 +16,13 @@ describe('the section a step shows open', () => {
         Store.patchStep(plain, { output: 'reply' });
         expect(Store.shownSection(plain)).toBe('Output');
     });
+    it('a worker\'s model call and the compaction request show their reply text too (qwen review of 3e6e465)', () => {
+        for (const label of ['worker:a1:coder', 'worker:synthesize:synthesize', 'compacting…']) {
+            const s = Store.addStep(Store.addTurn(), label);
+            Store.patchStep(s, { output: 'reply' });
+            expect(Store.shownSection(s), label).toBe('Output');
+        }
+    });
     it('a tool call stays closed with its result, and shows its progress lines while it runs', () => {
         const tool = Store.addStep(Store.addTurn(), 'read_file');
         Store.patchStep(tool, { output: '{"ok":true}' });
