@@ -296,10 +296,10 @@ async function listWorkspaceFileNames(): Promise<string[]> {
 
 // Writes and deletes in ONE transaction: all of it commits or none of it does, including when the tab closes or the browser dies
 // half-way (separate transactions left a mix of restored, deleted and untouched files). Used by the checkpoint restore.
-async function applyWorkspaceBatch(writes: Array<{ name: string; content: string; encoding?: string | null; lastModified?: number | null }>, deletes: string[], opts: { clearAll?: boolean } = {}): Promise<void> {
+async function applyWorkspaceBatch(writes: Array<{ name: string; content: string; encoding?: string | null; lastModified?: number | null }>, deletes: string[], opts: { clearAll?: boolean; checkpoints?: any[] } = {}): Promise<void> {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
+        const tx = db.transaction(opts.checkpoints ? [STORE, CKPT_STORE] : STORE, 'readwrite');
         tx.oncomplete = () => {
             for (const n of deletes) { try { scheduleArtifactRefresh?.(n); } catch {} }
             for (const w of writes) { try { scheduleArtifactRefresh?.(w.name); } catch {} try { (window as any).refreshOpenFileTab?.(w.name); } catch {} }
@@ -329,6 +329,12 @@ async function applyWorkspaceBatch(writes: Array<{ name: string; content: string
                 store.put(record);
             }
             for (const name of deletes) store.delete(name);
+            if (opts.checkpoints) {
+                // A chat's snapshots are a chain of deltas from its first one: the imported chain replaces the chat's own, it is never mixed into it.
+                const ck = tx.objectStore(CKPT_STORE);
+                for (const id of new Set(opts.checkpoints.map(r => r.chatId))) ck.delete(IDBKeyRange.bound(`${id}/`, `${id}/￿`));
+                for (const r of opts.checkpoints) ck.put(r);
+            }
         } catch (e) {
             try { tx.abort(); } catch {}
             reject(e);
@@ -3408,7 +3414,28 @@ function _busyRefusesBackup(what: string): boolean {
     return true;
 }
 
-async function _collectProjectData(name) {
+// The chats' workspace snapshots (what the Chats tab resets the workspace to), for a project archive. Each chat's chain goes in whole or not at all: it is
+// deltas from its first snapshot, so a part of it replays to nothing. Recent chats first, up to a budget, so an archive stays small enough to import (the
+// import refuses more than 256 MB) and to build on a low-memory device. Only the workspace part goes in: the Local Folder's files are not in an archive, and a
+// snapshot that named the folder would, at a restore, delete the files of a folder it knows nothing about.
+const PROJECT_CKPT_MAX_BYTES = 48 * 1024 * 1024;
+async function _collectCheckpoints(chats: any[]): Promise<{ records: any[]; omitted: string[] }> {
+    const records: any[] = [], omitted: string[] = [];
+    let bytes = 0;
+    for (const c of [...chats].sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0))) {
+        let chain: any[];
+        try { chain = await _getCkptsForChat(c.id); } catch { omitted.push(String(c.name || c.id)); continue; }
+        if (!chain.length) continue;
+        const slim = chain.map(r => ({ chatId: r.chatId, ckptId: r.ckptId, ts: r.ts, idbDelta: r.idbDelta, idbHashes: r.idbHashes }));
+        const size = slim.reduce((n, r) => n + r.idbDelta.reduce((m: number, f: any) => m + f.name.length + (f.content?.length ?? 0) + 32, 0), 0);
+        if (bytes + size > PROJECT_CKPT_MAX_BYTES) { omitted.push(String(c.name || c.id)); continue; }
+        bytes += size;
+        records.push(...slim);
+    }
+    return { records, omitted };
+}
+
+async function _collectProjectData(name, opts: { checkpoints?: boolean } = {}) {
     const wsFiles = await listWorkspaceFiles();
     const chatData = {};
     for (const k of _chatKeys()) chatData[k] = localStorage.getItem(k);
@@ -3431,6 +3458,7 @@ async function _collectProjectData(name) {
             chatData[k] = JSON.stringify(h);
         }
     }
+    const snaps = opts.checkpoints && typeof getChatList === 'function' ? await _collectCheckpoints(getChatList()) : null;
     return {
         fg_project: '1.0',
         id: _projectSlug(name),
@@ -3439,16 +3467,23 @@ async function _collectProjectData(name) {
         localFolderName: fsaHandle ? fsaHandle.name : null,
         workspace: wsFiles.map(f => ({ name: f.name, content: f.content, lastModified: f.lastModified, encoding: f.encoding || null })),
         chatData,
+        ...(snaps ? { checkpoints: snaps.records } : {}),
         unreadableChats,
+        checkpointsOmitted: snaps?.omitted ?? [],
     };
 }
 
-/** A backup must say what it does not hold: chats whose stored history could not be read (and that have no cached copy) are not in it, and restoring it would empty them. */
+/** A backup must say what it does not hold: chats whose stored history could not be read (and that have no cached copy) are not in it, and restoring it would empty them;
+ *  chats whose workspace snapshots did not fit keep their messages but lose the Start/End reset. */
 function _confirmCompleteBackup(data: any): boolean {
-    const unreadable: string[] = data.unreadableChats || [];
-    delete data.unreadableChats;
-    if (!unreadable.length) return true;
-    return confirm(`The saved history of ${unreadable.length} chat${unreadable.length === 1 ? '' : 's'} could not be read, so ${unreadable.length === 1 ? 'it' : 'they'} will NOT be in this backup (restoring it would leave ${unreadable.length === 1 ? 'that chat' : 'those chats'} empty):\n\n${unreadable.slice(0, 8).join('\n')}${unreadable.length > 8 ? '\n…' : ''}\n\nSave the backup anyway? Cancel keeps things as they are so you can try again.`);
+    const unreadable: string[] = data.unreadableChats || [], noSnaps: string[] = data.checkpointsOmitted || [];
+    delete data.unreadableChats; delete data.checkpointsOmitted;
+    const list = (a: string[]) => `${a.slice(0, 8).join('\n')}${a.length > 8 ? '\n…' : ''}`;
+    const parts: string[] = [];
+    if (unreadable.length) parts.push(`The saved history of ${unreadable.length} chat${unreadable.length === 1 ? '' : 's'} could not be read, so ${unreadable.length === 1 ? 'it' : 'they'} will NOT be in this backup (restoring it would leave ${unreadable.length === 1 ? 'that chat' : 'those chats'} empty):\n\n${list(unreadable)}`);
+    if (noSnaps.length) parts.push(`The workspace snapshots of ${noSnaps.length} chat${noSnaps.length === 1 ? '' : 's'} will NOT be in this backup (too large for it, or unreadable); ${noSnaps.length === 1 ? 'that chat keeps' : 'those chats keep'} the messages:\n\n${list(noSnaps)}`);
+    if (!parts.length) return true;
+    return confirm(`${parts.join('\n\n')}\n\nSave the backup anyway? Cancel keeps things as they are so you can try again.`);
 }
 
 async function _idbPutProject(data) {
@@ -3601,6 +3636,26 @@ async function _extractDocText(name, base64Content) {
 }
 
 
+// A workspace snapshot from a project file, cut down to the fields a snapshot has and checked: a restore replays it into the workspace, so a name that
+// leaves the workspace or content that is not text must not get in, and the Local Folder part (a restore would delete files in it) is never taken from a file.
+function _importedCheckpoint(r: any, i: number): any {
+    const bad = (why: string) => new Error(`Workspace snapshot ${i + 1} ${why}, so nothing was imported.`);
+    if (!r || typeof r !== 'object') throw bad('is not a snapshot');
+    if (typeof r.chatId !== 'string' || !r.chatId || typeof r.ckptId !== 'string' || !r.ckptId) throw bad('has no chat or id');
+    if (typeof r.ts !== 'number' || !Number.isFinite(r.ts)) throw bad('has no time');
+    if (!Array.isArray(r.idbDelta)) throw bad('has no file list');
+    const idbDelta = r.idbDelta.map((f: any) => {
+        if (!f || typeof f.name !== 'string' || !f.name.trim() || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(f.name)) throw bad('names a file outside the workspace');
+        if (f.op !== 'add' && f.op !== 'modify' && f.op !== 'delete') throw bad(`has an unknown change for "${f.name}"`);
+        if (f.op === 'delete' ? f.content !== null : typeof f.content !== 'string') throw bad(`has no text for "${f.name}"`);
+        if (f.encoding != null && f.encoding !== 'base64') throw bad(`has an unknown encoding for "${f.name}"`);
+        return { name: f.name, content: f.content, op: f.op, ...(f.encoding ? { encoding: f.encoding } : {}) };
+    });
+    // Only used to tell a changed file from an unchanged one at the next snapshot: a missing or damaged map costs one full delta, never a wrong restore.
+    const idbHashes = Object.fromEntries(Object.entries(r.idbHashes && typeof r.idbHashes === 'object' ? r.idbHashes : {}).filter(([, h]) => typeof h === 'string'));
+    return { id: `${r.chatId}/${r.ckptId}`, chatId: r.chatId, ckptId: r.ckptId, ts: r.ts, idbDelta, localDelta: [], idbHashes, localHashes: {} };
+}
+
 // A project file is checked completely before anything is replaced: the restore clears the workspace
 // first, so a structure that fails halfway used to leave the user with neither project.
 export function validateProjectData(data: any): void {
@@ -3616,6 +3671,8 @@ export function validateProjectData(data: any): void {
         if (typeof f.content !== 'string') throw new Error(`Workspace file "${f.name}" has no text content.`);
         if (f.encoding != null && f.encoding !== 'base64') throw new Error(`Workspace file "${f.name}" has an unknown encoding.`);
     }
+    if (data.checkpoints !== undefined && !Array.isArray(data.checkpoints)) throw new Error('The project\'s workspace snapshots must be a list.');
+    for (const [i, r] of (data.checkpoints || []).entries()) _importedCheckpoint(r, i);
     if (data.chatData !== undefined && (data.chatData === null || typeof data.chatData !== 'object' || Array.isArray(data.chatData)))
         throw new Error('The project\'s chat data is not valid.');
     // The chat list and every chat's history are parsed here, before anything is replaced: a corrupt one found afterwards left the new workspace in and the old chats
@@ -3660,7 +3717,11 @@ async function _restoreProjectData(data) {
     // The new workspace replaces the old one in ONE transaction: the clear and every file commit together, or the old workspace stays exactly as it was
     // (the clear was its own transaction, then one per file: a failure part-way left the new project half in and the old one gone, and an aborted
     // clear was taken for a successful one: codex R30-001, opencode §10). Before anything else is touched, so a failure leaves the page as it was.
-    await applyWorkspaceBatch((data.workspace || []).map((f: any) => ({ name: f.name, content: f.content, encoding: f.encoding || null, lastModified: f.lastModified })), [], { clearAll: true });
+    // The workspace snapshots in the same transaction: those of the chats the file lists replace those chats' own. A file from before snapshots were exported has none, and
+    // the snapshots here stay as they were.
+    const importedChats = new Set<string>((JSON.parse(data.chatData?.fg_chat_list ?? '[]') as any[]).map(c => c.id));
+    const checkpoints = (data.checkpoints || []).map(_importedCheckpoint).filter((r: any) => importedChats.has(r.chatId));
+    await applyWorkspaceBatch((data.workspace || []).map((f: any) => ({ name: f.name, content: f.content, encoding: f.encoding || null, lastModified: f.lastModified })), [], { clearAll: true, ...(checkpoints.length ? { checkpoints } : {}) });
     // Whether "local/" paths exist follows the project now in place, not the one replaced (opencode §16, §17).
     _hasImportedLocal = (data.workspace || []).some((f: any) => String(f.name).startsWith('local/'));
     _workspaceGeneration++; bumpWorkspaceEpoch();
@@ -3930,7 +3991,7 @@ async function exportProject() {
     const name = (nameInput?.value || '').trim() || localStorage.getItem('fg_project_name') || 'Project';
     if (_busyRefusesBackup('export the project')) return;
     try {
-        const data = await _collectProjectData(name);
+        const data = await _collectProjectData(name, { checkpoints: true });
         if (!_confirmCompleteBackup(data)) return;
         // Each file names the base it started from (projectBaseFits), so a copy of this export imported elsewhere, edited and exported again
         // can be merged back here against the right ancestor.

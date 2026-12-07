@@ -168,7 +168,7 @@ function buildTours(): Record<string, Step[]> {
             { sel: ['.project-save-btn', 'button[onclick^="loadProjectUI"]'], place: ['bottom'], title: 'Save and Load',
               html: '<b>Save</b> keeps the project, with its chat history, in this browser under its name. <b>Load</b> switches to one you saved earlier.' },
             { sel: ['button[onclick^="exportProject"]', '.project-import-label'], place: ['bottom'], title: 'Export, Import and Merge',
-              html: '<b>Export</b> downloads the project as a file, <b>Import</b> restores one, and <b>Merge</b> adds the new files of a project file to this one. Export before you clear site data: the project is stored nowhere else.' },
+              html: '<b>Export</b> downloads the project as a file (files, chats and each chat\'s workspace snapshots), <b>Import</b> restores one, and <b>Merge</b> adds the new files of a project file to this one. Export before you clear site data: the project is stored nowhere else.' },
             { sel: ['.workspace-list-wrap'], place: ['top', 'bottom'], title: 'Files',
               html: 'The agent\'s files appear here as it writes them. Click one to open it in an editor tab. Upload with the buttons above the list or by dropping files, and <b>Local Folder</b> attaches a folder from your disk where the browser allows it.' },
         ],
