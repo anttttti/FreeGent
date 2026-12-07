@@ -4,6 +4,7 @@ Any server with an OpenAI-compatible `/v1/chat/completions` endpoint works: vLLM
 
 - **WebUI:** add a custom model under **Settings → Models**, with the base URL, model ID, an optional key, the API format and **Context (K)**, the window size in thousands of tokens. The "Ollama" API format uses Ollama's OpenAI-compatible endpoint (`/v1`), so `http://localhost:11434` is enough.
 - **TUI and CLI:** `--api-url http://localhost:8000/v1 --provider custom --model <id>`. In the CLI, `--context-window` sets the window size.
+- **TUI, found for you:** `freegent --detect-local` looks for a running vLLM, Ollama, LM Studio or llama.cpp server on its usual port and starts with its model first, with the context window the server reports ([details](../local/tui.md#local-model-detection)).
 
 ## Starting a server
 

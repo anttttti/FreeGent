@@ -1,0 +1,61 @@
+// --detect-local (terminal UI): the model server that answers on this machine becomes the first model of the run. endpoint-detect.ts says what is
+// listening; this picks the model and puts it first for this run only: the undo that useLocalModel returns takes it out again before the profile is saved.
+import { detectEndpoint, LOCAL_ENDPOINT_PRESETS, type DetectResult, type DetectedModel } from './endpoint-detect.js';
+import { KEYS } from './storage-keys.js';
+
+export interface LocalModel { server: string; baseUrl: string; apiFormat: DetectResult['apiFormat']; model: DetectedModel }
+export interface LocalSearch { found: LocalModel | null; also: string[]; error?: string }
+
+/** The usual ports of vLLM, Ollama, LM Studio and llama.cpp (or the one address named), asked at once; the first that lists a model wins. `wanted` is a model
+ *  ID the server must list. The key goes only to a named address: a server that was found by probing never gets one (a stray listener on :8080 is not sent a cloud key). */
+export async function findLocalModel(opts: { apiUrl?: string; key?: string; wanted?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<LocalSearch> {
+    const urls = opts.apiUrl ? [opts.apiUrl] : LOCAL_ENDPOINT_PRESETS.map(p => p.url);
+    const results = await Promise.all(urls.map(u => detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 })));
+    const up = results.filter(r => r.ok);
+    if (!up.length) return { found: null, also: [], error: opts.apiUrl ? results[0].error : `no model server answered at ${urls.join(', ')}` };
+    const hit = up.find(r => !opts.wanted || r.models.some(m => m.id === opts.wanted));
+    if (!hit) return { found: null, also: [], error: `${opts.wanted} is not listed by ${up.map(r => `${r.server} (${r.models.map(m => m.id).join(', ')})`).join(' or ')}` };
+    // Without --model: the first model that is not an embedding or reranking one (Ollama lists those with the chat models).
+    const model = opts.wanted ? hit.models.find(m => m.id === opts.wanted)! : hit.models.find(m => !/embed|rerank/i.test(m.id)) ?? hit.models[0];
+    return { found: { server: hit.server, baseUrl: hit.baseUrl!, apiFormat: hit.apiFormat, model }, also: up.filter(r => r !== hit).map(r => `${r.server} at ${r.baseUrl}`) };
+}
+
+/** What the run needs of the model state (the window's functions of the same names). */
+export interface ModelState {
+    localStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+    getMainModelList(): string[]; saveMainModelList(list: string[]): void;
+    getPausedMainModels(): string[]; savePausedMainModels(list: string[]): void;
+    getDefaultMainModelList(): string[];
+}
+
+/** Registers the model as a custom one (its own address, API format and window, so the global OpenAI-compatible address stays as it was), puts it first and returns
+ *  the function that takes it out again. The undo keeps what else changed in the session (other models moved, paused or added). */
+export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => void {
+    const ls = w.localStorage, id = l.model.id, spec = `custom|${id}`, tokens = l.model.contextTokens;
+    const read = (k: string): any[] => { try { const a = JSON.parse(ls.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+    const isIt = (m: any) => m?.provider === 'custom' && m?.model === id;
+    const before = { custom: read(KEYS.CUSTOM_MODELS).find(isIt), stored: ls.getItem(KEYS.MAIN_MODELS) !== null, context: ls.getItem(KEYS.OPENAI_CONTEXT),
+        rank: w.getMainModelList().indexOf(spec), paused: w.getPausedMainModels().includes(spec) };
+
+    ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify([...read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m)),
+        { provider: 'custom', model: id, label: id, released: '', contextK: l.model.contextK ?? 128, params: 0, media: ['text'], tools: true, thinking: false,
+          note: 'local', url: l.baseUrl, key, apiFormat: l.apiFormat }]));
+    // The shared window is what the loop clamps to: the server's own number (the entry's K is rounded), left alone when the server did not say.
+    if (tokens) ls.setItem(KEYS.OPENAI_CONTEXT, String(tokens));
+    w.saveMainModelList([spec, ...w.getMainModelList().filter(s => s !== spec)]);
+    if (before.paused) w.savePausedMainModels(w.getPausedMainModels().filter(s => s !== spec));
+
+    return () => {
+        const custom = read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m));
+        ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify(before.custom ? [...custom, before.custom] : custom));
+        const rest = w.getMainModelList().filter(s => s !== spec);
+        if (before.rank >= 0) rest.splice(Math.min(before.rank, rest.length), 0, spec);
+        // A ranking that was never stored stays unstored while it is still the default, so later changes of the defaults reach this profile.
+        if (!before.stored && JSON.stringify(rest) === JSON.stringify(w.getDefaultMainModelList())) ls.removeItem(KEYS.MAIN_MODELS);
+        else w.saveMainModelList(rest);
+        if (before.paused) w.savePausedMainModels([...w.getPausedMainModels(), spec]);
+        if (tokens && ls.getItem(KEYS.OPENAI_CONTEXT) === String(tokens)) {
+            if (before.context === null) ls.removeItem(KEYS.OPENAI_CONTEXT); else ls.setItem(KEYS.OPENAI_CONTEXT, before.context);
+        }
+    };
+}

@@ -18,6 +18,20 @@ npm run tui -- --api-url http://localhost:8000/v1 --provider custom --model qwen
 
 The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev server does (shell variables win; see [API keys](index.md#api-keys)). With no `--provider` it picks the first of these variables that is set: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `NOUSPORTAL_API_KEY` / `NOUS_API_KEY`. For any other provider or endpoint, pass `--provider`, `--api-key` and, for a custom server, `--api-url`.
 
+## Local model detection
+
+```bash
+freegent --detect-local
+```
+
+asks the usual local addresses, all at once: vLLM on `localhost:8000`, Ollama on `11434`, LM Studio on `1234` and llama.cpp on `8080`. A port with no server refuses at once, and one that accepts but does not answer is given up after 1.5 seconds. The first server of that order that lists a model is used, and any other that answered is named in the notice at the start. With `--api-url`, only that address is asked.
+
+The model becomes `custom|<id>` with the server's own address, API format and context window, and goes first in [Model Priority](#screen); the rest of the list stays as the fallback when the local server fails or is busy. A server with several models gives its first one that is not an embedding or reranking model, or the one `--model` names (a name the server does not list is reported). If nothing answers, a notice says so and the run starts as it would without the flag.
+
+The model is the first one for this run only: it is taken out of the saved profile on exit, so a later start without the flag, or with the server stopped, does not begin with a model that is not there. What else you change in Model Priority during the run is kept. A model you added earlier with `--model` or in Settings stays where it was.
+
+`--api-key` goes only to an address that `--api-url` names. A server found by probing is sent no key, and the `OPENAI_API_KEY` of your environment is not sent to it with the requests either. For a server that needs a key, name it: `--detect-local --api-url http://host:8000/v1 --api-key ...`. The option is for the terminal UI; `freegent -p` does not take it.
+
 ## Flags
 
 | Flag | Meaning |
@@ -26,6 +40,7 @@ The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev s
 | `--model <id>` | Model ID |
 | `--api-key <key>` | API key |
 | `--api-url <url>` | Base URL of an OpenAI-compatible server |
+| `--detect-local` | Find the model server on this machine and make its model the first of this run (vLLM, Ollama, LM Studio, llama.cpp). See [Local model detection](#local-model-detection) |
 | `--workspace <dir>` | Project directory (default: current directory) |
 | `--role <name>` | Start with a main role (built in, or a file in the workspace's `roles/`). An unknown name is reported and the Director is used. Without it, a resumed session keeps the role it had |
 | `--privacy <level>` | `routed`, `provider` or `local`: Settings → Privacy of the WebUI ([what each level does](../privacy.md)). It is saved with the profile, and `/set fg_privacy_level <level>` changes it later. See [Privacy and the Worker](#privacy-and-the-worker) |

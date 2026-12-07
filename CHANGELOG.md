@@ -9,6 +9,7 @@
 - **Task board from chat.** A chat asked to create tasks writes the Tasks board files, through a keyword-triggered kanban-board skill.
 - **A `/review` skill** that reviews uncommitted or staged changes, a commit, a range or a branch, read-only.
 - **The guest quota offer** appears from the first send, once any main model is available.
+- **`freegent --detect-local`** finds a vLLM, Ollama, LM Studio or llama.cpp server on this machine and starts the terminal UI with its model first, with the server's own context window, for that run only.
 - Model list update of 2026-11-27.
 
 ### Fixed
