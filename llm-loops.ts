@@ -1652,6 +1652,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     }
 
     for (let step = 0; step < _loopMax; step++) {
+        _droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
         if (_stopped()) return '*(break)*';
         const _paused = [..._toolPauses].filter(([, until]) => step <= until).map(([t]) => t);
         _stepPausedTools = _paused.length ? new Set(_paused) : null;

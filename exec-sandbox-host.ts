@@ -93,7 +93,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             const _norm = (() => { const out: string[] = []; for (const raw of path.trim().replace(/^[A-Za-z]:[\\/]/, '').replace(/\\/g, '/').split('/')) {
                 const seg = raw.trim(); if (!seg || seg === '.') continue;
                 if (seg === '..') { out.pop(); continue; }
-                out.push(seg.replace(/[. ]+$/, '') || seg);   // Windows drops trailing dots and spaces: `.env.` is `.env`
+                out.push(seg.replace(/[. ]+$/, '') || seg);   // Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading
             } return out.join('/'); })();
             if (isCredentialPath(path) || isCredentialPath(_norm)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
         }

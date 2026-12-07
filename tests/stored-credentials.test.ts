@@ -42,6 +42,8 @@ describe('credentials inside saved URLs (exploration I025, I026, I028)', () => {
         localStorage.setItem('fg_search_proxy', 'proxy.example/path?key=opaque-proxy-token');
         const vals = storedCredentialValues();
         for (const v of ['opaque/value', 'opaque%2fvalue', 'opaque-proxy-token']) expect(vals, v).toContain(v);
+        localStorage.setItem('fg_search_proxy', ' user:opaque-proxy-pass@proxy.example/path');   // scheme-less with userinfo: parses as scheme 'user:' (agy review of 9206d80)
+        expect(storedCredentialValues()).toContain('opaque-proxy-pass');
     });
 });
 

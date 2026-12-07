@@ -720,7 +720,7 @@ export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
     'kilo|baidu/ernie-5.5-flash-preview:free',   // HTTP 404 "model does not exist" (2026-12-07; was 89.8% in the long-chat test)
     'openrouter|baidu/ernie-5.5-flash-preview:free', // no longer listed by OpenRouter (2026-12-07)
     'nous|stepfun/step-3.7-flash:free',          // HTTP 404 "no longer free" (2026-12-07; the paid id is stepfun/step-3.7-flash)
-    'nvidia|stepfun-ai/step-3.7-flash',          // HTTP 410 Gone: end of life 2026-08-28 on NVIDIA (still on Nous/Kilo)
+    'nvidia|stepfun-ai/step-3.7-flash',          // HTTP 410 Gone: end of life 2026-08-28 on NVIDIA (the Nous paid id was still served then; its :free route was blacklisted 2026-12-07)
     'kilo|stepfun/step-3.7-flash:free',          // HTTP 404 "model does not exist" (2026-10-10)
     'nvidia|moonshotai/kimi-k2.6',               // HTTP 404 "Function ... Not found for account" (2026-10-17)
     'vercel|stealth/glyph-cluster',              // HTTP 403 "requires an active Pro plan with purchased AI Gateway credits" despite $0 price (2026-10-18)

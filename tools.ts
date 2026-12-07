@@ -2953,9 +2953,10 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
             // The files the code names are copied (or found absent) before it can change them: a failed worker is put back from these.
             try { await context.snapshot?.pinMentioned?.(_rawCode, { eager: !workspaceUsesAbsolutePaths?.() }); } catch {}
             const stamps = await _applyStagingForRun(context.staging, context.snapshot);
+            const touchedBinary = new Set<string>();   // the binary files THIS run wrote or changed
             try {
                 const res = await _handleExecuteCodeInner(args, context, onProgress);
-                await _stageRunChanges(context.staging, stamps, context.snapshot, context.codeBinary);
+                await _stageRunChanges(context.staging, stamps, context.snapshot, context.codeBinary, touchedBinary);
                 return res;
             } finally {
                 // Everything staged so far is now in the real workspace too: a worker that is retried or fails must put it back
@@ -2966,7 +2967,7 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
                 const _wrote: Map<string, string | null> = (context.diskWrote ??= new Map());
                 for (const [k, v] of context.staging) _wrote.set(k, v);
                 const _bin: Map<string, number | null> = (context.binWrote ??= new Map());
-                for (const k of context.codeBinary ?? []) { context.onDisk.add(k); if (!_bin.has(k)) _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // the first stamp stays: a later call of the same turn must not absorb a change made between the two   // the timestamp the code left: a later change to it is not the run's
+                for (const k of context.codeBinary ?? []) { context.onDisk.add(k); if (touchedBinary.has(k) || !_bin.has(k)) _bin.set(k, await (window as any).agentFileMtime(k).catch(() => null)); }   // a call stamps what it wrote itself; a path it did not touch keeps its stamp, so a change made between two calls is not absorbed   // the timestamp the code left: a later change to it is not the run's
             }
         })
         : await _handleExecuteCodeInner(args, context, onProgress);
@@ -3004,7 +3005,7 @@ async function _applyStagingForRun(staging: Map<string, string | null>, snapshot
 }
 
 /** Records in the worker's staging the files a run created, changed (text) or deleted. */
-async function _stageRunChanges(staging: Map<string, string | null>, before: _RunStamps, snapshot?: any, codeBinary?: Set<string>): Promise<void> {
+async function _stageRunChanges(staging: Map<string, string | null>, before: _RunStamps, snapshot?: any, codeBinary?: Set<string>, touched?: Set<string>): Promise<void> {
     // A binary file is listed through the snapshot (workers.ts LazySnapshot.note).
     const context_snapshot_note = (name: string, size: number) => snapshot?.note?.(name, size);
     let after: any[];
@@ -3026,7 +3027,7 @@ async function _stageRunChanges(staging: Map<string, string | null>, before: _Ru
         const text = rec ? (rec.encoding === 'base64' ? null : rec.content)
                          : await agentReadFile(f.name).then((c: any) => typeof c === 'string' && !c.includes('\0') ? c : null, () => null);
         if (text !== null) { staging.set(f.name, text); codeBinary?.delete(f.name); }   // a path that became text is no longer a binary file the code made
-        else { staging.delete(f.name); context_snapshot_note(f.name, f.size ?? 0); codeBinary?.add(f.name); }
+        else { staging.delete(f.name); context_snapshot_note(f.name, f.size ?? 0); codeBinary?.add(f.name); touched?.add(f.name); }
     }
     if (!truncated) for (const name of before.files.keys()) if (!seen.has(name)) { staging.set(name, null); codeBinary?.delete(name); _invalidateReadDedup(name); snapshot?.noteMutated?.(name); }
 }

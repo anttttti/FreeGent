@@ -23,10 +23,10 @@ function _urlSecrets(raw: string): string[] {
     const dec = (x: string) => { try { return decodeURIComponent(x); } catch { return x; } };
     const add = (x: string) => { if (x) out.push(x); };
     let u: URL;
-    try { u = new URL(raw); } catch {
-        // A saved address without a scheme (the search proxy: getSearchProxy() supplies https://) is read the way it is used.
-        try { u = new URL(`https://${raw}`); } catch { return out; }
-    }
+    // A saved address without a scheme (the search proxy: getSearchProxy() supplies https://) is read the way it is used. `user:pass@host/path` parses as a URL
+    // with the scheme 'user:' and no credentials, so what decides is the `://`, not whether the parser throws.
+    const s = raw.trim();
+    try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`); } catch { return out; }
     if (u.password) {
         add(dec(u.password)); add(u.password);   // as typed (the URL parser keeps the percent spelling) and decoded
         if (u.username) add(dec(u.username) + ':' + dec(u.password));
