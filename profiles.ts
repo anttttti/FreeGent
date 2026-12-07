@@ -254,12 +254,19 @@ function profileDownload(name, settings) {
     setTimeout(() => URL.revokeObjectURL(_url), 10_000);   // a synchronous revoke cancels the download in Firefox
 }
 
+// Keep the file input in the DOM and referenced while the picker is open (iOS Safari drops change events on detached inputs).
+let _profileUploadInput: HTMLInputElement | null = null;
+
 function profileUpload() {
-    const inp  = document.createElement('input');
+    _profileUploadInput?.remove();
+    const inp  = _profileUploadInput = document.createElement('input');
     inp.type   = 'file';
     inp.accept = '.json';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
     inp.onchange = async () => {
-        const file = inp.files[0];
+        const file = inp.files?.[0];
+        inp.remove(); if (_profileUploadInput === inp) _profileUploadInput = null;
         if (!file) return;
         try {
             const data     = JSON.parse(await file.text());

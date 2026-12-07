@@ -3,7 +3,7 @@
 // the merge flow (or the user: commit, stash, discard) takes it from there. Remote blobs are fetched before the first file is written, so a
 // network failure leaves the workspace as it was.
 import { need, createBranch, type GhCall } from './git-remote.js';
-import { remoteFiles, remoteState, branchHead, statusOf, isClean, tracked, type GitBinding, type GitStatus, type LocalFile } from './git-project.js';
+import { remoteFiles, remoteState, branchHead, statusOf, isClean, tracked, gitBlobSha, type GitBinding, type GitStatus, type LocalFile } from './git-project.js';
 
 export interface Workspace { write(path: string, bytes: Uint8Array): Promise<void>; remove(path: string): Promise<void> }
 type Files = Record<string, string>;
@@ -124,10 +124,15 @@ export async function stashSave(store: KV, projectId: string, call: GhCall, b: G
 
 export type PopResult = { ok: true; paths: string[] } | { ok: false; reason: 'missing' | 'conflicts'; conflicts?: string[] };
 // Re-apply a stash. A path whose base blob changed since (a pull), or that has local edits now, is a conflict; nothing is written then.
+// A path that already holds the stash's content is not an edit: a pop whose write failed halfway can be run again (codex A44).
 export async function stashPop(store: KV, projectId: string, b: GitBinding, local: Record<string, LocalFile>, ws: Workspace, id: string): Promise<PopResult> {
     const key = `stash/${projectId}/${id}`, e: StashEntry | undefined = await store.get(key);
     if (!e) return { ok: false, reason: 'missing' };
-    const conflicts = Object.keys(e.changes).filter(p => (b.files[p] ?? null) !== e.baseShas[p] || (local[p]?.sha ?? undefined) !== (b.files[p] ?? undefined)).sort();
+    const applied = async (p: string, v: string | null) => v === null ? !(p in local) : local[p]?.sha === await gitBlobSha(b64decode(v));
+    const conflicts: string[] = [];
+    for (const [p, v] of Object.entries(e.changes))
+        if ((b.files[p] ?? null) !== e.baseShas[p] || ((local[p]?.sha ?? undefined) !== (b.files[p] ?? undefined) && !await applied(p, v))) conflicts.push(p);
+    conflicts.sort();
     if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
     for (const [p, v] of Object.entries(e.changes)) if (v !== null) await ws.write(p, b64decode(v));
     for (const [p, v] of Object.entries(e.changes)) if (v === null && p in local) await ws.remove(p);

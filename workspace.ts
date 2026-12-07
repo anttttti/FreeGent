@@ -152,7 +152,7 @@ async function _pollFsaChangesOnce() {
             } catch (e) { console.warn('[FSA] could not read the changed file, will try again:', name, e); }   // not acknowledged: the next poll sees the change again
         }));
 
-        if (taskFileChanged)  refreshTasks?.();
+        if (taskFileChanged)  (window as any).refreshTasks?.();
         if (skillFileChanged) loadSkills?.();
         if (roleFileChanged)  loadRoles?.();
         if (agentsFileChanged) loadAgentsContext?.();
@@ -1202,9 +1202,11 @@ export async function projectBaseFits(baseText: string, incoming: { content?: st
 async function _mergeProjectFiles(data: any): Promise<void> {
     const epoch = workspaceEpoch();
     const incoming: Record<string, any> = {}, incomingHash: Record<string, string> = {};
+    let hidden = 0;   // not offered, and said so in the dialog: `.editorconfig` and `.github/` went missing from a merge without a word (codex A41)
     for (const f of data.workspace || []) {
         const segs = String(f.name).split('/');
-        if (String(f.name).startsWith('local/') || String(f.name).endsWith('/') || segs.some((sg: string) => SKIP_DIRS.has(sg) || sg.startsWith('.'))) continue;
+        if (String(f.name).startsWith('local/') || String(f.name).endsWith('/')) continue;
+        if (segs.some((sg: string) => SKIP_DIRS.has(sg) || sg.startsWith('.'))) { hidden++; continue; }
         incoming[f.name] = f; incomingHash[f.name] = hashContent((f.encoding || '') + '|' + (f.content || ''));
     }
     const { workspace } = await _hashBothSides();
@@ -1223,7 +1225,7 @@ async function _mergeProjectFiles(data: any): Promise<void> {
             const now = (await _hashBothSides()).workspace;
             return new Set(items.filter(i => now[i.path] !== workspace[i.path]).map(i => i.path));
         },
-        note: 'Files only: chats and settings stay as they are. A file changed on both sides merges when the project’s previous export or import is known; otherwise both versions are kept (the project’s as “name (imported)”). Nothing is deleted, and “Undo last sync” puts it all back.',
+        note: 'Files only: chats and settings stay as they are. A file changed on both sides merges when the project’s previous export or import is known; otherwise both versions are kept (the project’s as “name (imported)”). Nothing is deleted, and “Undo last sync” puts it all back.' + (hidden ? ` ${hidden} file${hidden === 1 ? '' : 's'} of the project ${hidden === 1 ? 'is' : 'are'} not offered: hidden paths (starting with a dot) and dependency or build folders. Importing the project without merging restores them.` : ''),
         apply: async (its, chosen) => {
             const writes: Array<{ name: string; content: string; encoding?: string | null; lastModified?: number | null }> = [];
             const markers: string[] = [];
@@ -1716,6 +1718,9 @@ export function _reloadSetupFor(path: string): void {
     if (p === 'AGENTS.md')       loadAgentsContext?.();
     if (p.startsWith('roles/'))  loadRoles?.();
     if (p.startsWith('skills/') || p.startsWith('rules/')) loadSkills?.();
+    // The Tasks board follows the task files, written or deleted: a deleted card stayed on it until something else refreshed it (deep review 53). The FSA sync loop
+    // handles live-synced folders; a workspace write or delete (no FSA) needs this call.
+    if (isTaskPath(path)) (window as any).refreshTasks?.();
 }
 
 /** `opts.epoch` stamps the write with the project it was meant for (workspaceEpoch() when the caller's work began). The check is made here, at
@@ -1768,10 +1773,7 @@ export async function agentWriteFile(path, content, encoding = null, opts?: Writ
     }
     _scheduleFileListRender();
     if (typeof content === 'string' && !encoding) (window as any).notifyAgentFileWritten?.(path, content);   // open editor tabs
-    _reloadSetupFor(path);
-    // Keep the Kanban board in sync when the AI writes a task file directly.
-    // The FSA sync loop handles live-synced folders; IDB writes (no FSA) need this call.
-    if (isTaskPath(path)) refreshTasks?.();
+    _reloadSetupFor(path);   // roles, skills, AGENTS.md and the Tasks board, when the file is one of theirs
 }
 
 export async function agentDeleteFile(path, opts?: WriteOpts) {
@@ -1797,6 +1799,7 @@ export async function agentDeleteFile(path, opts?: WriteOpts) {
  *  Cheap: IDB reads only the record metadata; FSA calls getFile(); Node delegates to stat(). */
 export async function agentFileMtime(path: string): Promise<number | null> {
     if (_wa?.agentFileMtime) return _wa.agentFileMtime(path);
+    path = workspaceName(path);   // as agentWriteFile reads a path: `./a.txt` and `a.txt` are one file, and the record is stored under the second (deep review 52)
     const fsaName = path.startsWith('local/') ? path.slice('local/'.length) : path;
     // IDB path (non-local files stored in IndexedDB)
     if (!path.startsWith('local/')) {
@@ -3131,8 +3134,11 @@ const UPLOAD_MAX_BYTES  = 10 * 1024 * 1024; // 10 MB per file
 
 // asLocal=true: write files under "local/" prefix so they appear in the Local Folder column.
 // deviceAttach: offer only what a phone's attachment sheet is for (camera, photos, audio, video).
+let _uploadInput: HTMLInputElement | null = null;
+
 function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
-    const input = document.createElement('input');
+    _uploadInput?.remove();
+    const input = _uploadInput = document.createElement('input');
     input.type     = 'file';
     input.multiple = true;
     input.style.display = 'none';
@@ -3146,7 +3152,7 @@ function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
     // Must be in the DOM before .click() — mobile browsers ignore detached inputs
     document.body.appendChild(input);
     input.onchange = async () => {
-        document.body.removeChild(input);
+        input.remove(); if (_uploadInput === input) _uploadInput = null;
         const allFiles = Array.from(input.files || []);
 
         // iCloud leaves a hidden `.name.icloud` stub for a file that is not on the device yet: it is not imported (a placeholder is not the file),
@@ -3811,7 +3817,9 @@ async function _restoreProjectData(data) {
     try { (window as any).updateRailRecentChats?.(); } catch {}
     loadAgentsContext?.();
     loadSkills?.();
-    loadRoles?.();   // after the folder was detached and the new files written: the final refresh left roles out (review of 08bc946)
+    // After the folder was detached and the new files written: the final refresh left roles out (review of 08bc946). Then the restored chat's own role is selected: the
+    // registry was new but the main role stayed the replaced chat's until a reload (codex A42).
+    try { await loadRoles?.(); if (activeId) restoreRoleForChat?.(activeId); } catch {}
     // The board still showed the replaced workspace's tasks until something else refreshed it.
     try { await (window as any).syncLedgerWithTaskFiles?.(); } catch { try { await (window as any).refreshTasks?.(); } catch {} }
     if (notSaved.length) console.warn(`[import] the session store refused the history of ${notSaved.length} imported chat(s): ${notSaved.join(', ')}; the imported cache is kept as the newer copy and is saved again with the next message`);

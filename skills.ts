@@ -1164,14 +1164,22 @@ export function unsafeSkillName(name: string): string | null {
     return SAFE_SKILL_NAME.test(name) && !name.includes('..') ? null : `"${name}" is not a usable name: letters, digits, ".", "_" and "-" only, no "/" or ".."`;
 }
 
+// Keep the file input in the DOM and referenced while the picker is open (iOS Safari drops change events on detached inputs).
+let _skillUploadInput: HTMLInputElement | null = null;
+
 async function installSkillFromFiles() {
-    const input = document.createElement('input');
+    _skillUploadInput?.remove();
+    const input = _skillUploadInput = document.createElement('input');
     input.type = 'file';
     input.accept = '.md';
     input.multiple = true;
+    input.style.display = 'none';
+    document.body.appendChild(input);
     input.onchange = async () => {
+        const files = Array.from(input.files || []);
+        input.remove(); if (_skillUploadInput === input) _skillUploadInput = null;
         let installed = 0;
-        for (const file of input.files) {
+        for (const file of files) {
             try {
                 const text = await file.text();
                 const fm = parseFrontmatter(text);

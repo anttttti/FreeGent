@@ -28,13 +28,15 @@ describe('host approval is decided on the canonical language', () => {
 });
 
 describe('the TUI runs commands on the user\'s computer and asks first', () => {
-    beforeEach(() => { localStorage.setItem('fg_sandbox_provider', 'local'); W.nativeExec = vi.fn(); });
+    beforeEach(() => { localStorage.removeItem('fg_sandbox_provider'); W.nativeExec = vi.fn(); });   // no TUI session has the browser's Sandbox setting: it is `wasm`
     afterEach(() => { delete W.nativeExec; delete W._fgTui; });
     it('native Python and run_git count as host runs in the TUI, but not in a plain headless run', () => {
         expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'ready')).toBe(false);   // headless: the runner's own sandboxing
         W._fgTui = true;
-        expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'loading')).toBe(true);
+        expect(tools._runsOnHost('execute_code', { language: 'python', code: 'print(1)' }, 'ready')).toBe(true);
+        expect(tools._runsOnHost('execute_code', { language: 'javascript', code: 'console.log(1)' }, 'ready')).toBe(true);   // node on the user's machine, not the browser sandbox
         expect(tools._runsOnHost('run_git', {})).toBe(true);
+        expect(tools._runsOnHost('read_file', { path: 'a' })).toBe(false);
     });
 });
 

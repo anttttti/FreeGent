@@ -20,6 +20,10 @@ describe('ast_query', () => {
         expect(fmt(q(src, 'javascript', 'calls:b'), 'calls:b')).toContain('lines: 2, 5, 6');
         expect(q(src, 'javascript', 'symbol_at:5')[0].name).toBe('c');
     });
+    it('Ruby calls: finds `foo` and `foo(1)` but not `foobar` (the paren is optional there)', () => {
+        const src = "foobar(1)\nfoo 2\nfoo(3)\nfoo_baz\n";
+        expect(q(src, 'ruby', 'calls:foo').map((r: any) => r.line)).toEqual([2, 3]);
+    });
     it('empty input, unknown language and an empty result are answered, not thrown', () => {
         expect(q('', 'javascript', 'functions')).toEqual([]);
         expect(q('x', 'cobol', 'functions')).toEqual([]);

@@ -1,4 +1,4 @@
-import { gitBlobSha, snapshot, statusOf, isClean, pushChanges, advance, remoteFiles, remoteState, bindBranch, loadBinding, saveBinding, type GitBinding } from '../git-project.ts';
+import { projectKey, gitBlobSha, snapshot, statusOf, isClean, pushChanges, advance, remoteFiles, remoteState, bindBranch, loadBinding, saveBinding, type GitBinding } from '../git-project.ts';
 import type { GhCall } from '../git-remote.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -75,5 +75,18 @@ describe('binding storage', () => {
         expect(loadBinding('p2')).toBeNull();
         saveBinding('p1', null);
         expect(loadBinding('p1')).toBeNull();
+    });
+});
+
+describe('projectKey', () => {
+    const keyOf = (name: string) => { localStorage.setItem('fg_project_name', name); return projectKey(); };
+    it('gives every project name its own key (a slug made them one: codex A47)', () => {
+        const names = ['Release 1.0', 'Release 1-0', '日本語', 'العربية', 'Проект', 'Project', 'my-app'];
+        expect(new Set(names.map(keyOf)).size).toBe(names.length);
+        expect(keyOf('my-app')).toBe('my-app');   // a name that was its own slug keeps the key it had
+    });
+    it('an unnamed project keeps the key `project`', () => {
+        localStorage.removeItem('fg_project_name');
+        expect(projectKey()).toBe('project');
     });
 });

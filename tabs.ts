@@ -1156,7 +1156,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
         if (!d || typeof d !== 'object') return;
         if (d.type === 'fg-check-log') {
             // The crash recorder keeps its own last lines whatever the report's cap: a chatty page that crashes late must leave its final error, not its start-up (review of c639263).
-            notePageCheck({ line: `${d.level}: ${d.text}` });
+            notePageCheck(pc, { line: `${d.level}: ${d.text}` });
             if (logs.length < 500 || (d.level === 'error' && logs.length < 700)) logs.push({ level: d.level, text: d.text, t: d.t });   // errors keep a reserve after a noisy start (codex R421)
         }
         else if (d.type === 'fg-check-alive') alive = true;
@@ -1203,19 +1203,19 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     window.addEventListener('message', onMsg);
     // A page that crashes the tab takes the unsaved turn with it: save the chat first, and leave a marker the next start-up reads.
     try { (globalThis as any).saveHistory?.(); } catch {}
-    if (!useWindow) beginPageCheck(path, fingerprint, typeof activeChatId !== 'undefined' ? activeChatId : null);   // in a window the tab is not at risk, and is not blamed
+    const pc = useWindow ? null : beginPageCheck(path, fingerprint, typeof activeChatId !== 'undefined' ? activeChatId : null);   // in a window the tab is not at risk, and is not blamed
     try {
         if (useWindow) { if (!aborted) cw = loadInCheckWindow(path, content, onData); }
         else { iframe.srcdoc = content; document.body.appendChild(wrap); }
         loaded = await Promise.race([ready, sleep(8000).then(() => false)]);
         // Slow device: scripts that start are given longer before the page is called not-loaded.
         if (!loaded && alive) loaded = await Promise.race([ready, sleep(12000).then(() => false)]);
-        notePageCheck({ stage: loaded ? 'after the page had loaded' : 'while the page was still loading' });
+        notePageCheck(pc, { stage: loaded ? 'after the page had loaded' : 'while the page was still loading' });
         await sleep(300);
         const probeAll = async (when: string) => {
             if (!probes.length) return;
             const values: Record<string, string> = {};
-            for (const expr of probes) { notePageCheck({ stage: `evaluating the probe ${expr.slice(0, 100)}` }); const r = await cmd({ cmd: 'eval', expr }); values[expr] = r.error ? `error: ${r.error}` : r.value; }
+            for (const expr of probes) { notePageCheck(pc, { stage: `evaluating the probe ${expr.slice(0, 100)}` }); const r = await cmd({ cmd: 'eval', expr }); values[expr] = r.error ? `error: ${r.error}` : r.value; }
             steps.push({ probes: when, values });
         };
         await probeAll('after load');
@@ -1230,7 +1230,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
                 if (typeof sel !== 'string') continue;
                 a[k] = sel; if (k === 'type') { if (a.text == null) a.text = o.text; if (a.clear == null) a.clear = o.clear; }
             }
-            notePageCheck({ stage: `during the action ${JSON.stringify(a).slice(0, 120)}` });
+            notePageCheck(pc, { stage: `during the action ${JSON.stringify(a).slice(0, 120)}` });
             // One verb per step: {"click": s, "type": "text", "text": "100"} used to run only the click and drop the typing without a word
             // (kanbanflow 2026-11-08, WebKit: ~100 messages of a verify task spent finding out why the field stayed empty).
             const verbs = ['click', 'type', 'key', 'wait_ms'].filter(k => a[k] != null);
@@ -1262,12 +1262,12 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
             }
             await sleep(100);   // let handlers and a frame or two run
         }
-        notePageCheck({ stage: actions.length ? 'while waiting after the actions' : 'while waiting after the page loaded' });
+        notePageCheck(pc, { stage: actions.length ? 'while waiting after the actions' : 'while waiting after the page loaded' });
         await sleep(_clampMs(waitMs, 1500, 10000));
         await probeAll('at end');
         // Expectations are judged on the state after the actions and the wait, from fresh evaluations.
         for (const ex of expect) {
-            notePageCheck({ stage: `evaluating the expectation ${String(ex.expr).slice(0, 100)}` });
+            notePageCheck(pc, { stage: `evaluating the expectation ${String(ex.expr).slice(0, 100)}` });
             const r = await cmd({ cmd: 'eval', expr: ex.expr });
             expectResults.push(judgeExpectation(ex, r.value, r.error));
         }
@@ -1281,7 +1281,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
         if (!windowDied) cw?.close();
         if (useWindow && _windowTurn === myTurn) releaseCheckWindow();   // a check waiting for its turn uses the window as it is: the last one closes it
         releaseWindow();
-        endPageCheck();
+        endPageCheck(pc);
     }
     if (windowDied) {
         recordIsolatedPageCrash(path, fingerprint, { chatId: typeof activeChatId !== 'undefined' ? activeChatId : null, t: startedAt, beat: Date.now() - 3000,

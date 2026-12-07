@@ -58,6 +58,11 @@ const _arg = (flag: any) => {
     return v;
 };
 const _flag = (flag: any) => args.includes(flag);
+// An option this command does not have was skipped without a word, so `--workspce` or `--write-allow=out/` ran the task without that policy (codex A56).
+for (let i = 0; i < args.length; i++) {
+    if (_VALUE_FLAGS.has(args[i])) { i++; continue; }   // the value after it may look like anything; _arg checks it
+    if (/^--?[A-Za-z]/.test(args[i]) && !_OPTION_NAMES.has(args[i])) _fail(`unknown option ${args[i]}${args[i].includes('=') ? ' (write the value as the next argument, not after "=")' : ''}. Run with --help for the options.`);
+}
 
 function _usage(code = 1) {
     console.error(`Usage:

@@ -95,7 +95,8 @@ export function appendChatMessage(m: { role: string; content: any; [k: string]: 
  */
 export function dropTrailingUserMessage(sess: Session = chatSession()): boolean {
     const seq = sess.surface[sess.surface.length - 1];
-    if (seq === undefined || sess.events[seq]?.type !== 'user/message' || eventMessage(sess.events[seq]) == null) return false;
+    // appendChatMessage records an assistant line (the soft-stop closing note) under the same event type: the role says which it is (deep review 32).
+    if (seq === undefined || sess.events[seq]?.type !== 'user/message' || eventMessage(sess.events[seq])?.role !== 'user') return false;
     sess.append('user/message', { role: 'user', content: null } as any,
         { surfaceOp: { op: 'replace', start: seq, end: seq } } as any);
     return true;

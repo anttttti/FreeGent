@@ -30,6 +30,9 @@ export interface PageCheckCrash {
 }
 
 const _isRunner = (): boolean => { try { return !!(globalThis as any).isRunnerRunning?.(); } catch { return false; } };
+// The checks running now (parallel workers can each run one) and the one the marker names: the check that last began or reported. A crash is blamed
+// on that one; the marker used to stay on the check that began last even after it had ended, so a finished page was refused next time (codex A54).
+const _active = new Set<PageCheckCrash>();
 let _cur: PageCheckCrash | null = null;
 let _beat: ReturnType<typeof setInterval> | null = null;
 function _write(): void { try { if (_cur) sessionStorage.setItem(RUNNING, JSON.stringify(_cur)); } catch {} }
@@ -42,33 +45,38 @@ function _tick(): void {
 }
 function _startBeat(): void { if (!_beat) _beat = setInterval(_tick, 500); }
 
-/** `content` is what the check runs: the page with its workspace files inlined and the check's own steps (tabs.ts pageCheckContent). */
-let _checksRunning = 0;   // parallel workers can run page checks at once: the marker stays until the last one ends (review of c639263)
-export function beginPageCheck(path: string, content: string, chatId: string | null): void {
-    _checksRunning++;
+/** `content` is what the check runs: the page with its workspace files inlined and the check's own steps (tabs.ts pageCheckContent). Returns the check, for notePageCheck and endPageCheck. */
+export function beginPageCheck(path: string, content: string, chatId: string | null): PageCheckCrash {
     const now = Date.now();
-    _cur = { path, hash: hashContent(content), chatId, session: SESSION_ID, version: FG_VERSION, t: now, beat: now,
+    const c: PageCheckCrash = { path, hash: hashContent(content), chatId, session: SESSION_ID, version: FG_VERSION, t: now, beat: now,
              stage: 'while the page loaded (its start-up scripts were running)', lines: [], runner: _isRunner() };
+    _active.add(c); _cur = c;
     _write();
     _startBeat();
+    return c;
 }
 
-/** What the check is doing now, and/or one console line from the page. */
-export function notePageCheck({ stage, line }: { stage?: string; line?: string }): void {
-    if (!_cur) return;
-    if (stage) _cur.stage = redactForLog(String(stage).slice(0, 4000)).slice(0, 300);   // a stage can hold what the check typed or evaluated
+/** What the check `c` is doing now, and/or one console line from its page. */
+export function notePageCheck(c: PageCheckCrash | null, { stage, line }: { stage?: string; line?: string }): void {
+    if (!c || !_active.has(c)) return;
+    if (stage) c.stage = redactForLog(String(stage).slice(0, 4000)).slice(0, 300);   // a stage can hold what the check typed or evaluated
     // Redacted now: after a reload a locked key vault no longer gives the values to redact them with.
-    if (line) _cur.lines = [..._cur.lines, redactForLog(String(line).slice(0, 4000)).slice(0, 200)].slice(-LINES);
-    _cur.beat = Date.now();
+    if (line) c.lines = [...c.lines, redactForLog(String(line).slice(0, 4000)).slice(0, 200)].slice(-LINES);
+    c.beat = Date.now(); _cur = c;
     _write();
 }
 
-export function endPageCheck(): void {
-    if (_checksRunning > 0) _checksRunning--;
-    if (_checksRunning > 0) return;   // another check is still running: its marker is the one a crash has to find
-    _cur = null;
+/** The check `c` is over: the marker goes to another check still running, or is removed. */
+export function endPageCheck(c: PageCheckCrash | null): void {
+    if (c) _active.delete(c);
+    _settle();
+}
+function _settle(): void {
+    if (_cur && !_active.has(_cur)) _cur = [..._active].pop() ?? null;
+    if (_cur) { _write(); return; }
     try { sessionStorage.removeItem(RUNNING); } catch {}
 }
+function _forgetChecks(): void { _active.clear(); _settle(); }
 
 function _crashed(): PageCheckCrash[] {
     try { const v = JSON.parse(localStorage.getItem(CRASHED) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -97,7 +105,7 @@ export function pathCrashedBefore(path: string): boolean { return _crashed().som
 export function takePageCheckCrash(): PageCheckCrash | null {
     let m: PageCheckCrash | null = null;
     try { m = JSON.parse(sessionStorage.getItem(RUNNING) || 'null'); } catch {}
-    endPageCheck();
+    _forgetChecks();
     if (!m || typeof m.path !== 'string' || typeof m.hash !== 'string') return null;
     m = { ...m, beat: Number(m.beat) || m.t, stage: String(m.stage || ''), lines: Array.isArray(m.lines) ? m.lines : [], told: false };
     _save([..._crashed().filter(c => !(c.path === m!.path && c.hash === m!.hash)), m]);
@@ -273,7 +281,7 @@ export function takeCrashNote({ chatId = null as string | null, runner = false }
 
 // A reload, navigation or closed tab is not a crash.
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => {
-    _checksRunning = 1; endPageCheck();   // the page is going away: whatever is still counted goes with it
+    _forgetChecks();   // the page is going away: whatever is still running goes with it
     _calls.clear();
     try { sessionStorage.removeItem(TOOLS_RUNNING); } catch {}
 });

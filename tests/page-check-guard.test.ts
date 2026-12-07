@@ -9,10 +9,21 @@ const W = window as any;
 describe('check_page crash guard', () => {
     beforeEach(() => { window.dispatchEvent(new Event('pagehide')); sessionStorage.clear(); localStorage.clear(); });   // pagehide: a fresh page holds no calls
 
-    it('two overlapping checks: the first to end leaves the second\'s marker (review of c639263)', () => {
-        beginPageCheck('a.html', 'A', 'chat-1'); beginPageCheck('b.html', 'B', 'chat-1');
-        endPageCheck();
-        expect(takePageCheckCrash()).toMatchObject({ path: 'b.html' });   // still marked: a crash now is recorded
+    it('two overlapping checks: the marker names one that is still running, whichever ended (review of c639263, codex A54)', () => {
+        const a = beginPageCheck('a.html', 'A', 'chat-1'), b = beginPageCheck('b.html', 'B', 'chat-1');
+        endPageCheck(a);
+        expect(JSON.parse(sessionStorage.getItem('fg_check_page_running')!)).toMatchObject({ path: 'b.html' });   // still marked: a crash now is recorded
+        const c = beginPageCheck('c.html', 'C', 'chat-1');
+        endPageCheck(c);
+        notePageCheck(b, { stage: 'B still active' });
+        endPageCheck(b);
+        expect(sessionStorage.getItem('fg_check_page_running')).toBeNull();
+        // The page that ended is not blamed: B ends first, A keeps its own identity and stage.
+        const a2 = beginPageCheck('a.html', 'A', 'chat-A'), b2 = beginPageCheck('b.html', 'B', 'chat-B');
+        endPageCheck(b2);
+        notePageCheck(a2, { stage: 'A still active after B ended' });
+        expect(takePageCheckCrash()).toMatchObject({ path: 'a.html', chatId: 'chat-A', stage: 'A still active after B ended' });
+        expect(crashedBefore('b.html', 'B')).toBeNull();
     });
 
     it('a check the tab died in is recorded once, for that content only', () => {
@@ -27,10 +38,10 @@ describe('check_page crash guard', () => {
 
     it('the agent is told once what the check was doing, when the app stopped answering and what the page logged', () => {
         const t0 = Date.now();
-        beginPageCheck('index.html', 'x', 'chat-1');
-        notePageCheck({ line: 'log: level 1 built' });
-        notePageCheck({ line: 'error: Uncaught RangeError: Maximum call stack size exceeded' });
-        notePageCheck({ stage: 'during the action {"click":"#start"}' });
+        const pc = beginPageCheck('index.html', 'x', 'chat-1');
+        notePageCheck(pc, { line: 'log: level 1 built' });
+        notePageCheck(pc, { line: 'error: Uncaught RangeError: Maximum call stack size exceeded' });
+        notePageCheck(pc, { stage: 'during the action {"click":"#start"}' });
         const marker = JSON.parse(sessionStorage.getItem('fg_check_page_running')!);
         sessionStorage.setItem('fg_check_page_running', JSON.stringify({ ...marker, t: t0, beat: t0 + 2300 }));
         takePageCheckCrash();
@@ -77,8 +88,7 @@ describe('check_page crash guard', () => {
     });
 
     it('a finished check or a normal unload leaves nothing', () => {
-        beginPageCheck('index.html', 'x', null);
-        endPageCheck();
+        endPageCheck(beginPageCheck('index.html', 'x', null));
         expect(takePageCheckCrash()).toBeNull();
         beginPageCheck('index.html', 'x', null);
         beginToolCall('execute_code', 'exec(python)', null);
@@ -112,8 +122,8 @@ describe('check_page crash guard', () => {
         localStorage.setItem('fg_dev_key', 'k1');
         localStorage.setItem('some_api_key', 'plainsecretvalue123');
         beginToolCall('execute_code', 'exec(python): key = "plainsecretvalue123"', 'c');
-        beginPageCheck('p.html', 'x', 'c');
-        notePageCheck({ line: 'log: token plainsecretvalue123' });
+        const pc = beginPageCheck('p.html', 'x', 'c');
+        notePageCheck(pc, { line: 'log: token plainsecretvalue123' });
         const stored = JSON.stringify([sessionStorage.getItem('fg_tools_running'), sessionStorage.getItem('fg_check_page_running')]);
         expect(stored).toContain('exec(python): key = ');
         expect(stored).not.toContain('plainsecretvalue123');
@@ -123,8 +133,8 @@ describe('check_page crash guard', () => {
     it('the stage and the separate window\'s lines are redacted too, and an ordinary diagnostic is kept', () => {
         localStorage.setItem('fg_dev_key', 'k1');
         localStorage.setItem('some_api_key', 'plainsecretvalue123');
-        beginPageCheck('p.html', 'x', 'c');
-        notePageCheck({ stage: 'during the action {"type":"#token","text":"plainsecretvalue123"} on #field' });
+        const pc = beginPageCheck('p.html', 'x', 'c');
+        notePageCheck(pc, { stage: 'during the action {"type":"#token","text":"plainsecretvalue123"} on #field' });
         const running = sessionStorage.getItem('fg_check_page_running')!;
         expect(running).not.toContain('plainsecretvalue123');
         expect(running).toContain('during the action');

@@ -1767,6 +1767,7 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     if (msgs?.lastElementChild?.classList.contains('agent-msg-model'))
         msgs.lastElementChild.remove();
 
+    setSoftStopPending(false);   // a "stop after this step" left from the turn being retried would end this one after its first step (deep review 33); every other turn entry clears it
     setAgentStreaming(true);
     setInputState(false);
     const _ph: RenderAdapter = workflowMode ? NULL_RENDER_ADAPTER : createResponsePlaceholder(container);

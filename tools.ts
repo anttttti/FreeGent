@@ -708,7 +708,9 @@ function _approvalKey(name: string, args: any): string {
 }
 
 export function _runsOnHost(name: string, args: any, pyodide: string = pyodideStatus): boolean {   // `pyodide`: the status to judge by (tests)
-    if (runtime.hasNativeExec && !(window as any)._fgTui) return false;   // headless: the runner's own sandboxing applies. The TUI is headless too, but runs on the user's own machine and asks first
+    // Headless: the runner's own sandboxing applies. The TUI is headless too, but runs on the user's own machine: there every command, whatever its language, is a host
+    // run and asks first. It was left to the browser's Sandbox setting (`local`), which no TUI session has, so execute_code never asked (second Agy review 1.2).
+    if (runtime.hasNativeExec) return !!(window as any)._fgTui && (name === 'execute_code' || name === 'run_git');
     if (name === 'run_git') return true;
     if (name !== 'execute_code' || getSandboxProvider() !== 'local') return false;
     const lang = _execView(args).language;   // a call without a language is run as bash: it is judged as bash, not as Python (review of de28506)

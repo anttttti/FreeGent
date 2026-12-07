@@ -108,6 +108,13 @@ describe('chat history as a Session', () => {
         expect(chatHistoryLength()).toBe(2);
     });
 
+    it('an assistant line appended after a soft stop is not rolled back as a user message (deep review 32)', () => {
+        setChatHistory([{ role: 'user', content: 'q1' }]);
+        appendChatMessage({ role: 'assistant', content: '[Stopped by the user after this step.]' });
+        expect(dropTrailingUserMessage()).toBe(false);
+        expect(getChatHistory().map(m => m.content)).toEqual(['q1', '[Stopped by the user after this step.]']);
+    });
+
     it('a manual compaction result replaces the history', async () => {
         const { compactHistory } = await import('../llm-shared.ts');
         W.fetch = makeReplayFetch([{ content: 'GOAL: x' }]);

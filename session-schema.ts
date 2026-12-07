@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS messages (
   tool_calls   TEXT,
   tool_call_id TEXT,
   name         TEXT,
+  reasoning_content TEXT,
   raw          INTEGER NOT NULL DEFAULT 0,
   kind         TEXT,
   created_at   INTEGER NOT NULL

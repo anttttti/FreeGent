@@ -59,4 +59,12 @@ describe('AGENTS.md and the reload on a write', () => {
         for (const p of ['local/AGENTS.md', 'local/roles/x.md', 'local/skills/x/SKILL.md', 'local/rules/r.rule.md']) _reloadSetupFor(p);
         expect(calls).toEqual(['agents', 'roles', 'skills', 'skills']);
     });
+
+    it('a written or deleted task file refreshes the Tasks board, another file does not (deep review 53)', async () => {
+        const calls: string[] = [];
+        stub('refreshTasks', () => calls.push('tasks'));
+        const { _reloadSetupFor } = await import('../workspace.ts');
+        _reloadSetupFor('fg-tasks/001-a.md'); _reloadSetupFor('src/a.ts');
+        expect(calls).toEqual(['tasks']);
+    });
 });

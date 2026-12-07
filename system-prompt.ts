@@ -31,7 +31,7 @@ export function _buildWorkspaceDesc(): string {
         return 'Files live in the browser workspace. Use plain relative paths everywhere: `src/main.js` names the same file in read_file/write_file, check_page and the preview, and in bash, Python and JavaScript, which all start in the workspace directory (mounted at `/workspace`, so `/workspace/src/main.js` also works). Changes made by code sync back to the workspace automatically.';
     }
     // Check if the individual file tools are enabled (they're OPT_IN, off by default).
-    if (enabledTools.has('read_file')) {
+    if (isToolActive('read_file')) {
         return `Files live in the user's browser workspace (IndexedDB) — list_files, read_file, and write_file operate on it with plain relative paths (e.g. "src/main.js", "index.html"). No local folder is synced: "local/…" paths do not exist and will fail.`;
     }
     return `Files live in the user's browser workspace (IndexedDB) at plain relative paths (e.g. "src/main.js"). No local folder is synced: "local/…" paths do not exist and will fail.`;
@@ -168,7 +168,7 @@ export function buildSystemPrompt(): string {
     const _vidM = typeof getVideoModel === 'function' ? getVideoModel() : '';
     // Only advertise run_workers model routing when run_workers is actually available —
     // the guidance is meaningless (and potentially confusing) when the tool is disabled.
-    const _mediaCtx = (enabledTools.has('run_workers') && (_imgM || _audM || _vidM))
+    const _mediaCtx = (isToolActive('run_workers') && (_imgM || _audM || _vidM))
         ? `\n## Configured media models\n${_imgM ? `- Image: \`${_imgM}\`\n` : ''}${_audM ? `- Audio: \`${_audM}\`\n` : ''}${_vidM ? `- Video: \`${_vidM}\`\n` : ''}Use these as the \`model\` field in \`run_workers\` to route media-processing tasks to the right model.\n`
         : '';
     // Effective tool set = role.tools ∩ active-mode tools.  Passed to _filterRoleBody so that a
@@ -189,7 +189,7 @@ export function buildSystemPrompt(): string {
         : '';
     // Search-provider note — lets the model know which backend is active.
     const _sp  = typeof getSearchProvider === 'function' ? getSearchProvider() : 'auto';
-    const _spNote = enabledTools.has('web_search') && _sp !== 'auto'
+    const _spNote = isToolActive('web_search') && _sp !== 'auto'
         ? `\n\n${_sp === 'wikipedia' ? 'web_search is Wikipedia only — no live web access.'
            : _sp === 'tavily'     ? 'web_search uses Tavily.'
            : _sp === 'brave'      ? 'web_search uses Brave Search.'

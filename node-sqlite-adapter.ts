@@ -19,8 +19,8 @@ import type { SessionStoreAdapter } from './session-store.js';
 // and works identically under plain Node and under vite-node.
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 
-type _Row = [string, string | null, string | null, string | null, string | null, string | null];
-const _sameRow = (a: _Row, b: _Row): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3] && a[4] === b[4] && a[5] === b[5];
+type _Row = [string, string | null, string | null, string | null, string | null, string | null, string | null];
+const _sameRow = (a: _Row, b: _Row): boolean => a.every((v, i) => v === b[i]);
 
 export class NodeSqliteAdapter implements SessionStoreAdapter {
     private _db: any = null;
@@ -39,9 +39,12 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
         try {
             db.exec('PRAGMA foreign_keys = ON');   // the schema's ON DELETE CASCADE needs it; Node's default depends on its version (codex R884)
             db.exec('PRAGMA journal_mode = WAL');
+            db.exec('PRAGMA busy_timeout = 5000');   // two processes on one store (the TUI and a headless run) wait for each other's write instead of failing with SQLITE_BUSY (second Agy review 3.2)
             db.exec(SESSION_SCHEMA_SQL);
             // Stores made before the turn log had `meta` (latency, time to first token, finish reason as JSON) get the column.
             if (!db.prepare('PRAGMA table_info(turn_log)').all().some((c: any) => c.name === 'meta')) db.exec('ALTER TABLE turn_log ADD COLUMN meta TEXT');
+            // The model's reasoning of an assistant message: models that need it sent back (reasoning echo, preserve_thinking) lost it when a chat was resumed from the store.
+            if (!db.prepare('PRAGMA table_info(messages)').all().some((c: any) => c.name === 'reasoning_content')) db.exec('ALTER TABLE messages ADD COLUMN reasoning_content TEXT');
         } catch (e) { try { db.close(); } catch {} throw e; }   // a handle whose setup failed is not a usable store (codex R882)
         this._db = db;
         // Whole conversations: private to the user whatever the umask was when an older version created the file (the -wal and -shm files follow the database's mode).
@@ -98,18 +101,19 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             m?.tool_calls ? JSON.stringify(m.tool_calls) : null,
             m?.tool_call_id ?? null,
             m?.name ?? null,
+            typeof m?.reasoning_content === 'string' && m.reasoning_content ? m.reasoning_content : null,
         ];
     }
 
     _insertRows(db: any, chatId: any, generation: any, rows: _Row[], from = 0) {
         const stmt = db.prepare(`
-            INSERT INTO messages(chat_id, generation, seq, role, content, content_json, tool_calls, tool_call_id, name, raw, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            INSERT INTO messages(chat_id, generation, seq, role, content, content_json, tool_calls, tool_call_id, name, reasoning_content, raw, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
         `);
         const now = Date.now();
         for (let seq = from; seq < rows.length; seq++) {
-            const [role, content, contentJson, toolCalls, toolCallId, name] = rows[seq];
-            stmt.run(chatId, generation, seq, role, content, contentJson, toolCalls, toolCallId, name, now);
+            const [role, content, contentJson, toolCalls, toolCallId, name, reasoning] = rows[seq];
+            stmt.run(chatId, generation, seq, role, content, contentJson, toolCalls, toolCallId, name, reasoning, now);
         }
     }
 
@@ -239,7 +243,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
         const db = await this._ensure();
         const gen = this._currentGeneration(db, chatId);
         const rows = db.prepare(
-            'SELECT role, content, content_json, tool_calls, tool_call_id, name FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0 ORDER BY seq',
+            'SELECT role, content, content_json, tool_calls, tool_call_id, name, reasoning_content FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0 ORDER BY seq',
         ).all(chatId, gen);
         if (!rows.length) return null;
         return rows.map((r: any) => ({
@@ -248,6 +252,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             ...(r.tool_calls   ? { tool_calls:   JSON.parse(r.tool_calls) } : {}),
             ...(r.tool_call_id ? { tool_call_id: r.tool_call_id }          : {}),
             ...(r.name         ? { name:          r.name }                  : {}),
+            ...(r.reasoning_content ? { reasoning_content: r.reasoning_content } : {}),
         }));
     }
 }

@@ -223,8 +223,8 @@ function execToolSpec() {
     // Build "use X or Y instead" phrase based on which file-reading tools are enabled.
     // If neither is active, omit the "don't use bash to read" instruction entirely —
     // the model has no alternative to offer.
-    const _hasRead  = enabledTools.has('read_file');
-    const _hasSrch  = enabledTools.has('search_workspace');
+    const _hasRead  = isToolActive('read_file');
+    const _hasSrch  = isToolActive('search_workspace');
     const _alts     = [_hasRead && 'read_file', _hasSrch && 'search_workspace'].filter(Boolean).join(' or ');
     const _noRead   = _alts ? `Do NOT use this to read or search files — use ${_alts} instead; they deduplicate and survive context compaction. ` : '';
     const _noReadBash = _alts ? `Do NOT use bash to read or search files (cat, grep) — use ${_alts} instead; they deduplicate and survive context compaction. ` : '';

@@ -85,10 +85,12 @@ export async function remoteState(call: GhCall, b: GitBinding): Promise<RemoteSt
         relation: remoteAhead && remoteBehind ? 'diverged' : remoteAhead ? 'remote-ahead' : remoteBehind ? 'remote-behind' : 'same' };
 }
 
-// The key of the open project: its name, as a slug. Clearing the project removes this binding (workspace.ts).
+// The key of the open project: its name, percent-encoded, so two names never share a key (a slug made every Japanese, Arabic or Cyrillic name `project` and
+// "Release 1.0" and "Release 1-0" one key, and the second project inherited the first one's GitHub link and stashes: codex A47). A name that is already
+// lower-case letters, digits and hyphens keeps the key it had. Clearing the project removes this binding (workspace.ts).
 export function projectKey(): string {
-    const name = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || (() => { try { return localStorage.getItem('fg_project_name') || ''; } catch { return ''; } })() || 'Project';
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+    const name = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || (() => { try { return localStorage.getItem('fg_project_name') || ''; } catch { return ''; } })();
+    return name ? encodeURIComponent(name.normalize('NFC')) : 'project';
 }
 
 // The binding lives with the project, in this browser.

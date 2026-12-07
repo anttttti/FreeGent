@@ -28,7 +28,7 @@ git diff | freegent -p "review this"
 echo "What does this error mean: $(tail -3 build.log)" | freegent -p --no-tools
 ```
 
-Exactly one of `--task` (alias `--workflow`), `--task-file` or `--prompt` is needed; giving two is an error, as is an option that needs a value and has none. Output goes to stdout (only the answer, and for a task the metrics lines; progress and diagnostics go to stderr), and every model turn is logged as JSON lines. The workspace's `AGENTS.md` and `roles/*.md` are read, as in the web app. Run `npx tsx fg-run.ts --help` for the authoritative list.
+Exactly one of `--task` (alias `--workflow`), `--task-file` or `--prompt` is needed; giving two is an error, as is an option that needs a value and has none, or an option the command does not have (`--workspce`, or `--write-allow=out/`: write the value as the next argument). Output goes to stdout (only the answer, and for a task the metrics lines; progress and diagnostics go to stderr), and every model turn is logged as JSON lines. The workspace's `AGENTS.md` and `roles/*.md` are read, as in the web app. Run `npx tsx fg-run.ts --help` for the authoritative list.
 
 ## Keys
 

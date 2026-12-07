@@ -115,4 +115,17 @@ describe('stash', () => {
         expect(await stashPop(store, 'p', b, await w.snap(), w.ws, 'nope')).toEqual({ ok: false, reason: 'missing' });
         expect(await stashPop(store, 'p', b, await w.snap(), w.ws, e.id)).toMatchObject({ ok: true });
     });
+
+    it('a pop whose second write failed can be run again: the file it already wrote is not a local edit (codex A44)', async () => {
+        const store = memKv(), { r, b } = await setup();
+        const w = fakeWs({ 'a.txt': 'A-edit', 'b.txt': 'B-edit' });
+        const e = (await stashSave(store, 'p', r.call, b, statusOf(b.files, await w.snap()), await w.snap(), w.ws))!;
+        let writes = 0;
+        const flaky = { ...w.ws, write: async (p: string, bytes: Uint8Array) => { if (++writes === 2) throw new Error('disk full'); return w.ws.write(p, bytes); } };
+        await expect(stashPop(store, 'p', b, await w.snap(), flaky, e.id)).rejects.toThrow('disk full');
+        expect([w.text('a.txt'), w.text('b.txt')]).toEqual(['A-edit', 'B']);            // the first file is applied, the stash is kept
+        expect(await stashPop(store, 'p', b, await w.snap(), w.ws, e.id)).toEqual({ ok: true, paths: ['a.txt', 'b.txt'] });
+        expect([w.text('a.txt'), w.text('b.txt')]).toEqual(['A-edit', 'B-edit']);
+        expect(await stashList(store, 'p')).toEqual([]);
+    });
 });

@@ -17,6 +17,21 @@ afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, f
 const msg = (i: number, extra: any = {}) => ({ role: i % 2 ? 'assistant' : 'user', content: `message ${i}`, ...extra });
 const ids = (db: any, chat = 'c1') => (db.prepare('SELECT id FROM messages WHERE chat_id = ? AND raw = 0 ORDER BY seq').all(chat) as any[]).map(r => r.id);
 
+describe('what a resumed chat needs', () => {
+    it('an assistant message keeps its reasoning_content through the store, also in a store made before the column existed', async () => {
+        const { path, a } = setup();
+        const h = [msg(0), { role: 'assistant', content: 'ok', tool_calls: [{ id: 't', type: 'function', function: { name: 'f', arguments: '{}' } }], reasoning_content: 'thought it through' }];
+        await a.replaceMessages('c1', h);
+        expect(await a.loadHistory('c1')).toEqual(h);
+        // A store from before: the column is added when it is opened, its rows read as they were.
+        const old = new DatabaseSync(path); old.exec('ALTER TABLE messages DROP COLUMN reasoning_content'); old.close();
+        const b = new NodeSqliteAdapter(path);
+        expect(await b.loadHistory('c1')).toEqual([msg(0), { ...h[1], reasoning_content: undefined }].map(m => JSON.parse(JSON.stringify(m))));
+        await b.replaceMessages('c1', h);
+        expect(await b.loadHistory('c1')).toEqual(h);
+    });
+});
+
 describe('replaceMessages', () => {
     it('appending writes only the new messages: the stored ones keep their rows', async () => {
         const { a, peek } = setup();

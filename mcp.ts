@@ -497,6 +497,8 @@ function _serverSecrets(server: { url: string; headers?: Record<string, string> 
         // user:password@host is a credential too (codex H005), and so is a token alone in the user part (https://TOKEN@host: exploration I009)
         if (u.password) out.__userinfo_password = decodeURIComponent(u.password);
         if (u.username) out.__userinfo_user = decodeURIComponent(u.username);
+        // A fragment is not sent to the server, but it goes to the local proxy inside `?url=`, whose error text can quote the address (exploration I021).
+        for (const [k, v] of new URLSearchParams(u.hash.slice(1))) out[`__q${i++}`] = v || k;   // `#token=X` or a bare `#X`
     } catch {}
     return out;
 }

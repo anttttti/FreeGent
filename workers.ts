@@ -1860,9 +1860,17 @@ async function executeWorkers(args: any): Promise<any> {
     // Files the run's own code wrote to the workspace (a worker's execute_code applies its staged edits first): their timestamp is no longer the run-start one, and the
     // worker that went on to edit one again was refused as "changed by someone else" (harness review 4.1). A file of the attached folder is judged by the stamp it had in the listing.
     const _runWrote = new Set<string>(_workerContexts.flatMap(c => [...(c.onDisk ?? [])]));
+    // What each such file held when the run's code left it: text (null = deleted), or the timestamp of a binary the code made. An edit made after that is not the run's.
+    const _ranText = new Map<string, string | null>(), _ranBin = new Map<string, number | null>();
+    for (const c of _workerContexts) { for (const [p, v] of c.diskWrote ?? []) _ranText.set(p, v); for (const [p, v] of c.binWrote ?? []) _ranBin.set(p, v); }
     const changedOutside = async (path: string, content: string | null, encoding: string | null): Promise<boolean> => {
         try {
-            if (_runWrote.has(path)) return false;
+            if (_runWrote.has(path)) {
+                if (_ranBin.has(path)) return (await agentFileMtime(path).catch(() => null)) !== _ranBin.get(path);
+                if (!_ranText.has(path)) return false;
+                const mine = _ranText.get(path), cur = await agentReadFile(path).then((t: any) => typeof t === 'string' ? t : null, () => null);
+                return mine === null ? cur !== null : cur !== mine;   // a user's edit after the code ran was overwritten without a word (second Agy review 1.3)
+            }
             const stamp = snapshot.stampOf?.(path);
             // A file of the attached folder is stamped from a listing that can be up to a poll interval old (about 1.5 s): a difference inside that is not an edit.
             const _slack = path.startsWith('local/') ? 2000 : 0;

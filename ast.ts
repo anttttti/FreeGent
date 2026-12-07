@@ -215,7 +215,7 @@ function _astQueryRuby({ content, lineOf, results, wantFn, wantCls, wantImp, cal
         while ((m = req.exec(content)) !== null) results.push({ name: m[0].trim(), type: 'require', line: lineOf(m.index) });
     }
     if (callMatch) {
-        const re = new RegExp(`\\b${_astEscape(callMatch)}\\s*[\\(]?`, 'g');
+        const re = new RegExp(`\\b${_astEscape(callMatch)}(?!\\w)\\s*[\\(]?`, 'g');   // the paren is optional in Ruby, so the name has to end: `foo` is not `foobar` (deep review 55)
         while ((m = re.exec(content)) !== null) results.push({ name: callMatch, type: 'call', line: lineOf(m.index) });
     }
     if (refMatch) {

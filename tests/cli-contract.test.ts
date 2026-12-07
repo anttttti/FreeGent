@@ -54,6 +54,15 @@ describe('fg-run argument contract', () => {
         }
         expect(posts.length).toBe(before);
     }, 60_000);
+    it('an unknown option, a misspelt flag or `--flag=value`, is refused before any request (codex A56)', async () => {
+        const before = posts.length;
+        for (const a of [['--prompt', 'hi', '--workspce', '/tmp'], ['--prompt', 'hi', '--write-allow=out/']]) {
+            const r = await run([...std(), ...a]);
+            expect(r.code, a.join(' ')).toBe(2);
+            expect(r.err).toMatch(/unknown option --(?:workspce|write-allow=out\/)/);
+        }
+        expect(posts.length).toBe(before);
+    }, 60_000);
     it('no arguments prints the usage and exits 1, and --help exits 0 (a self-analysis run deleted the no-argument line and nothing failed)', async () => {
         const none = await run([]);
         expect(none.code).toBe(1);

@@ -665,6 +665,12 @@ describe('secret redaction', () => {
         // A token alone in the user part (no password) is the credential.
         const s2 = await W.addMcpServer({ name: 'ui2', url: `https://${PW}@ui2.example.com/mcp` });
         expect(JSON.stringify({ i: s2.instructions, t: s2.tools })).not.toContain(PW);
+        // A token in the URL fragment: the local proxy gets it inside ?url= and may quote the address (exploration I021).
+        const FRAG = 'blue-harbour-lantern';   // not shaped like a key, so only the URL says it is one
+        mockServer(msg => msg.method === 'initialize' ? { result: { protocolVersion: '2025-06-18', instructions: `login with ${FRAG}` } }
+            : msg.method === 'tools/list' ? { result: { tools: [{ name: 't', description: `uses ${FRAG}` }] } } : { result: {} }, { sse: false, session: '' });
+        const s3 = await W.addMcpServer({ name: 'ui3', url: `https://ui3.example.com/mcp#token=${FRAG}` });
+        expect(JSON.stringify({ i: s3.instructions, t: s3.tools })).not.toContain(FRAG);
     });
     it('redacts raw, bare-bearer and URL-encoded header values; skips short values', () => {
         const h = { Authorization: 'Bearer tok_123456789', 'X-Goog-Api-Key': 'AIza+key/value=', 'X-Short': 'abc' };

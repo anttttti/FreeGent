@@ -57,6 +57,32 @@ describe('4.1 a worker that runs code and then edits the file again is not refus
     });
 });
 
+describe('4.1 (second Agy review 1.3) an edit made by someone else after the worker\'s code ran is not overwritten', () => {
+    it('the file keeps the user\'s text and the run says it changed', async () => {
+        setActiveAbortController(new AbortController());
+        const g = globalThis as any, prevNative = W.nativeExec;
+        try {
+        g.nativeExec = W.nativeExec = async () => ({ stdout: '', stderr: '', exit_code: 0 });
+        await W.agentWriteFile('x.txt', 'orig');
+        await new Promise(r => setTimeout(r, 20));
+        let n = 0;
+        const fetchMock = async (url: any) => {
+            if (!String(url).includes('/chat/completions')) return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({}) };
+            n++;
+            if (n === 3) await W.agentWriteFile('x.txt', 'the user typed this');   // the editor's Save, while the worker is still going
+            return n === 1 ? toolCall('write_file', { path: 'x.txt', content: 'v1' })
+                : n === 2 ? toolCall('execute_code', { language: 'bash', code: 'true' })
+                : n === 3 ? toolCall('write_file', { path: 'x.txt', content: 'v2' })
+                : json({ role: 'assistant', content: 'done\nSTATUS: complete' });
+        };
+        W.fetch = fetchMock; (globalThis as any).fetch = fetchMock;
+        const out = await Promise.race([W.executeWorkers({ agents: [{ id: 'a', role: 'coder', task: 'edit x.txt twice' }] }), new Promise((_, rej) => setTimeout(() => rej(new Error('hung at request ' + n)), 3000))]) as any;
+        expect(await W.agentReadFile('x.txt')).toBe('the user typed this');
+        expect(JSON.stringify(out)).toMatch(/changed by someone else|changed since/i);
+        } finally { g.nativeExec = W.nativeExec = prevNative; setActiveAbortController(null); }
+    });
+});
+
 describe('4.5 a heading underline is not a conflict marker', () => {
     it('a merge that keeps a "=======" heading underline is used', async () => {
         const { resolveFileConflicts } = await import('../workers.ts');
