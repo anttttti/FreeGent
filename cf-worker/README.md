@@ -46,7 +46,7 @@ A small proxy that lets the static FreeGent site call model providers, which mos
 ```bash
 npx wrangler secret put GROQ_API_KEY        # also OPENROUTER_API_KEY, GEMINI_API_KEY, NOUS_API_KEY,
                                             # TOKENHARBOR_API_KEY, NVIDIA_API_KEY, VERCEL_API_KEY,
-                                            # MOONMATH_API_KEY, REQUESTY_API_KEY
+                                            # MOONMATH_API_KEY, REQUESTY_API_KEY, NUMES_API_KEY
 npx wrangler secret put FG_DEV_KEY          # the Developer key that unlocks them for your own sessions
 npx wrangler secret put FG_GUEST_QUOTA      # "1" lets visitors use the Groq, Kilo, OpenRouter and TokenHarbor keys; "0" stops it
 ```

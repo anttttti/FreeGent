@@ -52,6 +52,8 @@ const _PROVIDER_ENV_MAP: Array<[string, string]> = [
     ['TOKENHARBOR_API_KEY','tokenharbor'],
     ['MOONMATH_API_KEY',   'moonmath'],
     ['REQUESTY_API_KEY',   'requesty'],
+    ['NUMES_API_KEY',      'numes'],
+    ['NUMES_AI_KEY',       'numes'],   // alias
 ];
 
 export function detectProviderEnv(env: Record<string, string | undefined>, requestedProvider = ''): { provider: string; apiKey: string } | null {

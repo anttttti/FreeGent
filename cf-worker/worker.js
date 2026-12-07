@@ -94,6 +94,7 @@ const ALLOWED_HOSTS = new Set([
     'ai-gateway.vercel.sh',
     'zro.moonmath.ai',
     'router.requesty.ai',
+    'api.numes.ai',
     'api.openai.com',
     'api.search.brave.com',
     'api.tavily.com',
@@ -118,6 +119,7 @@ const PROVIDER_KEY_MAP = {
     'ai-gateway.vercel.sh':              'VERCEL_API_KEY',
     'zro.moonmath.ai':                   'MOONMATH_API_KEY',
     'router.requesty.ai':                'REQUESTY_API_KEY',
+    'api.numes.ai':                      'NUMES_API_KEY',
     'api.kilo.ai':                       'KILO_API_KEY',
     'api.github.com':                    'GITHUB_TOKEN',   // Developer key only (not in GUEST_HOSTS), and only for GITHUB_PATHS below
 };

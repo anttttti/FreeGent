@@ -233,6 +233,7 @@ declare global {
     var getVercelKey: any;
     var getMoonmathKey: any;
     var getRequestyKey: any;
+    var getNumesKey: any;
     var getNousKey: any;
     var getOAIContextTokens: any;
     var getEndpointContextTokens: any;

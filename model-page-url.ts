@@ -30,6 +30,8 @@ export function modelPageUrl(provider: string, model: string): string {
             return `https://zro.moonmath.ai/docs/models/${encodeURIComponent(model.replace(/^zro\//, ''))}`;
         case 'requesty':
             return `https://www.requesty.ai/models/${model.split('/').map(encodeURIComponent).join('/')}`;
+        case 'numes':
+            return 'https://numes.ai/models';
         default:
             return '';
     }

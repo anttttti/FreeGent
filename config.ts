@@ -267,6 +267,7 @@ function getKiloKey()        { return ls('fg_kilo_key'); }
 function getVercelKey()      { return ls('fg_vercel_key'); }
 function getMoonmathKey()         { return ls(KEYS.MOONMATH_KEY); }
 function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
+function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
 function getNousKey()        { return ls('fg_nous_key'); }
 function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
 // Generic thinking level: 'default' | 'off' | 'low' | 'medium' | 'high' (provider-agnostic, stored in fg_thinking_level).
@@ -562,6 +563,10 @@ const MODEL_CATALOG = [
     { provider:'requesty', model:'nvidia/nemotron-3.5-lightning-30b-a3b', label:'Nemotron 3.5 Lightning (Requesty)', released:'2026-08', contextK:1000, params:30, media:['text'], tools:true, thinking:true, note:'30B MoE (3B active); 1M context. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
     { provider:'requesty', model:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label:'Nemotron 3 Nano Omni (Requesty)', released:'2026-06', contextK:131, params:30, media:['text','image'], tools:true, thinking:true, note:'30B MoE (3B active); 131K context; image reading verified 2026-11-01. Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5). Requesty lists the route as possibly used for training, with 30-day retention.' },
     { provider:'requesty', model:'google/gemma-4-31b-it', label:'Gemma 4 31B (Requesty)', released:'2026-04', contextK:262, params:31, media:['text'], tools:true, thinking:false, note:'256K context, 8K output; images rejected on this route (HTTP 400, 2026-11-01). Requesty $0 route; API key required (works on a $0 balance). The org can have only about 2 requests in flight at $0 balance (limit = balance x 5).' },
+    // ── Numes ─────────────────────────────────────────────────────────────────
+    // https://numes.ai/docs/quickstart — OpenAI-compatible gateway (api.numes.ai/api/v1); :free models need a key. Browsers on other origins are refused, so calls go through the proxy.
+    // Streaming and tool calls checked 2026-12-06. amazon/ergo-1.0:free is listed too but answered 429 "provider capacity is exhausted", so it is not added.
+    { provider:'numes', model:'deepseek/deepseek-v4.1-flash:free', label:'DeepSeek V4.1 Flash (Numes, free)', released:'2026-09', contextK:1048, params:null, media:['text'], tools:true, thinking:true, note:'Free route via Numes; API key required; 1M context; streamed tool call verified 2026-12-06; shared provider capacity, so 429 "capacity is exhausted" happens' },
 ];
 
 
@@ -972,6 +977,7 @@ const _CF_PROVIDER_ENV: Record<string, string> = {
     vercel:      'VERCEL_API_KEY',
     moonmath:    'MOONMATH_API_KEY',
     requesty:    'REQUESTY_API_KEY',
+    numes:       'NUMES_API_KEY',
     kilo:        'KILO_API_KEY',
     tavily:      'TAVILY_API_KEY',
     brave:       'BRAVE_API_KEY',
@@ -1086,6 +1092,7 @@ export function specHasKey(spec: string): boolean {
     if (provider === 'vercel')      return _k(getVercelKey)    || !!_cfWorkerKeys[_CF_PROVIDER_ENV.vercel];
     if (provider === 'moonmath')    return _k(getMoonmathKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.moonmath];
     if (provider === 'requesty')    return _k(getRequestyKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.requesty];
+    if (provider === 'numes')       return _k(getNumesKey)     || !!_cfWorkerKeys[_CF_PROVIDER_ENV.numes];
     if (provider === 'openai')      return _k(getOAIKey);
     return true; // unknown provider — don't filter
 }
@@ -1532,7 +1539,7 @@ Object.assign(window, {
     getGeminiKey, getGeminiModel,
     getOAIUrl, getOAIKey, getOAIModel, getOAIContextTokens, getEndpointContextTokens,
     getGroqKey,
-    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNousKey,
+    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getNousKey,
     getSearchProvider, getThinkingLevel, thinkingLevelBudget, getTemperature,
     getTopP, getTopK, getMinP, getPresencePenalty, getRepetitionPenalty, getSamplingParams,
     getTavilyKey, getHFKey, getSearchProxy, getEffectiveProxy, getLocalApiProxy,
