@@ -360,7 +360,7 @@ export function _markCooldown(endpoint: any, exactMs: number | null = null, err:
         const dailyUtc = endpoint.provider === 'moonmath' && !/key_quota_exceeded|API key has reached its spend limit/i.test(_msg);
         const ms = parseQuotaResetMs(_msg) ?? _cat?.cooldownMs ?? (dailyUtc ? untilUtcMidnight() : Math.max(exactMs ?? 0, 60 * 60_000));
         _endpointCooldown.set(key, Date.now() + ms);
-        _cooldownSiblings(endpoint, ms, !(endpoint.provider === 'vercel' && /HTTP 402\b/.test(_msg)));   // Vercel's balance is one account's: a $0 route such as Flint has no "-free" name but is refused too (2636d66#3)
+        _cooldownSiblings(endpoint, ms, !(endpoint.provider === 'vercel' && /HTTP 402\b/.test(_msg)));   // Vercel's balance is one account's: a $0 route such as Beam Contributor has no "-free" name but is refused too (2636d66#3)
         return;
     }
     // Per-model catalog override: if the catalog entry has a cooldownMs field, use it as a

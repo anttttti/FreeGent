@@ -6,7 +6,7 @@
 // the path, and mode 0600.
 import { openSync, writeSync, closeSync, constants, mkdirSync, lstatSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 
 const OWN_ONLY = 0o600;
 
@@ -21,8 +21,9 @@ export function rotateLog(path: string, keep = 5): void {
     try {
         if (lstatSync(path).size === 0) return;
         renameSync(path, `${path}.${new Date().toISOString().replace(/[:.]/g, '-')}`);
-        const dir = dirname(path), base = `${path.slice(dir.length + 1)}.`;
-        const old = readdirSync(dir).filter(n => n.startsWith(base) && /^\d{4}-/.test(n.slice(base.length))).sort();
+        const dir = dirname(path), base = `${basename(path)}.`;   // not path.slice: a bare relative name has dirname '.', and the slice cut a letter off the name
+        // The whole archive suffix (the UTC time written above), so another file that starts with the log's name is not taken for an old log.
+        const old = readdirSync(dir).filter(n => n.startsWith(base) && /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/.test(n.slice(base.length))).sort();
         for (const n of old.slice(0, Math.max(0, old.length - keep))) unlinkSync(join(dir, n));
     } catch {}
 }

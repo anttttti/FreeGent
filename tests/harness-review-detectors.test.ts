@@ -29,6 +29,11 @@ describe('1.11 test fixtures the run removed again are not left', () => {
         expect(testFixtures(task, ['useradd testuser', mk, 'userdel -r testuser', 'rm -f /etc/sudoers.d/90-test'])).toEqual([]);
         expect(testFixtures(task, ['useradd testuser'])).toEqual(['user testuser']);
     });
+    it('only the paths an rm names are removed from the report (a grep for the word rm is not an rm)', () => {
+        const base = ['useradd testuser', mk, 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/91-more', 'userdel testuser'];
+        expect(testFixtures(task, [...base, 'rm /etc/sudoers.d/90-test'])).toEqual(['/etc/sudoers.d/91-more']);
+        expect(testFixtures(task, [...base, 'grep rm /etc/sudoers.d/90-test']).sort()).toEqual(['/etc/sudoers.d/90-test', '/etc/sudoers.d/91-more']);
+    });
     it('a user deleted but its sudoers file left is still reported, and so is a file left when only some were removed', () => {
         expect(testFixtures(task, ['useradd testuser', mk, 'userdel testuser'])).toEqual(['/etc/sudoers.d/90-test']);
         expect(testFixtures(task, ['useradd testuser', mk, 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/91-more', 'rm /etc/sudoers.d/90-test /etc/sudoers.d/91-more'])).toEqual(['user testuser']);

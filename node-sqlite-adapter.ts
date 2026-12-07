@@ -47,8 +47,9 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             if (!db.prepare('PRAGMA table_info(messages)').all().some((c: any) => c.name === 'reasoning_content')) db.exec('ALTER TABLE messages ADD COLUMN reasoning_content TEXT');
         } catch (e) { try { db.close(); } catch {} throw e; }   // a handle whose setup failed is not a usable store (codex R882)
         this._db = db;
-        // Whole conversations: private to the user whatever the umask was when an older version created the file (the -wal and -shm files follow the database's mode).
-        try { chmodSync(this._dbPath, 0o600); } catch {}
+        // Whole conversations: private to the user whatever the umask was when an older version created the file. The -wal and -shm files do not follow the database's mode:
+        // they are created with the umask's, by the journal_mode pragma above (codex review of cff852f).
+        for (const f of [this._dbPath, `${this._dbPath}-wal`, `${this._dbPath}-shm`]) { try { chmodSync(f, 0o600); } catch {} }
     }
 
     async _ensure() { if (!this._db) await this._ready; return this._db; }

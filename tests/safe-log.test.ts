@@ -32,6 +32,19 @@ describe('defaultLogPath', () => {
     });
 });
 
+describe('rotateLog, a bare relative name and look-alike files (codex review of cff852f)', () => {
+    it('prunes by the log\'s own name when the path has no directory, and leaves a file that merely starts like an archive', async () => {
+        const d = tmp(), cwd = process.cwd();
+        process.chdir(d);
+        try {
+            writeFileSync(join(d, 'fg-tui.log.2025-manual-backup'), 'mine');
+            for (let i = 0; i < 7; i++) { logAppend('fg-tui.log', `run ${i}\n`); rotateLog('fg-tui.log'); await new Promise(r => setTimeout(r, 5)); }
+        } finally { process.chdir(cwd); }
+        expect(readdirSync(d).filter(n => /^fg-tui\.log\.\d{4}-\d\d-\d\dT/.test(n)).length).toBe(5);
+        expect(existsSync(join(d, 'fg-tui.log.2025-manual-backup'))).toBe(true);
+    });
+});
+
 describe('rotateLog', () => {
     it('moves a run\'s log aside, keeps only the newest five and ignores an empty or missing file', async () => {
         const d = tmp(), p = join(d, 'fg-tui.log');

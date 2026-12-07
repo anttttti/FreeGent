@@ -1913,7 +1913,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
                 // withRetry already backed off (retry.ts EMPTY_REPLY_ATTEMPTS, same delays as any transient
                 // failure). A whole round that still ends empty twice means the endpoint is not answering.
-                // A stream that went silent three rounds in a row (each round is already several tries) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
+                // A stream that went silent three rounds in a row (a stall leaves withRetry at once, so a round is one try per model of the pool) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
                 if (e.streamStalled && ++_stallStreak >= 3)
                     return await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '');
                 if (!e.outputCapHit && !e.streamStalled && ++_emptyStreak >= _MAX_EMPTY_STREAK)
@@ -2253,7 +2253,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             promptTokens: usage?.prompt_tokens, responseTokens: usage?.completion_tokens,
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
             response: textContent,
-            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !r.result?.error })),
+            toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !(r.result?.error || r.result?.ok === false || (r.result?.exit_code != null && r.result.exit_code !== 0)) })),   // a command that exited non-zero or a refused transition is not a success
             loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5, ..._reqMeta,
             ..._loggedSystemPrompt(),
             lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),

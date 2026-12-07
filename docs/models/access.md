@@ -32,7 +32,7 @@ At Provider-only nothing is sent to the Worker until you choose the guest quota.
 | Kilo | Beam 1.0 Contributor, Nemotron 3.5 Super VL |
 | OpenRouter | Nemotron 3.5 Super VL |
 | TokenHarbor | DeepSeek V4.1 Flash, MiMo V2.6 Flash |
-| Groq | none in the default list; Groq models you add to Model Priority are covered |
+| Groq | GPT-OSS 120B; other Groq models you add to Model Priority are covered |
 
 Only these four providers are covered because their terms allow a service to run its users' requests on its own account. The others do not: Gemini's free tier may not serve users in the EEA, Switzerland or the UK, NVIDIA's API trial and Vercel may not be used for others, and Nous Portal and MoonMath's free plan are for the account holder's own use. With guest access, any model from the four providers works, including ones you add yourself; the table shows those in the shipped priority list.
 

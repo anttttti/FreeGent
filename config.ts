@@ -713,6 +713,7 @@ export function recordModelSuccess(model: string): void {
 // Record the error and date for each entry; re-check occasionally and delete entries that
 // start working again.
 export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
+    'nous|upstage/solar-mini4:free',             // dropped from the Nous catalog in the 2026-12-05 model update: a saved choice of it is retired
     'openrouter|thinkingmachines/inkling:free',  // HTTP 403 "only available on agentic harnesses" (2026-09-27)
     'kilo|thinkingmachines/inkling:free',        // HTTP 404 "currently unavailable"; dropped from Kilo's list (2026-09-27)
     'nous|meituan/longcat-2.0:free',             // HTTP 404 "no longer free" (2026-09-27)
@@ -1265,7 +1266,7 @@ export function estimateTokens(obj) {
     const json = JSON.stringify(obj, function (this: any, k, v) {
         if (typeof v !== 'string' || v.length <= _IMAGE_TOKENS_CHARS) return v;
         // a data: URI, or an audio part's raw base64 (`input_audio: { data, format }`)
-        return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && typeof this?.format === 'string') ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
+        return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && typeof this?.format === 'string' && /^[A-Za-z0-9+/]{64}/.test(v)) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
     });
     return Math.ceil((json ?? '').length / 4);   // undefined has no JSON text
 }

@@ -1077,7 +1077,7 @@ export function createDevApi(opts: DevApiOptions) {
             _recordTokenFailure(clientIp);
             jsonErr(res, 401, lan
                 ? 'Missing or wrong FreeGent token. Open the URL printed by the dev server (it includes #fg_token=…).'
-                : 'Missing or wrong FreeGent token. Reload the page; if that does not help, open the URL the dev server printed (it includes #fg_token=…).');
+                : 'Missing or wrong FreeGent token. Open the URL the dev server printed (it includes #fg_token=…); reloading the page helps only where the page was served with the token.');
             return;
         }
         _tokenFailures.delete(clientIp); // clear failure count on successful auth

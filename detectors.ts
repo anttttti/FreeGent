@@ -381,7 +381,9 @@ export function testFixtures(task: string, commands: string[]): string[] {
         // Cleaned up again: a fixture the run removed (userdel, groupdel, rm of its sudoers file) is not left (harness review 1.11).
         const gone = /\b(?:userdel|deluser|groupdel|delgroup)\s+(?:-\S+\s+)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
         if (gone) made.delete(gone[1]);
-        if (/\brm\b/.test(line)) for (const rm of line.matchAll(/\/etc\/sudoers\.d\/[\w.-]+/g)) for (let k = files.length - 1; k >= 0; k--) if (files[k].path === rm[0]) files.splice(k, 1);
+        // The paths an `rm` names, not any sudoers path on a line that has the word (`grep rm /etc/sudoers.d/x` removes nothing).
+        const rmCmd = /(?:^|[;&|(]\s*|\bsudo\s+)rm\s+(?:-\S+\s+)*((?:\/etc\/sudoers\.d\/[\w.-]+\s*)+)/.exec(line);
+        if (rmCmd) for (const rm of rmCmd[1].matchAll(/\/etc\/sudoers\.d\/[\w.-]+/g)) for (let k = files.length - 1; k >= 0; k--) if (files[k].path === rm[0]) files.splice(k, 1);
         const f = />>?\s*(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line) || /\btee\s+(?:-a\s+)?(\/etc\/sudoers\.d\/[\w.-]+)/.exec(line);
         if (f) files.push({ path: f[1], line });
     }

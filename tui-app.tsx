@@ -878,7 +878,7 @@ function renderTuiField(field: FieldDef, val: string): React.ReactNode {
     if (field.kind === 'select') {
         const opt = field.options.find(o => o.value === val);
         const display = opt?.label ?? (val || '');
-        const hint = field.options.map(o => o.value).join(' | ');
+        const hint = field.options.map(o => o.value).filter(Boolean).join(' | ');
         return (
             <Text key={field.key} wrap="truncate-end">
                 <Text dimColor>{`  ${field.label.padEnd(36)}`}</Text>
@@ -1814,7 +1814,7 @@ async function _handleSlashInner(cmd: string) {
                 const mq = dom.window.msgQueue as any;
                 if (base === '/cancel') mq?.cancel(item.id);
                 else mq?.setMode(item.id, base === '/steer' ? 'steering' : 'queued');
-            } else Store.addNotice(`_No queued message ${Number.isFinite(idx + 1) ? '#' + (idx + 1) : ''}. Type a message while the agent works to queue one._`);
+            } else Store.addNotice(`_No queued message${Number.isFinite(idx + 1) ? ' #' + (idx + 1) : ''}. Type a message while the agent works to queue one._`);
             break;
         }
         default: {

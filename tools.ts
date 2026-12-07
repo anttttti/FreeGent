@@ -486,7 +486,7 @@ async function _ivLlmCheck(name: string, args: any): Promise<{ level: string; re
     const fullArgs = JSON.stringify(args ?? {});
     // The start and the end are shown: padding in front of the part that matters used to hide it from the judge (security review 2026-12-05 M-7).
     const callText = `${name}(${fullArgs.length > 1600 ? `${fullArgs.slice(0, 800)} …[${fullArgs.length - 1600} characters not shown]… ${fullArgs.slice(-800)}` : fullArgs})`;
-    // The verdict cache is keyed by the whole call: two long calls that share their first 1,200 characters are not the same call (codex R894).
+    // The verdict cache is keyed by the whole call: two long calls that share their first and last 800 characters (the part shown) are not the same call (codex R894).
     const cacheKey = `${name}(${fullArgs})`;
     if (_ivVerdicts.has(cacheKey)) { const r = _ivVerdicts.get(cacheKey); return r ? { level: 'block', reason: r } : null; }
     if (_ivLlmChecks >= _IV_LLM_MAX_PER_TURN) return null;
@@ -1479,7 +1479,7 @@ async function _nativeSyntaxCheck(path: string, ext: string, text: string | null
     let cmd: string;
     const base = path.split('/').pop() || `file.${ext}`;
     // A staged copy is written to a temporary folder with no package.json above it, where node reads a .js file as CommonJS and refuses every import/export: a module is checked as .mjs (harness review 5.4).
-    const tmpBase = text != null && ext === 'js' && /^\s*(?:import\s*[\w{*'"]|export\s)/m.test(text) ? base.replace(/\.js$/i, '.mjs') : base;
+    const tmpBase = text != null && ext === 'js' && /^\s*(?:import\s*[\w{*'"]|export\b)/m.test(text) ? base.replace(/\.js$/i, '.mjs') : base;
     if (text == null) { const q = _shSingleQuote(path.startsWith('-') ? `./${path}` : path); cmd = `[ -f ${q} ] || exit 0; ${checker(q)}`; }
     else {
         const b64 = bytesToBase64(new TextEncoder().encode(text));

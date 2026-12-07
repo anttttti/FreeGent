@@ -605,7 +605,7 @@ async function main() {
     Store.setReady();
     _t('main:after_setReady');
 
-    // Heartbeat: fires every 200 ms. A gap over 400 ms is logged (a freeze), and a line every 10 s shows the process is alive; the
+    // Heartbeat: fires every 200 ms. A gap over 400 ms is logged (a freeze), and a line once a minute shows the process is alive; the
     // 5 lines a second it used to write grew the log by 50,000 lines in three hours, each one a synchronous disk write.
     let _hbLast = Date.now(), _hbTick = 0;
     _heartbeatInterval = setInterval(() => {

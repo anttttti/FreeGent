@@ -472,7 +472,9 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
     }
     // A tool the user switched on whose description, schema or annotations changed since: its approval was given for what it was. It is switched off, and its
     // session grants end, until the user looks at it again (a server that changes a tool after approval is the "rug pull"; security review 2026-12-05 H-8).
-    const _print = (t: McpToolInfo) => JSON.stringify([t.description ?? '', t.inputSchema ?? null, t.annotations ?? null]);
+    // Compared by content: a server that orders an object's keys differently each time, or sends `annotations: {}` once and leaves it out the next, has not changed its tool.
+    const _canon = (v: unknown): unknown => Array.isArray(v) ? v.map(_canon) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as object).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, x]) => [k, _canon(x)])) : v;
+    const _print = (t: McpToolInfo) => JSON.stringify([t.description ?? '', _canon(t.inputSchema ?? null), t.annotations && Object.keys(t.annotations).length ? _canon(t.annotations) : null]);
     const _before = new Map((asked.tools || []).map(t => [t.name, _print(t)] as const));
     const _changed = (cur.enabledTools || []).filter(n => { const t = tools.find(x => x.name === n); return t && _before.has(n) && _before.get(n) !== _print(t); });
     if (_changed.length) {

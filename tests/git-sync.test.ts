@@ -129,3 +129,14 @@ describe('stash', () => {
         expect(await stashList(store, 'p')).toEqual([]);
     });
 });
+
+describe('workspaceWriter and the project epoch (harness review of 613053c)', () => {
+    it('a write after the project was cleared or replaced is refused, not brought into the new project', async () => {
+        const { workspaceWriter } = await import('../git-sync.ts');
+        const { bumpWorkspaceEpoch } = await import('../exec-limits.ts');
+        const w = await workspaceWriter();
+        bumpWorkspaceEpoch();
+        await expect(w.write('late.txt', enc('x'))).rejects.toThrow();
+        await expect(w.remove('late.txt')).rejects.toThrow();
+    });
+});

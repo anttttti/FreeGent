@@ -276,7 +276,7 @@ def _is_local(name):
                 await py.runPythonAsync('import matplotlib\nmatplotlib.use("Agg")');
 
             // Pyodide cannot start threads: programs that use them run their work inline (see pyodide-threads-shim.ts). Only when the code mentions them.
-            if (/\b(?:threading|concurrent\.futures|multiprocessing|ThreadPool)\b/.test(code)) await py.runPythonAsync(THREADS_SHIM_PY);
+            if (/\b(?:threading|concurrent|multiprocessing|ThreadPool\w*)\b/.test(code)) await py.runPythonAsync(THREADS_SHIM_PY);
             await py.runPythonAsync(RUNNER);
             const exec = py.globals.get('_fg_exec');
             try { exit_code = await exec(code); }
