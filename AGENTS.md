@@ -115,7 +115,7 @@ Framework messages injected mid-conversation use role to carry the signal where 
 
 ### Thinking levels
 
-`getThinkingLevel()` → `'off'|'low'|'medium'|'high'` (stored in `fg_thinking_level`). `thinkingLevelBudget(provider)` maps to provider-specific token budget numbers. Use these; do not add new per-provider thinking flags.
+`getThinkingLevel()` → one of `THINKING_LEVELS` in `settings-defs.ts` (`default|off|minimal|low|medium|high|xhigh|max`, stored in `fg_thinking_level`; anything else reads as `default`). `thinkingLevelBudget(provider)` maps to provider-specific token budget numbers (`default` is the sentinel -1: no thinking field is sent), and `_thinkingFields` in `payload-builder.ts` turns a budget back into MoonMath's and Requesty's effort names, so the steps of a budget table must stay apart. The WebUI toolbar, the TUI (`--thinking-level`, `/thinking`, the Settings panel) and `fg-run --thinking-level` all read `THINKING_LEVELS`: add a level there, not in each place. Use these; do not add new per-provider thinking flags.
 
 ## Worker architecture (workers.ts)
 

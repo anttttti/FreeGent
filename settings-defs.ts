@@ -44,7 +44,7 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_retry_mode: { label: 'Retry mode', section: 'Agent' },
     fg_edit_review_enabled: { label: 'Edit review', section: 'Agent' },
     fg_single_request_per_endpoint: { label: 'One request per endpoint', section: 'Models' },
-    fg_worker_thinking_budget: { label: 'Worker thinking budget', section: 'Agent' },
+    fg_worker_thinking_budget: { label: 'Worker thinking budget', section: 'Agent', min: -1, step: 1, int: true },   // tokens; -1 follows the main level, 0 is off
     fg_preserve_thinking: { label: 'Preserve thinking across turns', section: 'Agent' },
     fg_agent_max_delegation_depth: { label: 'Max delegation depth', section: 'Agent' },
     fg_qa_enabled: { label: 'QA gates enabled', section: 'Agent' },
@@ -68,6 +68,16 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_presence_penalty: { label: 'Presence penalty', section: 'Models', min: -2, max: 2, step: 0.1 },
     fg_repetition_penalty: { label: 'Repetition penalty', section: 'Models', min: 0, max: 2, step: 0.05 },
 };
+
+/** The thinking levels, in order, written once: the toolbar select of the WebUI, the TUI's `--thinking-level`, `/thinking` and Settings panel, and the CLI's
+ *  `--thinking-level` all read this. `default` sends no thinking field (the endpoint decides); `off` turns thinking off; the rest are the effort names the
+ *  providers use (OpenAI: minimal..xhigh, Anthropic: low..max, Gemini: minimal..high). config.ts maps a level to each provider's own budget or effort. */
+export const THINKING_LEVELS = ['default', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type ThinkingLevel = typeof THINKING_LEVELS[number];
+export const THINKING_LEVEL_LABELS: Record<ThinkingLevel, string> = {
+    default: 'Default', off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
+};
+export const isThinkingLevel = (v: unknown): v is ThinkingLevel => (THINKING_LEVELS as readonly string[]).includes(v as string);
 
 /** The label of a setting, as the Settings panel, the profile diff and the TUI show it. */
 export const labelOf = (key: string): string => SETTINGS[key]?.label ?? key;

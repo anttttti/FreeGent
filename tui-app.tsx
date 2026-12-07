@@ -23,11 +23,12 @@ import { forceSkillsNextTurn } from './turn-context.js';
 import { dom } from './headless-runner.js';
 import { KEYS } from './storage-keys.js';
 import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainModelList, getPausedMainModels, loadCfWorkerKeys,
-    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval } from './config.js';
+    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval, getThinkingLevel } from './config.js';
 import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
 import { SETTINGS_DEF, keyedFields, numberFieldError, type FieldDef } from './panel-defs.js';
+import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 import { _stripTerminal } from './turn-protocol.js';
 import * as InputHistory from './tui-input-history.js';
 import { getChatHistory } from './chat-history.js';
@@ -1023,6 +1024,7 @@ const HELP_LINES = [
     '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
     '  /approval [off|high|all|default]   when a tool asks first',
+    '  /thinking [level]      reasoning: default off minimal low medium high xhigh max',
     '  /steer N  /queue N  /cancel N   (/steer <text> steers the running turn with it)',
     '  Ctrl+X Ctrl+S — steer: send the next waiting message now',
 ];
@@ -1125,9 +1127,11 @@ function StatusBar({ agentRunning, ready }: {
     const [model,  setModel]  = useState('');
     const [ctxUsed, setCtxUsed]   = useState(0);
     const [ctxLimit, setCtxLimit] = useState(0);
+    const [thinking, setThinking] = useState('default');
 
     useEffect(() => {
         const refresh = () => {
+            try { setThinking(getThinkingLevel()); } catch {}
             // The model that will answer: the first of the list that is not paused (a paused first entry was shown while the second
             // one served the turn, TUI report case 077).
             let first = '';
@@ -1172,6 +1176,7 @@ function StatusBar({ agentRunning, ready }: {
                 {agentRunning ? '⟳ running' : '● ready  '}
             </Text>
             {ctxLabel ? <Text color={ctxColor} dimColor={!ctxColor}>{ctxLabel}</Text> : null}
+            {thinking !== 'default' ? <Text dimColor>{`think ${thinking}`}</Text> : null}
             <Box flexGrow={1} />
             <Text dimColor>{'Alt+H help'}</Text>
         </Box>
@@ -1255,7 +1260,7 @@ const SLASH_COMMANDS = [
     '/clear', '/quit', '/exit', '/stop', '/break', '/retry', '/rerun', '/rewind', '/compact',
     '/export', '/resume', '/goal',
     '/project', '/tasks', '/agent', '/model', '/role',
-    '/set', '/approval', '/skills', '/settings', '/help',
+    '/set', '/approval', '/thinking', '/skills', '/settings', '/help',
     '/steer', '/queue', '/cancel',
 ];
 
@@ -1790,6 +1795,14 @@ async function _handleSlashInner(cmd: string) {
             else if (level) _lsSet(KEYS.TOOL_APPROVAL, level);
             const now = (dom.window as any)._fgYolo ? 'skipped' : getToolApproval();
             Store.addNotice(`_Tool approval: **${now}**${level ? '' : ' (`/approval off|high|all|default` changes it)'}. ${now === 'skipped' ? 'No tool asks first (`--yolo`).' : now === 'off' ? 'No tool asks first.' : now === 'high' ? 'Host commands, deletes and code runs ask first.' : 'Every write, host command and browser action asks first.'} At a question: y once, s for the session, n or Esc denies._`);
+            break;
+        }
+        case '/thinking': {   // the thinking level of the WebUI's toolbar: default (nothing is sent), off, or an effort level
+            const level = (parts[1] ?? '').toLowerCase();
+            if (level && !isThinkingLevel(level)) { Store.addNotice(`_\`/thinking\` takes ${THINKING_LEVELS.join(', ')}._`); break; }
+            if (level) _lsSet(KEYS.THINKING_LEVEL, level);
+            const now = getThinkingLevel();
+            Store.addNotice(`_Thinking: **${now}**${level ? '' : ` (\`/thinking ${THINKING_LEVELS.join('|')}\` changes it)`}. ${now === 'default' ? "No thinking setting is sent: the endpoint's own default applies." : now === 'off' ? 'Thinking is turned off where the endpoint allows it.' : 'Mapped to each provider\'s own budget or effort; the next request uses it.'} Worker thinking: \`/set fg_worker_thinking_budget <tokens>\`._`);
             break;
         }
         case '/skills': {   // the skills `/<skill>` can run, with their descriptions

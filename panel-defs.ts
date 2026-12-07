@@ -11,7 +11,7 @@
 // so any value written by the WebUI is immediately visible to the TUI and
 // vice-versa.
 
-import { rangeOf, labelOf } from './settings-defs.js';
+import { rangeOf, labelOf, THINKING_LEVELS, THINKING_LEVEL_LABELS } from './settings-defs.js';
 
 // ── Field types ───────────────────────────────────────────────────────────────
 
@@ -96,6 +96,17 @@ export const SETTINGS_DEF: PanelDef = {
     id:    'settings',
     title: 'Settings',
     sections: [
+        {
+            title: 'Thinking',
+            hint:  'Default sends no thinking setting (the endpoint decides). /thinking <level> also sets the level; workers have their own budget.',
+            fields: [
+                {
+                    kind: 'select', key: 'fg_thinking_level', label: 'Thinking level',
+                    options: THINKING_LEVELS.map(value => ({ value, label: THINKING_LEVEL_LABELS[value] + (value === 'default' ? " (the endpoint's own)" : '') })),
+                },
+                { kind: 'number', key: 'fg_worker_thinking_budget', label: labelOf('fg_worker_thinking_budget'), placeholder: 'tokens; -1 = the main level, 0 = off', ...rangeOf('fg_worker_thinking_budget') },
+            ],
+        },
         {
             title: 'Sampling',
             hint:  'Override LLM sampling parameters. Leave empty to use the provider default.',

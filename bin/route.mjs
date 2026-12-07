@@ -30,10 +30,35 @@ export const HELP = `freegent — the FreeGent agent in your terminal
   freegent -p "request"            run the agent once and print only the answer (for scripts and pipes)
   git diff | freegent -p "review"  text piped in is added to the request
   freegent -p "request" --no-tools plain model call, no tools
+  freegent -h | --help             this text          freegent -v | --version   the version
 
-Common options (both modes):  --provider <id>  --model <id>  --api-key <key>  --api-url <url>  --workspace <dir>
-Terminal UI:   --resume [id] (no id: choose from a list)   --prompt "message sent at start"   --role <name>   --detect-local (a model server on this machine becomes the first model)
-               --yolo (= --dangerously-skip-permissions: no tool asks first)
-With -p:       --llm <provider|model>  --timeout <ms>  --disable-tools <list>  --max-rounds <n>  --no-log   (see: npx tsx fg-run.ts --help)
+Both modes:
+  --provider <id>        provider: google|openai|nvidia|groq|openrouter|moonmath|requesty|custom|… (default: found from your API keys, else openai)
+  --model <id>           model ID                       --api-url <url>   base URL of an OpenAI-compatible server
+  --api-key <key>        API key (visible in the process list: prefer the environment, ./.env or ~/.config/freegent/credentials)
+  --workspace <dir>      project directory (default: the current directory)
+  --thinking-level <l>   default | off | minimal | low | medium | high | xhigh | max. default sends no thinking setting (the model's own);
+                         the others are mapped to each provider's own token budget or effort. In the terminal UI it is saved
+                         with your settings, as /thinking is; with -p it is for that run (also FREEGENT_THINKING_LEVEL)
+
+Terminal UI:
+  --resume [id]          continue a session (no id: choose from a list)       --prompt "text"  send this message at start
+  --role <name>          main role (built in, or a file in the workspace's roles/)
+  --detect-local         a model server on this machine (vLLM, Ollama, LM Studio, llama.cpp) becomes the first model of this run
+  --privacy <level>      routed | provider | local (Settings → Privacy; saved)   --developer-key <key>  Developer key of a Worker you run
+  --yolo                 no tool asks first for this run (= --dangerously-skip-permissions); /approval <level> asks again
+  --log-file <path>      log (default ~/.freegent/fg-tui.log)
+  Options that take a value also come from FREEWORKER_<NAME> variables (FREEWORKER_MODEL, FREEWORKER_THINKING_LEVEL, …).
+  In the UI: /thinking [level], /model, /role, /set <key> <value>, /approval, /settings, /help (Alt+H); docs/local/tui.md lists them all.
+
+With -p:
+  --llm <provider|model> provider and model in one          --timeout <ms>       abort after this long (default 30 min)
+  --temperature <0-2>    sampling temperature               --max-rounds <n>     step limit of the turn, 1-500
+  --context-window <n>   total token budget per request     --compaction-limit <n>  compact the history above this many tokens
+  --disable-tools <list> | --enable-tools <list>            tool names, comma-separated
+  --fetch-allow <origins> | --write-allow <paths>           restrict fetch_url / the file-writing tools (a policy, not containment)
+  --main-role <name>     role of the main agent             --mcp-config <file>  MCP servers for this run
+  --retry-mode exponential|fixed  --retry-fixed-ms <ms>     --log <path> | --no-log   JSONL log of the model turns
+  --print-model          print the model that would run and exit      Every option: npx tsx fg-run.ts --help
 
 Keys are read from the environment, ./.env and ~/.config/freegent/credentials.`;

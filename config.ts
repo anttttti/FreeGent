@@ -11,7 +11,7 @@ import { getPrivacyLevel, providerBlockedByPrivacy } from './privacy.js';
 import { isStaticHost } from './static-hosts.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { ALL_TOOL_NAMES, OPT_IN_TOOLS } from './tool-effects.js';
-import { SETTINGS } from './settings-defs.js';
+import { SETTINGS, isThinkingLevel, type ThinkingLevel } from './settings-defs.js';
 import { setPref } from './prefs.js';
 export { KEYS } from './storage-keys.js';
 
@@ -270,10 +270,12 @@ function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
 function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
 function getNousKey()        { return ls('fg_nous_key'); }
 function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
-// Generic thinking level: 'default' | 'off' | 'low' | 'medium' | 'high' (provider-agnostic, stored in fg_thinking_level).
+// Generic thinking level: 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' (THINKING_LEVELS in settings-defs.ts;
+// provider-agnostic, stored in fg_thinking_level).
 // 'default' = no thinking argument sent to the endpoint (endpoint uses its own default behaviour).
 // Legacy fg_reasoning_budget / fg_custom_thinking are superseded by this.
-export function getThinkingLevel() { return ls('fg_thinking_level', 'default'); }
+// A stored value that is not a level (hand-edited, imported) is 'default': it used to read as 'off' below, which turned reasoning off without a word.
+export function getThinkingLevel(): ThinkingLevel { const v = ls('fg_thinking_level', 'default'); return isThinkingLevel(v) ? v : 'default'; }
 // A sampling field's value as saved, or null when never saved or cleared: the parameter is then left out of the request
 // and the server uses its own default, as Settings → Models → Sampling says. FreeGent sets no defaults of its own.
 function _sampling(key: string): string | null {
@@ -316,10 +318,12 @@ export function getSamplingParams() {
     const rp = getRepetitionPenalty(); if (rp !== null) p.repetition_penalty = rp;
     return p;
 }
-const _THINK_BUDGETS = {
-    google: { off: 0, low: 1024,  medium: 8192,  high: 24576 },
-    nvidia: { off: 0, low: 4096,  medium: 16384, high: 32768 },
-    custom: { off: 0, low: 4096,  medium: 6144,  high: 12288 }, // vllm: sent as thinking_token_budget; 'custom': gates enable_thinking only
+// Token budget of each level. The Google ladder is also what the providers that take a named effort (MoonMath, Requesty) and the other hosted providers
+// read through the fallback below: payload-builder.ts turns a budget back into that provider's effort name, so the steps must stay apart (xhigh and max above high).
+const _THINK_BUDGETS: Record<string, Record<ThinkingLevel, number>> = {
+    google: { default: 0, off: 0, minimal: 512,  low: 1024, medium: 8192,  high: 24576, xhigh: 32768, max: 49152 },   // the Google request itself is cut at 24576 (payload-builder.ts)
+    nvidia: { default: 0, off: 0, minimal: 1024, low: 4096, medium: 16384, high: 32768, xhigh: 49152, max: 57344 },   // max_tokens is 65536: the answer keeps room
+    custom: { default: 0, off: 0, minimal: 1024, low: 4096, medium: 6144,  high: 12288, xhigh: 24576, max: 49152 },   // vllm: sent as thinking_token_budget; 'custom': gates enable_thinking only
 };
 export function thinkingLevelBudget(provider) {
     const level = getThinkingLevel();

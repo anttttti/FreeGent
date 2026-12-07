@@ -89,7 +89,7 @@ tool support, and Nemotron 3.5 Content Safety is a classifier. Requesty's metada
 training, with 30-day retention; each catalog note says so.
 
 **Check for updates** reads the public model list and proposes $0 routes with tool support, carrying over their context size and
-image and reasoning flags. `reasoning_effort` is sent on every Requesty model. Off sends `none`, which Requesty documents for all models.
+image and reasoning flags. `reasoning_effort` is sent on every Requesty model, from the [thinking level](rotation.md#thinking-level): Off sends `none`, which Requesty documents for all models, and Low to Max send `low` to `max` (`xhigh` included).
 
 Requesty has **no per-minute limit**. It caps the requests an organization has *in flight*: the balance rounded up to the next dollar,
 times 5 for the lowest tiers ([in-flight limits](https://docs.requesty.ai/features/in-flight-rate-limits)). At a $0 balance, two of

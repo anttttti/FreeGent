@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadDotenv } from './dotenv.js';
 import { defaultLogPath } from './safe-log.js';
+import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 
 // ── .env loader ───────────────────────────────────────────────────────────────
 // Reads KEY=VALUE pairs from .env files and sets any key not already present
@@ -104,7 +105,8 @@ Options:
                             to show the model when it answers in chat instead (benchmark runners)
   --mcp-config <path>       JSON array of per-run MCP servers; replaces saved servers
   --temperature   <n>       Sampling temperature 0–2 (default: the provider's own)
-  --thinking-level <level>  Thinking budget: off|low|medium|high (default: the model's own)
+  --thinking-level <level>  Thinking: default|off|minimal|low|medium|high|xhigh|max (default: the model's own, no
+                            thinking setting is sent). Mapped to each provider's own budget or effort
   --retry-mode <mode>       Retry delay mode: exponential (default) | fixed
   --retry-fixed-ms <ms>     Fixed retry delay in ms when --retry-mode fixed (default: 120000)
   --main-role <name>        Role of the main agent (default: the Director)
@@ -175,7 +177,7 @@ const temperature     = temperatureArg != null ? parseFloat(temperatureArg) : nu
 if (temperature != null && !(temperature >= 0 && temperature <= 2)) _fail(`--temperature must be a number in the range 0–2 (got "${temperatureArg}").`);
 const thinkingLevel   = _arg('--thinking-level') || '';
 // An unknown level read as "off" for a custom endpoint, so a typo switched reasoning off without a word (codex R510).
-if (thinkingLevel && !['off', 'low', 'medium', 'high', 'default'].includes(thinkingLevel)) _fail(`--thinking-level must be one of off, low, medium, high, default (got "${thinkingLevel}").`);
+if (thinkingLevel && !isThinkingLevel(thinkingLevel)) _fail(`--thinking-level must be one of ${THINKING_LEVELS.join(', ')} (got "${thinkingLevel}").`);
 const retryMode       = _arg('--retry-mode')     || '';
 const retryFixedMs    = parseInt(_arg('--retry-fixed-ms') || '') || 0;
 const maxRounds       = parseInt(_arg('--max-rounds')     || '') || 0;

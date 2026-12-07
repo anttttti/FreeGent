@@ -15,6 +15,7 @@ import { parsePrivacyLevel } from './privacy.js';
 import { loadCfWorkerKeys, getDefaultMainModelList } from './config.js';
 import { findLocalModel, useLocalModel, type LocalSearch } from './tui-local-model.js';
 import { KEYS } from './storage-keys.js';
+import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 export { listWorkspaceSessions, resumeSession };
 import { makeTuiPlaceholder } from './tui-placeholder.js';
 import * as Store from './tui-store.js';
@@ -123,6 +124,10 @@ const _detectLocal = args.some((a, i) => a === '--detect-local' && args[i - 1] !
 if (args.includes('--api-key'))
     process.stderr.write('freegent: --api-key puts the key in the process list where other users of this machine can read it; prefer the environment, ./.env or ~/.config/freegent/credentials.\n');
 if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes routed, provider or local, not "${_privacyArg}".\n`); process.exit(2); }
+// --thinking-level is the Thinking select of the WebUI's toolbar (`/thinking` and Settings change it later): default sends no thinking field, off turns thinking off,
+// the others are effort levels. It is set in main() after setup(), so it beats the saved profile, and it is saved with the profile like the other settings.
+const _thinkingArg = _flag('--thinking-level');
+if ((_thinkingArg || args.includes('--thinking-level')) && !isThinkingLevel(_thinkingArg)) { process.stderr.write(`freegent: --thinking-level takes ${THINKING_LEVELS.join(', ')}, not "${_thinkingArg}".\n`); process.exit(2); }
 if (args.includes('--developer-key') || args.includes('--developer_key'))
     process.stderr.write('freegent: --developer-key puts the key in the process list where other users of this machine can read it; prefer the FREEWORKER_DEVELOPER_KEY variable (also in ./.env or ~/.config/freegent/credentials).\n');
 dom.window._fgTui = true;   // before setup(): the privacy level is the saved one in the TUI (privacy.ts), not always Routed as in other headless runs
@@ -571,6 +576,7 @@ async function main() {
     await setup(opts);
     _t('main:after_setup');
     _applyRouting();
+    if (_thinkingArg) dom.window.localStorage.setItem(KEYS.THINKING_LEVEL, _thinkingArg);
     if (_local) {
         const f = _local.found, w: any = dom.window;
         if (!f) Store.addNotice(`_\`--detect-local\`: ${_local.error}. The usual models are used._`);

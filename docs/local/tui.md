@@ -45,10 +45,27 @@ The model is the first one for this run only: it is taken out of the saved profi
 | `--role <name>` | Start with a main role (built in, or a file in the workspace's `roles/`). An unknown name is reported and the Director is used. Without it, a resumed session keeps the role it had |
 | `--privacy <level>` | `routed`, `provider` or `local`: Settings → Privacy of the WebUI ([what each level does](../privacy.md)). It is saved with the profile, and `/set fg_privacy_level <level>` changes it later. See [Privacy and the Worker](#privacy-and-the-worker) |
 | `--developer-key <key>` | The [Developer key](../models/access.md#developer-key) of a Worker you operate (`--developer_key` also works). It is not saved; the process list shows it, so prefer the `FREEWORKER_DEVELOPER_KEY` variable (also read from `.env` and the credentials file) |
+| `--thinking-level <level>` | `default`, `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`: the toolbar's Thinking select of the WebUI. See [Thinking level](#thinking-level). It is saved with your settings, and `/thinking` changes it later |
 | `--yolo`, `--dangerously-skip-permissions` | No tool asks first for this run (the [Tool approval](#tool-approval) level is not changed or saved); `/approval <level>` makes them ask again |
 | `--prompt <text>` | Send this as the first message |
 | `--resume [id]` | Resume the most recent session that has messages, or the one with this ID |
 | `--log-file <path>` | Where to write the log (default `~/.freegent/fg-tui.log`, private to the user). Each start moves the previous log to `fg-tui.log.<time>` and keeps the last five; warnings and errors carry a `level`, crashes leave their stack, and a quiet heartbeat is written once a minute |
+
+`freegent --help` lists these options and those of `-p` (the [command-line form](cli.md)); `freegent --version` (`-v`) prints the version. An option that takes a value can also come from a `FREEWORKER_<NAME>` variable, for example `FREEWORKER_MODEL`, `FREEWORKER_THINKING_LEVEL` or `FREEWORKER_PRIVACY` (the flag wins; `FREEWORKER_RESUME` resumes the latest session). `--yolo` and `--detect-local` are flags only.
+
+## Thinking level
+
+The same setting as the WebUI's toolbar (**Thinking**), stored as `fg_thinking_level`:
+
+| Level | What is sent |
+|---|---|
+| `default` | No thinking setting: the endpoint's own behaviour (the start state) |
+| `off` | Thinking turned off where the endpoint allows it |
+| `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | An effort level, mapped to each provider's own setting: a token budget for Google, NVIDIA and local servers (vLLM's `thinking_token_budget`, `enable_thinking` on other local servers), `reasoning_effort` for MoonMath (`low`, `high`, `max`) and Requesty (`low` to `max`; `minimal` is sent as `low`) |
+
+Google takes at most 24K thinking tokens, so `xhigh` and `max` send what `high` sends there. Other hosted providers get no thinking setting, whatever the level; see [Thinking level](../models/rotation.md#thinking-level) for the budget of each step and the Worker thinking budget.
+
+Set it at the start with `--thinking-level high`, in the UI with `/thinking high` (alone it shows the current level), or in the Settings panel (`/set fg_thinking_level high`). The status bar shows `think <level>` while it is not `default`. Workers have their own budget: `/set fg_worker_thinking_budget <tokens>` (`-1` follows the main level, `0` is off).
 
 ## Privacy and the Worker
 
@@ -60,7 +77,7 @@ The TUI asks before a tool the **Tool approval** setting covers (`/approval`, or
 
 ## Screen
 
-The status bar shows the model, whether the agent is running, throughput (`↑in ↓out`) and context usage (`ctx 4.2K/128K`, yellow at 70%, red at 90%). The event log fills the middle, and messages you send while the agent is busy appear in a queue above the input. Panels (12 rows) open below the log and close with `Esc` or the key that opened them. In the model and role panels, `↑`/`↓` move the marker and `Enter` (with an empty input line) uses the highlighted entry and closes the panel. In the Project and Settings panels `↑`/`↓` scroll.
+The status bar shows the model, whether the agent is running, throughput (`↑in ↓out`), context usage (`ctx 4.2K/128K`, yellow at 70%, red at 90%) and, when it is not `default`, the [thinking level](#thinking-level) (`think high`). The event log fills the middle, and messages you send while the agent is busy appear in a queue above the input. Panels (12 rows) open below the log and close with `Esc` or the key that opened them. In the model and role panels, `↑`/`↓` move the marker and `Enter` (with an empty input line) uses the highlighted entry and closes the panel. In the Project and Settings panels `↑`/`↓` scroll.
 
 Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Settings, press `m` when the message input is empty. Press a button’s underlined first letter to activate it. **Add** (`a`) opens search. **Pause** (`p`), **Unpause** (`u`), **Remove** (`r`), **Top** (`t`), and **Bottom** (`b`) act on the highlighted model. `Space` marks several rows to move together. **Default** (`d`) asks for confirmation before restoring the built-in ranking, clearing pauses, and resetting Worker Model and Utility Model. Press `r` to restore or `c` to cancel.
 
@@ -71,6 +88,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 | `Enter` | Send message |
 | `Esc` | Close the open panel |
 | `↑` / `↓` | Scroll the event log |
+| `PgUp` / `PgDn` | Scroll the event log by a page (the mouse wheel scrolls it too) |
 | `Ctrl+C` | Break after the current step while running; exit when idle |
 | `Alt+X` | Stop immediately |
 | `Alt+B` | Soft break (stop after the current step) |
@@ -98,11 +116,14 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 | `/stop`, `/break`, `/retry` | Same as `Alt+X`, `Alt+B`, `Alt+U` |
 | `/compact` | Compact the history now. Refused while a reply is running: wait for it or stop it first |
 | `/rewind` | Go back before your last message: the conversation, the workspace's files (as far as a snapshot reaches: large files and `.git`, `node_modules` and build folders are left as they are) and the screen. Repeat to go back further; the last ten messages are kept |
+| `/rerun` | Send your last message again from the state it was sent in (the conversation and the workspace's files go back first, as in `/rewind`); the [Rewind] and [Rerun] buttons of a turn and a step's [Rerun] do the same from that point |
+| `/goal <text>` | Keep working on a standing goal, turn after turn, until it is met (a verification turn follows the last one; a blocking question or the turn cap ends it). `/goal` alone shows it; `/goal resume`, `stop` and `clear` continue it after a restart, stop it after the current turn, or forget it. The goal is the file `.freegent/goal.md` in the workspace |
 | `/export` | Save the chat as a Markdown file in the workspace |
 | `/resume [N]` | List this folder's previous sessions (named from their first message, with message count), or restore one. Sessions that were never used are not listed. Restoring is refused while a reply is running: wait for it or stop it first |
 | `/model [provider\|model]` | Open Model Priority, or move a model to the top |
 | `/role [name]` | Open the role panel, or switch role |
-| `/set <key> [value]` | Set a setting by its key, shown next to each value in `/settings` (`/set` alone opens the panel; without a value the setting returns to its default). Other keys the WebUI stores also work, e.g. `fg_thinking_level` |
+| `/set <key> [value]` | Set a setting by its key, shown next to each value in `/settings` (`/set` alone opens the panel; without a value the setting returns to its default). Other keys the WebUI stores also work, e.g. `fg_worker_thinking_budget` |
+| `/thinking [level]` | Show or set the [thinking level](#thinking-level): `default`, `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `/approval [off\|high\|all\|default]` | Show or set when a tool asks first (see [Tool approval](#tool-approval)) |
 | `/project`, `/tasks`, `/agent`, `/settings`, `/help` | Open that panel |
 | `/skills` | List the skills you can run with `/<name>`, with their descriptions |

@@ -25,6 +25,7 @@ export function isCustomEndpoint(ep: any): boolean {
     return ep.provider === 'custom' || ep.provider === 'vllm';
 }
 
+const GOOGLE_MAX_THINKING_BUDGET = 24576;   // the most a Google Flash model takes
 // Thinking-control fields for the payload. The rule, in one place:
 // - NVIDIA with a budget → reasoning_budget + enable_thinking:true (their contract).
 // - provider 'vllm': vLLM endpoint with --reasoning-parser configured. Sends both
@@ -38,8 +39,10 @@ export function isCustomEndpoint(ep: any): boolean {
 //   preserve_thinking not sent: no reasoning parser → no reasoning_content field.
 // - provider 'openai': cloud OpenAI or any endpoint explicitly declared as 'openai'.
 //   These are assumed NOT to use a Qwen3 chat template — chat_template_kwargs is not sent.
-// - MoonMath maps the shared budget to its documented reasoning_effort levels.
-// - Requesty takes reasoning_effort on every model; its 'none' disables or minimises reasoning (docs.requesty.ai/features/reasoning).
+// - MoonMath maps the shared budget to its documented reasoning_effort levels (low, high, max).
+// - Requesty takes reasoning_effort on every model; its 'none' disables or minimises reasoning, and it documents none, low, medium, high, xhigh and max
+//   (docs.requesty.ai/features/reasoning; not 'minimal', which is sent as low).
+// - Google's budget is cut at 24576, the most its Flash models take: XHigh and Max send what High sends.
 // - All other hosted providers → emit nothing (unknown fields risk strict-API 400s).
 function _thinkingFields(provider: string, isCustom: boolean, budget: number, preserveThinking: boolean, model: string): object {
     // Sentinel -1 = 'default' thinking level: no thinking field sent at all so the endpoint
@@ -51,9 +54,9 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
         ? (model.replace(/^zro\//, '').startsWith('glm-') ? 'low' : 'none')
         : budget >= 24576 ? 'max' : budget >= 8192 ? 'high' : 'low' };
     if (provider === 'requesty')
-        return { reasoning_effort: budget === 0 ? 'none' : budget >= 24576 ? 'high' : budget >= 8192 ? 'medium' : 'low' };
+        return { reasoning_effort: budget === 0 ? 'none' : budget >= 49152 ? 'max' : budget >= 32768 ? 'xhigh' : budget >= 24576 ? 'high' : budget >= 8192 ? 'medium' : 'low' };
     if (provider === 'google' && budget > 0)
-        return { thinking: { type: 'enabled', budget_tokens: budget } };
+        return { thinking: { type: 'enabled', budget_tokens: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) } };
     if (provider === 'nvidia' && budget > 0)
         return { reasoning_budget: budget, chat_template_kwargs: { enable_thinking: true } };
     if (provider === 'vllm')

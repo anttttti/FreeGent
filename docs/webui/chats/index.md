@@ -13,7 +13,7 @@ A chat is one conversation with the agent, with its own history, model and works
 
 ## The toolbar
 
-The toolbar shows the active model and how much of its context window the chat uses, for example `4.2k / 128k` (yellow at 70%, red at 90%). Click the model to open model settings; hover it to see which models are on a rate-limit cooldown. FreeGent compacts long histories on its own ([Context and compaction](../../harness/context.md)). The mode selector switches between [Chat and Cowork](modes.md).
+The toolbar shows the active model and how much of its context window the chat uses, for example `4.2k / 128k` (yellow at 70%, red at 90%). Click the model to open model settings; hover it to see which models are on a rate-limit cooldown. FreeGent compacts long histories on its own ([Context and compaction](../../harness/context.md)). The **Thinking** select sets how much the model reasons: Default (nothing is sent, the endpoint decides), Off, Minimal, Low, Medium, High, XHigh or Max, each mapped to the provider's own budget or effort ([Thinking level](../../models/rotation.md#thinking-level)). The mode selector switches between [Chat and Cowork](modes.md).
 
 ## Attachments
 

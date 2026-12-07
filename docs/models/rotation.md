@@ -52,4 +52,17 @@ On custom endpoints FreeGent also clamps `max_tokens` to the room left in the wi
 
 ## Thinking level
 
-Default (no thinking setting is sent, so the endpoint decides), Off, Low, Medium or High: one setting that is saved in profiles and mapped to each provider's own setting (token budgets for some, effort levels for others). **Worker thinking budget** is separate: inherit, off, low (1K tokens), medium (8K) or high (24K); until you choose one, Google and NVIDIA workers use high and workers on other models follow the main model's level. **Preserve thinking across turns** keeps each step's reasoning in the history and sends it back with the next request: on vLLM the chat template re-inserts it (Qwen3 and similar), and OpenRouter (DeepSeek, Kimi, Xiaomi MiMo models) and NVIDIA (Kimi) take it as `reasoning_content`; no other provider receives it, because their documentation does not say they accept it.
+One setting, saved in profiles, with the same eight values in the WebUI toolbar (**Thinking**), the terminal UI (`--thinking-level`, `/thinking` and the Settings panel; see [TUI](../local/tui.md#thinking-level)) and the command line (`--thinking-level`, or `FREEGENT_THINKING_LEVEL`). **Default** sends no thinking setting, so the endpoint decides. **Off** turns thinking off where the endpoint allows it (a local server gets `enable_thinking: false`; Google and NVIDIA get nothing). The others are effort levels, mapped to each provider's own setting:
+
+| Level | Google | NVIDIA | Local server | MoonMath | Requesty |
+|---|---|---|---|---|---|
+| Minimal | 512 tokens | 1K | 1K | `low` | `low` |
+| Low | 1K | 4K | 4K | `low` | `low` |
+| Medium | 8K | 16K | 6K | `high` | `medium` |
+| High | 24K | 32K | 12K | `max` | `high` |
+| XHigh | 24K | 48K | 24K | `max` | `xhigh` |
+| Max | 24K | 56K | 48K | `max` | `max` |
+
+Google takes at most 24K thinking tokens (the limit of its Flash models), so XHigh and Max send what High sends. MoonMath documents `low`, `high` and `max` only; Requesty documents `none`, `low`, `medium`, `high`, `xhigh` and `max`, and Off sends `none` to it (`low` on MoonMath's GLM, which cannot switch reasoning off). Other hosted providers receive no thinking setting, whatever the level. A saved value that is not one of the eight is read as Default.
+
+**Worker thinking budget** is separate: inherit, off, or a token count (Minimal 512, Low 1K, Medium 8K, High 24K, XHigh 32K, Max 48K); until you choose one, Google and NVIDIA workers use high and workers on other models follow the main model's level. **Preserve thinking across turns** keeps each step's reasoning in the history and sends it back with the next request: on vLLM the chat template re-inserts it (Qwen3 and similar), and OpenRouter (DeepSeek, Kimi, Xiaomi MiMo models) and NVIDIA (Kimi) take it as `reasoning_content`; no other provider receives it, because their documentation does not say they accept it.

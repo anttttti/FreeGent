@@ -5,7 +5,7 @@ import { turnSoundEnabled } from './turn-sound.js';
 import { setPref, onPrefChange } from './prefs.js';
 import { getDevKey, DEV_KEY_LS } from './proxy.js';
 import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PRIVACY_HELP } from './privacy.js';
-import { rangeOf } from './settings-defs.js';
+import { rangeOf, THINKING_LEVELS, THINKING_LEVEL_LABELS } from './settings-defs.js';
 import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, samplingRangeError, pyodideStatus } from './config.js';
 import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
 import { clearAllCooldowns } from './model-router.js';
@@ -716,13 +716,8 @@ function populateSamplingSettings() {
 }
 
 function getReasoningOptions() {
-    return [
-        { label: 'Thinking: Default', value: 'default' }, // no thinking arg sent — endpoint uses its own default
-        { label: 'Thinking: Off',     value: 'off'    },
-        { label: 'Thinking: Low',     value: 'low'    },
-        { label: 'Thinking: Medium',  value: 'medium' },
-        { label: 'Thinking: High',    value: 'high'   },
-    ];
+    // 'default' sends no thinking field (the endpoint uses its own default); the levels are THINKING_LEVELS in settings-defs.ts, shared with the terminal UI.
+    return THINKING_LEVELS.map(value => ({ label: `Thinking: ${THINKING_LEVEL_LABELS[value]}`, value }));
 }
 
 function updateReasoningSelect() {

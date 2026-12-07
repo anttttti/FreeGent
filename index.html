@@ -676,11 +676,14 @@
                         <select class="settings-input" id="worker-thinking-budget" style="margin-bottom:0" onchange="saveAgentSetting('fg_worker_thinking_budget', this.value)">
                             <option value="-1">Inherit from active model</option>
                             <option value="0">Off</option>
+                            <option value="512">Minimal (512 tokens)</option>
                             <option value="1024">Low (1K tokens)</option>
                             <option value="8192">Medium (8K tokens)</option>
                             <option value="24576">High (24K tokens)</option>
+                            <option value="32768">XHigh (32K tokens)</option>
+                            <option value="49152">Max (48K tokens)</option>
                         </select>
-                        <p class="settings-hint agent-hint">Thinking budget for worker agents. Until you choose one, Google and NVIDIA workers use High and workers on other models follow the main model’s thinking level (the box shows High either way).</p>
+                        <p class="settings-hint agent-hint">Thinking budget for worker agents. Until you choose one, Google and NVIDIA workers use High and workers on other models follow the main model’s thinking level (the box shows High either way). Google takes at most 24K tokens, so XHigh and Max send the same as High there.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="preserve-thinking" onchange="saveAgentSetting('fg_preserve_thinking', this.checked)"> Preserve thinking across turns</label>
                         <p class="settings-hint agent-hint">Keep each step's reasoning in the history and send it back with the next request. On a vLLM endpoint it also passes <code>preserve_thinking: true</code> (with thinking on, and with thinking off, where it keeps the prefix cache of earlier turns) so the chat template re-inserts it as a <code>&lt;think&gt;</code> block (Qwen3 and similar). Other providers get it only where their documentation says they take it back: DeepSeek, Kimi and Xiaomi MiMo models on OpenRouter, and Kimi on NVIDIA; the rest never receive it. It adds to every request and brings compaction sooner; turn this off to save context.</p>
                         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">

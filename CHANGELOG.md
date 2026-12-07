@@ -10,6 +10,7 @@
 - **A `/review` skill** that reviews uncommitted or staged changes, a commit, a range or a branch, read-only.
 - **The guest quota offer** appears from the first send, once any main model is available.
 - **`freegent --detect-local`** finds a vLLM, Ollama, LM Studio or llama.cpp server on this machine and starts the terminal UI with its model first, with the server's own context window, for that run only.
+- **All the common thinking levels.** The WebUI toolbar and the terminal UI offer Default, Off, Minimal, Low, Medium, High, XHigh and Max. The TUI has `--thinking-level`, `/thinking`, a Thinking row in Settings and a `think <level>` status chip; `freegent --help` lists every terminal and `-p` option, and the TUI docs cover `/goal`, `/rerun`, `FREEWORKER_*` variables and scrolling.
 - Model list update of 2026-11-27.
 
 ### Fixed
