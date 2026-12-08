@@ -31,6 +31,25 @@ describe('restoreCheckpointWorkspace', () => {
         expect(await names()).toEqual(['a.txt', 'img.png']);
     });
 
+    it('keeps at most CKPT_MAX snapshots per chat by folding the oldest into the next: the rest still restore exactly (ZE25e)', async () => {
+        const { CKPT_MAX } = await import('../workspace.ts');
+        await W.writeWorkspaceFile('gone.txt', 'G');
+        const total = CKPT_MAX + 5;
+        for (let i = 1; i <= total; i++) {
+            await W.writeWorkspaceFile('n.txt', `v${i}`);
+            if (i === 2) await W.deleteWorkspaceFile('gone.txt');   // a delete that the fold must carry
+            await W.saveCheckpointSnapshot('chat-fold', String(1000 + i));
+        }
+        // The first five were folded away; the sixth (id 1006) now starts the chain and restores to what the workspace held then.
+        expect((await W.restoreCheckpointWorkspace('chat-fold', '1001')).found).toBe(false);
+        expect((await W.restoreCheckpointWorkspace('chat-fold', '1006')).found).toBe(true);
+        expect(await read('n.txt')).toEqual({ content: 'v6', encoding: null });
+        expect(await names()).toContain('n.txt');
+        expect(await names()).not.toContain('gone.txt');   // deleted before the fold start: it stays gone
+        await W.restoreCheckpointWorkspace('chat-fold', String(1000 + total));
+        expect(await read('n.txt')).toEqual({ content: `v${total}`, encoding: null });
+    }, 60_000);
+
     it('puts the workspace back when a write fails part-way', async () => {
         await W.writeWorkspaceFile('a.txt', 'A');
         await W.writeWorkspaceFile('boom.txt', 'X');

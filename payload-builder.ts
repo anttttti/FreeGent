@@ -20,6 +20,8 @@
 // Consequence, deliberate (a947e08): an endpoint declared 'openai'/'openrouter' that
 // actually serves a Qwen3 template will NOT get chat_template_kwargs. Declare it 'vllm'
 // or 'custom' instead.
+import { KEYS } from './storage-keys.js';
+
 export function isCustomEndpoint(ep: any): boolean {
     if (!ep) return false;
     return ep.provider === 'custom' || ep.provider === 'vllm';
@@ -133,9 +135,21 @@ export const modelRefusesImages = (key: string) => {
 // endpoint upgraded in the meantime gets them again.
 const THINKING_REFUSAL_TTL_MS = 60 * 60_000;
 const _noThinkingFieldModels = new Map<string, number>();
-export const markModelRejectsThinkingFields = (key: string) => { _noThinkingFieldModels.set(key, Date.now()); };
-export const clearThinkingFieldRefusals = () => { _noThinkingFieldModels.clear(); };
+// Kept in localStorage too, so a reload within the hour does not pay the 400 again, once per model and per worker (Q21). A page without storage keeps the in-memory map only.
+let _thinkingRefusalsLoaded = false;
+const _loadThinkingRefusals = () => {
+    if (_thinkingRefusalsLoaded) return;
+    _thinkingRefusalsLoaded = true;
+    try {
+        const saved = JSON.parse(localStorage.getItem(KEYS.THINKING_REFUSALS) || '{}');
+        for (const [k, at] of Object.entries(saved)) if (typeof at === 'number' && Date.now() - at <= THINKING_REFUSAL_TTL_MS && !_noThinkingFieldModels.has(k)) _noThinkingFieldModels.set(k, at);
+    } catch { /* no storage, or damaged: the map starts empty */ }
+};
+const _saveThinkingRefusals = () => { try { localStorage.setItem(KEYS.THINKING_REFUSALS, JSON.stringify(Object.fromEntries(_noThinkingFieldModels))); } catch { /* full or blocked */ } };
+export const markModelRejectsThinkingFields = (key: string) => { _loadThinkingRefusals(); _noThinkingFieldModels.set(key, Date.now()); _saveThinkingRefusals(); };
+export const clearThinkingFieldRefusals = () => { _noThinkingFieldModels.clear(); _thinkingRefusalsLoaded = true; try { localStorage.removeItem(KEYS.THINKING_REFUSALS); } catch {} };
 export const modelRejectsThinkingFields = (key: string) => {
+    _loadThinkingRefusals();
     const at = _noThinkingFieldModels.get(key);
     if (at === undefined) return false;
     if (Date.now() - at > THINKING_REFUSAL_TTL_MS) { _noThinkingFieldModels.delete(key); return false; }
@@ -169,7 +183,7 @@ export function reasoningGoesBack(key: string): boolean {
 }
 // What was learned about a model's endpoint (no images, no thinking controls, wants reasoning back) is keyed by provider|model, which a
 // custom model keeps when its URL is changed: saving the model list forgets all of it, so a new server is asked again (codex R328).
-export const clearLearnedRefusals = () => { _noImageModels.clear(); _noThinkingFieldModels.clear(); _learnedReasoningEcho.clear(); };
+export const clearLearnedRefusals = () => { _noImageModels.clear(); clearThinkingFieldRefusals(); _learnedReasoningEcho.clear(); };
 if (typeof window !== 'undefined') (window as any).clearLearnedRefusals = clearLearnedRefusals;   // config.ts saveCustomModels
 // The stand-in for a reply whose reasoning was not kept (said before the model was known, or replaced by a repair or truncation):
 // the endpoint refuses an empty reasoning_content but takes any text. A reply with text of its own goes back with that text as its reasoning

@@ -1,0 +1,17 @@
+{
+ "bootstrap.min.css": "9f5b2799e8de837182658d3319e8ad96f9ca228b557504256502d4dc99678c79",
+ "diff.min.js": "b51a9d2885f2c090dc97b981027395f7e7e6558a46c75ae3747db267913a89ab",
+ "github-dark.min.css": "9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019",
+ "github.min.css": "554e678b27d0ddbcca9b262965c55fabbea13e902673d402a0b86384ddcbd064",
+ "goatcounter-count.js": "792b7abd26c1fb6ae62906833e09a301251e2641816e69e4f95aba518f3fe3f0",
+ "highlight.min.js": "2e027de64e1a747b39ef0d16c07e55751c8e31a4d3178d1e7e487b35f1d47404",
+ "katex/katex.min.css": "c9eac1c75c95f7dcbb6db0210cf0a49a150d07aaf599292e5f9ca099c596a119",
+ "katex/katex.min.js": "a29d2961d3146de5949d78ac7c1a9d93ae54955bad22a6db4fbe836e88e8bf48",
+ "mammoth.browser.min.js": "f9465c0e4b91c6ab5fe03db285aa3c5bd33a1d20da781b8dffc5676bc9689a95",
+ "marked.min.js": "c68075672d976e4777390560baa112194855bd4404b13647da4855aae1f9360c",
+ "pdf.min.js": "6c339beabbb74a9705608284b97155113bbefe1ce0011dc0bf3d25b8dc6b32ee",
+ "pdf.worker.min.js": "19bf7ed5cdfdbe980a68e5096bb20ab9862be8e65d9ae4f82ac18d2bcfacbb40",
+ "purify.min.js": "647398d1da8749a1ad61a609d387305f139ec90ac303584cc7d316b59c30fd37",
+ "turndown.js": "c97187f436d41638bf7acf346a39d9d42f2f2c02af18245a297c09e796f8e46f",
+ "xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
+}

@@ -2007,9 +2007,19 @@ async function executeWorkers(args: any): Promise<any> {
         .filter(r => r.status === 'blocked')
         .map(r => ({ id: r.id, reason: r.note }));
     // Conflicted files where one worker's version was kept instead of a merge: say whose, and whose edits were dropped.
+    // The versions that lost are kept beside the project's files, so redoing their edits does not start from the worker's summary alone (ZE25b).
+    const keptCopies: Record<string, string[]> = Object.create(null);
+    for (const [path, kept] of Object.entries(pickedFiles)) {
+        for (const [id, text] of Object.entries(conflicts[path] || {})) {
+            if (id === kept || typeof text !== 'string') continue;
+            const copy = `.freegent/merge-dropped/${path}.${id.replace(/[^\w.-]/g, '_')}`;
+            try { await agentWriteFile(copy, text); (keptCopies[path] ??= []).push(copy); } catch { /* the message below then names no copy */ }
+        }
+    }
     const notMerged = Object.fromEntries(Object.entries(pickedFiles).map(([path, kept]) => {
         const dropped = Object.keys(conflicts[path] || {}).filter(id => id !== kept);
-        return [path, `not merged: kept the version from "${kept}"; the edits to this file by ${dropped.map(d => `"${d}"`).join(', ')} were dropped. Read the file and redo them if they are still needed.`];
+        const copies = keptCopies[path]?.length ? ` Their versions are saved as ${keptCopies[path].join(', ')}.` : '';
+        return [path, `not merged: kept the version from "${kept}"; the edits to this file by ${dropped.map(d => `"${d}"`).join(', ')} were dropped.${copies} Read the file and redo them if they are still needed.`];
     }));
     // The whole call: blocked when every worker blocked; complete only when every worker completed
     // and every file it wrote was applied or merged. Anything else is partial.

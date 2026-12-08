@@ -79,6 +79,7 @@ describe('credential keys (case 026)', () => {
     it('the compaction threshold is a setting; keys, secrets and tokens are credentials', () => {
         expect(isCredentialKey('fg_agent_compact_tokens')).toBe(false);
         expect(isCredentialKey('fg_temperature')).toBe(false);
+        expect(isCredentialKey('fg_token_server')).toBe(true);   // `token` anywhere as a whole word, not only at the end (ZE21 / Q14)
         for (const k of ['fg_openai_key', 'fg_github_token', 'fg_tokenharbor_key', 'fg_some_secret', 'fg_password'])
             expect(isCredentialKey(k), k).toBe(true);
     });

@@ -1543,9 +1543,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // edits, no edit on an edit task, no change on a fix task) and at a BLOCKED on a fix task with nothing
         // tried: completion-gates.ts, tried in a fixed order. Each gate checks for itself whether it applies to
         // a BLOCKED reply (all but blocked_untried_fix do not).
-        if (_isComplete(textContent)) {
+        const _gateContext = () => {
             const _firstUser = _histR(_s).find((m: any) => m.role === 'user' && typeof m.content === 'string');
-            const _gate = await runCompletionGates({
+            return {
                 text: textContent, step, loopMax: _loopMax, softStopPending, ps,
                 editedPaths: _editedPaths, shellWrites: _shellWrites, editsThisRun: !!_editsThisRun, editEvents: _editEvents,
                 stateChanged: _stateChanged, verification: () => verificationVerdict(_verif),
@@ -1557,7 +1557,18 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 noCriteria: async () => { const out: string[] = []; for (const f of await agentListFiles().catch(() => [])) { const p = f.name; if (/^(?:local\/)?fg-tasks\/\d+-/.test(p)) { try { if (lacksCriteria(await agentReadFile(p))) out.push(p); } catch {} } } return out; },
                 taskText: async () => { try { let t = ''; for (const f of await agentListFiles()) if (/^(?:local\/)?fg-tasks\/\d+-/.test(f.name)) t += (await agentReadFile(f.name)).toLowerCase() + '\n'; return t; } catch { return ''; } },
                 taskIds: async () => typeof getMode !== 'function' || getMode() !== 'cowork' ? null : new Set((typeof agentListFiles === 'function' ? await agentListFiles().catch(() => []) : []).map((f: any) => /^(?:local\/)?fg-tasks\/0*(\d+)-/.exec(f.name)?.[1]).filter(Boolean) as string[]),
-            });
+            };
+        };
+        // The last step cannot act on a nudge, so the gates run report-only there: a COMPLETED that would have been bounced is on record (console and metrics) instead of silently passing (ZE16).
+        const _lastStep = step >= _loopMax - 1;
+        if (_isComplete(textContent) && _lastStep && !softStopPending) {
+            try {
+                const _late = await runCompletionGates({ ..._gateContext(), reportOnly: true });
+                if (_late) { console.warn(`[completion-gates] ${_late.name}: the last step declared COMPLETED, reported not bounced`); try { if (typeof metricsNote === 'function') metricsNote({ type: 'late_completion_gate', name: _late.name }); } catch {} }
+            } catch { /* a report must not end the turn */ }
+        }
+        if (_isComplete(textContent)) {
+            const _gate = await runCompletionGates(_gateContext());
             if (_gate) {
                 if (!_BLOCKED_DECLARATION_RE.test(textContent)) _saveAnswer(ps, textContent);   // a bounced BLOCKED is not an answer
                 _emitNudge(_gate.name, nudge(_gate.text));

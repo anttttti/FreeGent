@@ -1,5 +1,5 @@
 // A model that rejects the thinking controls (NVIDIA z-ai/glm-5.3: "Unsupported parameter(s): `reasoning_budget`") is remembered and sent without them.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { buildChatPayload, markModelRejectsThinkingFields, modelRejectsThinkingFields, clearThinkingFieldRefusals, stripThinkingFields, hasThinkingFields } from '../payload-builder.ts';
 import { isThinkingFieldRefusal } from '../retry.js';
 
@@ -45,6 +45,19 @@ describe('thinking-field refusal', () => {
         expect(off.reasoning_budget).toBeUndefined();
         expect(hasThinkingFields(off)).toBe(true);
         expect(stripThinkingFields(off).chat_template_kwargs).toBeUndefined();
+    });
+    it('a refusal survives a reload within the hour, and a stale one does not (Q21)', async () => {
+        const bridge = (window as any).clearLearnedRefusals;   // a fresh copy of the module re-registers it on window: put the first one back
+        try {
+            markModelRejectsThinkingFields('nvidia|z-ai/glm-5.3');
+            expect(JSON.parse(localStorage.getItem('fg_thinking_refusals')!)['nvidia|z-ai/glm-5.3']).toBeTypeOf('number');
+            vi.resetModules();
+            const fresh = await import('../payload-builder.ts');   // a new page: the map is empty, storage is not
+            expect(fresh.modelRejectsThinkingFields('nvidia|z-ai/glm-5.3')).toBe(true);
+            localStorage.setItem('fg_thinking_refusals', JSON.stringify({ 'nvidia|old': Date.now() - 2 * 3_600_000 }));
+            vi.resetModules();
+            expect((await import('../payload-builder.ts')).modelRejectsThinkingFields('nvidia|old')).toBe(false);
+        } finally { (window as any).clearLearnedRefusals = bridge; localStorage.removeItem('fg_thinking_refusals'); }
     });
     it('hasThinkingFields: a request built before the model was marked still has them, one built after does not', () => {
         const before = req(nv);

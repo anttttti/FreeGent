@@ -36,6 +36,7 @@ export interface GateContext {
     taskIds?: () => Promise<Set<string> | null>;   // ids (as numbers) of the task files on the board: what the reply may name; null: this run has no board
     planning?: boolean;   // Cowork, and this chat wrote numbered task files: it planned the board (fg-tasks writes are not in editedPaths)
     noCriteria?: () => Promise<string[]>;   // task files on the board that have no ## Acceptance Criteria list
+    reportOnly?: boolean;             // the last step: nothing is left to act on a nudge, so a hit is recorded, not delivered (ZE16)
     verification?: () => string;   // verification.ts verdict() of this turn's changes: 'failed_verification' when the last check failed
     taskText?: () => Promise<string>;   // the text of every task file on the board, lower case
 }
@@ -44,7 +45,7 @@ export interface CompletionGate { name: string; run(c: GateContext): GateHit | n
 
 /** The preconditions every gate shares: a real COMPLETED, not a BLOCKED, with a step left to act on the nudge. */
 export function completionDeclared(c: GateContext): boolean {
-    return _isComplete(c.text) && !_BLOCKED_DECLARATION_RE.test(c.text) && c.step < c.loopMax - 1 && !c.softStopPending;
+    return _isComplete(c.text) && !_BLOCKED_DECLARATION_RE.test(c.text) && (c.step < c.loopMax - 1 || !!c.reportOnly) && !c.softStopPending;
 }
 
 // A file changed this run that no longer parses. Chat log 45cdc500 (task 107): an edit left render.js unparseable, check_page and a

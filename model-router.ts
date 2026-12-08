@@ -41,6 +41,14 @@ class PersistentCooldownMap extends Map<string, number> {
             for (const [k, until] of Object.entries(saved)) if (typeof until === 'number' && until > now && until < now + 40 * 86_400_000) super.set(k, until);
         } catch { /* no storage, or unreadable: start empty */ }
     }
+    // What this tab dropped since its last save: another tab's entry for such a key must not come back through the merge below.
+    private _dropped = new Set<string>();
+    private _read(): Record<string, number> { try { return JSON.parse(localStorage.getItem(COOLDOWN_STORE_KEY) || '{}'); } catch { return {}; } }
+    /** Another tab's cooldowns (a `storage` event) join this tab's, the later expiry winning (Q39). */
+    mergeFromStore(): void {
+        const now = Date.now();
+        for (const [k, until] of Object.entries(this._read())) if (typeof until === 'number' && until > now && until < now + 40 * 86_400_000 && until > (this.get(k) ?? 0)) super.set(k, until);
+    }
     private _save(): void {
         if (this._timer) return;
         this._timer = setTimeout(() => {
@@ -48,17 +56,21 @@ class PersistentCooldownMap extends Map<string, number> {
             try {
                 if ((globalThis as any).window?._fgHeadless) return;
                 const now = Date.now(), out: Record<string, number> = {};
-                for (const [k, until] of this) if (until > now) out[k] = until;
+                // Saving only this tab's map overwrote what other tabs had stored (their models were asked again by the next page load): their unexpired entries stay unless this tab ended them.
+                for (const [k, until] of Object.entries(this._read())) if (typeof until === 'number' && until > now && !this._dropped.has(k)) out[k] = until;
+                for (const [k, until] of this) if (until > now) out[k] = Math.max(until, out[k] ?? 0);
+                this._dropped.clear();
                 if (Object.keys(out).length) localStorage.setItem(COOLDOWN_STORE_KEY, JSON.stringify(out));
                 else localStorage.removeItem(COOLDOWN_STORE_KEY);
             } catch { /* quota or blocked: the cooldowns still work for this page */ }
         }, 50);
     }
-    set(k: string, v: number): this { super.set(k, v); this._save(); return this; }
-    delete(k: string): boolean { const r = super.delete(k); if (r) this._save(); return r; }
-    clear(): void { super.clear(); this._save(); }
+    set(k: string, v: number): this { super.set(k, v); this._dropped.delete(k); this._save(); return this; }
+    delete(k: string): boolean { const r = super.delete(k); this._dropped.add(k); if (r) this._save(); return r; }
+    clear(): void { for (const k of this.keys()) this._dropped.add(k); super.clear(); this._save(); }
 }
 export const _endpointCooldown          = new PersistentCooldownMap(); // key → expiry timestamp
+try { if (typeof window !== 'undefined' && !(window as any)._fgHeadless) window.addEventListener('storage', e => { if (e.key === COOLDOWN_STORE_KEY) _endpointCooldown.mergeFromStore(); }); } catch { /* no window */ }
 export const _endpointHits              = new Map(); // key → consecutive 429 count
 export const _endpointNeedsProbe        = new Set(); // keys that exited cooldown and must be probed before next use
 export const _endpointSuccessSinceCooldown = new Map(); // key → bool: had a success since last _markCooldown call
@@ -532,10 +544,15 @@ export function specToEndpoint(spec: string): any {
 
 // ── Selection ────────────────────────────────────────────────────────────────
 
+// A model the catalog says takes no tools is no rotation target: the loop's next request carries tools, and it would answer 400 or ignore them (ZE42 MR-1).
+function _takesTools(spec: string): boolean {
+    try { const i = spec.indexOf('|'); const m = (typeof getAllModels === 'function' ? getAllModels() : []).find((e: any) => e.provider === spec.slice(0, i) && e.model === spec.slice(i + 1)); return m?.tools !== false; }
+    catch { return true; }
+}
 export function _anyFreeSpec(currentKey: string): string | null {
     const list = getActiveMainModelList();
     for (const candidate of list) {
-        if (candidate === currentKey) continue;
+        if (candidate === currentKey || !_takesTools(candidate)) continue;
         if (getCooldownRemaining(candidate) === 0) return candidate;
     }
     return null;

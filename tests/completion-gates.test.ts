@@ -42,6 +42,11 @@ describe('completion gates', () => {
             expect(await runCompletionGates(ctx({ editsThisRun: true, verification: () => 'unverified' }))).toBeNull();
         } finally { delete process.env.FG_EXPERIMENTS; }
     });
+    it('on the last step a gate runs report-only: it answers when reportOnly is set, and not otherwise (ZE16)', async () => {
+        const last = { editRequired: true, step: 19 };
+        expect(await runCompletionGates(ctx(last))).toBeNull();
+        expect((await runCompletionGates(ctx({ ...last, reportOnly: true })))?.name).toBe('no_edit_complete');
+    });
     it('no edit on an edit task bounces once and forces a tool call', async () => {
         const c = ctx({ editRequired: true });
         const hit = await runCompletionGates(c);

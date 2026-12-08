@@ -853,7 +853,7 @@ function redactMcpSecrets(text: string, headers?: Record<string, string>): strin
     // redactText leaves values under 8 characters alone (they would mangle ordinary text). A short header value that holds a digit is a key, not a word: it goes too (codex R775).
     for (const v of secrets) {
         const t = String(v).replace(/^(?:Bearer|Basic|Token)\s+/i, '').trim();
-        if (t.length >= 4 && t.length < 8 && /\d/.test(t)) out = out.split(t).join('[redacted]');
+        if (t.length >= 3 && t.length < 8 && /\d/.test(t)) out = out.split(t).join('[redacted]');
     }
     return out;
 }

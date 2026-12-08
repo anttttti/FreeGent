@@ -1627,13 +1627,21 @@ async function _handleRunWorkers(args, context) {
         }));
         return result;
     }
-    const result = await executeWorkers(args);
+    // EXPERIMENT `workers_deadline`: one slow worker held the whole call for as long as it ran (30 steps of up to 15 minutes each). Past the limit the turn's own Stop is pulled, which every worker
+    // already honours, and the call answers with an error naming the limit (ZE44 Q5-1, ZE46 T-1).
+    let _deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+    const _running = executeWorkers(args);
+    const result: any = !runtime.experiment('workers_deadline') ? await _running : await Promise.race([_running,
+        new Promise<any>(res => { _deadlineTimer = setTimeout(() => { activeAbortController?.abort(); res({ error: `run_workers: the workers had not finished after ${WORKERS_DEADLINE_MS / 60_000} minutes, so the turn was stopped. What they had written is kept; read the files and start the rest again with smaller tasks.` }); }, WORKERS_DEADLINE_MS); })]);
+    if (_deadlineTimer) clearTimeout(_deadlineTimer);
     // Files in "incomplete" were written by blocked workers and may be corrupt.
     // Force a read-back before any edit to those files.
     // So were files where one worker's version was kept in place of a failed merge.
     for (const p of [...(result.incomplete || []), ...Object.keys(result.conflictsNotMerged || {})]) _requireReadBack.add(p);
     return result;
 }
+
+const WORKERS_DEADLINE_MS = 60 * 60_000;
 
 async function _handleListFiles(args, context) {
     // Strip surrounding quotes — fn-tag models sometimes double-encode: path: '""' instead of ''

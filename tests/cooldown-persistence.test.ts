@@ -33,6 +33,19 @@ describe('endpoint cooldowns survive a reload', () => {
         expect(a._isCoolingDown({ provider: 'a', model: 'day' })).toBe(true);
         expect(a._isCoolingDown({ provider: 'a', model: 'week' })).toBe(true);   // a TokenHarbor weekly quota cooldown survives a reload
     });
+    it('a save keeps what another tab stored, and a storage event brings its entries in (Q39)', async () => {
+        const a = await load();
+        a._endpointCooldown.set('a|mine', Date.now() + 60_000);
+        localStorage.setItem(KEY, JSON.stringify({ 'a|theirs': Date.now() + 120_000 }));   // the other tab saved meanwhile
+        await new Promise(r => setTimeout(r, 120));
+        const saved = JSON.parse(localStorage.getItem(KEY)!);
+        expect(Object.keys(saved).sort()).toEqual(['a|mine', 'a|theirs']);
+        a._endpointCooldown.mergeFromStore();
+        expect(a._isCoolingDown({ provider: 'a', model: 'theirs' })).toBe(true);
+        a._endpointCooldown.delete('a|theirs');   // this tab ended it: it does not come back
+        await new Promise(r => setTimeout(r, 120));
+        expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!))).toEqual(['a|mine']);
+    });
     it('an unreadable store starts empty', async () => {
         localStorage.setItem(KEY, '{not json');
         const a = await load();

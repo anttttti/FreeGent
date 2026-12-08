@@ -2244,6 +2244,13 @@ async function refreshGoalStatus(): Promise<void> {
     try { _setGoalStatus(await loadGoal(_webGoalHost(activeChatId as string | null))); } catch {}
 }
 
+// A tab frozen past the lease time (chat-lease.ts) whose chat another tab has since taken: its running turn would go on writing files and history beside the other tab's. It is stopped (ZE05/Q24).
+if (typeof window !== 'undefined') window.addEventListener('fg-lease-lost', (e: any) => {
+    if (!e?.detail?.chatId || e.detail.chatId !== activeChatId || !aiBusy()) return;
+    appendMessage?.('model', '<em style="color:var(--muted)">This chat was continued in another tab while this one was paused, so the turn here was stopped. Nothing more from it is saved in this chat.</em>');
+    stopNow();
+});
+
 Object.assign(window, { steerWithText, steerNextQueued, runGoalCommand, refreshGoalStatus, _processQueue, cancelSendPreparation, stopTurnAndWait, turnsInFlight, restoreChatWorkspace, _htmlToMarkdown, _readInputText, _setInputText, showCheckpointDiff, rewindToCheckpoint, rerunCheckpoint, clearCheckpoints, deleteChatCheckpoints, migrateCheckpointAttachments, setInputState, _updateSendBtnVisibility, autoResizeTextarea, agentSend, userSend, runAgentTurn, retryLastTurn, stopAfterStep, stopNow, handleSendButton, createNewChat, newChat, _startEditUserMsg, msgQueue: MsgQueue, _userInputHistory });
 
 // §7: named ES module exports alongside window bridge (headless / harness adapter paths).

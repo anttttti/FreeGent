@@ -86,6 +86,13 @@ describe('selection & rotation', () => {
         expect(_anyFreeSpec('groq|a')).toBe('groq|c');
         _endpointCooldown.delete('groq|b');
     });
+    it('_anyFreeSpec does not rotate into a model the catalog says takes no tools (MR-1)', () => {
+        registerFakeModels('groq|a', 'groq|b', 'groq|c');
+        const custom = JSON.parse(localStorage.getItem('fg_custom_models'));
+        custom.find(m => m.model === 'b').tools = false;
+        localStorage.setItem('fg_custom_models', JSON.stringify(custom));
+        expect(_anyFreeSpec('groq|a')).toBe('groq|c');
+    });
     it('_nextRotationSpec counts steps in the INJECTED state object', () => {
         localStorage.setItem('fg_endpoint_rotation', 'true');
         localStorage.setItem('fg_rotation_step_n', '2');

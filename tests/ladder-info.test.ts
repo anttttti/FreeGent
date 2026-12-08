@@ -26,6 +26,17 @@ describe('generated model-ladder.ts', () => {
     });
 });
 
+describe('the ladder and the catalog agree (ZE45 W-LAD, Q40)', () => {
+    // Routes the ladder measured that the catalog does not list and the blacklist does not name (withdrawn without a blacklist entry): kept as history, listed so a new one is noticed.
+    const KNOWN_UNLISTED = ['vercel|minimax/minimax-m3.1-flash', 'kilo|inclusionai/ling-3.1-flash-1019-free', 'nous|ornith/ornith-1.5-122b:free'];
+    it('every ladder row is a catalog model or a blacklisted one', () => {
+        const all = new Set(W.getAllModels().map((m: any) => `${m.provider}|${m.model}`));
+        const stray = Object.keys(MODEL_LADDER).filter(k => !all.has(k) && !W.isBlacklistedModel(k) && !KNOWN_UNLISTED.includes(k));
+        expect(stray).toEqual([]);
+        expect(KNOWN_UNLISTED.every(k => !all.has(k))).toBe(true);   // and the list shrinks when one is added to the catalog
+    });
+});
+
 describe('ladder-info', () => {
     const table = {
         'a|m': R(170, 195, [250, 250, 250], ['ceiling', 'ceiling', 'ceiling']),

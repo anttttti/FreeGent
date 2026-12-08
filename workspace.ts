@@ -482,7 +482,7 @@ async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
 
     const record: any = { id: `${chatId}/${ckptId}`, chatId, ckptId, ts, idbDelta, localDelta, idbHashes, localHashes,
         ...(fsaHandle ? { localRoot: fsaHandle, localFolder: fsaHandle.name, localUnread, ...(localIncomplete ? { localIncomplete: true } : {}) } : {}) };
-    return new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
         // Done when the transaction is: a quota failure aborts it after the request succeeded, and the checkpoint was reported saved.
         const tx = db.transaction(CKPT_STORE, 'readwrite');
         const req = tx.objectStore(CKPT_STORE).put(record);
@@ -490,6 +490,34 @@ async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
         tx.onabort    = () => reject(tx.error ?? req.error ?? new Error('IndexedDB write aborted (storage full?)'));
         req.onerror   = () => reject(req.error);
     });
+    await _foldOldCheckpoints(chatId).catch(() => {});   // the save succeeded; a failed fold only leaves more history than the cap
+}
+
+// A chat's snapshots are a chain of deltas (replay from the first), so the oldest cannot simply be deleted: its changes are folded into the next
+// one, which then starts the chain. Past CKPT_MAX snapshots the oldest pairs are folded; restoring to a snapshot that was folded away is no
+// longer possible (a restore point that old is not one the Rewind list can still offer). Unbounded, every message of every chat kept a record forever (ZE25e).
+export const CKPT_MAX = 100;
+export function foldCheckpointDeltas(a: any, b: any): any {
+    const fold = (x: any[], y: any[]) => {
+        const last = new Map<string, any>();
+        for (const f of [...x, ...y]) last.set(f.name, f);
+        // A file whose last operation is a delete has nothing before the new start to delete from: it leaves the chain.
+        return [...last.values()].filter(f => f.content !== null).map(f => ({ ...f, op: 'add' }));
+    };
+    return { ...b, idbDelta: fold(a.idbDelta ?? [], b.idbDelta ?? []), localDelta: fold(a.localDelta ?? [], b.localDelta ?? []) };
+}
+async function _foldOldCheckpoints(chatId): Promise<void> {
+    let ckpts = await _getCkptsForChat(chatId);
+    while (ckpts.length > CKPT_MAX) {
+        const folded = foldCheckpointDeltas(ckpts[0], ckpts[1]);
+        await new Promise<void>((resolve, reject) => {
+            const tx = db.transaction(CKPT_STORE, 'readwrite');
+            const st = tx.objectStore(CKPT_STORE);
+            st.put(folded); st.delete(ckpts[0].id);
+            tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
+        });
+        ckpts = [folded, ...ckpts.slice(2)];
+    }
 }
 
 // Returns { localFiles: [{name, content, encoding}] (content null: delete), localFolder, localFolderMismatch, found } — IDB is restored in place; local files returned for caller to handle.

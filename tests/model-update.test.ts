@@ -124,6 +124,18 @@ describe('catalog updates reconcile Model Priority', () => {
         expect(localStorage.getItem('fg_suppressed_removes')).toBeNull();
     });
 
+    it('an addition proposed checked and applied unchecked is not proposed again (ZE18)', async () => {
+        W.hideBuiltinModel(removed);
+        W.saveMainModelList([kept]);
+        await openUpdate([], [removed.slice(removed.indexOf('|') + 1)]);
+        const box = () => Array.from(document.querySelectorAll<HTMLInputElement>('#fg-mu-section-adds input')).find(el => el.dataset.spec === removed);
+        expect(box()!.checked).toBe(true);
+        box()!.checked = false;
+        apply();
+        await openUpdate([], [removed.slice(removed.indexOf('|') + 1)]);
+        expect(box()).toBeUndefined();
+    });
+
     it('makes a previously removed built-in available again when its addition is accepted', async () => {
         W.hideBuiltinModel(removed);
         W.saveMainModelList([kept]);

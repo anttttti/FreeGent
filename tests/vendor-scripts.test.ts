@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
+import { createHash } from 'node:crypto';
 
 const VENDOR = join(__dirname, '..', 'public', 'vendor');
 const scripts = [...readdirSync(VENDOR), ...readdirSync(join(VENDOR, 'katex')).map(f => join('katex', f))].filter(f => f.endsWith('.js'));
@@ -15,6 +16,18 @@ describe('vendored scripts', () => {
     });
     it.each(scripts)('%s parses', f => {
         expect(() => new Script(readFileSync(join(VENDOR, f), 'utf8'), { filename: f })).not.toThrow();
+    });
+});
+
+// A vendored library has no SRI or version line of its own: a file that changed without its pin changing is a replaced or hand-edited library (F12). An upgrade updates tests/vendor-pins.json with it.
+describe('vendored files are pinned', () => {
+    const pins: Record<string, string> = JSON.parse(readFileSync(join(__dirname, 'vendor-pins.json'), 'utf8'));
+    const files = [...scripts, ...readdirSync(VENDOR).filter(f => f.endsWith('.css')), ...readdirSync(join(VENDOR, 'katex')).filter(f => f.endsWith('.css')).map(f => join('katex', f))];
+    it('every vendored script and stylesheet has a pin, and no pin is for a missing file', () => {
+        expect([...new Set(files)].sort()).toEqual(Object.keys(pins).sort());
+    });
+    it.each(Object.keys(pins))('%s matches its pin', f => {
+        expect(createHash('sha256').update(readFileSync(join(VENDOR, f))).digest('hex')).toBe(pins[f]);
     });
 });
 

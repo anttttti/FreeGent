@@ -74,6 +74,7 @@ type Proposal = ModelCapabilities & {
     url:        string;           // link to provider's model page
     spec:       string;           // "provider|model"
     selected:   boolean;
+    wasSelected?: boolean;   // what the update proposed, before the person changed the checkboxes: an add that was proposed checked and applied unchecked is a model they declined (ZE18)
     filteredBy?: FilterKey;       // undefined = visible by default; set = hidden when that filter is active
     cooldownMs?: number;          // per-model cooldown override (e.g. 604800000 for weekly-quota free tiers)
     created?:   number;           // provider-reported release timestamp (seconds); undefined = unknown
@@ -764,8 +765,9 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
     // proposals for blacklisted models (FREE_MODEL_BLACKLIST in config.ts: listed as free, but
     // every request fails).
     const suppressed = _getSuppressedRemoves();
+    for (const p of proposals) p.wasSelected = p.selected;
     return { proposals: proposals.filter(p =>
-        !(p.type === 'remove' && suppressed.has(p.spec)) &&
+        !((p.type === 'remove' || p.type === 'add') && suppressed.has(p.type === 'add' ? `add:${p.spec}` : p.spec)) &&
         !(p.type === 'add' && typeof isBlacklistedModel === 'function' && isBlacklistedModel(p.spec))), errors };
 }
 
@@ -791,6 +793,10 @@ function _applyProposals(proposals: Proposal[]): void {
     for (const p of proposals.filter(q => q.type === 'remove')) {
         if (p.selected) suppressed.delete(p.spec);
         else suppressed.add(p.spec);
+    }
+    for (const p of proposals.filter(q => q.type === 'add' && q.wasSelected)) {
+        if (p.selected) suppressed.delete(`add:${p.spec}`);
+        else suppressed.add(`add:${p.spec}`);   // proposed checked, unchecked by the person: not proposed again
     }
     _saveSuppressedRemoves(suppressed);
 
