@@ -89,3 +89,16 @@ describe('runTurn: unparseable native call markup is retried, not the answer', (
         expect(second).not.toContain('<tool_call|>');
     });
 });
+
+describe('Anthropic-style calls under an XML namespace prefix (tinsel-alpha, OpenRouter, 2026-12-09)', () => {
+    it('<atem:function_calls><atem:invoke name=…> is read like the plain tags, and nothing is left in the text', () => {
+        const t = '<atem:function_calls>\n<atem:invoke name="get_weather">\n<atem:parameter name="city">Paris</atem:parameter>\n</atem:invoke>\n</atem:function_calls>';
+        expect(calls(t)).toEqual([['get_weather', { city: 'Paris' }]]);
+        expect(W.parseFnTagCalls(t).cleaned.trim()).toBe('');
+        expect(calls(t.replace(/atem:/g, ''))).toEqual(calls(t));
+    });
+    it('a prefix on other tags, or text about the tags, is left alone', () => {
+        const t = 'use <b:invoke name="x"> and <foo:bar>';
+        expect(W.parseFnTagCalls(t).tool_calls).toEqual([]);
+    });
+});

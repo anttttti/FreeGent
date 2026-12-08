@@ -72,7 +72,7 @@ Store provider keys as Worker secrets and set a Developer key; the Worker then m
 cd cf-worker
 npx wrangler secret put GROQ_API_KEY       # also OPENROUTER_API_KEY, GEMINI_API_KEY, NOUS_API_KEY,
                                            # TOKENHARBOR_API_KEY, NVIDIA_API_KEY, VERCEL_API_KEY,
-                                           # MOONMATH_API_KEY, REQUESTY_API_KEY, NUMES_API_KEY
+                                           # MOONMATH_API_KEY, REQUESTY_API_KEY, NUMES_API_KEY, VULTR_API_KEY
 npx wrangler secret put FG_DEV_KEY         # the Developer key
 ```
 

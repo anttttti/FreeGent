@@ -31,6 +31,7 @@ export const KEYS = {
     MOONMATH_KEY:       'fg_moonmath_key',
     REQUESTY_KEY:       'fg_requesty_key',
     NUMES_KEY:          'fg_numes_key',
+    VULTR_KEY:          'fg_vultr_key',
     BRAVE_KEY:          'fg_brave_key',
     TAVILY_KEY:         'fg_tavily_key',
     HF_KEY:             'fg_hf_key',

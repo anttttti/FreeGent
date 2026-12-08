@@ -224,6 +224,8 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
         function: { name, arguments: args }
     });
     let cleaned = text;
+    // Anthropic-style envelope under an XML namespace (`<atem:function_calls><atem:invoke name=…>`, tinsel-alpha on OpenRouter 2026-12-09, intermittent): the prefix goes, the tags are read as plain.
+    if (typeof cleaned === 'string') cleaned = cleaned.replace(/<(\/?)[A-Za-z][\w-]*:(function_calls|invoke|parameter)\b/g, '<$1$2');
     const _known = _knownToolNames();
     const _knownAlt = [..._known].map(_reEsc).join('|');
 

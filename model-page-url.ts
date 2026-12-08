@@ -32,6 +32,8 @@ export function modelPageUrl(provider: string, model: string): string {
             return `https://www.requesty.ai/models/${model.split('/').map(encodeURIComponent).join('/')}`;
         case 'numes':
             return 'https://numes.ai/models';
+        case 'vultr':
+            return 'https://api.vultrinference.com/docs/models/' + encodeURIComponent(model);
         default:
             return '';
     }

@@ -126,6 +126,7 @@ const _KEY_MAP = {
     moonmath:     'fg_moonmath_key',
     requesty:     'fg_requesty_key',
     numes:        'fg_numes_key',
+    vultr:        'fg_vultr_key',
 };
 
 // All known env-var → localStorage-key mappings, applied at startup so
@@ -145,6 +146,8 @@ const _ENV_KEY_MAP: Record<string, string> = {
     REQUESTY_API_KEY:      'fg_requesty_key',
     NUMES_API_KEY:         'fg_numes_key',
     NUMES_AI_KEY:          'fg_numes_key',
+    VULTR_API_KEY:         'fg_vultr_key',
+    VULTR_INFERENCE_API_KEY: 'fg_vultr_key',
     NOUSPORTAL_API_KEY:  'fg_nous_key',
     NOUS_API_KEY:        'fg_nous_key',  // alias
     TAVILY_API_KEY:        'fg_tavily_key',

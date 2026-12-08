@@ -97,6 +97,7 @@ const ALLOWED_HOSTS = new Set([
     'zro.moonmath.ai',
     'router.requesty.ai',
     'api.numes.ai',
+    'api.vultrinference.com',
     'api.openai.com',
     'api.search.brave.com',
     'api.tavily.com',
@@ -122,6 +123,7 @@ const PROVIDER_KEY_MAP = {
     'zro.moonmath.ai':                   'MOONMATH_API_KEY',
     'router.requesty.ai':                'REQUESTY_API_KEY',
     'api.numes.ai':                      'NUMES_API_KEY',
+    'api.vultrinference.com':            'VULTR_API_KEY',
     'api.kilo.ai':                       'KILO_API_KEY',
     'api.github.com':                    'GITHUB_TOKEN',   // Developer key only (not in GUEST_HOSTS), and only for GITHUB_PATHS below
 };

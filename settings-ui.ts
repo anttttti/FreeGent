@@ -278,6 +278,7 @@ const ENV_KEY_MAP: Record<string, { ls: string; input: string; label: string; pr
     MOONMATH_API_KEY:     { ls: 'fg_moonmath_key',      input: 'moonmath-key',      label: 'MoonMath',      prefixes: [] }, // sk- is not provider-specific
     REQUESTY_API_KEY:     { ls: 'fg_requesty_key',      input: 'requesty-key',      label: 'Requesty',      prefixes: ['rqsty-'] },
     NUMES_API_KEY:        { ls: 'fg_numes_key',          input: 'numes-key',         label: 'Numes',         prefixes: [] }, // sk- is not provider-specific
+    VULTR_API_KEY:        { ls: 'fg_vultr_key',          input: 'vultr-key',         label: 'Vultr',         prefixes: [] },
     NOUSPORTAL_API_KEY:   { ls: 'fg_nous_key',          input: 'nous-key',          label: 'Nous Portal',   prefixes: ['sk-nous-', 'nsk-'] },
     HF_API_KEY:           { ls: 'fg_hf_key',            input: 'hf-key',            label: 'HuggingFace',   prefixes: ['hf_'] },
     TAVILY_API_KEY:       { ls: 'fg_tavily_key',        input: 'tavily-key',        label: 'Tavily',        prefixes: ['tvly-'] },
@@ -462,6 +463,7 @@ function saveSettings() {
     saveKey('fg_moonmath_key',      'moonmath-key');
     saveKey('fg_requesty_key',      'requesty-key');
     saveKey('fg_numes_key',         'numes-key');
+    saveKey('fg_vultr_key',         'vultr-key');
     saveKey('fg_nous_key',          'nous-key');
     saveSelect('fg_sandbox_provider', 'sandbox-provider', 'wasm');
     saveSelect('fg_search_provider', 'search-provider', 'auto');
@@ -547,6 +549,7 @@ function populateSettingsForm() {
     set('moonmath-key',      getMoonmathKey());
     set('requesty-key',      getRequestyKey());
     set('numes-key',         getNumesKey());
+    set('vultr-key',         getVultrKey());
     set('nous-key',          getNousKey());
     const pyAuto = (document.getElementById('pyodide-autoload') as HTMLInputElement);
     if (pyAuto) pyAuto.checked = localStorage.getItem('fg_pyodide_autoload') !== '0';
@@ -732,7 +735,7 @@ function updateReasoningSelect() {
 
 
 function _providerLabel(p) {
-    return { google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', custom:'Custom' }[p] || p;
+    return { google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', vultr:'Vultr', custom:'Custom' }[p] || p;
 }
 
 let _modelSort: { col: string | null; dir: string } = { col: null, dir: 'asc' };
@@ -830,6 +833,7 @@ function renderModelCatalogTable() {
           <option value="moonmath">MoonMath</option>
           <option value="requesty">Requesty</option>
           <option value="numes">Numes</option>
+          <option value="vultr">Vultr</option>
           <option value="custom">Custom</option>
         </select></td></tr>
     <tr><td class="settings-table-label">Model ID</td>

@@ -268,6 +268,7 @@ function getVercelKey()      { return ls('fg_vercel_key'); }
 function getMoonmathKey()         { return ls(KEYS.MOONMATH_KEY); }
 function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
 function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
+function getVultrKey()      { return ls(KEYS.VULTR_KEY); }
 function getNousKey()        { return ls('fg_nous_key'); }
 function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
 // Generic thinking level: 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' (THINKING_LEVELS in settings-defs.ts;
@@ -568,6 +569,11 @@ const MODEL_CATALOG = [
     // https://numes.ai/docs/quickstart — OpenAI-compatible gateway (api.numes.ai/api/v1); :free models need a key. Browsers on other origins are refused, so calls go through the proxy.
     // Streaming and tool calls checked 2026-12-06. amazon/ergo-1.0:free is listed too but answered 429 "provider capacity is exhausted", so it is not added.
     { provider:'numes', model:'deepseek/deepseek-v4.1-flash:free', label:'DeepSeek V4.1 Flash (Numes, free)', released:'2026-09', contextK:1048, params:null, media:['text'], tools:true, thinking:true, note:'Free route via Numes; API key required; 1M context; streamed tool call verified 2026-12-06; shared provider capacity, so 429 "capacity is exhausted" happens' },
+    // ── Vultr ─────────────────────────────────────────────────────────────────
+    // https://api.vultrinference.com/docs/models — OpenAI-compatible (api.vultrinference.com/v1); Authorization: Bearer. CORS echoes the page origin, so browsers call it directly.
+    // Limits (docs/concepts/limits, 2026-12-08): the two :free chat models allow 30 requests/min and 4 at once each, counted per model and subscription; a 429 carries Retry-After to the minute boundary. No token quota is published. Thinking comes back as message.reasoning / delta.reasoning (not reasoning_content).
+    { provider:'vultr', model:'deepseek-v4.1-flash-1017:free', label:'DeepSeek V4.1 Flash 1017 (Vultr, free)', released:'2026-11', contextK:1048, params:null, media:['text'], tools:true, thinking:true, note:'Free route; API key required; 1M context; 30 requests/min and 4 at once' },
+    { provider:'vultr', model:'qwen3.8-flash-next:free', label:'Qwen 3.8 Flash Next (Vultr, free)', released:'2026-11', contextK:262, params:null, media:['text'], tools:true, thinking:true, note:'Free route; API key required; 262K context; streamed tool call verified 2026-12-08; 30 requests/min and 4 at once' },
 ];
 
 
@@ -982,6 +988,7 @@ const _CF_PROVIDER_ENV: Record<string, string> = {
     moonmath:    'MOONMATH_API_KEY',
     requesty:    'REQUESTY_API_KEY',
     numes:       'NUMES_API_KEY',
+    vultr:       'VULTR_API_KEY',
     kilo:        'KILO_API_KEY',
     tavily:      'TAVILY_API_KEY',
     brave:       'BRAVE_API_KEY',
@@ -1098,6 +1105,7 @@ export function specHasKey(spec: string): boolean {
     if (provider === 'moonmath')    return _k(getMoonmathKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.moonmath];
     if (provider === 'requesty')    return _k(getRequestyKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.requesty];
     if (provider === 'numes')       return _k(getNumesKey)     || !!_cfWorkerKeys[_CF_PROVIDER_ENV.numes];
+    if (provider === 'vultr')       return _k(getVultrKey)     || !!_cfWorkerKeys[_CF_PROVIDER_ENV.vultr];
     if (provider === 'openai')      return _k(getOAIKey);
     return true; // unknown provider — don't filter
 }
@@ -1544,7 +1552,7 @@ Object.assign(window, {
     getGeminiKey, getGeminiModel,
     getOAIUrl, getOAIKey, getOAIModel, getOAIContextTokens, getEndpointContextTokens,
     getGroqKey,
-    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getNousKey,
+    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getVultrKey, getNousKey,
     getSearchProvider, getThinkingLevel, thinkingLevelBudget, getTemperature,
     getTopP, getTopK, getMinP, getPresencePenalty, getRepetitionPenalty, getSamplingParams,
     getTavilyKey, getHFKey, getSearchProxy, getEffectiveProxy, getLocalApiProxy,

@@ -16,12 +16,12 @@ On freegent.ai you never set up a proxy for the [default providers](providers.md
 
 The sidebar's **Privacy** button and **Settings → Privacy** have two alternatives to the default Routed level that use no Worker:
 
-- **Provider-only**: the browser calls providers directly. This works for Gemini, Groq, OpenRouter, Nous, Vercel, TokenHarbor, MoonMath, Requesty, OpenAI and Tavily, which allow browser calls. NVIDIA, Kilo, Numes and Brave search do not, so they stop working on a hosted page, and web fetches only reach sites that send CORS headers.
+- **Provider-only**: the browser calls providers directly. This works for Gemini, Groq, OpenRouter, Nous, Vercel, TokenHarbor, MoonMath, Requesty, Vultr, OpenAI and Tavily, which allow browser calls. NVIDIA, Kilo, Numes and Brave search do not, so they stop working on a hosted page, and web fetches only reach sites that send CORS headers.
 - **Local**: only `localhost` and local-network addresses; see [Settings → Privacy](../webui/settings.md#privacy).
 
 ## The hosted Worker
 
-The Worker forwards `POST` requests only to a fixed allow-list: Gemini, Groq, OpenRouter, Nous, Kilo, NVIDIA NIM, TokenHarbor, Vercel AI Gateway, MoonMath, Requesty, Numes, OpenAI, Tavily and Brave. For `GET` (page fetches and searches) it forwards to any public HTTPS address, with responses up to 48 MB. It accepts requests only from the FreeGent sites and local dev ports, applies a per-IP rate limit and stores nothing.
+The Worker forwards `POST` requests only to a fixed allow-list: Gemini, Groq, OpenRouter, Nous, Kilo, NVIDIA NIM, TokenHarbor, Vercel AI Gateway, MoonMath, Requesty, Numes, Vultr, OpenAI, Tavily and Brave. For `GET` (page fetches and searches) it forwards to any public HTTPS address, with responses up to 48 MB. It accepts requests only from the FreeGent sites and local dev ports, applies a per-IP rate limit and stores nothing.
 
 Because any program can call the Worker, its page-fetch path first asks for a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check. The first page fetch of a session runs it in the background, usually with nothing to see. Cloudflare shows a checkbox only when your browser or network looks unusual. The check gives the page a session token for about four hours, tied to your network. If a content blocker stops `challenges.cloudflare.com`, page fetches through the Worker fail with a message saying so. Provider-only and Local never contact the Worker, so they never run the check.
 

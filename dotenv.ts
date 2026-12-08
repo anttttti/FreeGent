@@ -52,6 +52,8 @@ const _PROVIDER_ENV_MAP: Array<[string, string]> = [
     ['REQUESTY_API_KEY',   'requesty'],
     ['NUMES_API_KEY',      'numes'],
     ['NUMES_AI_KEY',       'numes'],   // alias
+    ['VULTR_API_KEY',      'vultr'],
+    ['VULTR_INFERENCE_API_KEY', 'vultr'],   // alias (the name in Vultr's docs)
 ];
 
 export function detectProviderEnv(env: Record<string, string | undefined>, requestedProvider = ''): { provider: string; apiKey: string } | null {
