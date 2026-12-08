@@ -17,7 +17,7 @@ import { DEFAULT_CF_WORKER, getDevKey } from './proxy.js';
 import { getPrivacyLevel } from './privacy.js';
 import { KEYS } from './storage-keys.js';
 import { hashContent, planSync, keepBothName, nextBase, changedSinceImport, type SyncAction, type SyncItem } from './local-sync.js';
-import { PYODIDE_CDN, PYODIDE_JS_INTEGRITY } from './pyodide-version.js';
+import { PYODIDE_CDN } from './pyodide-version.js';
 import { bumpWorkspaceEpoch, workspaceEpoch } from './exec-limits.js';
 import { readTextCapped } from './read-capped.js';
 import { isCredentialPath } from './secret-egress.js';
@@ -1864,6 +1864,29 @@ function updateSelectionUI() {
     }
 }
 
+// The Python runner page asks for Pyodide's files (its own frame is sandboxed and has no way to check a download): they are fetched here once, checked against the pinned hashes, and sent
+// as copies. Only public CDN files are ever sent, so any frame may ask (ZE27a).
+let _pinnedForFrames: Promise<{ loader: string; files: { url: string; type: string; bytes: ArrayBuffer }[] }> | null = null;
+if (typeof window !== 'undefined') window.addEventListener('message', async (e: MessageEvent) => {
+    if (e.data?.type !== 'fg-pyodide-files' || !e.source) return;
+    const target = e.source as Window;
+    try {
+        _pinnedForFrames ??= (async () => {
+            const { fetchPinnedFiles, patchLoaderModule } = await import('./pyodide-pinned.js');
+            const all = await fetchPinnedFiles(fetch.bind(window), true);
+            const mjs = [...all].find(([u]) => u.endsWith('/pyodide.mjs'))![1];
+            const files = [...all].filter(([u]) => !/\/pyodide\.m?js$/.test(u)).map(([url, f]) => ({ url, type: f.type, bytes: f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer }));
+            return { loader: patchLoaderModule(new TextDecoder().decode(mjs.bytes)), files };
+        })();
+        const r = await _pinnedForFrames;
+        const copies = r.files.map(f => ({ ...f, bytes: f.bytes.slice(0) }));
+        target.postMessage({ type: 'fg-pyodide-files-reply', loader: r.loader, files: copies }, '*', copies.map(f => f.bytes));
+    } catch (err: any) {
+        _pinnedForFrames = null;
+        target.postMessage({ type: 'fg-pyodide-files-reply', error: String(err?.message ?? err) }, '*');
+    }
+});
+
 function _buildPyRunnerHtml(filename, code, files) {
     const sj = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 
@@ -1917,7 +1940,6 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all}
 <div id="_st">Loading Pyodide…</div>
 <div id="_cv"><canvas id="canvas"></canvas></div>
 <div id="_op"></div>
-<script src="${PYODIDE_CDN}pyodide.js" integrity="${PYODIDE_JS_INTEGRITY}" crossorigin="anonymous"></script>
 <script>
 const _FN=${sj(filename)},_CODE=${sj(runCode)},_FILES=${sj(textFiles)},_BIN=${sj(binFiles)},_IMP=${sj(imports)},_SYS=${sj(sysPathPy)},_CHK=${sj(localCheckPy)},_CD=${sj(chdirPy)},_PYGAME=${sj(hasPygame)};
 const _st=document.getElementById('_st'),_op=document.getElementById('_op');
@@ -1946,6 +1968,12 @@ window._fgPlayRaw=function(data,rate,ch){
 };
 (async()=>{try{
 ss('Loading Pyodide…');
+// The page fetches Pyodide's files and checks them against the pinned hashes (workspace.ts, pyodide-pinned.ts) and hands the verified bytes over: nothing here runs a file nobody checked.
+const pin=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('the page did not send the verified Pyodide files')),90000);addEventListener('message',function f(e){if(e.data&&e.data.type==='fg-pyodide-files-reply'){removeEventListener('message',f);clearTimeout(t);e.data.error?rej(new Error(e.data.error)):res(e.data)}});window.parent.postMessage({type:'fg-pyodide-files'},'*')});
+const _bl={},_an={};for(const f of pin.files){if(f.type==='text/javascript')_bl[f.url]=URL.createObjectURL(new Blob([f.bytes],{type:f.type}));else _an[f.url]=f}
+window.__fgPyodideUrl=function(u){return _bl[u]||u};
+const _of=window.fetch.bind(window);window.fetch=function(i,n){const u=typeof i==='string'?i:(i&&i.url);const f=_an[u];return f?Promise.resolve(new Response(f.bytes,{status:200,headers:{'Content-Type':f.type}})):_of(i,n)};
+const {loadPyodide}=await import(URL.createObjectURL(new Blob([pin.loader],{type:'text/javascript'})));
 const py=await loadPyodide({indexURL:'${PYODIDE_CDN}'});
 ss('Initializing…');
 await py.loadPackage('micropip');

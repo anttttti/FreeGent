@@ -18,6 +18,3 @@ export const PYODIDE_PINS: { version: string; files: Record<string, string> } = 
 };
 /** The ES-module build of the loader, which the shell's `python` command imports (the worker uses pyodide.js). */
 export const PYODIDE_MJS_PIN = '635a6da3218fe4e5668da595acfe8b5ce77453d597d602f19a423dd250653441';
-/** The Subresource Integrity value of pyodide.js, from its pin: the runner page's <script> carries it, so the fallback page does not run an unchecked loader either. (Its asm and wasm files are
- *  fetched by the loader itself and are checked only in the sandbox worker.) */
-export const PYODIDE_JS_INTEGRITY = 'sha256-' + btoa(String.fromCharCode(...PYODIDE_PINS.files['pyodide.js'].match(/../g)!.map(h => parseInt(h, 16))));

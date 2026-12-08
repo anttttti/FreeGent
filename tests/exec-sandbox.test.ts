@@ -562,7 +562,6 @@ describe('Pyodide integrity pins (ZE27a)', () => {
         expect((await import('../pyodide-version.ts')).PYODIDE_MJS_PIN).toMatch(/^[0-9a-f]{64}$/);
         expect(Object.keys(PYODIDE_PINS.files).sort()).toEqual(['pyodide-lock.json', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide.js', 'python_stdlib.zip']);
         for (const h of Object.values(PYODIDE_PINS.files)) expect(h).toMatch(/^[0-9a-f]{64}$/);
-        expect((await import('../pyodide-version.ts')).PYODIDE_JS_INTEGRITY).toBe('sha256-JKRYQl3LTqmDbrXOJnAdGMt2k3Tit5JHYCumBb8JMng=');   // the base64 of the pyodide.js pin
     });
     it('patchLoaderModule redirects the one script import of the pinned module, and refuses any other text', async () => {
         const { patchLoaderModule } = await import('../pyodide-pinned.ts');
