@@ -5510,7 +5510,7 @@
       "reachable": true,
       "imports": [],
       "referencedBy": [
-        "pyodide-worker.ts",
+        "pyodide-pinned.ts",
         "shiro/commands/hashsum.ts",
         "shiro/commands/xz.ts",
         "shiro/commands/zip.ts",
@@ -6678,6 +6678,7 @@
       "path": "shiro/commands/python.ts",
       "reachable": true,
       "imports": [
+        "pyodide-pinned.ts",
         "pyodide-version.ts",
         "shiro/commands/index.ts",
         "shiro/runtime-filesystem.ts",
@@ -10286,7 +10287,7 @@
     "shiro/commands/printenv.ts": "5f00087b8323d5652f28e6edd9d971480f6a56c4d0b67ac136c64f9575770f7e",
     "shiro/commands/printf.ts": "842a3b1c0bc86436286edc2d0a6d9c0fd1828c287450704507f08ecec5f4dfdd",
     "shiro/commands/pwd.ts": "8366faeaf19b85b879707461752e09de15ec299c9ee5068fd8257e45e5fe2162",
-    "shiro/commands/python.ts": "f13e31fbf1d08366cf7f369c7090373e88fd81bc8bc35dba9616bc56af7b6bd4",
+    "shiro/commands/python.ts": "90d1c97d3e96909bfcfdc409baf907e965cda78582b2fdef8985fdffc3d6f01c",
     "shiro/commands/readlink.ts": "57efd313007b2198918a20dd5848e3a582a26cbeb23cf5521e02878953283e4c",
     "shiro/commands/realpath.ts": "18903b0705cca452b873d8389618d8cab153c8344fa236da7a1e87e83a46d1b6",
     "shiro/commands/return.ts": "0053047e0beae664697aff88d543b44bd194407fb00ec7dfb0e09f5459e08808",

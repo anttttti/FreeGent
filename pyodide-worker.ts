@@ -2,45 +2,25 @@
 // Bundled into one classic script by dev-api.ts buildExecSandbox().
 import './polyfills';
 import { runInPyodide } from './pyodide-run';
-import { PYODIDE_CDN, PYODIDE_VERSION, PYODIDE_PINS } from './pyodide-version';
+import { PYODIDE_CDN } from './pyodide-version';
+import { fetchPinnedFiles, serveVerified, scriptBlobUrls, type PinnedFile } from './pyodide-pinned';
 import { installWorkerFetch, handleNetReply } from './exec-sandbox/worker-fetch';
-import { sha256 } from './shiro/commands/checksums';
 
 let pyodide: any = null;
 
-// The core files come through a check against pyodide-version.ts PYODIDE_PINS before anything runs (ZE27a). importScripts takes no hash, so each is fetched here, compared, and handed to
-// the loader as a blob URL (the scripts) or as the answer to its own fetch (wasm, stdlib, lock file). Anything else Pyodide loads goes out as before.
+// The core files come through a check against pyodide-version.ts PYODIDE_PINS before anything runs (ZE27a; pyodide-pinned.ts). importScripts takes no hash, so each is fetched there, compared, and handed
+// to the loader as a blob URL (the scripts) or as the answer to its own fetch (wasm, stdlib, lock file). Anything else Pyodide loads goes out as before.
 const _nativeFetch = self.fetch.bind(self);
-const _verified = new Map<string, { bytes: Uint8Array; type: string }>();
-const _TYPES: Record<string, string> = { js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
-const _hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map(x => x.toString(16).padStart(2, '0')).join('');
-// A sandboxed frame has an opaque origin, where crypto.subtle may be missing (shiro/wasi-packages.ts falls back the same way).
-const _sha256 = async (buf: ArrayBuffer): Promise<string> => _hex(typeof crypto !== 'undefined' && crypto.subtle?.digest ? await crypto.subtle.digest('SHA-256', buf) : sha256(new Uint8Array(buf)));
-async function _fetchPinned(name: string): Promise<void> {
-    if (PYODIDE_PINS.version !== PYODIDE_VERSION) throw new Error(`no integrity pins for Pyodide ${PYODIDE_VERSION}: update PYODIDE_PINS`);
-    const r = await _nativeFetch(PYODIDE_CDN + name);
-    if (!r.ok) throw new Error(`Pyodide file ${name}: HTTP ${r.status}`);
-    const buf = await r.arrayBuffer();
-    if (await _sha256(buf) !== PYODIDE_PINS.files[name]) throw new Error(`Pyodide file ${name} does not match its pinned hash: not run`);
-    _verified.set(PYODIDE_CDN + name, { bytes: new Uint8Array(buf), type: _TYPES[name.split('.').pop()!] ?? 'application/octet-stream' });
-}
+const _verified = new Map<string, PinnedFile>();   // filled by _loadPinnedLoader; _serveVerified holds this same map
 async function _loadPinnedLoader(): Promise<void> {
-    await Promise.all(Object.keys(PYODIDE_PINS.files).map(_fetchPinned));
-    const blobs = new Map<string, string>();
-    for (const [url, f] of _verified) if (f.type === 'text/javascript') blobs.set(url, URL.createObjectURL(new Blob([f.bytes as BlobPart], { type: f.type })));
+    for (const [url, f] of await fetchPinnedFiles(_nativeFetch)) _verified.set(url, f);
+    const blobs = scriptBlobUrls(_verified);
     const realImport = self.importScripts.bind(self);
     (self as any).importScripts = (...urls: string[]) => realImport(...urls.map(u => blobs.get(String(u)) ?? u));
     importScripts(PYODIDE_CDN + 'pyodide.js');
 }
 // Installed after installWorkerFetch below, so it is the outermost fetch: the pinned files never leave the worker twice.
-const _serveVerified = () => {
-    const outer = self.fetch.bind(self);
-    self.fetch = (async (input: any, init?: any) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
-        const f = _verified.get(url);
-        return f ? new Response(f.bytes as BlobPart, { status: 200, headers: { 'Content-Type': f.type } }) : outer(input, init);
-    }) as typeof fetch;
-};
+const _serveVerified = () => { self.fetch = serveVerified(_verified, self.fetch.bind(self)); };
 
 // Network: fetch (used by pyodide.http.pyfetch and micropip) goes out directly; a plain GET the
 // browser refuses is retried through the page (exec-sandbox/worker-fetch.ts).

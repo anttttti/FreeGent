@@ -30,14 +30,24 @@ async function ensurePyodide(ctx: CommandContext): Promise<any> {
   loadPromise = (async () => {
     ctx.shell.onProgress?.('Loading Python (Pyodide)...');
 
-    // Load Pyodide loader script via importScripts-like eval
-    const loaderUrl = `${PYODIDE_CDN}/pyodide.mjs`;
-    const mod = await import(/* @vite-ignore */ loaderUrl);
+    // The loader and every file it runs come through the pinned hashes first (pyodide-pinned.ts; ZE27a): the module is the pinned text with its one script import redirected to
+    // the verified copy, and the wasm, stdlib and lock file are answered from the verified bytes.
+    const { fetchPinnedFiles, serveVerified, scriptBlobUrls, patchLoaderModule } = await import('../../pyodide-pinned');
+    const files = await fetchPinnedFiles(globalThis.fetch.bind(globalThis), true);
+    const blobs = scriptBlobUrls(files);
+    (globalThis as any).__fgPyodideUrl = (u: string) => blobs.get(String(u)) ?? u;
+    const outerFetch = globalThis.fetch;
+    globalThis.fetch = serveVerified(files, outerFetch.bind(globalThis));
+    let mod: any;
+    try {
+      const src = patchLoaderModule(new TextDecoder().decode(files.get(`${PYODIDE_CDN}/pyodide.mjs`)!.bytes));
+      mod = await import(/* @vite-ignore */ URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    } catch (e) { globalThis.fetch = outerFetch; throw e; }
     const loadPyodide = mod.loadPyodide || mod.default?.loadPyodide;
     if (!loadPyodide) throw new Error('Failed to load Pyodide loader');
 
     pyodide = await loadPyodide({
-      indexURL: PYODIDE_CDN,
+      indexURL: PYODIDE_CDN + '/',
     });
 
     return pyodide;
