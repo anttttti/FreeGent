@@ -986,12 +986,8 @@
 <script type="module" src="openrouter-oauth.ts"></script>
 <script type="module" src="help.ts"></script>
 <script type="module" src="init.ts"></script>
-<!-- Document extraction: loaded async — only needed when user attaches a file.
-     async prevents blocking the main thread on low-end hardware (iPad Air 1 A5 chip).
+<!-- Document readers (pdf.js, mammoth, SheetJS) are not listed here: workspace.ts _documentLibrary adds their <script> the first time a document needs one.
      pdfjs-dist@2 legacy build is used for older devices. -->
-<script async onerror="this.dataset.loadFailed='1'" src="vendor/pdf.min.js"></script>
-<script async onerror="this.dataset.loadFailed='1'" src="vendor/mammoth.browser.min.js"></script>
-<script async onerror="this.dataset.loadFailed='1'" src="vendor/xlsx.full.min.js"></script>
 <!-- HTML→Markdown conversion (used for contenteditable input and clipboard paste) -->
 <script async src="vendor/turndown.js"></script>
 

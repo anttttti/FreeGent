@@ -22,6 +22,11 @@ const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 type _Row = [string, string | null, string | null, string | null, string | null, string | null, string | null];
 const _sameRow = (a: _Row, b: _Row): boolean => a.every((v, i) => v === b[i]);
 
+// The turn log repeats the same system prompt and the same long last user message on every step of a turn (394 MB of 2,499 distinct values, ZE22): it keeps their start, the chat's own
+// rows (messages) hold the whole text.
+const TURN_LOG_SNIPPET_CHARS = 2_000;
+const TURN_LOG_USER_CHARS = 4_000;
+const _clip = (v: unknown, max: number): string | null => v == null ? null : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters, see the chat]` : String(v);
 const TURN_LOG_KEEP_DAYS = 30;   // as the event logs (session-persistence.ts)
 
 export class NodeSqliteAdapter implements SessionStoreAdapter {
@@ -232,8 +237,8 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             record?.responseTokens ?? null,
             record?.response ?? null,
             record?.toolCalls ? JSON.stringify(record.toolCalls) : null,
-            record?.systemPrompt ?? null,
-            record?.lastUserMessage ?? null,
+            _clip(record?.systemPrompt, TURN_LOG_SNIPPET_CHARS),
+            _clip(record?.lastUserMessage, TURN_LOG_USER_CHARS),
             record?.loopDetected ? 1 : 0,
             (record?.latencyMs ?? record?.ttftMs ?? record?.finishReason) !== undefined ? JSON.stringify({ latencyMs: record.latencyMs ?? null, ttftMs: record.ttftMs ?? null, finishReason: record.finishReason ?? null }) : null,
         );

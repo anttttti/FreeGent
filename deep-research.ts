@@ -190,6 +190,7 @@ export const _DR_GAPS_CHECKS = [{
 }];
 
 // Entry point — executed as the deep_research tool.
+const DR_DEADLINE_MS = 20 * 60_000;
 export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUNDS }: { max_rounds?: number | undefined; } | undefined = {}): Promise<any> {
     question = (question || '').trim();
     if (!question) return { error: 'deep_research: question is required' };
@@ -212,8 +213,10 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
     let rounds = 0;
     let stoppedBy = '';
     try {
+    const _deadline = Date.now() + DR_DEADLINE_MS;
     for (state.round = 1; state.round <= maxRounds; state.round++) {
         if (softStopPending || _stopped(_turnSignal)) break;
+        if (state.round > 1 && Date.now() > _deadline) { stoppedBy = `the ${DR_DEADLINE_MS / 60_000}-minute limit`; break; }   // what the earlier rounds found is reported; no further round starts (ZE46 T-3)
 
         const queries = await _drQueries(state);
         if (_stopped(_turnSignal)) break;

@@ -3592,6 +3592,7 @@ async function _gunzipToJson(buffer) {
     return JSON.parse(text);
 }
 
+const _DOCUMENT_LIBRARY_FILE = { pdfjsLib: 'vendor/pdf.min.js', mammoth: 'vendor/mammoth.browser.min.js', XLSX: 'vendor/xlsx.full.min.js' } as const;
 async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector: string): Promise<any> {
     const value = () => (globalThis as any)[name];
     if (value()) return value();
@@ -3606,7 +3607,14 @@ async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector:
         script.replaceWith(fresh);
         script = fresh;
     }
-    if (!script) throw new Error(`${name} document reader could not load; check the connection and attach again`);
+    // Not in index.html any more: the three readers (about 2 MB between them) are fetched when a document first needs one, not by every visitor (ZE38 F11).
+    if (!script) {
+        script = document.createElement('script');
+        script.async = true;
+        script.src = new URL(_DOCUMENT_LIBRARY_FILE[name], document.baseURI).href;
+        script.onerror = () => { script!.dataset.loadFailed = '1'; };
+        document.head.appendChild(script);
+    }
     await new Promise<void>((resolve, reject) => {
         const clean = () => { clearTimeout(timer); script.removeEventListener('load', loaded); script.removeEventListener('error', failed); };
         const loaded = () => { clean(); if (value()) resolve(); else { script!.dataset.loadFailed = '1'; reject(new Error(`${name} document reader is unavailable`)); } };   // marked failed like a download error, so the next attach fetches it again instead of waiting for a load that already fired (codex M02)

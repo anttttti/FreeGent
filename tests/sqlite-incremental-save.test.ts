@@ -30,6 +30,18 @@ describe('the turn log is a 30-day record (ZE22)', () => {
     });
 });
 
+describe('the turn log keeps the start of what repeats (ZE22)', () => {
+    it('clips the system prompt and the last user message, and leaves short ones whole', async () => {
+        const { a } = setup();
+        await a.logTurn({ chatId: 'c1', type: 'llm', name: 'long', systemPrompt: 's'.repeat(5000), lastUserMessage: 'u'.repeat(9000) });
+        await a.logTurn({ chatId: 'c1', type: 'llm', name: 'short', systemPrompt: 'sys', lastUserMessage: 'hello' });
+        const rows: any[] = (a as any)._db.prepare('SELECT name, system_prompt_snippet AS s, last_user_message AS u FROM turn_log ORDER BY id').all();
+        expect(rows[0].s.length).toBeLessThan(2100); expect(rows[0].u.length).toBeLessThan(4100);
+        expect(rows[0].u).toContain('5000 more characters');
+        expect(rows[1]).toMatchObject({ s: 'sys', u: 'hello' });
+    });
+});
+
 describe('what a resumed chat needs', () => {
     it('an assistant message keeps its reasoning_content through the store, also in a store made before the column existed', async () => {
         const { path, a } = setup();

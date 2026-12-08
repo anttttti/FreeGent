@@ -17,4 +17,14 @@ describe('document reader loading', () => {
         document.querySelector('script')!.dispatchEvent(new Event('load'));
         await expect(second).resolves.toBe((globalThis as any).XLSX);
     });
+
+    it('adds the reader\'s script the first time it is needed: index.html no longer lists it (ZE38 F11)', async () => {
+        document.head.innerHTML = '';
+        const pending = W.documentLibrary('XLSX', 'script[src*="xlsx"]');
+        const added = document.querySelector('script') as HTMLScriptElement;
+        expect(added.src).toMatch(/vendor\/xlsx\.full\.min\.js$/);
+        (globalThis as any).XLSX = { read: () => null };
+        added.dispatchEvent(new Event('load'));
+        await expect(pending).resolves.toBe((globalThis as any).XLSX);
+    });
 });

@@ -299,7 +299,7 @@ function openFileTab(name) {
             editorWrap.style.cssText = 'flex:1;overflow:auto;padding:16px 20px;box-sizing:border-box;';
             if (previewKind === 'docx') {
                 // mammoth's HTML goes into a script-less sandboxed frame, never into the page itself.
-                const mammoth = (globalThis as any).mammoth;
+                const mammoth = (globalThis as any).mammoth ?? await (window as any).documentLibrary?.('mammoth', 'script[src*="mammoth"]').catch(() => null);   // fetched on first use (workspace.ts)
                 if (!mammoth) { editorWrap.textContent = 'Document reader could not load; check the connection and reopen the file.'; return; }
                 const html = (await mammoth.convertToHtml({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })).value;
                 editorWrap.style.cssText = 'flex:1;display:flex;padding:0;overflow:hidden;height:100%;';
