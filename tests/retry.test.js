@@ -120,6 +120,9 @@ describe('classification & policy', () => {
         expect(retryDelay(3, new Error('HTTP 500'))).toBe(5000);
         localStorage.clear();
         expect(retryDelay(0, new Error('HTTP 429'))).toBeGreaterThan(retryDelay(0, new Error('HTTP 500')));
+        const spread = new Set(Array.from({ length: 30 }, () => retryDelay(0, new Error('HTTP 500'))));   // jittered: between 75% and 100% of 1500 ms, not one value for every caller
+        expect(spread.size).toBeGreaterThan(1);
+        for (const d of spread) { expect(d).toBeGreaterThanOrEqual(1125); expect(d).toBeLessThanOrEqual(1500); }
     });
     it('parseContextOverflow extracts headroom (sign tells recover vs compact)', () => {
         const e = new Error("maximum context length is 30000 tokens. However, you requested at least 28000 input tokens");

@@ -22,6 +22,8 @@ const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 type _Row = [string, string | null, string | null, string | null, string | null, string | null, string | null];
 const _sameRow = (a: _Row, b: _Row): boolean => a.every((v, i) => v === b[i]);
 
+const TURN_LOG_KEEP_DAYS = 30;   // as the event logs (session-persistence.ts)
+
 export class NodeSqliteAdapter implements SessionStoreAdapter {
     private _db: any = null;
     private _dbPath: string;
@@ -47,12 +49,29 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             if (!db.prepare('PRAGMA table_info(messages)').all().some((c: any) => c.name === 'reasoning_content')) db.exec('ALTER TABLE messages ADD COLUMN reasoning_content TEXT');
         } catch (e) { try { db.close(); } catch {} throw e; }   // a handle whose setup failed is not a usable store (codex R882)
         this._db = db;
+        setTimeout(() => { void this.pruneOldTurnLog(); }, 5_000).unref?.();   // after the start-up work
         // Whole conversations: private to the user whatever the umask was when an older version created the file. The -wal and -shm files do not follow the database's mode:
         // they are created with the umask's, by the journal_mode pragma above (codex review of cff852f).
         for (const f of [this._dbPath, `${this._dbPath}-wal`, `${this._dbPath}-shm`]) { try { chmodSync(f, 0o600); } catch {} }
     }
 
     async _ensure() { if (!this._db) await this._ready; return this._db; }
+
+    /** The turn log is a debugging record, not the chats: rows older than TURN_LOG_KEEP_DAYS go, a slice at a time (each delete also updates the full-text index, and a
+     *  synchronous statement over a store of 40,000 rows would hold the event loop). The store grew by 140 MB a day with nothing ever removed (ZE22); pages freed here are reused. */
+    async pruneOldTurnLog(keepDays = TURN_LOG_KEEP_DAYS): Promise<number> {
+        const cutoff = new Date(Date.now() - keepDays * 86_400_000).toISOString();
+        let total = 0;
+        for (;;) {
+            const db = this._db;
+            if (!db) return total;
+            let n = 0;
+            try { n = Number(db.prepare('DELETE FROM turn_log WHERE id IN (SELECT id FROM turn_log WHERE ts < ? LIMIT 500)').run(cutoff).changes); } catch { return total; }
+            total += n;
+            if (n === 0) return total;
+            await new Promise(r => setTimeout(r, 20));
+        }
+    }
 
     async syncChatList(list: any) {
         const db = await this._ensure();

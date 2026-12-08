@@ -214,6 +214,12 @@ async function _bodyCapped(request, max) {
     try { return await new Response(request.body.pipeThrough(_byteCap(max))).arrayBuffer(); }
     catch (e) { if (/larger than/.test(String(e?.message))) return null; throw e; }
 }
+// A JSON request body, read through the cap: a chunked body has no Content-Length to check, and request.json() buffers it whole. Null when over `max`; throws on bad JSON.
+async function _jsonCapped(request, max) {
+    const buf = await _bodyCapped(request, max);
+    return buf === null ? null : JSON.parse(new TextDecoder().decode(buf));
+}
+const JSON_BODY_MAX = 10 * 1024 * 1024;
 async function _storeLog(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.method !== 'POST') return _err(405, 'POST only');
@@ -307,6 +313,8 @@ const _turnstileReady = (env) => !!(env && env.TURNSTILE_SITE_KEY && env.TURNSTI
 // The client's network: the IPv4 address, or the /64 of an IPv6 one (its temporary addresses rotate within it).
 function _clientNet(request) {
     const ip = (request.headers.get('CF-Connecting-IP') || '').toLowerCase();
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);   // an IPv4 client seen as IPv6: its own address, not the one bucket "0:0:0:0" every such client would share
+    if (mapped) return mapped[1];
     if (!ip.includes(':')) return ip;
     const [head, tail] = ip.split('::');
     const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
@@ -352,7 +360,7 @@ async function _relaySession(request, env) {
     if (!_turnstileReady(env)) return _err(503, 'Cloudflare Turnstile is not set up on this Worker');
     if (await _rateLimited(request, env, 'session')) return _err(429, 'Rate limit exceeded — try again in a minute');
     let token = '';
-    try { token = String((await request.json()).token || ''); } catch {}
+    try { token = String((await _jsonCapped(request, 16 * 1024))?.token || ''); } catch {}
     if (!token || token.length > 4096) return _err(400, 'Missing Turnstile token');
     const form = new FormData();
     form.append('secret', env.TURNSTILE_SECRET);
@@ -406,8 +414,9 @@ async function _sync(request, env, url) {
             }
             if (request.method === 'PUT') {
                 if (Number(request.headers.get('Content-Length') || 0) > SYNC_MANIFEST_MAX) return _err(413, 'Manifest too large');
-                const text = await request.text();
-                if (text.length > SYNC_MANIFEST_MAX) return _err(413, 'Manifest too large');
+                const raw = await _bodyCapped(request, SYNC_MANIFEST_MAX);
+                if (raw === null) return _err(413, 'Manifest too large');
+                const text = new TextDecoder().decode(raw);
                 let m; try { m = JSON.parse(text); } catch { return _err(400, 'Manifest must be JSON'); }
                 if (!m || typeof m.files !== 'object' || Array.isArray(m.files)) return _err(400, 'Manifest needs a files object');
                 for (const [path, f] of Object.entries(m.files)) {
@@ -576,8 +585,9 @@ export default {
             } else if (request.method === 'POST') {
                 // ── LLM API proxy ─────────────────────────────────────────────
                 let body;
-                try { body = await request.json(); }
+                try { body = await _jsonCapped(request, JSON_BODY_MAX); }
                 catch { return _err(400, 'Invalid JSON body'); }
+                if (body === null) return _err(413, 'Request body too large');
 
                 const { url: target, method: rawMethod = 'POST', headers = {}, body: reqBody } = body;
                 if (!target) return _err(400, 'Missing url field in body');

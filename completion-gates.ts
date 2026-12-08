@@ -165,7 +165,9 @@ export const COMPLETION_GATES: CompletionGate[] = [brokenSyntax, testFixturesLef
 export async function runCompletionGates(c: GateContext): Promise<GateHit | null> {
     for (const g of COMPLETION_GATES) {
         if (runtime.guardOff(g.name)) continue;   // experiment switch (FG_DISABLE_GUARDS)
-        const hit = await g.run(c);
+        let hit: GateHit | null = null;
+        try { hit = await g.run(c); }
+        catch (e: any) { console.warn(`[completion-gates] ${g.name} threw, skipped:`, e?.message ?? e); continue; }   // a broken check must never break the loop (step-validator's rule; a throw here ended the turn)
         if (hit) return hit;
     }
     return null;

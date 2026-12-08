@@ -9,14 +9,17 @@ export interface LocalSearch { found: LocalModel | null; also: string[]; error?:
 
 /** The usual ports of vLLM, Ollama, LM Studio and llama.cpp (or the one address named), asked at once; the first that lists a model wins. `wanted` is a model
  *  ID the server must list. The key goes only to a named address: a server that was found by probing never gets one (a stray listener on :8080 is not sent a cloud key). */
-export async function findLocalModel(opts: { apiUrl?: string; key?: string; wanted?: string; level?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<LocalSearch> {
+const DETECT_DEADLINE_MS = 10_000;
+export async function findLocalModel(opts: { apiUrl?: string; key?: string; wanted?: string; level?: string; fetch?: typeof fetch; timeoutMs?: number; deadlineMs?: number } = {}): Promise<LocalSearch> {
     // At the Local privacy level an address off this machine and network is not asked (the guard is installed only after setup(), so the check is made here).
     if (opts.apiUrl && opts.level === 'local') {
         let host = ''; try { host = new URL(opts.apiUrl).hostname; } catch {}
         if (!isLocalAddress(host)) return { found: null, also: [], error: `${opts.apiUrl} is not on this machine or your local network, and Privacy is Local` };
     }
     const urls = opts.apiUrl ? [opts.apiUrl] : LOCAL_ENDPOINT_PRESETS.map(p => p.url);
-    const results = await Promise.all(urls.map(u => detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 })));
+    // Each request has its own timeout, but an Ollama that lists a hundred models is asked for each one's context size: the whole search has a deadline too, so boot does not wait for it (ZE30 D7).
+    const deadline = new Promise<DetectResult[]>(res => { const t = setTimeout(() => res(urls.map(() => ({ ok: false, error: `no answer within ${DETECT_DEADLINE_MS / 1000} s` } as DetectResult))), opts.deadlineMs ?? DETECT_DEADLINE_MS); (t as any).unref?.(); });
+    const results = await Promise.race([Promise.all(urls.map(u => detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 }))), deadline]);
     const up = results.filter(r => r.ok);
     if (!up.length) return { found: null, also: [], error: opts.apiUrl ? results[0].error : `no model server answered at ${urls.join(', ')}` };
     const hit = up.find(r => !opts.wanted || r.models.some(m => m.id === opts.wanted));

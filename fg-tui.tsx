@@ -23,7 +23,7 @@ import { createMouseSplitter } from './mouse-input.js';
 import { takeSnapshot, restoreSnapshot, dropSnapshot, type Snapshot } from './tui-checkpoint.js';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
-import { rmSync, readFileSync } from 'node:fs';
+import { rmSync, readFileSync, mkdtempSync } from 'node:fs';
 import { startGoal, resumeGoal, stopGoal, loadGoal, clearGoal, describeGoal, parseGoalCommand, GOAL_PATH, type GoalHost } from './goal.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { startLoopWatch, stallAnnouncer } from './loop-watch.js';
@@ -191,7 +191,7 @@ dom.window._onQueueDequeue = async (msg: { text: string }) => {
 // carries that as its origin (tui-store.ts TurnOrigin), which is what the Rewind and Rerun buttons of a turn, and a step's Rerun, go back to.
 // The conversation can always be taken back; the workspace copies are kept for the last few messages only, in a temporary folder.
 const _CKPT_KEEP = 10;
-const _ckptStore = joinPath(tmpdir(), `fg-tui-ckpt-${process.pid}`);
+const _ckptStore = mkdtempSync(joinPath(tmpdir(), 'fg-tui-ckpt-'));   // a fresh private folder: a name that others can guess (the pid) could be a symlink planted beforehand (ZE35 SM-3)
 interface Ckpt { id: number; snap: Snapshot | null; historyLen: number }
 const _ckpts: Ckpt[] = [];
 let _ckptSeq = 0;

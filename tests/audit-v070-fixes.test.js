@@ -161,7 +161,7 @@ describe('A11. skill completion triggers', () => {
         reg.set('t-typo', mk('t-typo', 'alway')); reg.set('t-always', mk('t-always', 'always'));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
-            const out = String(completionGateGuidance(false, new Set(), false) ?? '');
+            const out = String(completionGateGuidance(false, false) ?? '');
             expect(out).toContain('BODY-t-always');
             expect(out).not.toContain('BODY-t-typo');
             expect(warn).toHaveBeenCalled();

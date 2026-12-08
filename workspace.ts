@@ -4029,11 +4029,15 @@ async function exportProject() {
     }
 }
 
+const PROJECT_IMPORT_MAX_BYTES = 512 * 1024 * 1024;
+
 /** `mode` 'replace' swaps the workspace and chats for the file's; 'merge' brings the file's workspace files into the current one, previewed, leaving chats alone. */
 async function importProject(inputEl, mode: 'replace' | 'merge' = 'replace') {
     const file = inputEl.files?.[0];
     inputEl.value = '';
     if (!file) return;
+    // The file is read whole and parsed as JSON: a few GB would stop the tab (cloud pull has its own cap, _CLOUD_PULL_MAX; ZE07).
+    if (file.size > PROJECT_IMPORT_MAX_BYTES) { alert(`That file is ${(file.size / 1048576).toFixed(0)} MB; a project file over ${PROJECT_IMPORT_MAX_BYTES >> 20} MB is not imported.`); return; }
     try {
         let data: Record<string, any>;
         if (file.name.endsWith('.gz')) {

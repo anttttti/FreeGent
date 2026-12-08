@@ -87,7 +87,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 |---|---|
 | `Enter` | Send message |
 | `Esc` | Close the open panel |
-| `↑` / `↓` | Scroll the event log |
+| `↑` / `↓` | Recall earlier messages in the message box (↓ goes later); in a list, move |
 | `PgUp` / `PgDn` | Scroll the event log by a page (the mouse wheel scrolls it too) |
 | `Ctrl+C` | Break after the current step while running; exit when idle |
 | `Alt+X` | Stop immediately |

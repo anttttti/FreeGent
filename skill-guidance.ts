@@ -421,6 +421,7 @@ export function completionGateGuidance(editsHappened: boolean, blocked: boolean 
         // stable through the turn, so this correctly captures whether the trigger fired.
         if (cond === 'triggered' && !currentTurnSkills.has(s.name)) continue;
         if (cond === 'blocked' && !blocked) continue;
+        if (blocked && cond !== 'blocked') continue;   // a BLOCKED declaration is not asked to become COMPLETED by a checklist written for finished work (ZE15)
         if (_skillExcludedForRole(s, _role) || _skillUnavailable(s) || _skillExcludedForMode(s)) continue;
         const body = skillBody(s);
         if (!body.trim()) continue; // body_fn may return '' when tools/env conditions aren't met

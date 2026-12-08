@@ -35,7 +35,7 @@ export function friendlyLabel(raw: string): string {
         const parts = s.slice(7).split(':');
         // Label format is "worker:id:role" — role is always parts[1] (line 1011 in workers.ts
         // guarantees every agent has a role before labels are built; id is an internal key).
-        const id = parts[1].toLowerCase();
+        const id = String(parts[1] ?? parts[0] ?? 'worker').toLowerCase();   // "worker:W1" has no role part: not a crash (ZE30 D14)
         const known = roleLabel(id);
         if (known) return known;
         // Capitalise unknown role ids, replacing underscores/hyphens with spaces

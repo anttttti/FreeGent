@@ -78,6 +78,8 @@ async function _buildContext(): Promise<string> {
 
 const _META = /^(the (user|context|assistant|conversation|exchange|following)|this (is|seems|looks|session)|based on|since (there|the)|it (looks|seems|appears)|i (see|notice|would|think|can)|looking at|given the|from the|here'?s?|next message|we (need|have|should|can)|you (need|want|should)|to (predict|generate|output|complete|determine))/i;
 
+const MAX_SUGGEST_TRIES = 3;
+
 export async function generateAndShowSuggestion(): Promise<void> {
     const seq = ++_seq;
 
@@ -138,12 +140,14 @@ export async function generateAndShowSuggestion(): Promise<void> {
     // Walk the model list ourselves so content-validation failures fall through to the
     // next model. callLLMComplete only retries on HTTP errors, not on bad content.
     // maxAttempts:1 + explicit endpoint keeps callLLMComplete from rotating internally.
+    let tries = 0;
     for (const spec of list) {
         if (seq !== _seq) return;
         const remaining = getCooldownRemaining?.(spec) ?? 0;
         if (remaining > 0) continue;
         const ep = specToEndpoint?.(spec);
         if (!ep) continue;
+        if (++tries > MAX_SUGGEST_TRIES) return;   // a cosmetic follow-up is not worth a billable request on every model of a long list (ZE33 PS1)
         let raw = '';
         try {
             raw = await callLLMComplete(prompt, { maxTokens: 40, temperature: 0.4, maxAttempts: 1, label: 'suggest', endpoint: ep, allowPartial: true });

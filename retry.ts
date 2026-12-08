@@ -193,7 +193,8 @@ export function retryDelay(attempt, e) {
     const f = /^fixed-(\d+)(s|m)$/.exec(mode);
     if (f) return Number(f[1]) * (f[2] === 'm' ? 60_000 : 1000);
     const base = /HTTP 429|HTTP 413|rate.?limit|too many requests|request too large|quota|insufficient balance/i.test(e.message || '') ? 8_000 : 1_500;
-    return Math.min(base * Math.pow(2, attempt), MAX_BACKOFF_MS);
+    // Up to a quarter shorter, at random: workers and tabs that failed together retried together, in lockstep, against the same endpoint (ZE43 ZE44).
+    return Math.round(Math.min(base * Math.pow(2, attempt), MAX_BACKOFF_MS) * (0.75 + 0.25 * Math.random()));
 }
 
 // A wait or cooldown in mixed units, the largest first, skipping empty ones: 45s, 2m, 1h 2m 5s, 2d 3h.

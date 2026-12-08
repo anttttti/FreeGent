@@ -198,6 +198,15 @@ describe('completionGateGuidance', () => {
         expect(W.completionGateGuidance(false, false)).toBe('');
     });
 
+    it('a BLOCKED declaration gets only the blocked-condition checklists, never one written for finished work (ZE15)', () => {
+        const s = mkSkill({ trigger_on_completion: 'always' });
+        skillsRegistry.set(s.name, s);
+        window.setCurrentTurnSkills(new Set());
+        window.setReactiveFired(new Set());
+        expect(W.completionGateGuidance(true, true)).toBe('');
+        expect(W.completionGateGuidance(true, false)).toContain('run the tests');
+    });
+
     it('after firing at the gate, adds the skill to _reactiveFired to prevent a later reactive re-fire', () => {
         const s = mkSkill({ trigger_on_completion: 'triggered' });
         skillsRegistry.set(s.name, s);

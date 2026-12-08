@@ -193,6 +193,7 @@ export const _DR_GAPS_CHECKS = [{
 export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUNDS }: { max_rounds?: number | undefined; } | undefined = {}): Promise<any> {
     question = (question || '').trim();
     if (!question) return { error: 'deep_research: question is required' };
+    if (question.length > 4000) question = question.slice(0, 4000);   // every round sends it to the model again: a pasted document would be paid for many times over (ZE33 DR1)
     const maxRounds = Math.min(Math.max(1, Number(max_rounds) || _DR_MAX_ROUNDS), 6);
     const _step = msg => activePlaceholder?.addSystemStep?.(msg);
 

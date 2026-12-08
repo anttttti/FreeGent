@@ -258,6 +258,8 @@ function openFileTab(name) {
                 ? _base64ToUint8?.(rec.content)
                 : new TextEncoder().encode(rec.content);
             if (!bytes) { editorWrap.textContent = 'Could not decode spreadsheet.'; return; }
+            // The row cap below only limits what is drawn: parsing builds every cell first, and a workbook that unzips to gigabytes froze the tab (ZE33 SH1).
+            if (bytes.length > 25 * 1024 * 1024) { editorWrap.textContent = `This spreadsheet is ${(bytes.length / 1048576).toFixed(0)} MB, too large to preview here. Download it to open it elsewhere.`; return; }
             const wb = XL.read(await fixXlsxCharRefs(bytes), { type: 'array' });
             editorWrap.textContent = '';
             editorWrap.style.cssText = 'flex:1;overflow:auto;padding:12px;';

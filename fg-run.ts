@@ -143,6 +143,7 @@ const workspacePath = _arg('--workspace') || process.env.WORKSPACE_ROOT || proce
 
 // --llm PROVIDER|MODEL splits on the first '|'
 const llmSpec       = _arg('--llm') || '';
+if (llmSpec && !/^[^|\s]+\|\S/.test(llmSpec)) _fail(`--llm needs PROVIDER|MODEL (e.g. google|gemini-2.5-flash), not "${llmSpec}". It was silently ignored and the default provider used (ZE42 FR-1).`);
 const _llmParts     = llmSpec.indexOf('|') >= 0 ? llmSpec.split('|') : [];
 const provider      = (_llmParts[0] || _arg('--provider') || process.env.FREEGENT_PROVIDER || 'openai');
 const model         = (_llmParts.slice(1).join('|') || _arg('--model') || process.env.FREEGENT_MODEL || '');

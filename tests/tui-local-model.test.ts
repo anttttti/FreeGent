@@ -36,6 +36,12 @@ describe('findLocalModel', () => {
         expect(miss.found).toBeNull();
         expect(miss.error).toMatch(/nope is not listed by vLLM \(Qwen\/Qwen3-32B\) or Ollama/);
     });
+    it('gives up after the whole-search deadline, not only each request\'s own timeout (ZE30 D7)', async () => {
+        const hang = (() => new Promise(() => {})) as any;
+        const r = await findLocalModel({ fetch: hang, timeoutMs: 60_000, deadlineMs: 30 });
+        expect(r.found).toBeNull();
+        expect(r.error).toBeTruthy();
+    });
     it('reports when nothing answers, and why a named address failed', async () => {
         const none = await findLocalModel({ fetch: machine({}).fetch });
         expect(none.found).toBeNull();

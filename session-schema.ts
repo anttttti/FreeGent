@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS turn_log (
   meta                   TEXT   -- JSON: latencyMs, ttftMs, finishReason of the request
 );
 CREATE INDEX IF NOT EXISTS idx_turn_log_chat_ts ON turn_log(chat_id, ts);
+CREATE INDEX IF NOT EXISTS idx_turn_log_ts ON turn_log(ts);   -- the retention pass and time-range queries (0.05 s to build on a 1.4 GB store)
 
 -- Same external-content FTS5 pattern as messages_fts above.
 --   SELECT t.* FROM turn_log t JOIN turn_log_fts f ON f.rowid = t.id

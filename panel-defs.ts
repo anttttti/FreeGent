@@ -170,8 +170,8 @@ export const SETTINGS_DEF: PanelDef = {
                   description: 'Compact history before hitting the hard context limit.' },
                 { kind: 'toggle', key: 'fg_agent_tool_result_truncation', label: 'Tool result truncation',
                   description: 'Cap tool results stored in history to avoid context bloat.' },
-                { kind: 'number', key: 'fg_agent_max_tool_result',    label: labelOf('fg_agent_max_tool_result'),    placeholder: '100000'  },
-                { kind: 'number', key: 'fg_director_max_tool_result', label: labelOf('fg_director_max_tool_result'), placeholder: '100000' },
+                { kind: 'number', key: 'fg_agent_max_tool_result',    label: labelOf('fg_agent_max_tool_result'),    placeholder: '100000', ...rangeOf('fg_agent_max_tool_result') },
+                { kind: 'number', key: 'fg_director_max_tool_result', label: labelOf('fg_director_max_tool_result'), placeholder: '100000', ...rangeOf('fg_director_max_tool_result') },
             ],
         },
         {

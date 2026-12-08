@@ -47,7 +47,9 @@ export function userMessages(history: readonly any[] | null | undefined): string
 export function record(list: string[], text: string): void {
     const t = text.trim();
     if (t && list[list.length - 1] !== t) list.push(t);
+    if (list.length > MAX_ENTRIES) list.splice(0, list.length - MAX_ENTRIES);   // ↑ never reaches back further than this; a day-long session kept every line (ZE30 D6)
 }
+const MAX_ENTRIES = 500;
 
 /**
  * One ↑ ('older') or ↓ ('newer') press. Returns the new browsing state and the text for the box, or null when the key does nothing

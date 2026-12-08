@@ -99,9 +99,11 @@ export async function flushDevLog(): Promise<void> {
     const batch = _queue; _queue = []; _sending = true;
     let ok = false;
     try {
+        const body = JSON.stringify({ sessionId: SESSION_ID, version: FG_VERSION, url: location.origin + location.pathname, device: _deviceInfo(), entries: batch });
         const r = await _origFetch()(`${DEFAULT_CF_WORKER}/errlog`, {
-            method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-FG-Dev-Key': getDevKey() }, keepalive: true,
-            body: JSON.stringify({ sessionId: SESSION_ID, version: FG_VERSION, url: location.origin + location.pathname, device: _deviceInfo(), entries: batch }),
+            method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-FG-Dev-Key': getDevKey() },
+            keepalive: body.length < 60_000,   // browsers refuse a keepalive body over 64 KiB (the fetch throws): a full queue of long entries was retried and never sent
+            body,
         });
         if (!r.ok) throw new Error(String(r.status));
         ok = true;

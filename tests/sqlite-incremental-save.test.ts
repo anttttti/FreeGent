@@ -17,6 +17,19 @@ afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, f
 const msg = (i: number, extra: any = {}) => ({ role: i % 2 ? 'assistant' : 'user', content: `message ${i}`, ...extra });
 const ids = (db: any, chat = 'c1') => (db.prepare('SELECT id FROM messages WHERE chat_id = ? AND raw = 0 ORDER BY seq').all(chat) as any[]).map(r => r.id);
 
+describe('the turn log is a 30-day record (ZE22)', () => {
+    it('prunes rows older than the retention, in slices, and keeps recent ones (and their full-text rows follow through the trigger)', async () => {
+        const { a } = setup();
+        const day = 86_400_000, at = (d: number) => new Date(Date.now() - d * day).toISOString();
+        for (let i = 0; i < 700; i++) await a.logTurn({ ts: at(40), chatId: 'c1', type: 'llm', name: 'old', response: `old ${i}` });
+        await a.logTurn({ ts: at(2), chatId: 'c1', type: 'llm', name: 'new', response: 'new one' });
+        expect(await a.pruneOldTurnLog()).toBe(700);   // more than one slice of 500
+        const db: any = (a as any)._db;
+        expect(db.prepare('SELECT name FROM turn_log').all().map((r: any) => r.name)).toEqual(['new']);
+        expect(db.prepare("SELECT count(*) AS n FROM turn_log_fts WHERE turn_log_fts MATCH 'old'").get().n).toBe(0);
+    });
+});
+
 describe('what a resumed chat needs', () => {
     it('an assistant message keeps its reasoning_content through the store, also in a store made before the column existed', async () => {
         const { path, a } = setup();

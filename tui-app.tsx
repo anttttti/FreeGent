@@ -984,7 +984,7 @@ function ProjectPanel({ workspaceRoot, height }: { workspaceRoot: string; height
                 {loading && <Text dimColor>loading…</Text>}
             </Box>
             <Text dimColor>{`  root: ${workspaceRoot}`}</Text>
-            <Text dimColor>{'  /workspace to refresh  •  files shown below'}</Text>
+            <Text dimColor>{'  /project again to refresh  •  files shown below'}</Text>
             <Text> </Text>
             {files.length === 0 && !loading && (
                 <Text dimColor>  No files found in workspace root.</Text>
@@ -1023,6 +1023,8 @@ const HELP_LINES = [
     '  /<skill> [text] — run a skill (see /skills)',
     '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
+    '  /project /agent /settings /skills   open that panel',
+    '  /stop  /break  /retry   hard stop · stop after the step · send the last message again',
     '  /approval [off|high|all|default]   when a tool asks first',
     '  /thinking [level]      reasoning: default off minimal low medium high xhigh max',
     '  /steer N  /queue N  /cancel N   (/steer <text> steers the running turn with it)',
