@@ -40,7 +40,7 @@ const HKDF_INFO = 'freegent key vault v2';
 
 /** localStorage names whose values the lock encrypts. */
 export function isVaultName(name: string): boolean {
-    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_pass' || name === 'fg_mcp_servers'
+    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_server_token' || name === 'fg_pass' || name === 'fg_mcp_servers'
         || name === 'fg_custom_models' || name === 'fg_search_proxy' || name === 'fg_openai_url';   // the structured ones stored-credentials.ts lists: a model's key, a proxy or endpoint URL with user:password@
 }
 

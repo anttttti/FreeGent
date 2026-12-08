@@ -609,6 +609,19 @@ describe('page script', () => {
             localStorage.removeItem('fg_server_token');
         });
 
+        it('reads a saved token at each request, so a vault that unlocks after the page loaded still gives it (Q2)', async () => {
+            localStorage.removeItem('fg_server_token');
+            calls = [];
+            (window as any).fetch = (...a: any[]) => { calls.push(a); return Promise.resolve(new Response('{}')); };
+            new Function(buildClientScript(null, status))();   // nothing readable at load: the lock is on
+            await window.fetch('/api/execute', { method: 'POST', body: '{}' });
+            expect(calls[0][1].headers['X-FG-Token']).toBeUndefined();
+            localStorage.setItem('fg_server_token', 'late-token');   // the vault unlocked and serves it
+            await window.fetch('/api/execute', { method: 'POST', body: '{}' });
+            expect(calls[1][1].headers['X-FG-Token']).toBe('late-token');
+            localStorage.removeItem('fg_server_token');
+        });
+
         it('publishes key status for config.ts', () => {
             expect((window as any).__FG_SERVER_KEYS).toEqual(status);
         });

@@ -554,3 +554,13 @@ describe('a privacy level change', () => {
         host.resetSandbox();
     });
 });
+
+describe('Pyodide integrity pins (ZE27a)', () => {
+    it('are for the Pyodide version in use and name every file the loader runs', async () => {
+        const { PYODIDE_PINS, PYODIDE_VERSION } = await import('../pyodide-version.ts');
+        expect(PYODIDE_PINS.version).toBe(PYODIDE_VERSION);   // a version bump without new hashes fails here, and at run time (the worker refuses to start)
+        expect(Object.keys(PYODIDE_PINS.files).sort()).toEqual(['pyodide-lock.json', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide.js', 'python_stdlib.zip']);
+        for (const h of Object.values(PYODIDE_PINS.files)) expect(h).toMatch(/^[0-9a-f]{64}$/);
+        expect((await import('../pyodide-version.ts')).PYODIDE_JS_INTEGRITY).toBe('sha256-JKRYQl3LTqmDbrXOJnAdGMt2k3Tit5JHYCumBb8JMng=');   // the base64 of the pyodide.js pin
+    });
+});

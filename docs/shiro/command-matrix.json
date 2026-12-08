@@ -5510,6 +5510,7 @@
       "reachable": true,
       "imports": [],
       "referencedBy": [
+        "pyodide-worker.ts",
         "shiro/commands/hashsum.ts",
         "shiro/commands/xz.ts",
         "shiro/commands/zip.ts",

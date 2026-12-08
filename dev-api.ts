@@ -1192,6 +1192,8 @@ try{
     history.replaceState(null,'',location.pathname+q+hs);}
   else if(!token){token=localStorage.getItem('fg_server_token')||'';}
 }catch(e){}
+// With the key lock on, the saved token is in the vault and unreadable until it is unlocked: read at each request, not once at load (the vault module installs its own getItem later).
+function tok(){if(!token){try{token=localStorage.getItem('fg_server_token')||'';}catch(e){}}return token;}
 var PH=/__fgsk__fg_[a-z0-9_]+?__/;
 var orig=window.fetch.bind(window);
 function hdrs(h){var o={};if(!h)return o;
@@ -1210,8 +1212,8 @@ window.fetch=function(input,init){
     var u=new URL(isReq?input.url:String(input),location.href);
     init=init||{};
     if(u.origin===location.origin&&u.pathname.indexOf('/api/')===0){
-      if(isReq){var r=new Request(input,init);if(token)r.headers.set('X-FG-Token',token);return orig(r);}
-      var h0=hdrs(init.headers);if(token)h0['X-FG-Token']=token;
+      if(isReq){var r=new Request(input,init);if(tok())r.headers.set('X-FG-Token',token);return orig(r);}
+      var h0=hdrs(init.headers);if(tok())h0['X-FG-Token']=token;
       return orig(input,Object.assign({},init,{headers:h0}));}
     var h,body;
     // fetch(new Request(...)) with a placeholder went out as is (codex R204): read the Request's URL, headers and body like init's.
@@ -1219,7 +1221,7 @@ window.fetch=function(input,init){
       if(!hasPH(rq.url,h,null))return orig(input,init);
       body=rq.method==='GET'||rq.method==='HEAD'?null:rq.body;init={method:rq.method,signal:rq.signal};}
     else{h=hdrs(init.headers);body=init.body;if(!hasPH(u.href,h,body))return orig(input,init);}
-    var send=function(p){var ph={'Content-Type':'application/json'};if(token)ph['X-FG-Token']=token;
+    var send=function(p){var ph={'Content-Type':'application/json'};if(tok())ph['X-FG-Token']=token;
       return orig(location.origin+'/api/proxy',{method:'POST',headers:ph,body:JSON.stringify(p),signal:init.signal});};
     var p={url:u.href,method:(init.method||'GET').toUpperCase(),headers:h};
     if(body==null||typeof body==='string'){if(body!=null)p.body=body;return send(p);}

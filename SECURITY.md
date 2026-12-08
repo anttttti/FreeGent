@@ -78,7 +78,7 @@ FreeGent has four parts, and they have different exposure:
   `allow-same-origin` too. Previews can fetch cross-origin URLs through the page's relay, which
   refuses private addresses and the dev server itself.
 - If you find a way out of these sandboxes, please report it.
-- The UI libraries are served from the app's own origin. The few scripts still loaded from a CDN (for example Pyodide) use pinned versions, with Subresource Integrity hashes where the loader sets them.
+- The UI libraries are served from the app's own origin. The few scripts still loaded from a CDN use pinned versions, with Subresource Integrity hashes where the loader sets them. Pyodide is the larger case: the sandbox worker fetches its five core files (`pyodide.js`, `pyodide.asm.js`, `pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`), checks each against the sha256 in `pyodide-version.ts`, and only then runs or instantiates it (packages are checked by Pyodide against the lock file's hashes); the Python runner page checks `pyodide.js` by SRI, but the files that script then loads itself are not checked there, and neither are the ones the shell's `python` command loads (`shiro/commands/python.ts`: its loader imports `pyodide.asm.js` with a dynamic `import()`, which cannot take a hash). Those run inside the exec sandbox, where code a CDN could add is no more than the agent's own code is.
 
 ## Known limitations
 

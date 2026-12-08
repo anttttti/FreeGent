@@ -17,7 +17,7 @@ import { DEFAULT_CF_WORKER, getDevKey } from './proxy.js';
 import { getPrivacyLevel } from './privacy.js';
 import { KEYS } from './storage-keys.js';
 import { hashContent, planSync, keepBothName, nextBase, changedSinceImport, type SyncAction, type SyncItem } from './local-sync.js';
-import { PYODIDE_CDN } from './pyodide-version.js';
+import { PYODIDE_CDN, PYODIDE_JS_INTEGRITY } from './pyodide-version.js';
 import { bumpWorkspaceEpoch, workspaceEpoch } from './exec-limits.js';
 import { readTextCapped } from './read-capped.js';
 import { isCredentialPath } from './secret-egress.js';
@@ -1917,7 +1917,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all}
 <div id="_st">Loading Pyodide…</div>
 <div id="_cv"><canvas id="canvas"></canvas></div>
 <div id="_op"></div>
-<script src="${PYODIDE_CDN}pyodide.js"></script>
+<script src="${PYODIDE_CDN}pyodide.js" integrity="${PYODIDE_JS_INTEGRITY}" crossorigin="anonymous"></script>
 <script>
 const _FN=${sj(filename)},_CODE=${sj(runCode)},_FILES=${sj(textFiles)},_BIN=${sj(binFiles)},_IMP=${sj(imports)},_SYS=${sj(sysPathPy)},_CHK=${sj(localCheckPy)},_CD=${sj(chdirPy)},_PYGAME=${sj(hasPygame)};
 const _st=document.getElementById('_st'),_op=document.getElementById('_op');
