@@ -11,7 +11,7 @@
 
 import '../polyfills';
 import './storage-shim';
-import { onCall, post, pageFetch, packageCacheCall, workspaceCall } from './channel';
+import { onCall, post, pageFetch, netCheck, packageCacheCall, workspaceCall } from './channel';
 import { sandboxFetch } from './net';
 import { runJs } from './js-run';
 
@@ -19,7 +19,7 @@ import { runJs } from './js-run';
 // plain GETs the browser refuses (net.ts).
 globalThis.fetch = sandboxFetch as typeof fetch;
 // Separately compiled trusted bundles share this channel, including its RPC IDs.
-(globalThis as any).__fgExecChannel = { workspaceCall, pageFetch, packageCacheCall };
+(globalThis as any).__fgExecChannel = { workspaceCall, pageFetch, netCheck, packageCacheCall };
 
 declare const __PYODIDE_WORKER_SRC__: string;
 declare const __BASH_SANDBOX_SRC__: string;
@@ -69,16 +69,28 @@ function startPython(): void {
         URL.revokeObjectURL(url);
         // The worker's fetch asks for a proxied plain GET when the browser refuses one
         // (pyodide-worker.ts); relay it to the page and the answer back.
-        if (data?.type === 'net') {
-            const w = ownedWorker;
-            pageFetch(String(data.url ?? ''), data.method === 'HEAD' ? 'HEAD' : 'GET').then(
-                value => w?.postMessage({ type: 'net-reply', id: data.id, value }, [value.body]),
-                err   => w?.postMessage({ type: 'net-reply', id: data.id, error: String(err?.message ?? err) }));
-            return;
-        }
+        if (relayNet(ownedWorker, data)) return;
         post({ fg: 'event', name: 'py', data });
     };
     ownedWorker.onerror = (ev) => { URL.revokeObjectURL(url); ownedWorker.terminate(); post({ fg: 'event', name: 'py-error', data: String((ev as any).message || 'worker error') }); if (pyWorker === ownedWorker) pyWorker = null; };
+}
+
+// A worker's network requests, relayed to the page: a proxied plain GET ('net'), or the check of a request the worker is about to send itself ('net-check', net-vet.ts).
+function relayNet(w: Worker, data: any): boolean {
+    if (data?.type === 'net') {
+        pageFetch(String(data.url ?? ''), data.method === 'HEAD' ? 'HEAD' : 'GET').then(
+            value => w.postMessage({ type: 'net-reply', id: data.id, value }, [value.body]),
+            err   => w.postMessage({ type: 'net-reply', id: data.id, error: String(err?.message ?? err) }));
+        return true;
+    }
+    if (data?.type === 'net-check') {
+        const { type: _t, id: _i, ...req } = data;
+        netCheck(req).then(
+            () => w.postMessage({ type: 'net-reply', id: data.id }),
+            err => w.postMessage({ type: 'net-reply', id: data.id, error: String(err?.message ?? err) }));
+        return true;
+    }
+    return false;
 }
 
 // ── JavaScript (a worker per run) ─────────────────────────────────────────
@@ -93,12 +105,7 @@ function runJsInWorker(code: string, files: Record<string, any>): Promise<any> {
         const done = () => { URL.revokeObjectURL(url); try { w.terminate(); } catch { /* a stub without terminate */ } };
         w.onmessage = ({ data }) => {
             if (data?.type === 'started') { started = true; return; }
-            if (data?.type === 'net') {
-                pageFetch(String(data.url ?? ''), data.method === 'HEAD' ? 'HEAD' : 'GET').then(
-                    value => w.postMessage({ type: 'net-reply', id: data.id, value }, [value.body]),
-                    err   => w.postMessage({ type: 'net-reply', id: data.id, error: String(err?.message ?? err) }));
-                return;
-            }
+            if (relayNet(w, data)) return;
             if (data?.type === 'result') { done(); resolve(data.result); }
             else if (data?.type === 'error') { done(); reject(new Error(data.message)); }
         };

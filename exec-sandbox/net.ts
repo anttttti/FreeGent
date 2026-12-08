@@ -2,14 +2,15 @@
 // sandboxFetch as the frame's fetch, so shiro's curl/wget/node/python3/npm and the JS runner all
 // use it; the JS and Pyodide workers share the same fallback in worker-fetch.ts.
 //
-// Requests go out directly first. The frame's origin is opaque (Origin: null), so only sites that
+// Requests are checked by the page (net-vet.ts), then go out directly first. The frame's origin is opaque (Origin: null), so only sites that
 // allow any origin (Access-Control-Allow-Origin: *) answer — npm, PyPI, raw.githubusercontent.com
 // and many public APIs do. When the browser refuses a plain GET, it is retried through the page,
 // which fetches it via the same proxy fetch_url uses (exec-sandbox-host.ts _answerNet). That path
 // carries no request headers or body, so other methods, and headers the site needs, only work
 // against sites that allow cross-origin requests.
 
-import { pageFetch, type PageFetchResult } from './channel';
+import { pageFetch, netCheck, type PageFetchResult } from './channel';
+import { summarizeRequest, needsVetting } from './net-vet';
 
 // Response headers a proxied response gets; lets callers (curl -v) say how it was fetched.
 export const VIA_PROXY_HEADER = 'X-FG-Via-Proxy';
@@ -30,6 +31,9 @@ function proxyable(url: string, method: string, hasBody: boolean): boolean {
 }
 
 export async function sandboxFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+    // The page checks every request before it leaves, as it does the proxied ones (a credential value in the URL, headers or body; --fetch-allow). A refusal reads as a failed fetch.
+    const req = await summarizeRequest(input, init);
+    if (needsVetting(req.url)) await netCheck(req).catch(e => { throw new TypeError(`Failed to fetch: ${e?.message ?? e}`); });
     try {
         return await directFetch(input, init);
     } catch (err) {

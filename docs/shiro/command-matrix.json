@@ -10185,8 +10185,8 @@
   ],
   "sourceSha256": {
     "exec-sandbox/bash-run.ts": "eeb71e95458338b585f1326b5ccc9e796fb2254911e4224558027072e201f9f2",
-    "exec-sandbox/channel.ts": "578aa9b33d23ee4f751dc8c62ef07523d589176ee2e7321720bcde8b10fd5047",
-    "exec-sandbox/entry.ts": "919e90f80fe0558b5112c1c9d144675ed0b4ab35607a21378463f1386150b263",
+    "exec-sandbox/channel.ts": "2398e6cf6137a4e1f35998831acc075602fd5a7e2b4d85a63642aee3ab08c6ef",
+    "exec-sandbox/entry.ts": "14d3e258331784d488027eb28b55cf0a3be71898067c84cc4f7d75def51e7d2b",
     "headless-runner.ts": "59a1c1f0d61c0a2d9dc19ffc23d82c20d6c97ddfdaec82142f9da60cb4e16cab",
     "pyodide-run.ts": "e7b2f8cb38f6a7df50f526f6264f19777d8df1a505e9d9ba2f4cac646ecf4100",
     "shiro/commands/awk.ts": "8d7d56096bcc1274edbc67d577b2099b06a79624491bab07cf5299f8ad7d23fc",

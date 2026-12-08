@@ -1,0 +1,34 @@
+// exec-sandbox/net-vet.ts — what a request from sandboxed code says, as text for the page to check before the request leaves
+// (exec-sandbox-host.ts _vetNet: server-key placeholders, --fetch-allow, a value read from a credential file). The frame and its workers
+// send requests directly to any site that allows every origin, so the page cannot see them unless the sender describes them first.
+
+export interface RequestSummary { url: string; method: string; headers: Record<string, string>; body: string }
+
+const UNCHECKED = /^(?:data|blob):/i;   // no network
+export const needsVetting = (url: string): boolean => !UNCHECKED.test(url);
+
+async function bodyText(body: any): Promise<string> {
+    if (body == null) return '';
+    if (typeof body === 'string') return body;
+    if (body instanceof URLSearchParams) return body.toString();
+    if (body instanceof ArrayBuffer) return new TextDecoder().decode(body);
+    if (ArrayBuffer.isView(body)) return new TextDecoder().decode(body);
+    if (typeof Blob === 'function' && body instanceof Blob) return await body.text();
+    if (typeof FormData === 'function' && body instanceof FormData) {
+        const parts: string[] = [];
+        for (const [k, v] of body.entries()) parts.push(k, typeof v === 'string' ? v : await v.text());
+        return parts.join('\n');
+    }
+    // A stream cannot be read without consuming it: it is not sent.
+    throw new TypeError('this request body cannot be checked before it is sent');
+}
+
+export async function summarizeRequest(input: any, init: any = {}): Promise<RequestSummary> {
+    const isReq = typeof Request === 'function' && input instanceof Request;
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input?.url ?? '');
+    const method = String(init.method ?? (isReq ? input.method : 'GET')).toUpperCase();
+    const headers: Record<string, string> = {};
+    new Headers(init.headers ?? (isReq ? input.headers : undefined)).forEach((v, k) => { headers[k] = v; });
+    const body = init.body != null ? await bodyText(init.body) : isReq && input.body ? await input.clone().text() : '';
+    return { url, method, headers, body };
+}

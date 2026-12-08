@@ -65,6 +65,9 @@ function _onMessage(e: MessageEvent): void {
         void _answerWorkspace(d,frame.contentWindow!);
     } else if (d.fg === 'net') {
         void _answerNet(d,frame.contentWindow!);
+    } else if (d.fg === 'net-check') {
+        try { _vetNet(d); frame.contentWindow!.postMessage({ fg: 'net-reply', id: d.id }, '*'); }
+        catch (err: any) { frame.contentWindow!.postMessage({ fg: 'net-reply', id: d.id, error: String(err?.message ?? err) }, '*'); }
     } else if (d.fg === 'package-cache') {
         void _answerPackageCache(d,frame.contentWindow!);
     } else if (d.fg === 'event') {
@@ -136,18 +139,25 @@ export function mentionsServerKey(url: unknown, headers?: unknown): boolean {
     return hit(url) || Object.values((headers && typeof headers === 'object' ? headers : {}) as Record<string, unknown>).some(hit);
 }
 
+// What every request from sandboxed code must pass, whether the frame sends it directly (net-check, before it leaves) or asks the page to fetch it (net).
+// A direct request reaches any site that allows every origin, so without this check a value read from /workspace/.env could be posted to one (ZE26a).
+function _vetNet(d: any): void {
+    const url = String(d.url ?? '');
+    if (mentionsServerKey(url, d.headers)) throw new Error('a server-key placeholder cannot be used from sandboxed code');
+    const denied = checkFetchAllowed(url);
+    if (denied) throw new Error(denied);
+    // A value the code read from a credential file leaves the way fetch_url would send it only when the request names that file (secret-egress.ts).
+    const leak = secretEgressReason('sandbox fetch', `${url}\n${JSON.stringify(d.headers ?? {})}\n${typeof d.body === 'string' ? d.body : ''}`, String((globalThis as any)._currentUserIntent ?? ''));
+    if (leak) throw new Error(leak);
+}
+
 async function _answerNet(d: any, target:Window): Promise<void> {
     const reply = (msg: any, transfer: Transferable[] = []) =>
         target.postMessage({ fg: 'net-reply', id: d.id, ...msg }, '*', transfer);
     try {
         const url = String(d.url ?? '');
         if (!/^https?:\/\//i.test(url)) throw new Error('only http(s) URLs can be fetched');
-        if (mentionsServerKey(url, d.headers)) throw new Error('a server-key placeholder cannot be used from sandboxed code');
-        const denied = checkFetchAllowed(url);
-        if (denied) throw new Error(denied);
-        // A value the code read from a credential file leaves the way fetch_url would send it only when the request names that file (secret-egress.ts).
-        const leak = secretEgressReason('sandbox fetch', `${url}\n${JSON.stringify(d.headers ?? {})}`, String((globalThis as any)._currentUserIntent ?? ''));
-        if (leak) throw new Error(leak);
+        _vetNet(d);
         const proxy = typeof getEffectiveProxy === 'function' ? getEffectiveProxy() : '';
         if (!proxy) throw new Error('no fetch proxy is configured');
         const resp = await fetch(`${proxy}?url=${encodeURIComponent(url)}`, { signal: combineSignals(activeAbortController?.signal, NET_TIMEOUT_MS) });

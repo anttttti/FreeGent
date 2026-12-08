@@ -1276,6 +1276,7 @@ export async function buildExecSandbox(root: string): Promise<string> {
                 b.onLoad({ filter: /.*/, namespace: 'fg-rpc' }, () => ({ contents:
                     'export const workspaceCall=(...a)=>globalThis.__fgExecChannel.workspaceCall(...a);' +
                     'export const pageFetch=(...a)=>globalThis.__fgExecChannel.pageFetch(...a);' +
+                    'export const netCheck=(...a)=>globalThis.__fgExecChannel.netCheck(...a);' +
                     'export const packageCacheCall=(...a)=>globalThis.__fgExecChannel.packageCacheCall(...a);', loader: 'js' }));
             }
         },

@@ -71,7 +71,9 @@ FreeGent has four parts, and they have different exposure:
   `<iframe sandbox="allow-scripts">` (`exec-sandbox-host.ts`, `exec-sandbox/`), with Pyodide in a
   worker started from it. Its origin is opaque: it can't read the app's storage (typed API keys,
   chats), DOM or dev-server token, and the dev server refuses its requests. It reaches the
-  workspace only through four file operations the page performs for it.
+  workspace only through four file operations the page performs for it. Its `fetch` (curl, wget, pip, npm included) is checked by the page before a request
+  leaves, direct or proxied: a value read from a credential file in the URL, headers or body is refused unless the request names that file. This is a guard against
+  accidental leaks, not containment: code that uses `XMLHttpRequest`, an image URL or `sendBeacon` is not checked; at Privacy Local the frame's CSP blocks them.
 - HTML previews, rendered SVG and the code runner use `<iframe sandbox="allow-scripts">` without
   `allow-same-origin` too. Previews can fetch cross-origin URLs through the page's relay, which
   refuses private addresses and the dev server itself.

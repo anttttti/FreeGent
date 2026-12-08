@@ -9,6 +9,7 @@
 //   frame → page   { fg: 'ws', id, op, args }                    workspace file operation
 //   page → frame   { fg: 'ws-reply', id, value } | { ..., error }
 //   frame → page   { fg: 'net', id, url, method }                proxied plain GET or HEAD (net.ts)
+//   frame → page   { fg: 'net-check', id, url, method, headers, body }   every direct request, before it is sent (net-vet.ts): reply with no value, or an error
 //   page → frame   { fg: 'net-reply', id, value: { status, contentType, body } } | { ..., error }
 //   frame → page   { fg: 'event', name, data }                   unsolicited (Pyodide worker)
 //   frame → page   { fg: 'ready' }
@@ -48,6 +49,11 @@ export interface PageFetchResult { status: number; contentType: string; body: Ar
 // Ask the page for a plain GET through the fetch proxy (exec-sandbox-host.ts _answerNet).
 export function pageFetch(url: string, method: 'GET' | 'HEAD' = 'GET'): Promise<PageFetchResult> {
     return requestToPage({ fg: 'net', url, method });
+}
+
+// Ask the page whether a request the code is about to send directly may leave (exec-sandbox-host.ts _vetNet). Rejects with the reason when not.
+export function netCheck(r: import('./net-vet').RequestSummary): Promise<void> {
+    return requestToPage({ fg: 'net-check', ...r });
 }
 
 window.addEventListener('message', async (e: MessageEvent) => {
