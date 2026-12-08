@@ -847,6 +847,8 @@ const _DEFAULT_MAIN_MODELS = [
     // Kilo) is catalog only too: 83.3% on 30 tasks, one conversation per run, ended twice by an upstream 429 (110K, 196K), 44 tok/s. Mistral Large 4 on NVIDIA is catalog only: 87.9% on 33 tasks (one conversation, to 206K, ended by a 300 s read timeout) but
     // a median request of 32 s and a third of them over 100 s. Inkling 2 Small on NVIDIA is catalog only for the same reason: 88.9% on 27 tasks (one conversation, to 193K, ended by a 300 s read timeout), median request 37 s, 15 tok/s.
     // 2026-12-06: Tinsel Alpha (stealth, released 12-04; OpenRouter, Kilo, Vercel, Nous) is catalog only: 70.5% on Vercel (coding 19/46, knowledge 42/43), 250K in all three conversations, 30 tok/s; stealth models have gone without notice before.
+    // 2026-12-09: Vultr's two free models joined after the long-chat test (convo-20261208-225513 and convo-20261209-012108): Qwen 3.8 Flash Next 95.7% goes after GLM 5.3 Flash (97.1%) and ahead of Step 5 (90.1%); the Vultr DeepSeek
+    // route (90.8%) sits with the other DeepSeek routes. Neither hit a quota in 100M tokens, so the window is unmeasured; Vultr's data terms were not found, so both stay below the routes known to keep prompts private.
     // 2026-12-07: ERNIE 5.5 Flash Preview is gone (Kilo 404, OpenRouter unlisted) and Nous Step 3.7 Flash is no longer free (404): both blacklisted and out of the list; Kilo's Beam Contributor is now its first route.
     // 2026-12-06: Nous Step 3.7 Flash moved from 8th to the end of the measured models (503 "currently unavailable" in four probes on 12-05 and 12-06; a quota stop at 107K on 15 tasks, where the three Nemotron
     // routes held 250K). The list now ends with one route for each remaining provider, for when everything above is refused or out of quota (a provider without a key is skipped): Google Gemini 3.5 Flash Lite,
@@ -855,8 +857,10 @@ const _DEFAULT_MAIN_MODELS = [
     // (withdrawn without notice), Ornith 1.5 (no longer free on Nous, 2026-11-05).
     'tokenharbor|deepseek-v4.1-flash:free',            // weekly quota
     'moonmath|deepseek-v4.1-flash',                    // daily Free-plan allowance (about 2M tokens)
+    'vultr|deepseek-v4.1-flash-1017:free',             // same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
     'vercel|reflection/beam-contributor',              // 501B MoE, 1M ctx; $0 but Reflection may train on prompts; Vercel needs a credit balance on the account (92% in two runs, 150 tok/s)
     'nvidia|z-ai/glm-5.3-flash',                      // NIM free credits; slow (36 tok/s)
+    'vultr|qwen3.8-flash-next:free',                   // 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
     'nvidia|stepfun-ai/step-5-preview',                // NIM free credits; slow (22 tok/s)
     'kilo|reflection/beam-contributor',                // same model as the Vercel route (Reflection may train on prompts); 87.5% (56 of 64), Kilo's free-model limit stopped one conversation at 186K, 92 tok/s
     'nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b',   // 120B MoE, 1M ctx, images
