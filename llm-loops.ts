@@ -15,7 +15,7 @@ import { _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs, _repairXmlP
 import { buildSystemPrompt } from './system-prompt.js';
 import { reactiveSkillGuidance, completionGateGuidance } from './skill-guidance.js';
 import { getModelToolFormat, parseFnTagCalls, userForbidsExecution, recordToolFormat, isToolFormatListed, isToolsRejectedError } from './model-caps.js';
-import { isCustomEndpoint, buildChatPayload, buildRequestMessages, fnTagMessages, markModelRefusesImages, modelRefusesImages, stripImageParts, markModelRejectsThinkingFields, modelRejectsThinkingFields, stripThinkingFields, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, reasoningGoesBack, withReasoningEcho } from './payload-builder.js';
+import { isCustomEndpoint, buildChatPayload, buildRequestMessages, fnTagMessages, markModelRefusesImages, modelRefusesImages, stripImageParts, markModelRejectsThinkingFields, modelRejectsThinkingFields, hasThinkingFields, stripThinkingFields, markModelNeedsReasoningEcho, modelNeedsReasoningEcho, reasoningGoesBack, withReasoningEcho } from './payload-builder.js';
 import { buildOAITools, activeTools } from './tool-schemas.js';
 import { decodeOAIResponse } from './stream-decode.js';
 import { compactHistory } from './llm-shared.js';
@@ -2763,7 +2763,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
                 console.warn(`[reasoning] ${_mkey}: wants the earlier replies' reasoning back — sent with it from now on:`, e.message);
                 return await callLLM(ep, { ...p, messages: withReasoningEcho(p.messages) }, _timestampedOnChunk, { onRequest });
             }
-            if (!isThinkingFieldRefusal(e?.message) || modelRejectsThinkingFields(_mkey)) throw e;
+            if (!isThinkingFieldRefusal(e?.message) || !hasThinkingFields(p)) throw e;   // already marked but this request still has them: built before the mark (parallel workers), resend
             markModelRejectsThinkingFields(_mkey);
             console.warn(`[thinking] ${_mkey}: thinking controls rejected — sent without them from now on:`, e.message);
             _timestampedOnChunk(`\n[${_mkey}: does not accept the thinking setting, sending without it]\n`, 'error');

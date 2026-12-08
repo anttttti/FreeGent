@@ -2,14 +2,16 @@
 // There are no local commits. The base is the remote commit the project was last in step with, plus the blob sha of every file in it; a
 // file's git blob sha is computed locally, so status needs no network and "changed" means exactly what git would call changed.
 import { need, refPath, type GhCall } from './git-remote.js';
+import { isCredentialPath } from './secret-egress.js';
 
 export interface GitBinding { repo: string; branch: string; base: string; files: Record<string, string>; identity?: 'own' | 'shared' }
 export interface GitStatus { added: string[]; modified: string[]; deleted: string[] }
 export interface LocalFile { bytes: Uint8Array; sha: string }
 
-// Not part of a project's repo: the imported local-folder snapshot, dependencies, git's own directory, FreeGent's state.
+// Not part of a project's repo: the imported local-folder snapshot, dependencies, git's own directory, FreeGent's state, and credential files (.env, keys:
+// the cloud sync leaves them out the same way, workspace.ts; a commit or pull of them would send or overwrite a secret).
 export const IGNORED = /^(local\/|node_modules\/|\.git\/|\.freegent\/)/;
-export const tracked = (path: string) => !IGNORED.test(path);
+export const tracked = (path: string) => !IGNORED.test(path) && !isCredentialPath(path);
 
 export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
     const head = new TextEncoder().encode(`blob ${bytes.length}\0`);

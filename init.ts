@@ -515,7 +515,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             else localStorage.removeItem(chatKey.draft(chatId));
         } catch (e) {
             // QuotaExceededError: localStorage full — draft is convenience-only, silently skip.
-            if (!(e instanceof DOMException && e.name === 'QuotaExceededError')) console.warn('[init] _saveDraft localStorage failed:', e);
+            if (e?.name !== 'QuotaExceededError') console.warn('[init] _saveDraft localStorage failed:', e);
         }
     }
     // Save the open chat's draft now (and cancel the pending debounce) — called before the active chat

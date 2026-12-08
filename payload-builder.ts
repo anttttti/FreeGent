@@ -43,6 +43,7 @@ const GOOGLE_MAX_THINKING_BUDGET = 24576;   // the most a Google Flash model tak
 // - Requesty takes reasoning_effort on every model; its 'none' disables or minimises reasoning, and it documents none, low, medium, high, xhigh and max
 //   (docs.requesty.ai/features/reasoning; not 'minimal', which is sent as low).
 // - Google's budget is cut at 24576, the most its Flash models take: XHigh and Max send what High sends.
+// - Vultr: Off only (below).
 // - All other hosted providers → emit nothing (unknown fields risk strict-API 400s).
 function _thinkingFields(provider: string, isCustom: boolean, budget: number, preserveThinking: boolean, model: string): object {
     // Sentinel -1 = 'default' thinking level: no thinking field sent at all so the endpoint
@@ -55,6 +56,9 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
         : budget >= 24576 ? 'max' : budget >= 8192 ? 'high' : 'low' };
     if (provider === 'requesty')
         return { reasoning_effort: budget === 0 ? 'none' : budget >= 49152 ? 'max' : budget >= 32768 ? 'xhigh' : budget >= 24576 ? 'high' : budget >= 8192 ? 'medium' : 'low' };
+    // Vultr: "Off" is reasoning.enabled:false (api.vultrinference.com/docs/concepts/reasoning; probed 2026-12-09, both free models then answer with 0 reasoning tokens).
+    // Other levels stay the model's own: Vultr takes effort names per model and answers a level a model does not take with a 400.
+    if (provider === 'vultr') return budget === 0 ? { reasoning: { enabled: false } } : {};
     if (provider === 'google' && budget > 0)
         return { thinking: { type: 'enabled', budget_tokens: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) } };
     if (provider === 'nvidia' && budget > 0)
@@ -180,10 +184,18 @@ export function withReasoningEcho(messages: any[]): any[] {
         : { ...m, reasoning_content: _text(m.reasoning_content) || Array.from(_text(m.content).trim()).slice(0, STAND_IN_CHARS).join('') || REASONING_NOT_KEPT });   // by code point: a cut inside an emoji left a lone surrogate
 }
 /** The request without the thinking controls (the resend after a model refused them). */
+const _THINKING_TOP = ['reasoning_budget', 'reasoning_effort', 'reasoning', 'thinking', 'thinking_token_budget'];
+const _THINKING_KWARGS = ['enable_thinking', 'preserve_thinking'];
+// Does the request still carry a thinking control? A refusal of a request that does is worth one resend without them, even when the model was already
+// marked: a parallel worker's request built before the mark gets its 400 after it (nvidia glm-5.3-flash, bursts of 3-5 dead worker turns, 2026-12).
+export const hasThinkingFields = (p: any): boolean =>
+    _THINKING_TOP.some(k => k in p) || _THINKING_KWARGS.some(k => p.chat_template_kwargs && k in p.chat_template_kwargs);
 export function stripThinkingFields(payload: any): any {
-    const { reasoning_budget: _rb, reasoning_effort: _re, thinking: _th, thinking_token_budget: _tb, ...rest } = payload;
+    const rest = { ...payload };
+    for (const k of _THINKING_TOP) delete rest[k];
     if (rest.chat_template_kwargs) {
-        const { enable_thinking: _et, preserve_thinking: _pt, ...kw } = rest.chat_template_kwargs;
+        const kw = { ...rest.chat_template_kwargs };
+        for (const k of _THINKING_KWARGS) delete kw[k];
         if (Object.keys(kw).length) rest.chat_template_kwargs = kw; else delete rest.chat_template_kwargs;
     }
     return rest;

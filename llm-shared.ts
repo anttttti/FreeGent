@@ -378,7 +378,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
 
         // The summary request is a model request like any other; it was in no token total. It is noted once its outcome is known (below): the ledger says whether the summary was kept.
         _compactUsage = { promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens, cachedTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens };
-        const raw = (data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '').trim();
+        const raw = (data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || data.choices?.[0]?.message?.reasoning || '').trim();
         if (_degenerateSummary(raw)) throw new Error('no usable summary (tool-call or empty output)');
         // finish_reason "length": the summary ran into the output limit and ends mid-sentence. It is kept (the facts and the exact tail still follow it), but marked, so neither the
         // model that resumes from it nor the person reading the step takes it for a complete one (codex N33).

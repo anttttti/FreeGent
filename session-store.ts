@@ -182,8 +182,8 @@ export function sessionSaveRawMessage(chatId, entry) {
         if (list.length > _RAW_CAP) list.splice(0, list.length - _RAW_CAP);
         localStorage.setItem(key, JSON.stringify(list));
     } catch (e) {
-        // Quota errors are expected in long sessions — don't spam the console.
-        if (!(e instanceof DOMException && e.name === 'QuotaExceededError'))
+        // Quota errors are expected in long sessions — don't spam the console. By name: under jsdom (the TUI and fg-run) the error is not an instance of Node's DOMException.
+        if (e?.name !== 'QuotaExceededError')
             console.warn('[session-store] raw capture localStorage fallback failed:', e?.message);
     }
 }

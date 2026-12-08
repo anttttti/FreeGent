@@ -1,6 +1,6 @@
 // A model that rejects the thinking controls (NVIDIA z-ai/glm-5.3: "Unsupported parameter(s): `reasoning_budget`") is remembered and sent without them.
 import { describe, it, expect, afterEach } from 'vitest';
-import { buildChatPayload, markModelRejectsThinkingFields, modelRejectsThinkingFields, clearThinkingFieldRefusals, stripThinkingFields } from '../payload-builder.ts';
+import { buildChatPayload, markModelRejectsThinkingFields, modelRejectsThinkingFields, clearThinkingFieldRefusals, stripThinkingFields, hasThinkingFields } from '../payload-builder.ts';
 import { isThinkingFieldRefusal } from '../retry.js';
 
 afterEach(() => clearThinkingFieldRefusals());
@@ -31,6 +31,20 @@ describe('thinking-field refusal', () => {
         const p = stripThinkingFields({ model: 'm', temperature: 1, reasoning_budget: 1, thinking: { type: 'enabled' }, thinking_token_budget: 2, chat_template_kwargs: { enable_thinking: true, preserve_thinking: true, other: 1 } });
         expect(p).toEqual({ model: 'm', temperature: 1, chat_template_kwargs: { other: 1 } });
         expect(stripThinkingFields({ model: 'm', chat_template_kwargs: { enable_thinking: false } })).toEqual({ model: 'm' });
+    });
+    it('Vultr: Off sends reasoning.enabled:false (probed against both free models), any other level sends nothing', () => {
+        const vu = { provider: 'vultr', model: 'qwen3.8-flash-next:free', url: 'https://api.vultrinference.com/v1/chat/completions', key: 'k' };
+        const r = (thinkingBudget: number) => buildChatPayload(vu, { messages: [{ role: 'user', content: 'hi' }], temperature: 0.5, maxTokens: 100, thinkingBudget });
+        expect(r(0).reasoning).toEqual({ enabled: false });
+        expect(r(4096).reasoning).toBeUndefined();
+        expect(stripThinkingFields(r(0)).reasoning).toBeUndefined();
+    });
+    it('hasThinkingFields: a request built before the model was marked still has them, one built after does not', () => {
+        const before = req(nv);
+        markModelRejectsThinkingFields('nvidia|z-ai/glm-5.3');
+        expect(hasThinkingFields(before)).toBe(true);   // llm-loops resends this one without them instead of failing the worker turn
+        expect(hasThinkingFields(req(nv))).toBe(false);
+        expect(hasThinkingFields(stripThinkingFields(before))).toBe(false);
     });
     it('is forgotten when the model list is saved (a custom model whose URL changed keeps its provider|model key)', () => {
         markModelRejectsThinkingFields('custom|m');
