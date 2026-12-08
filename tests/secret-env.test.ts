@@ -33,4 +33,9 @@ describe('scrubEnv', () => {
         const out = scrubEnv({ SSH_AUTH_SOCK: '/tmp/agent', HTTP_AUTHORIZATION: 'Bearer x', COOKIE: 'a=b', DEPLOY_PAT: 'ghp_x', PATH: '/usr/bin', PATTERN: 'keep' } as any);
         expect(Object.keys(out).sort()).toEqual(['PATH', 'PATTERN']);
     });
+    it('removes service-account and connection-string variables, and a value that holds a private key or an account key', () => {
+        const out = scrubEnv({ AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=a;AccountKey=abcdefgh12345678==', FIREBASE_SERVICE_ACCOUNT: '/p/sa.json',
+            GCP_SERVICE_ACCOUNT_JSON: '{}', GOOGLE_CREDS: '{"private_key":"-----BEGIN PRIVATE KEY-----\\nx"}', STORAGE: 'AccountKey=abcdefgh12345678', PATH: '/usr/bin', SERVICE_NAME: 'keep' } as any);
+        expect(Object.keys(out).sort()).toEqual(['PATH', 'SERVICE_NAME']);
+    });
 });

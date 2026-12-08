@@ -91,7 +91,7 @@ describe('chat logs with the key lock', () => {
 
 describe('key vault', () => {
     it('vaults API keys, the Developer key, the GitHub token and MCP servers, nothing else', () => {
-        for (const n of ['fg_groq_key', 'fg_dev_key', 'fg_github_token', 'fg_mcp_servers', 'fg_pass']) expect(isVaultName(n)).toBe(true);
+        for (const n of ['fg_groq_key', 'fg_dev_key', 'fg_github_token', 'fg_mcp_servers', 'fg_pass', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url']) expect(isVaultName(n)).toBe(true);
         for (const n of ['fg_agent_compact_tokens', 'fg_groq_model', 'fg_key_vault', 'fg_server_token']) expect(isVaultName(n)).toBe(false);
     });
 

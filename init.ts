@@ -445,10 +445,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Ctrl+X is claimed only while something runs and nothing is selected, so Cut keeps working the rest of the time.
         if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'x') {
             const busy = agentStreaming || !!(window as any).aiJob || (window as any).msgQueue?.size?.() > 0;
-            if (busy && window.getSelection()?.isCollapsed !== false) { e.preventDefault(); _steerChordAt = Date.now(); }
+            // Not in a file editor or a text field of its own (Ctrl+X cuts the line there) and not for a key something else took.
+            const inField = !!(e.target as Element | null)?.closest?.('.cm-editor, textarea, input:not(#agent-input)');
+            if (busy && !inField && !e.defaultPrevented && window.getSelection()?.isCollapsed !== false) { e.preventDefault(); _steerChordAt = Date.now(); }
             return;
         }
-        if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's' && Date.now() - _steerChordAt < 2000) {
+        if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's' && !e.defaultPrevented && Date.now() - _steerChordAt < 2000) {
             e.preventDefault(); _steerChordAt = 0;
             const inp = document.getElementById('agent-input');
             const r = (window as any).steerNextQueued?.((window as any)._readInputText?.(inp) ?? '');

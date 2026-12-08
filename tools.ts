@@ -8,6 +8,7 @@ async function _relayHttpError(source: string, resp: Response): Promise<string> 
     const why = resp.headers.get('X-FG-Proxy-Error') ? await resp.json().then((j: any) => String(j?.error || ''), () => '') : '';
     return `${source} HTTP ${resp.status}${why ? ` — ${why}` : ''}`;
 }
+import { readTextCapped } from './read-capped.js';
 import { redactText } from './secrets.js';
 import { storedCredentialValues } from './stored-credentials.js';
 import { parseExpectations } from './page-expect.js';
@@ -2444,6 +2445,7 @@ const _FETCH_JSON_MAX = 50_000;
 // Text/HTML bodies after tag stripping. Pages beyond this are cut; `extract` pulls the relevant
 // passages out of the whole page instead. The shared tool-result limit (history.ts) applies after.
 const _FETCH_TEXT_MAX = 50_000;
+const _FETCH_BODY_MAX_BYTES = 5_000_000;
 
 // Shrink a parsed JSON value to fit `budget` serialized chars while keeping it valid JSON:
 // whole array items / object keys are kept in order; the first one that doesn't fit is shrunk
@@ -2646,6 +2648,8 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
         // keeping boilerplate out of the agent's context. Reuses the deep-research
         // extractor. Returns null when extraction is off, the body is small, or it finds
         // nothing — so the caller falls back to the normal (truncated) response.
+        // The body is read with a bound (the result is cut to 50 000 characters afterwards, but resp.text() had read all of it first).
+        const _readBody = () => readTextCapped(resp, _FETCH_BODY_MAX_BYTES, () => new Error(`the response is larger than ${_FETCH_BODY_MAX_BYTES / 1e6} MB: fetch a narrower URL, or download it with execute_code`));
         const _extractGoal = typeof args.extract === 'string' ? args.extract.trim() : '';
         const _maybeExtract = async (fullText, srcLabel) => {
             if (!_extractGoal || fullText.length <= 4000 || typeof extractRelevant !== 'function') return null;
@@ -2658,7 +2662,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
         if (isPlain) blacklistRemove(args.url);
 
         if (ct.includes('application/json')) {
-            const json = await resp.json();
+            const json = JSON.parse(await _readBody());
             const str  = JSON.stringify(json);
             const ex   = await _maybeExtract(str, `${method} ${args.url}`);
             if (ex) return ex;
@@ -2668,7 +2672,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
                      note: `Response was ${str.length} chars; shown as valid JSON within ${_FETCH_JSON_MAX} chars — kept whole entries in order, dropped ${dropped.items} array item(s) and ${dropped.keys} key(s) at the end. Narrow the request to see the rest.` };
         }
 
-        const text = await resp.text();
+        const text = await _readBody();
         if (ct.includes('text/html') || isPlain) {
             const stripped = text
                 .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -3403,7 +3407,7 @@ function _noteCredentialReads(name: string, args: any, result: any): void {
         if (isCredentialPath(path) && typeof result.content === 'string') noteSecrets(path, result.content);
     } else if (name === 'execute_code') {
         const files = credentialFilesIn(_execView(args).code);
-        if (files.length) noteSecrets(files[0], `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
+        if (files.length) for (const f of files) noteSecrets(f, `${result.stdout ?? ''}\n${result.stderr ?? ''}`);   // every file the command names: `cat .env ~/.aws/credentials` held the first only
     }
 }
 

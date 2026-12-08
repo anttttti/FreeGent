@@ -835,12 +835,11 @@ fetch_url({ url: "https://api.notion.com/v1/blocks/PAGE_ID/children", method: "P
 
 ### Reading
 
-\`read_file\` extracts text automatically for all document types — no special handling needed.
+\`read_file\` extracts text automatically for Word, Excel, PowerPoint and OpenDocument files — no special handling needed. It refuses PDFs: extract those with execute_code.
 
 \`\`\`
 read_file(path="report.docx")   → full text content
 read_file(path="data.xlsx")     → CSV-style text, one block per sheet
-read_file(path="manual.pdf")    → extracted text, one block per page
 \`\`\``);
             }
 

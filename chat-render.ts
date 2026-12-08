@@ -426,7 +426,8 @@ export function renderMarkdown(text: any): any {
 }
 
 export function _dropRemoteMedia(node: any): void {
-    const isRemote = (u: string) => { try { return /^(?:https?:)?\/\//i.test(u) && !isLocalAddress(new URL(u, 'http://x').hostname); } catch { return true; } };
+    // As the browser reads it: tabs and newlines inside the URL and leading control characters or spaces go, and https:host (no slashes) from an http page is still the host.
+    const isRemote = (u: string) => { try { const p = new URL(u.replace(/[\t\n\r]/g, '').replace(/^[\0-\x20]+/, ''), 'http://x'); return (p.protocol === 'http:' || p.protocol === 'https:') && !isLocalAddress(p.hostname); } catch { return true; } };
     for (const a of ['src', 'srcset', 'poster']) {
         const v = node.getAttribute?.(a);
         if (!v) continue;
@@ -434,7 +435,7 @@ export function _dropRemoteMedia(node: any): void {
         if (urls.some(isRemote)) node.removeAttribute(a);
     }
     // An inline style loads what its url(...) names (a background image) as surely as an <img> does (codex review of 8d0f00b).
-    // Comments are read away first, and a form this cannot judge (image-set(), @import, a backslash escape, a url( that does not close) goes with the attribute: a style
+    // A form this cannot judge (image-set(), @import, a backslash escape, a url( that does not close) goes with the attribute: a style
     // that a CSS parser reads as a remote image must not get past a regex (agy review of 55f34fc).
     const style = node.getAttribute?.('style') ?? '';
     // A comment is not read away: a string token holding "/*" would make a regex hide a url() the browser still loads. Any comment drops the style.

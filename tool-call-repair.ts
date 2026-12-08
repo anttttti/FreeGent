@@ -25,7 +25,7 @@
 
 // Alias keys models use for execute_code's code/language parameters, in priority order.
 // executeToolAsync applies the same lists at dispatch — keep them here only.
-import { PATH_ARG_TOOLS } from './tool-effects.js';
+import { PATH_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
 export const EXEC_CODE_ALIASES = [
     'code', 'script', 'program', 'source', 'text', 'content', 'command', 'bash',
     'task', 'args', 'arguments', 'argument', 'commands', 'cmd', 'shell_command',
@@ -182,7 +182,7 @@ const _ALIASES_NORM = new Map<string, string>(
 //   3. Substring search         — name embedded in garbage ("<tool_call>\nexecute_code")
 // Mutates normCalls in place.
 export function _repairToolNames(normCalls: any[], toolNames: string[] | null = null): void {
-    const names = toolNames ?? AGENT_TOOL_NAMES ?? null;
+    const names = toolNames ?? ALL_TOOL_NAMES;   // the owner of the list, not step-validator's window bridge (a bare AGENT_TOOL_NAMES threw where that had not run)
     if (!names) return;
     // Build normalized → canonical map for this call (small list, cheap).
     const normCanon = new Map<string, string>(names.map((n: string) => [_normName(n), n]));

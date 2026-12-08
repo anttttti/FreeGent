@@ -116,7 +116,7 @@ function _astQueryPython({ content, lineOf, results, wantFn, wantCls, wantImp, c
         const imp2 = /^from\s+\S+\s+import\s+.+/gm;
         while ((m = imp2.exec(code)) !== null) results.push({ name: m[0].trim(), type: 'import', line: lineOf(m.index) });
     }
-    _astCallsAndRefs({ content, lineOf, results, callMatch, refMatch });
+    _astCallsAndRefs({ content: code, lineOf, results, callMatch, refMatch });   // masked: a call named in a comment or a docstring is not a call
 }
 
 function _astQueryGo({ content, lineOf, results, wantFn, wantCls, wantImp, callMatch, refMatch }: AstCtx): void {

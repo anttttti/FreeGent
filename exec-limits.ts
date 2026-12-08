@@ -67,7 +67,7 @@ export function planWorkspaceCopy<T extends { name?: string; content?: unknown; 
     const send: T[] = [];
     let used = 0;
     for (const c of cand) {
-        if (c.sure || used + c.len <= maxTotal) { send.push(c.r); used += c.len; }
+        if ((c.sure && used < maxTotal * 2) || used + c.len <= maxTotal) { send.push(c.r); used += c.len; }   // a file named by its path goes over the budget, but not without bound: the code is the model's, and 100 paths in it were 100 files
         else omitted.set(c.r.name!, sizeOf(c.r, c.len));
     }
     return { send, omitted, large };

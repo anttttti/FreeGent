@@ -44,6 +44,11 @@ describe('ast_query on Python (review of 3dcee09)', () => {
         const s = "import os\nfrom sys import path\nDOC = '''\nimport fake\nfrom fake import x\n'''\n";
         expect(q(s, 'python', 'imports').map((r: any) => r.name)).toEqual(['import os', 'from sys import path']);
     });
+    it('a call named in a docstring or a comment is not a call', () => {
+        const s = "def f():\n    '''calls run() first'''\n    # then run()\n    run()\n";
+        expect(fmt(q(s, 'python', 'calls:run'), 'calls:run')).toContain('lines: 4');
+        expect(fmt(q(s, 'python', 'calls:run'), 'calls:run')).not.toMatch(/lines: [^\n]*[23]/);
+    });
     it('a triple quote inside a comment does not hide the imports below it (codex review of 4f3068d)', () => {
         const s = "# a note with \"\"\" in it\nimport os\nfrom sys import path\n";
         expect(q(s, 'python', 'imports').map((r: any) => r.name)).toEqual(['import os', 'from sys import path']);

@@ -76,6 +76,8 @@ const ALLOWED_ORIGINS = new Set([
     'http://localhost:3000',
     'http://localhost:5000',         // Vite dev server (actual default port)
     'http://127.0.0.1:5000',
+    'https://localhost:5000',        // the same server with its self-signed certificate (basic-ssl)
+    'https://127.0.0.1:5000',
 ]);
 
 // ── Allowed upstream hostnames (POST / LLM proxy only) ───────────────────────

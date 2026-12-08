@@ -132,8 +132,10 @@ export function createNativeExec({ workspaceRoot, targetContainer }: { workspace
         const timer = setTimeout(() => {
             timedOut = true;
             killChildGroup(child);
-            void _withChanges({ ..._shaped(),
-                    exit_code: 124, error: `Command timed out after ${Math.round(TIMEOUT_MS / 1000)}s. If it was waiting for input, pass input through a pipe or file (stdin is closed). ${TIMEOUT_MS < EXEC_TIMEOUT_MAX_MS ? `A step that really needs longer can pass timeout_s (up to ${EXEC_TIMEOUT_MAX_MS / 1000}); ` : ''}for anything longer, run the job in the background and poll its output file.` }).then(_done);
+            // The report waits for the child to be gone (at most 2 s): the next command must not start while this one's tail is still writing to the workspace.
+            const gone = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise<void>(r => { child.once('close', () => r()); setTimeout(r, 2000).unref?.(); });
+            void gone.then(() => _withChanges({ ..._shaped(),
+                    exit_code: 124, error: `Command timed out after ${Math.round(TIMEOUT_MS / 1000)}s. If it was waiting for input, pass input through a pipe or file (stdin is closed). ${TIMEOUT_MS < EXEC_TIMEOUT_MAX_MS ? `A step that really needs longer can pass timeout_s (up to ${EXEC_TIMEOUT_MAX_MS / 1000}); ` : ''}for anything longer, run the job in the background and poll its output file.` })).then(_done);
         }, TIMEOUT_MS);
     })().catch(e => resolve({ error: `nativeExec: ${e?.message ?? e}`, exit_code: 1 })); });
 }

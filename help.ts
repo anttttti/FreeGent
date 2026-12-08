@@ -33,7 +33,7 @@ const PAGES: Record<string, Page> = {
     ] },
     chats: { title: 'Chats', doc: 'chats/', points: [
         'Every conversation is saved with its own history, model and workspace snapshot. Click one to open it.',
-        '<b>Ctrl/Cmd+K</b> searches chat titles and <b>Ctrl/Cmd+Shift+F</b> searches the text of all your chats.',
+        '<b>Ctrl/Cmd+K</b> searches chat titles and <b>Ctrl/Cmd+Shift+F</b> searches the text of all your chats. While the agent works, <b>Ctrl+X</b> then <b>Ctrl+S</b> sends the first waiting message into the running work now.',
     ] },
     settings: { title: 'Settings', doc: 'settings', points: [
         '<b>Credentials</b> comes first: keys for model providers, search and tools. They are <b>stored in this browser</b> and only go out in the requests that need them. Search is Wikipedia only until you add a free Tavily or Brave key.',

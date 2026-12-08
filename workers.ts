@@ -1396,8 +1396,9 @@ export async function _mergeLostContent(content: string, maxLen: number, llm: an
 }
 
 export async function resolveFileConflicts(conflicts: Record<string, Record<string, string | null>>, snapshot: LazySnapshot | Map<string, string>, handle: any = null, llm: any = callLLMComplete): Promise<{resolved: Record<string, string | null>; stats: {auto: number; llm: number; picked: number}; picked: Record<string, string>; unresolved: string[]}> {
-    const autoMerged: Record<string, any> = {}, needsLLM: Record<string, any> = {};
-    const picked: Record<string, string> = {};
+    // Keyed by file path, so without a prototype: a file named __proto__ is an own key here, not the prototype (codex R625).
+    const autoMerged: Record<string, any> = Object.create(null), needsLLM: Record<string, any> = Object.create(null);
+    const picked: Record<string, string> = Object.create(null);
 
     for (const [path, allVersions] of Object.entries(conflicts)) {
         // A deletion is a version (null), not text: workers that all deleted the file agree; a worker that wrote it against one that deleted it keeps the
@@ -1461,7 +1462,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         picked[path] = id;
         return content ?? '';
     };
-    const merged: Record<string, any> = {};
+    const merged: Record<string, any> = Object.create(null);
     for (const [path, content] of Object.entries(llmResolved)) {
         const versions = needsLLM[path]?.versions;
         if (!versions) continue;                                       // filename not in the conflict set
@@ -1928,7 +1929,7 @@ async function executeWorkers(args: any): Promise<any> {
     for (const path of binaryAuthors.keys()) if (fileAuthors.has(path)) mixedKind.add(path);
     for (const path of mixedKind) fileAuthors.delete(path);
 
-    const clean: Record<string, string | null> = Object.create(null), conflicts = {};   // a file named __proto__ must stay an own key (codex R625)
+    const clean: Record<string, string | null> = Object.create(null), conflicts: Record<string, Record<string, string | null>> = Object.create(null);   // a file named __proto__ must stay an own key (codex R625)
     for (const [path, authors] of fileAuthors) {
         if (authors.length === 1 || authors.every(a => a.content === authors[0].content)) clean[path] = authors[0].content;   // same text: no conflict
         else conflicts[path] = Object.fromEntries(authors.map(a => [a.id, a.content]));
@@ -1944,9 +1945,9 @@ async function executeWorkers(args: any): Promise<any> {
         else binaryConflicts.push(path);
     }
 
-    let resolvedFiles: Record<string, any> = {};
+    let resolvedFiles: Record<string, any> = Object.create(null);
     // Conflicts that were not merged: `picked` kept one worker's version, `unresolved` wrote nothing.
-    let pickedFiles: Record<string, string> = {};
+    let pickedFiles: Record<string, string> = Object.create(null);
     let unresolvedFiles: string[] = [];
     if (Object.keys(conflicts).length > 0) {
         const mergeHandle = ph.addToolStep(['resolving conflicts'])[0];

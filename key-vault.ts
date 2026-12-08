@@ -1,7 +1,7 @@
 // key-vault.ts — FreeGent: optional passkey lock for saved credentials.
 //
-// Off by default: API keys, the Developer key, the GitHub token and MCP server entries (whose headers
-// hold credentials) are plain localStorage entries. With the lock on, those entries are removed from
+// Off by default: API keys, the Developer key, the GitHub token, MCP server entries (whose headers
+// hold credentials), the custom model list (a key per model) and the search proxy and endpoint URLs (user:password@) are plain localStorage entries. With the lock on, those entries are removed from
 // localStorage and kept as one AES-GCM blob (KEY_VAULT_LS). Its key comes from a passkey (Touch ID,
 // Windows Hello, a phone or a security key) through the WebAuthn PRF extension: the authenticator
 // computes a secret from a stored salt only after user verification, and the page turns that secret
@@ -40,7 +40,8 @@ const HKDF_INFO = 'freegent key vault v2';
 
 /** localStorage names whose values the lock encrypts. */
 export function isVaultName(name: string): boolean {
-    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_pass' || name === 'fg_mcp_servers';
+    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_pass' || name === 'fg_mcp_servers'
+        || name === 'fg_custom_models' || name === 'fg_search_proxy' || name === 'fg_openai_url';   // the structured ones stored-credentials.ts lists: a model's key, a proxy or endpoint URL with user:password@
 }
 
 interface VaultBlob { v: number; kind: 'passkey'; cred: string; prf: string; salt: string; iv: string; ct: string }

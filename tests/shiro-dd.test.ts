@@ -15,6 +15,13 @@ const put = (p: string, b: number[]) => files.set(p, { content: Buffer.from(b).t
 beforeAll(async () => { sh = await getShell(); });
 
 describe('dd', () => {
+    it('refuses a seek that would build a file over 256 MB in memory', async () => {
+        const r = await run('dd if=/dev/zero of=big.bin bs=1 count=1 seek=300000000 status=none');
+        expect(r.code).not.toBe(0);
+        expect(r.err).toMatch(/File too large/);
+        expect(files.has('big.bin')).toBe(false);
+    });
+
     it('copies invalid UTF-8 unchanged (R301)', async () => {
         put('in.bin', [0x41, 0xff, 0xfe, 0x42, 0xc3]);
         expect((await run('dd if=in.bin of=out.bin status=none')).code).toBe(0);

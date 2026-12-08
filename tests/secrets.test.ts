@@ -24,6 +24,11 @@ const SHAPES: Record<string, string> = {
     vercel:     p('ai', 'g_', 'abcdefghijklmnopqrstuvwx'),
     requesty:   p('rqs', 'ty-', 'abcdefghijklmnopqrstuvwx'),
     nousNsk:    p('ns', 'k-', 'abcdefghijklmnopqrstuvwx'),
+    gitlab:     p('glp', 'at-', 'abcdefghijklmnopqrstuvwx'),
+    npm:        p('np', 'm_', 'abcdefghijklmnopqrstuvwxyz0123456789'),
+    googleOauth: p('ya', '29.', 'abcdefghijklmnopqrstuvwxyz'),
+    slackApp:   p('xa', 'pp-', '1-A0123456789-abcdefghij'),
+    sendgrid:   p('S', 'G.', 'abcdefghijklmnopqrstu', '.', 'abcdefghijklmnopqrstu'),
     jwt:        p('ey', 'JhbGciOiJIUzI1NiJ9.', 'ey', 'JzdWIiOiIxMjM0NTY3ODkwIn0.', 'abcdefghijklmnopqrstu'),
 };
 

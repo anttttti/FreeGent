@@ -67,3 +67,15 @@ describe('fetch_url page headers', () => {
         } finally { W.fetch = origFetch; W._fgHeadless = wasHeadless; }
     });
 });
+
+describe('fetch_url body bound', () => {
+    it('a response over 5 MB is refused with a message, not read whole', async () => {
+        const origFetch = W.fetch;
+        const big = new Response(new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(1_000_000).fill(97)); } }), { status: 200, headers: { 'content-type': 'text/plain' } });
+        W.fetch = vi.fn(async () => big);
+        try {
+            const r = await W._runToolCalls([{ name: 'fetch_url', args: { url: 'https://example.com/huge.txt' } }], null, { forWorker: false, repeatCache: new Map() });
+            expect(JSON.stringify(r[0].result)).toMatch(/larger than 5 MB/);
+        } finally { W.fetch = origFetch; }
+    }, 20_000);
+});

@@ -61,7 +61,7 @@ export const truncateCmd: Command = {
         case '/': target = n ? Math.floor(cur.length / n) * n : cur.length; break;
         case '%': target = n ? Math.ceil(cur.length / n) * n : cur.length; break;
       }
-      if (target > 1 << 30) { ctx.stderr += `truncate: failed to truncate '${f}' at ${target} bytes: File too large\n`; status = 1; continue; }
+      if (target > 256 * 1024 * 1024) { ctx.stderr += `truncate: failed to truncate '${f}' at ${target} bytes: File too large\n`; status = 1; continue; }
       const next = new Uint8Array(target);
       next.set(cur.subarray(0, Math.min(cur.length, target)));
       try { await ctx.fs.writeFile(path, next); }

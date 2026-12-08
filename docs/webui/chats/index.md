@@ -9,7 +9,7 @@ A chat is one conversation with the agent, with its own history, model and works
 - Code blocks are syntax-highlighted with a copy button and, where it makes sense, **Run** and **Preview** buttons. Math renders with KaTeX (`$$…$$`, `\[…\]`, `\(…\)`).
 - A message you send while the agent is working waits in a queue above the input. Click its **⏎ Queue** badge to turn it into **⚡ Steer**, which interrupts the current turn as soon as the message reaches the front. Queued messages can be reordered or removed.
 - Unsent text survives a reload and switching chats.
-- **Ctrl/Cmd+K** focuses chat search. **Ctrl/Cmd+Shift+F** searches the text of all your chats.
+- **Ctrl/Cmd+K** focuses chat search. **Ctrl/Cmd+Shift+F** searches the text of all your chats. While the agent works, **Ctrl+X** then **Ctrl+S** (within 2 seconds, outside a file editor) sends the first waiting message into the running work now.
 
 ## The toolbar
 

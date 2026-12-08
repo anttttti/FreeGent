@@ -69,7 +69,7 @@ import './qa.js';
 // ("_updateBlankSteps is not defined") because workers.js could not see llm-loops' helpers.
 import './chat-state.js';
 import './session-store.js';
-import { setConvoLogWriter, convoLogTurn, setMetricsWriter } from './convo-log.js';
+import { setConvoLogWriter, convoLogTurn, setMetricsWriter, redactSecrets, storedSecretValues } from './convo-log.js';
 import { envConfigEdits } from './llm-loops.js';
 import './chat-attachments.js';
 import './agent-core.js';
@@ -650,15 +650,17 @@ async function _setupOnce(opts: Record<string, any> = {}): Promise<void> {
 
     if (logFile && !_loggingInstalled) {
         _loggingInstalled = true;
+        // The file is what people attach to bug reports: the same redaction as the chat log that is sent (shapes and the saved credentials).
+        const _redactLine = (line: string) => redactSecrets(line, storedSecretValues());
         setConvoLogWriter(record => {
             if ((record as any)?.type === 'validation') return;
-            try { logAppend(logFile, JSON.stringify(record) + '\n', 'utf8'); } catch {}
+            try { logAppend(logFile, _redactLine(JSON.stringify(record)) + '\n', 'utf8'); } catch {}
         });
         virtualConsole.on('error', (...args: any[]) => {
-            try { logAppend(logFile, JSON.stringify({ ts: new Date().toISOString(), level: 'error', msg: args.join(' ') }) + '\n', 'utf8'); } catch {}
+            try { logAppend(logFile, _redactLine(JSON.stringify({ ts: new Date().toISOString(), level: 'error', msg: args.join(' ') })) + '\n', 'utf8'); } catch {}
         });
         virtualConsole.on('warn', (...args: any[]) => {
-            try { logAppend(logFile, JSON.stringify({ ts: new Date().toISOString(), level: 'warn', msg: args.join(' ') }) + '\n', 'utf8'); } catch {}
+            try { logAppend(logFile, _redactLine(JSON.stringify({ ts: new Date().toISOString(), level: 'warn', msg: args.join(' ') })) + '\n', 'utf8'); } catch {}
         });
     }
 

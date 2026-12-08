@@ -102,4 +102,9 @@ describe('the dev proxy\'s refusals keep their words', () => {
         const r = await makeGhCall({ mode: 'own', token: '__fgsk__fg_github_token__', via: 'https://localhost:5000/api/proxy' }, { fetch: f as any })('GET', '/user');
         expect(r.json.message).toMatch(/can't be sent/);
     });
+    it('gives up on a request that gets no answer, with a message', async () => {
+        const hang = ((_u: any, init: any) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))))) as any;
+        const call = makeGhCall({ mode: 'own', token: 't' } as any, { fetch: hang, timeoutMs: 20 });
+        await expect(call('GET', '/user')).rejects.toThrow(/did not answer within 0 s|did not answer/);
+    });
 });

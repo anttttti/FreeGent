@@ -38,7 +38,7 @@ function _loadTurnstile(): Promise<any> {
         const s = document.createElement('script');
         s.src = TURNSTILE_JS;
         s.async = true;
-        s.onload = () => w.turnstile ? resolve(w.turnstile) : reject(new Error('Turnstile did not start'));
+        s.onload = () => { if (w.turnstile) resolve(w.turnstile); else { if (_script === mine) _script = null; reject(new Error('Turnstile did not start')); } };   // a rejected promise kept here would fail every later challenge
         s.onerror = () => { if (_script === mine) _script = null; reject(new Error('challenges.cloudflare.com could not be loaded')); };
         document.head.appendChild(s);
     });

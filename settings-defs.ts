@@ -45,6 +45,8 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_edit_review_enabled: { label: 'Edit review', section: 'Agent' },
     fg_single_request_per_endpoint: { label: 'One request per endpoint', section: 'Models' },
     fg_worker_thinking_budget: { label: 'Worker thinking budget', section: 'Agent', min: -1, step: 1, int: true },   // tokens; -1 follows the main level, 0 is off
+    fg_thinking_level: { label: 'Thinking level', section: 'Models' },   // the toolbar's level; THINKING_LEVELS below
+    fg_show_nudges: { label: 'Show nudges in chat', section: 'Agent' },
     fg_preserve_thinking: { label: 'Preserve thinking across turns', section: 'Agent' },
     fg_agent_max_delegation_depth: { label: 'Max delegation depth', section: 'Agent' },
     fg_qa_enabled: { label: 'QA gates enabled', section: 'Agent' },

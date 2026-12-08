@@ -50,4 +50,9 @@ describe('zlib matches node:zlib', () => {
         expect(nz.gunzipSync(NB.concat(chunks.map(c => NB.from(c)))).toString()).toBe('part one, part two');
     });
     it('brotli is refused, not faked', () => { expect(() => z.brotliCompressSync('x')).toThrow(/not implemented/); });
+    it('stops a decompression bomb at 256 MB instead of allocating it', () => {
+        const bomb = nz.gzipSync(Buffer.alloc(300 * 1024 * 1024));   // 300 MB of zeros: some hundred KB compressed
+        expect(bomb.length).toBeLessThan(1_000_000);
+        expect(() => z.gunzipSync(bomb)).toThrow(/256 MB/);
+    }, 60_000);
 });

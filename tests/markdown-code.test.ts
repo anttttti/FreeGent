@@ -129,6 +129,8 @@ describe('remote media at Local privacy', () => {
         expect(img('src', 'https://evil.example/p.png?q=secret')).toBeNull();
         expect(img('src', '//evil.example/p.png')).toBeNull();
         expect(img('srcset', 'a.png 1x, http://8.8.8.8/b.png 2x')).toBeNull();
+        // The browser strips tabs and newlines from a URL and reads https:host as the host (agy review of 904d3b9).
+        for (const v of ['ht\ttps://evil.example/p.png', '\x01https://evil.example/p.png', 'https:evil.example/p.png', 'ht\ntp://evil.example/p.png']) expect(img('src', v), JSON.stringify(v)).toBeNull();
         const div = (style: string) => { const e = document.createElement('div'); e.setAttribute('style', style); _dropRemoteMedia(e); return e.getAttribute('style'); };
         expect(div('background:url(https://evil.example/p.png?q=secret)')).toBeNull();
         expect(div("background-image: url( '//evil.example/p.png' )")).toBeNull();

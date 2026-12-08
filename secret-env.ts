@@ -10,7 +10,7 @@
 
 // Matches whole underscore-separated segments, case-insensitively: GEMINI_API_KEY, GITHUB_TOKEN,
 // CLOUDFLARE_API_TOKEN, AWS_ACCESS_KEY_ID, DB_PASSWORD — but not TOKENIZERS_PARALLELISM.
-const _SECRET_NAME_RE = /(^|_)(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(_|$)/i;
+const _SECRET_NAME_RE = /(^|_)(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|SERVICE_ACCOUNT(?:_JSON|_KEY|_FILE|_CREDENTIALS?)?|CONNECTION_STRING|CONN_STR)(_|$)/i;
 
 // Names with no separator, or a segment of their own: the standard database password variables (PGPASSWORD, MYSQL_PWD; set so a password stays off
 // the command line), the cloud SDKs' secrets, and *_PWD / *_PASS / *_PASSPHRASE. A bare PWD is the working directory every shell exports, not a secret
@@ -36,8 +36,10 @@ function isBundlerCredential(name: string, value: string): boolean {
 // a DSN). The name says nothing, so these passed the name filter with their passwords.
 // The user name may be empty (redis://:password@host).
 const _URL_CREDENTIAL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:[^\s/@]+@/i;
+// A value that holds a secret whatever its name: a PEM private key (a service-account JSON), or an Azure-style connection string with its key.
+const _INLINE_SECRET_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AccountKey|SharedAccessKey|SharedAccessSignature)=[^;\s]{8,}/i;
 export function hasUrlCredential(value: string): boolean {
-    return _URL_CREDENTIAL_RE.test(value);
+    return _URL_CREDENTIAL_RE.test(value) || _INLINE_SECRET_RE.test(value);
 }
 
 export function scrubEnv(env: Record<string, string | undefined>): Record<string, string> {

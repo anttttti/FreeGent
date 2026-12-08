@@ -105,6 +105,19 @@ describe('4.5 a conflict resolution that still holds conflict markers is not use
     });
 });
 
+describe('a file named __proto__ that two workers edited is resolved like any other', () => {
+    it('is kept as an own key through the merge', async () => {
+        const { resolveFileConflicts } = await import('../workers.ts');
+        const conflicts = Object.create(null);
+        conflicts['__proto__'] = { w1: 'one\n', w2: 'two two\n' };
+        const llm = async () => JSON.stringify({ ['__proto__']: 'one two\n' });
+        const r = await resolveFileConflicts(conflicts, new Map([['__proto__', 'base\n']]), null, llm);
+        expect(Object.keys(r.resolved)).toEqual(['__proto__']);
+        expect(Object.keys(r.picked).length + Object.keys(r.resolved).length).toBeGreaterThan(0);
+        expect(Object.getOwnPropertyDescriptor(r.resolved, '__proto__')?.value).toEqual(expect.any(String));
+    });
+});
+
 describe('4.3 a Stop puts back a file the worker edited again after its code ran', () => {
     it('the original text returns, not the version the code saw', async () => {
         const ctrl = new AbortController(); setActiveAbortController(ctrl);

@@ -22,6 +22,12 @@ const SECRET_SHAPES: RegExp[] = [
     /\bgithub_pat_[A-Za-z0-9_]{30,}/g,                                    // GitHub fine-grained PAT
     /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,                                    // Slack
     /\bAKIA[0-9A-Z]{16}\b/g,                                              // AWS access key id
+    /\bglpat-[A-Za-z0-9_-]{20,}/g,                                       // GitLab PAT
+    /\bnpm_[A-Za-z0-9]{30,}/g,                                           // npm token
+    /\bya29\.[A-Za-z0-9_-]{20,}/g,                                       // Google OAuth access token
+    /\bxapp-[A-Za-z0-9-]{10,}/g,                                         // Slack app-level token
+    /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,                    // SendGrid
+    /\bdop_v1_[a-f0-9]{40,}/g,                                           // DigitalOcean
     /\bBSA[A-Za-z0-9_-]{20,}/g,                                           // Brave Search
     /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,   // JWT (Kilo and others)
 ];

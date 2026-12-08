@@ -111,7 +111,7 @@ These manage their own streaming fetch because token-by-token display and mid-st
 Framework messages injected mid-conversation use role to carry the signal where supported:
 - Local vLLM with speculative decoding can end a reply after one token with `finish_reason: "stop"` (seen as `B` for `BETA`, about 3 in 10 one-word answers). FreeGent trusts `stop` (a long reasoning phase makes a short answer look cut off otherwise), so such a reply is shown as is; it is the server's early stop, not a page bug.
 - `_nudgeRole(provider)` returns `'system'` for `nvidia` only (raw ChatML API). All others including `custom` (vLLM/HuggingFace) use `'user'` — HF chat templates (e.g. Qwen3) forbid system messages after turn 0.
-- When role is `'user'`, wrap text in `<note>...</note>` tags via the `_nudge` closure in `llm-loops.ts`.
+- When role is `'user'`, wrap text in `<nudge>...</nudge>` tags via the `_nudge` closure in `llm-loops.ts`.
 
 ### Thinking levels
 
@@ -206,7 +206,7 @@ Role injection (`workers.ts` → `_roleSkillBodies(roleName)`): skills with a ma
 ## Key files
 
 - `state.ts` — the ~21 shared mutable vars + setters + globalThis bridge
-- `config.ts` — settings getters (`ls(key, default)` with read cache), model catalog, `ALL_TOOL_NAMES`
+- `config.ts` — settings getters (`ls(key, default)` with read cache), model catalog, `ALL_TOOL_NAMES` (re-exported from `tool-effects.ts`, which owns it)
 - `tool-schemas.ts` — `TOOLS_SPEC`, `activeTools()`, `execToolSpec()` (split out of tools.ts)
 - `tools.ts` — `executeToolAsync()` dispatch + tool implementations, edit/patch/approval helpers
 - `system-prompt.ts` — `buildSystemPrompt()` (split out of tools.ts)
@@ -279,7 +279,7 @@ All three are on the window bridge and declared in `globals.d.ts`:
 ## Common operations
 
 **Add a tool:**
-1. Add spec to `TOOLS_SPEC` in `tool-schemas.ts`; add name to `ALL_TOOL_NAMES` in `config.ts`
+1. Add spec to `TOOLS_SPEC` in `tool-schemas.ts`; add its row to the tool table of `tool-effects.ts` (it builds `ALL_TOOL_NAMES`; `config.ts` re-exports it)
    and to `AGENT_TOOL_NAMES` in `step-validator.ts` (pseudo-call detection)
 2. Add handler in `executeToolAsync()` (`tools.ts`); add label in `toolLabel()`
 3. Add mention in `buildSystemPrompt()` (`system-prompt.ts`)

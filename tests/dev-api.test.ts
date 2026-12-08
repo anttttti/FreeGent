@@ -170,9 +170,9 @@ describe('gitArgsRefusal', () => {
         expect(gitArgsRefusal(['rebase', '-i', 'HEAD~2'])).toBeNull();   // the same letters elsewhere in the word are not the option
         expect(gitArgsRefusal(['clone', '--depth', '1', 'r'])).toBeNull();
         // The letters of an attached value are not a cluster of flags: -b takes the branch name, -e the pattern (codex review of 0280273).
-        for (const a of [['clone', '-bfeature', 'r'], ['clone', '-bbugfix', 'r'], ['grep', '-eOnly', 'file'], ['grep', '-efix', 'x']]) expect(gitArgsRefusal(a), JSON.stringify(a)).toBeNull();
+        for (const a of [['clone', '-bfeature', 'r'], ['clone', '-bbugfix', 'r'], ['grep', '-eOnly', 'file'], ['grep', '-efix', 'x'], ['grep', '-e1f', 'x'], ['grep', '-A1', 'x']]) expect(gitArgsRefusal(a), JSON.stringify(a)).toBeNull();
         expect(gitArgsRefusal(['grep', '-inf', 'x'])).not.toBeNull();   // -f after value-less flags still reads a file
-        for (const a of [['grep', '-pf', '/etc/passwd'], ['grep', '-Wf', '/etc/passwd'], ['grep', '-pOsh', 'x'], ['grep', '-WOsh', 'x']]) expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();   // -p and -W take no value (agy review of ec041d9)
+        for (const a of [['grep', '-pf', '/etc/passwd'], ['grep', '-Wf', '/etc/passwd'], ['grep', '-pOsh', 'x'], ['grep', '-WOsh', 'x'], ['grep', '-1f', '/etc/passwd'], ['grep', '-0Osh', 'x'], ['grep', '-n1Osh', 'x']]) expect(gitArgsRefusal(a), JSON.stringify(a)).not.toBeNull();   // -p and -W take no value (agy review of ec041d9)
     });
 
     it('a pathspec after -- is not an option (git diff -- --textconv), and the option before it is still refused', () => {

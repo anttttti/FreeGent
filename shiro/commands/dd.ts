@@ -106,6 +106,7 @@ export const ddCmd: Command = {
         // Without notrunc the output ends where the copy ends; with it, what follows in the existing file stays.
         const end = start + data.length;
         const size = convs.has('notrunc') ? Math.max(existing.length, end) : end;
+        if (size > 256 * 1024 * 1024) throw new Error(`failed to extend '${ofPath}' to ${size} bytes: File too large`);   // the file is built whole in memory (GNU dd would leave a hole)
         const out = new Uint8Array(size);
         out.set(existing.subarray(0, Math.min(existing.length, convs.has('notrunc') ? size : start)));
         out.set(data, start);

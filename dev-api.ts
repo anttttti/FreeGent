@@ -632,7 +632,7 @@ const _GIT_SUB_EXEC: Record<string, RegExp> = {
     'ls-remote': /^--upload-pack(=|$)/,
     archive:     /^(--exec|--remote)(=|$)/,   // (its -o is in _GIT_SUB_WRITE_PATH)
     push:        /^(--receive-pack|--exec)(=|$)/,
-    grep:        /^(--open-files-in-pager)|^-[a-dg-ln-zD-NP-Z]*[Of]|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines). The letters before -O/-f must all be value-less flags: every letter but those that take a value (e f m A B C), so -pf and -Wf are refused too and -eOnly (a pattern) is not
+    grep:        /^(--open-files-in-pager)|^-[0-9a-dg-ln-zD-NP-Z]*[Of]|^--file(=|$)/,   // -f reads the patterns from a file outside the repository (an oracle for its lines). The letters before -O/-f must all be value-less flags: every letter and digit (-1 is a context shortcut that git reads before the rest of the cluster) but those that take a value (e f m A B C), so -pf and -Wf are refused too and -eOnly (a pattern) is not
     blame:       /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,   // --contents prints any file's lines as the blamed text; the revs file's first line shows in the error
     annotate:    /^--(contents|ignore-revs-file)(=|$)|^-[A-Za-z]*S/,
     rebase:      /^--exec(=|$)|^-[A-Za-z]*x/,   // -x<cmd>, -ix<cmd>
@@ -794,6 +794,7 @@ function proxyErr(res: ServerResponse, status: number, message: string): void {
 const _SKIP_RESP_HEADERS = new Set([
     'content-encoding', 'content-length', 'transfer-encoding', 'connection', 'keep-alive',
     'set-cookie', 'set-cookie2', 'strict-transport-security', 'alt-svc',
+    'cross-origin-resource-policy', 'cross-origin-opener-policy', 'cross-origin-embedder-policy',   // the app's own isolation headers (vite.config.ts) are not the upstream site's
 ]);
 
 function _copyRespHeaders(upstream: Response, res: ServerResponse): void {

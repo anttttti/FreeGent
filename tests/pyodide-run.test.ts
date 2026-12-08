@@ -1,7 +1,7 @@
 // pyodide-run.ts on a real Pyodide: the program runs from its exact source, with sys.path as
 // CPython sets it. (Output, exit status and file sync are compared with CPython by
 // scripts/exec-diff.sh.)
-import { runInPyodide, micropipPlan } from '../pyodide-run';
+import { runInPyodide, micropipPlan, boundedOutput } from '../pyodide-run';
 import { loadNodePyodide } from './parity-utils';
 
 let py: any;
@@ -9,6 +9,16 @@ beforeAll(async () => { py = await loadNodePyodide(); }, 60_000);
 const run = (code: string, files: Record<string, string> = {}) => runInPyodide(py, { code, files });
 
 describe('pyodide-run', () => {
+    it('output is bounded: the start is kept, then only the last part with a note, so the error at the end still shows', async () => {
+        const b = boundedOutput(10, 6), enc = (t: string) => new TextEncoder().encode(t);
+        for (const t of ['0123456789', 'abc', 'def', 'ghi', 'END']) b.write(enc(t));
+        expect(new TextDecoder().decode(new Uint8Array(b.bytes().flatMap(x => [...x])))).toBe('0123456789\n[... 6 bytes of output cut ...]\nghiEND');
+        const r = await run("print('x' * 5_500_000)\nprint('the end')");
+        expect(r.stdout.length).toBeLessThan(5_200_000);
+        expect(r.stdout).toMatch(/bytes of output cut/);
+        expect(r.stdout.endsWith('the end\n')).toBe(true);
+    }, 60_000);
+
     it('serializes staging, execution, output capture and cleanup on a shared interpreter', async () => {
         const results = await Promise.all([
             run('import asyncio\nawait asyncio.sleep(0.02)\nprint(open("input.txt").read())',{'input.txt':'first'}),

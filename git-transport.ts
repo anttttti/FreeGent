@@ -25,8 +25,15 @@ export function chooseGhAuth(s: { token?: string; devKey?: string; proxy?: strin
     return { mode: 'none' };
 }
 
-export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: (r: GhRate) => void } = {}): GhCall {
-    const doFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: (r: GhRate) => void; timeoutMs?: number } = {}): GhCall {
+    const rawFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+    // A stalled connection ended no request and blocked the whole git operation: the answer's start is waited for 60 s.
+    const doFetch: typeof fetch = async (input, init) => {
+        const ctl = new AbortController(), ms = opts.timeoutMs ?? 60_000, timer = setTimeout(() => ctl.abort(), ms);
+        try { return await rawFetch(input, { ...init, signal: ctl.signal }); }
+        catch (e: any) { throw ctl.signal.aborted ? new Error(`GitHub did not answer within ${Math.round(ms / 1000)} s`) : e; }
+        finally { clearTimeout(timer); }
+    };
     const etags = new Map<string, { etag: string; json: any }>();   // per call function, so per identity
     return async (method, path, body) => {
         if (auth.mode === 'none') throw new Error('GitHub needs a token: add your own in Settings → Credentials, or set a Developer key to use the shared one');

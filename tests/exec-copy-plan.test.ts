@@ -14,6 +14,12 @@ describe('planWorkspaceCopy', () => {
         expect(r.send.map(x => x.name)).toEqual(['note.md', 'small.png', 'big2.png']);
         expect([...r.omitted.entries()]).toEqual([['big1.png', 450]]);
     });
+    it('names past the budget are bounded: many named paths do not send a copy many times the limit', () => {
+        const recs = Array.from({ length: 10 }, (_, i) => rec(`d/f${i}.bin`, 400));
+        const r = planWorkspaceCopy(recs, recs.map(x => `"${x.name}"`).join(' '), 1000, 1000);
+        expect(r.send.length).toBe(5);   // named files go in while the copy is under twice the limit (2000): 5 of 400, not all 10
+        expect(r.omitted.size).toBe(5);
+    });
     it('always sends a file the code names, by path or by file name, even past the limit', () => {
         const recs = [rec('attachments/1795-ab/IMG_2249.jpeg', 900), rec('assets/other.png', 50), rec('assets/third.png', 60)];
         const r = planWorkspaceCopy(recs, 'fs.readFileSync("attachments/1795-ab/IMG_2249.jpeg")', 1000, 950);

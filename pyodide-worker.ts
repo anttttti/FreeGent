@@ -60,6 +60,9 @@ self.onmessage = async ({ data }) => {
     await prevRun;
     try {
         self.postMessage({ type: 'result', id, ...(await runInPyodide(pyodide, { code, files, filepath })) });
+    } catch (e: any) {
+        // A throw of the runner itself (not of the program, which it reports) would have left the host waiting for this id.
+        self.postMessage({ type: 'result', id, stdout: '', stderr: `Python runner failed: ${e?.message ?? e}`, exit_code: 1, changedFiles: {} });
     } finally {
         releaseRun();
     }

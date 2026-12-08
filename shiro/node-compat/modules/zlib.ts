@@ -25,10 +25,13 @@ const fixedTables = (): [Huff, Huff] => FIXED ??= (() => {
 
 export class ZlibError extends Error { code: string; errno: number; constructor(msg: string, code = 'Z_DATA_ERROR', errno = -3) { super(msg); this.code = code; this.errno = errno; } }
 
+const MAX_INFLATED = 256 * 1024 * 1024;
+
 /** Inflate a raw deflate stream; `end` is the index after the last byte it used. */
 export function inflateRaw(src: Uint8Array): { data: Uint8Array; end: number } {
   let pos = 0, bitbuf = 0, bitcnt = 0, out = new Uint8Array(Math.max(1024, src.length * 4)), o = 0;
-  const need = (n: number) => { if (o + n > out.length) { const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out.subarray(0, o)); out = b; } };
+  // Past MAX_INFLATED a stream is a bomb (KB to GB), not data: the other inflaters of the repo stop at the same 256 MB (inflate.ts, shiro/utils/streams.ts).
+  const need = (n: number) => { if (o + n > MAX_INFLATED) throw new ZlibError('inflated data is larger than the 256 MB limit', 'ERR_BUFFER_TOO_LARGE', -5); if (o + n > out.length) { const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out.subarray(0, o)); out = b; } };
   const bits = (n: number): number => {
     let v = bitbuf;
     while (bitcnt < n) { if (pos >= src.length) throw new ZlibError('unexpected end of file', 'Z_BUF_ERROR', -5); v |= src[pos++] << bitcnt; bitcnt += 8; }

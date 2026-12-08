@@ -167,6 +167,27 @@ export function micropipPlan(missing: string[]): { install: string[]; notes: str
     return { install, notes };
 }
 
+const OUT_HEAD = 4_000_000, OUT_TAIL = 1_000_000, RETURN_FILE_MAX = 16_000_000, RETURN_TOTAL_MAX = 32_000_000;
+/** Output of a run, bounded: the first OUT_HEAD bytes, then only the last OUT_TAIL with a note of what was cut between. */
+export function boundedOutput(head = OUT_HEAD, tailMax = OUT_TAIL) {
+    const first: Uint8Array[] = [], last: Uint8Array[] = [];
+    let h = 0, t = 0, cut = 0;
+    return {
+        write(b: Uint8Array) {
+            if (h < head) { const n = Math.min(head - h, b.length); first.push(b.slice(0, n)); h += n; b = b.subarray(n); }   // a chunk can be the whole output at once: cut it at the limit
+            if (!b.length) return;
+            last.push(b.slice()); t += b.length;
+            while (t > tailMax && last.length) {
+                const d = last[0], over = t - tailMax;
+                if (d.length > over) { last[0] = d.subarray(over); t -= over; cut += over; }   // the oldest chunk is trimmed, not dropped whole
+                else { last.shift(); t -= d.length; cut += d.length; }
+            }
+        },
+        bytes: (): Uint8Array[] => cut ? [...first, new TextEncoder().encode(`\n[... ${cut} bytes of output cut ...]\n`), ...last] : [...first, ...last],
+        clear() { first.length = last.length = 0; h = t = cut = 0; },
+    };
+}
+
 export function runInPyodide(py:any, input:{code:string; files:Record<string,string>; filepath?:string}): Promise<RunResult> {
     return withRuntimeLock(py,() => runIsolatedInPyodide(py,input));
 }
@@ -226,8 +247,8 @@ os.chdir(${JSON.stringify(workDir)})
 `);
 
         // Output is taken as bytes: exact, whether or not lines end in a newline.
-        const out: Uint8Array[] = [], err: Uint8Array[] = [];
-        const capture = (to: Uint8Array[]) => ({ write: (b: Uint8Array) => { to.push(b.slice()); return b.length; }, isatty: false });
+        const out = boundedOutput(), err = boundedOutput();
+        const capture = (to: ReturnType<typeof boundedOutput>) => ({ write: (b: Uint8Array) => { to.write(b); return b.length; }, isatty: false });
         py.setStdout(capture(out));
         py.setStderr(capture(err));
         py.setStdin({ read: () => 0, isatty: false });   // no input: EOF
@@ -268,7 +289,7 @@ def _is_local(name):
                 }
             }
 
-            out.length = 0;   // what the package loaders printed ("Loading numpy", "No new packages to load") is not the program's output
+            out.clear();   // what the package loaders printed ("Loading numpy", "No new packages to load") is not the program's output
             // Force Agg backend before pyplot loads — wasm_backend requires `document` which
             // doesn't exist in a web worker, causing an ImportError at plt.subplots() time.
             // Run on its own so the program's line numbers stay its own.
@@ -282,7 +303,7 @@ def _is_local(name):
             try { exit_code = await exec(code); }
             finally { exec.destroy?.(); }
         } catch (e: any) {
-            err.push(new TextEncoder().encode(e.message + '\n'));
+            err.write(new TextEncoder().encode(e.message + '\n'));
             exit_code = 1;
         } finally {
             py.setStdout(); py.setStderr(); py.setStdin();
@@ -290,14 +311,19 @@ def _is_local(name):
 
         const after = snapshotDir(py, '/workspace');
         const changedFiles: Record<string, string | null> = {};
+        // What crosses back is bounded: one file or the sum of them over the caps stays in the worker, and the run is told (a 1 GB file shipped as base64 more than doubled in the copy).
+        let shipped = 0, oversize = '';
         for (const [name, bytes] of after) {
             const was = before.get(name);
-            if (!was || !sameBytes(was, bytes)) changedFiles[name] = encodeOutputFile(name, bytes);
+            if (was && sameBytes(was, bytes)) continue;
+            if (bytes.length > RETURN_FILE_MAX || shipped + bytes.length > RETURN_TOTAL_MAX) { oversize += `\n[${name} (${bytes.length} bytes) was not returned: a file over ${RETURN_FILE_MAX / 1e6} MB, or more than ${RETURN_TOTAL_MAX / 1e6} MB of changed files, stays in the sandbox]`; continue; }
+            shipped += bytes.length;
+            changedFiles[name] = encodeOutputFile(name, bytes);
         }
         for (const name of before.keys()) if (!after.has(name)) changedFiles[name] = null;
 
         const dec = new TextDecoder();   // output for the model: invalid UTF-8 shows as U+FFFD
-        return { stdout: dec.decode(concatBytes(out)), stderr: notes + dec.decode(concatBytes(err)), exit_code, changedFiles };
+        return { stdout: dec.decode(concatBytes(out.bytes())), stderr: notes + dec.decode(concatBytes(err.bytes())) + oversize, exit_code, changedFiles };
     } catch (e: any) {
         return { stdout: '', stderr: e.message, exit_code: 1, changedFiles: {} };
     } finally {
