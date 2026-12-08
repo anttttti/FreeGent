@@ -59,6 +59,15 @@ describe('delete_file — _handleDeleteFile', () => {
         expect(files.has('notes/scratch.md')).toBe(false);
     });
 
+    it('leaves a checkpoint, so undo_write brings the deleted file back (ZE25d)', async () => {
+        files.set('keep.md', 'precious');
+        await W.executeToolAsync('delete_file', { path: 'keep.md' }, null);
+        expect(files.has('keep.md')).toBe(false);
+        const res = await W.executeToolAsync('undo_write', { path: 'keep.md' }, null);
+        expect(res.success).toBe(true);
+        expect(files.get('keep.md')).toBe('precious');
+    });
+
     it('returns an error when the file does not exist', async () => {
         const res = await W.executeToolAsync('delete_file', { path: 'ghost.txt' }, null);
         expect(res.error).toBeTruthy();

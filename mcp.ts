@@ -377,7 +377,8 @@ export function getMcpServers(): McpServer[] {
 }
 
 function saveMcpServers(list: McpServer[]): void {
-    localStorage.setItem(MCP_SERVERS_KEY, JSON.stringify(list));
+    // A server with many tools can pass the storage quota; the in-memory list is still right, so the error is told, not thrown out of the refresh that mutated it.
+    try { localStorage.setItem(MCP_SERVERS_KEY, JSON.stringify(list)); } catch (e: any) { console.warn('[mcp] could not save the server list:', e?.message ?? e); }
 }
 
 function _slug(s: string): string {
@@ -533,7 +534,7 @@ async function _listTools(server: { url: string; headers?: Record<string, string
 
 // Plain http:// carries the server's credentials and every tool result in clear text, and a tampered
 // result is a prompt injection into the agent. Allowed only where the path is not the public internet:
-// loopback, RFC1918/link-local addresses, and single-label or .local/.lan names.
+// loopback, RFC1918 and IPv6 local addresses, and single-label or .local/.lan names.
 export function plainHttpAllowed(hostname: string): boolean {
     const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
     if (!h) return false;
@@ -541,7 +542,7 @@ export function plainHttpAllowed(hostname: string): boolean {
     const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
     if (m) {
         const a = Number(m[1]), b = Number(m[2]);
-        return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+        return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);   // not 169.254/16: that is where cloud metadata services answer (dev-api's proxy refuses it too)
     }
     if (h.includes(':')) return /^f[cd]|^fe[89ab]/.test(h);   // IPv6 unique-local / link-local
     return !h.includes('.') || h.endsWith('.local') || h.endsWith('.lan') || h.endsWith('.internal');

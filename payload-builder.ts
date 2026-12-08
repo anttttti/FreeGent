@@ -143,7 +143,7 @@ export const modelRejectsThinkingFields = (key: string) => {
 // Models that need the reasoning of every earlier assistant message sent back (Vercel's Beam: HTTP 400 "Missing required parameter:
 // 'messages[1].reasoning_content'. This model needs the reasoning of every earlier assistant message"). The known ones are listed; another
 // is learned from that 400 (llm-loops _send) for the session. Their replies keep reasoning_content in the chat history, and the payload sends it.
-const _REASONING_ECHO_MODELS: ReadonlySet<string> = new Set(['vercel|reflection/beam-free', 'vercel|reflection/beam']);
+const _REASONING_ECHO_MODELS: ReadonlySet<string> = new Set(['vercel|reflection/beam-free', 'vercel|reflection/beam', 'vercel|reflection/beam-contributor']);   // beam-contributor: two user sessions of 2026-12-07/08 (v1.0.159, v1.0.161) learned it from the same 400 after a first failed request
 const _learnedReasoningEcho = new Set<string>();
 export const markModelNeedsReasoningEcho = (key: string) => { _learnedReasoningEcho.add(key); };
 export const clearReasoningEchoModels = () => { _learnedReasoningEcho.clear(); };

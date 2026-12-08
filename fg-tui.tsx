@@ -38,6 +38,8 @@ import { render } from 'ink';
 import { Transform } from 'node:stream';
 import { TuiApp } from './tui-app.js';
 import { setApprovalHandler } from './tools.js';
+import { killRunningNative } from './native-running.js';
+import { registry } from './session-registry.js';
 
 // ── Mouse support ─────────────────────────────────────────────────────────────
 // X10 mouse protocol: ESC [ ? 1000 h enables click events.
@@ -107,6 +109,7 @@ const opts = {
     workspaceRoot:   _flag('--workspace', process.cwd()),
     logFile:         _flag('--log-file', defaultLogPath('fg-tui.log')),
     mainRole:        _flag('--role', ''),
+    harness:         '',   // not a benchmark run: setup()'s default 'freegent' would rotate this log a second time (the lines of main() before it went to .prev) and set the utility model to none (ZE13)
     // Passed to setup() only when an explicit ID was given; bare --resume is resolved in main().
     resumeSessionId: _resumeId,
 };
@@ -669,8 +672,16 @@ let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose
 let _undoLocal: (() => void) | null = null;   // --detect-local: the model it put first is not part of the saved profile
 const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} try { saveProfile(); } catch {} /* a full disk must not leave the checkpoints behind */ _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
-process.on('SIGTERM', () => { _cleanup(); process.exit(143); });
-process.on('SIGINT',  () => { _cleanup(); process.exit(130); });
-process.on('SIGHUP',  () => { _cleanup(); process.exit(129); });   // the terminal window closed
+// A signal ends the run: its commands are detached process groups that would outlive it (killRunningNative, as headless-runner's SIGTERM handler does), the buffered event log is
+// written within 2 s (the sender follows SIGTERM with SIGKILL), and the log says which signal it was: a dying boot used to leave no trace (ZE13).
+const _onSignal = (name: string, code: number) => process.on(name as NodeJS.Signals, () => {
+    try { logAppend(opts.logFile, JSON.stringify({ timing: { step: `signal:${name}`, ms: Math.round(process.uptime() * 1000) } }) + '\n'); } catch {}
+    try { killRunningNative(); } catch {}
+    _cleanup();
+    const _exit = () => process.exit(code);
+    const _timer = setTimeout(_exit, 2000);
+    registry.flush().catch(() => {}).then(() => { clearTimeout(_timer); _exit(); });
+});
+_onSignal('SIGTERM', 143); _onSignal('SIGINT', 130); _onSignal('SIGHUP', 129);   // SIGHUP: the terminal window closed
 
 main().catch(e => { process.stderr.write(String(e?.stack ?? e) + '\n'); process.exit(1); });

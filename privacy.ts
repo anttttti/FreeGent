@@ -102,7 +102,8 @@ export function proxiedTargets(url: string, body: unknown, pageOrigin: string): 
 export function privacyBlockReason(target: string, level: PrivacyLevel, ctx: PrivacyContext): string | null {
     if (level === 'routed') return null;
     let u: URL;
-    try { u = new URL(target, ctx.pageOrigin); } catch { return null; }
+    // Unparseable: a network address that cannot be judged is not contacted at a level that restricts them; anything that is no URL at all is none of this guard's business.
+    try { u = new URL(target, ctx.pageOrigin); } catch { return /^(?:https?|wss?):/i.test(String(target).trim()) ? `Blocked by Settings → Privacy (${LEVEL_NAME[level]}): ${String(target).slice(0, 80)} is not an address that can be checked.` : null; }
     if (u.protocol !== 'http:' && u.protocol !== 'https:' && u.protocol !== 'ws:' && u.protocol !== 'wss:') return null;
     const name = LEVEL_NAME[level];
     if (level === 'provider') {

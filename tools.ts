@@ -136,12 +136,12 @@ function _rmSymbols(content, lang) {
 // belongs to (`epoch`): Undo restores only a file that is still as that write left it, in the project it was made in. A write
 // that failed used to leave a checkpoint too, and a checkpoint outlived Clear and project Load, so Undo overwrote or deleted
 // files the write never touched (codex 425-434).
-const _fileCheckpoints = new Map<string, { existed: boolean; content: string; after: string; epoch: number }[]>();
+const _fileCheckpoints = new Map<string, { existed: boolean; content: string; after: string | null; epoch: number }[]>();   // after null: the write was a delete
 
 // Paths written by blocked workers that must be read back before any edit.
 const _requireReadBack = new Set();
 
-function _pushCheckpoint(path: string, content: string, existed: boolean, after: string, epoch: number = workspaceEpoch()) {
+function _pushCheckpoint(path: string, content: string, existed: boolean, after: string | null, epoch: number = workspaceEpoch()) {
     if (!_fileCheckpoints.has(path)) _fileCheckpoints.set(path, []);
     _fileCheckpoints.get(path)!.push({ existed, content, after, epoch });
 }
@@ -1016,7 +1016,12 @@ async function _handleDeleteFile(args: any, context: any) {
         // A file that isn't there is reported, not "deleted" (the workspace delete is silent).
         if (!workspaceUsesAbsolutePaths?.() && !(await agentListFiles()).some((f: any) => (f?.name ?? f) === args.path))
             return { error: `delete_file: ${args.path} not found` };
+        // The text goes into a checkpoint, so undo_write brings the file back (a delete used to leave none: permanent, and the checkpoints of its earlier writes could no longer be undone, ZE25d). A file that cannot be read as text has none.
+        const _ep = workspaceEpoch();
+        let before: string | null = null;
+        try { before = await agentReadFile(args.path); } catch { before = null; }
         await agentDeleteFile(args.path);
+        if (before != null) _pushCheckpoint(args.path, before, true, null, _ep);
         _noteSyntax(args.path, null);
         return { success: true };
     }

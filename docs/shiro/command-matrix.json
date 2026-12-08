@@ -5465,7 +5465,8 @@
       "reachable": true,
       "imports": [
         "shiro/commands/codec-cli.ts",
-        "shiro/commands/index.ts"
+        "shiro/commands/index.ts",
+        "shiro/utils/streams.ts"
       ],
       "referencedBy": [
         "shiro/commands/index.ts",
@@ -7277,7 +7278,8 @@
       "imports": [
         "shiro/commands/checksums.ts",
         "shiro/commands/codec-cli.ts",
-        "shiro/commands/index.ts"
+        "shiro/commands/index.ts",
+        "shiro/utils/streams.ts"
       ],
       "referencedBy": [
         "shiro/commands/index.ts",
@@ -10195,7 +10197,7 @@
     "shiro/commands/basename.ts": "c2c597345e6cb3f57f9b9003f2a224cac7ad0974da2e549ba4aa4084d780acad",
     "shiro/commands/bc.ts": "20919a1163145ea4ae7f0ba23e94517d7ebef8072a05aef4428bba96f4e2d9db",
     "shiro/commands/break.ts": "23591e4b23ec0125a08aea1dc78d0e02e7945b174457dfb3bfb0ebf95be40468",
-    "shiro/commands/bzip2.ts": "55dd84d567dc248e333a28698cc6e45ec969c172cde8d9420f1e981372db48d6",
+    "shiro/commands/bzip2.ts": "0c7a9c110127282de08a13fa3949830a864bc0a21fef7afc949eb854bb221cfb",
     "shiro/commands/canonical.ts": "a88310ca0540700d6897b26ff0507be0d6ad0db732c4631032f490fde28343c5",
     "shiro/commands/case.ts": "ec6844ab46ce512b93e51f538656ae709f3f4fea601b6010fb18227ae42e163f",
     "shiro/commands/cat.ts": "3a2652f27a43dbbebaee1139f92df965e927fdd4be836fe3de39d07e1fcf167a",
@@ -10326,7 +10328,7 @@
     "shiro/commands/whoami.ts": "079834a08c0d56bbabe4de1e57ae5829625a4af94e1be365b6abb3172362ccdd",
     "shiro/commands/xargs.ts": "665c96e582640aad50e91023e566bb6ca4b0aab62cb9a9a44ef125720e5907ed",
     "shiro/commands/xxd.ts": "fa51547aed5337fb58016b20d4c16e1f36f0d7291ff75d9000b67c5b0751d383",
-    "shiro/commands/xz.ts": "c174daad329a23822fbd01123099ca7d90dc6a1274cf4b1e2798b4941010ef05",
+    "shiro/commands/xz.ts": "424e23e701620ee587c6b785f3c499573b96df864a7d6199cc7337dabb386ba7",
     "shiro/commands/yes.ts": "179e28866dc09ed97f09dee6aa26fcd12e779bfcd73a44603a0cb361169d10f2",
     "shiro/commands/zip.ts": "fb00c50c1c35f6a477a2dae928867c60ca5094f860ce0f8d0f9045bde7e4865f",
     "shiro/commands/zstd.ts": "74b032ee6c3d7da384196395fda828f5192c5a5c6a0f34b43adc8fe751c0d5ad",

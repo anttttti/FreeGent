@@ -8,6 +8,7 @@
  */
 import type { Command } from './index';
 import { makeCodecCommands } from './codec-cli';
+import { MAX_EXPANDED_BYTES } from '../utils/streams';
 
 // ── CRC (MSB first, polynomial 0x04c11db7) ───────────────────────────
 
@@ -345,7 +346,7 @@ function writeBlock(bw: BitWriter, block: Uint8Array, crc: number) {
 class OutBuf {
   buf: Uint8Array; len = 0;
   constructor(n: number) { this.buf = new Uint8Array(Math.max(1024, n)); }
-  push(b: number) { if (this.len === this.buf.length) { const nb = new Uint8Array(this.buf.length * 2); nb.set(this.buf); this.buf = nb; } this.buf[this.len++] = b; }
+  push(b: number) { if (this.len === this.buf.length) { if (this.len >= MAX_EXPANDED_BYTES) throw new Error(`the data expands to more than ${MAX_EXPANDED_BYTES >> 20} MB`); const nb = new Uint8Array(this.buf.length * 2); nb.set(this.buf); this.buf = nb; } this.buf[this.len++] = b; }
 }
 
 export function bzip2Decompress(data: Uint8Array): Uint8Array {

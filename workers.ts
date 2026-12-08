@@ -1472,7 +1472,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         const _markers = (t: string) => /^(?:<{7}(?:\s|$)|>{7}(?:\s|$))/m.test(t);   // not a lone `=======`: that is a heading underline in Markdown and reStructuredText
         const bad = typeof content !== 'string'
             || (_markers(content) && !Object.values(versions).some(v => _markers(String(v ?? ''))))
-            || content.length < minLen * 0.5
+            || content.length < Math.max(minLen * 0.5, Math.min(minLen * 0.9, maxLen * 0.6))   // a merge holds both sides' edits: not far below the shorter side, and not below 60% of the longer one when the shorter is close to it (ZE25a)
             || await _mergeLostContent(content, maxLen, llm);
         merged[path] = bad ? _pickLongest(path, versions) : content;
     }

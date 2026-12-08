@@ -105,6 +105,22 @@ describe('4.5 a conflict resolution that still holds conflict markers is not use
     });
 });
 
+describe('a merge that dropped much of the longer side is not used (ZE25a)', () => {
+    it('falls back to one version when the merge is 70% of two close-sized versions, keeps one that holds both sides', async () => {
+        const { resolveFileConflicts } = await import('../workers.ts');
+        const line = (n: string) => `line ${n} of the file with some text\n`;
+        const a = line('1') + line('2') + line('3') + line('4') + 'edit by w1\n', b = line('1') + line('2') + line('3') + line('4') + 'edit by w2 here\n';
+        const base = line('1') + line('2') + line('3') + line('4');
+        const short = line('1') + line('2') + 'edit by both\n';   // lost two lines of the file: 60% of either side, no placeholder marker
+        const whole = line('1') + line('2') + line('3') + line('4') + 'edit by w1\nedit by w2 here\n';
+        const r1 = await resolveFileConflicts({ 'f.txt': { w1: a, w2: b } }, new Map([['f.txt', base]]), null, async () => JSON.stringify({ 'f.txt': short }));
+        expect(r1.picked['f.txt']).toBeTruthy();
+        const r2 = await resolveFileConflicts({ 'f.txt': { w1: a, w2: b } }, new Map([['f.txt', base]]), null, async () => JSON.stringify({ 'f.txt': whole }));
+        expect(r2.resolved['f.txt']).toBe(whole);
+        expect(r2.picked).toEqual({});
+    });
+});
+
 describe('a file named __proto__ that two workers edited is resolved like any other', () => {
     it('is kept as an own key through the merge', async () => {
         const { resolveFileConflicts } = await import('../workers.ts');

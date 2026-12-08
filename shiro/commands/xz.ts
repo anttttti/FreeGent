@@ -10,6 +10,7 @@
 import type { Command } from './index';
 import { makeCodecCommands, concatBytes } from './codec-cli';
 import { crc32, crc64, sha256 } from './checksums';
+import { MAX_EXPANDED_BYTES } from '../utils/streams';
 
 const XZ_MAGIC = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
 const FOOTER_MAGIC = [0x59, 0x5a];
@@ -104,6 +105,7 @@ class OutBuf {
   constructor(hint: number) { this.buf = new Uint8Array(Math.max(1024, hint)); }
   ensure(extra: number) {
     if (this.len + extra <= this.buf.length) return;
+    if (this.len + extra > MAX_EXPANDED_BYTES) throw new Error(`the data expands to more than ${MAX_EXPANDED_BYTES >> 20} MB`);   // as gzip and zip do (a 1 MB .tar.xz could fill the tab, ZE26b)
     let n = this.buf.length * 2;
     while (n < this.len + extra) n *= 2;
     const nb = new Uint8Array(n);

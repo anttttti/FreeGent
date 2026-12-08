@@ -303,6 +303,7 @@ export function classifyAddress(addr: string): AddressClass {
     if (a === '::' || a === '::1') return 'private';
     if (/^fe[89ab]/.test(a)) return 'linklocal';
     if (/^f[cd]/.test(a) || /^ff/.test(a)) return 'private';
+    if (/^64:ff9b:/.test(a)) return 'private';   // NAT64 (RFC 6052, 64:ff9b::/96 and the local-use 64:ff9b:1::/48): the low bits are an IPv4 address that may be loopback or private on a dual-stack host (ZE20b)
     return 'public';
 }
 
@@ -786,10 +787,17 @@ function jsonErr(res: ServerResponse, status: number, message: string): void {
     jsonSend(res, { error: message }, status);
 }
 
+/** `text` with every server key's value cut out: an error that quotes the request URL or a header must not carry the real key back to the page (ZE21a). */
+export function redactServerKeys(text: string, keys: Record<string, string> = serverKeys()): string {
+    let out = String(text);
+    for (const v of Object.values(keys)) if (v.length >= 8) out = out.split(v).join('[server key]');
+    return out;
+}
+
 // Same shape as the CF Worker's proxy errors: X-FG-Proxy-Error tells them apart from upstream responses.
 function proxyErr(res: ServerResponse, status: number, message: string): void {
     res.setHeader('X-FG-Proxy-Error', '1');
-    jsonErr(res, status, message);
+    jsonErr(res, status, redactServerKeys(message));
 }
 
 // Upstream response headers that must not be copied: framing (Node's fetch has already decoded
@@ -1038,7 +1046,7 @@ export function createDevApi(opts: DevApiOptions) {
                     }
                 } catch (streamErr: any) {
                     if (upstreamAbort.signal.aborted) { reader.cancel().catch(() => {}); return; }
-                    try { res.write(`data: ${JSON.stringify({ error: { message: `Stream error: ${streamErr}` } })}\n\n`); }
+                    try { res.write(`data: ${JSON.stringify({ error: { message: redactServerKeys(`Stream error: ${streamErr}`) } })}\n\n`); }
                     catch { /* client disconnected */ }
                 }
             }
