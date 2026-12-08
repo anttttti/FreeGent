@@ -148,7 +148,7 @@ export async function wikipediaSearch(query: any): Promise<{ error: string; sour
                 if (!d?.title || !d?.content_urls?.desktop?.page || !d?.extract) { failedSummaries++; firstFailure ||= 'summary without title, link or text'; return null; }
                 const _u = d.content_urls.desktop.page;
                 const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
-                return { title: d.title, url: _an(_u), snippet: d.extract || '' };
+                return { title: d.title, url: _an(_u), snippet: String(d.extract || '').slice(0, 1200) };
             } catch (e: any) { failedSummaries++; firstFailure ||= String(e?.message ?? e).slice(0, 80); return null; }
         }));
         const usable = summaries.filter(Boolean);

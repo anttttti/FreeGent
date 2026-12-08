@@ -80,7 +80,7 @@ export function layoutWindow(heights: ArrayLike<number>, height: number, offset:
         let reserved = 0, j = end - 1;
         while (j > 0 && end - 1 - j < 3 && reserved + heights[j - 1] <= half) { reserved += heights[j - 1]; j--; }
         start = j;
-        tailRows = Math.max(3, rows - reserved);
+        tailRows = Math.max(Math.min(3, rows), rows - reserved);
         return { start, end, tailRows, maxOffset };
     }
     while (start > 0) {

@@ -8,7 +8,7 @@ requires_tools: run_git
 
 ## Git Access
 
-Git commands run in the project directory via `run_git(args)`. Each call maps directly to `git <args>`.
+Git commands run in the project directory via `run_git(args)`. Each call maps to `git <args>`; options that would run a program or write outside the repository, and commands that discard work git cannot restore (unless the request names them), are refused with a message.
 
 ### Reading state
 

@@ -97,6 +97,7 @@ const _chunks = (vs: any[]): any[] => vs.filter(v => v !== null && typeof v === 
 // A line break is CRLF, CR or LF (SSE spec). A CR at the very end of the buffer may be half of a CRLF: it waits for the next chunk.
 const _SSE_BREAK = /\r\n|\r(?!$)|\n/;
 
+const SSE_MAX_PENDING_CHARS = 2 * 1024 * 1024;
 export async function* readSSE(resp: any) {
     // Safari < 14.1: response.body (ReadableStream) is null for fetch responses.
     // The Streams API was wired up to fetch only in Safari 14.1 (March 2021).
@@ -155,6 +156,7 @@ export async function* readSSE(resp: any) {
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split(_SSE_BREAK);
             buffer = lines.pop()!;
+            if (buffer.length > SSE_MAX_PENDING_CHARS) { reader.cancel().catch(() => {}); throw new Error('Stream sent a line over 2 MB without a line break'); }   // the line-length cap of SSEPayloads only sees complete lines
             for (const line of lines) for (const v of events.line(line)) { if (v === '[DONE]') return; yield v; }
         }
         // End of stream: a last line without its break, then the event it belongs to
@@ -391,6 +393,7 @@ export async function streamOAICompat(resp: any, onChunk: any) {
             }
         }
         else if (e.name !== 'AbortError' || !softStopPending) throw e;
+        else if (finish_reason == null) for (const k of Object.keys(tcMap)) delete tcMap[k];   // a stop mid-call: half-sent arguments are not a call to run
     }
     // What was held back at the end of the stream was never a tag: it is text.
     if (tagCarry) {
@@ -469,7 +472,9 @@ export async function streamOAICompat(resp: any, onChunk: any) {
 }
 
 export async function nonStreamOAICompat(resp: any, onChunk: any) {
-    const j = await resp.json();
+    // The connect timer is released once the headers arrive: a body that then stalls would hold the turn for good.
+    let stall: ReturnType<typeof setTimeout>;
+    const j = await Promise.race([resp.json(), new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); })]).finally(() => clearTimeout(stall));
     if (j.error) throw new Error(redactText(String(j.error.message || 'Provider error'), storedCredentialValues()));   // a 200 JSON error envelope
     const msg = j.choices?.[0]?.message || {};
     let reasoning_content = msg.reasoning_content || msg.reasoning || '';

@@ -117,7 +117,8 @@ async function run(ctx: CommandContext, name: string, req: Req): Promise<number>
   const out = req.remoteName ? fileNameFromUrl(req.url) : req.output;
   if (req.includeHeaders || req.method === 'HEAD') ctx.stdout += headerText();
   if (out && out !== '-') {
-    await ctx.fs.writeFile(ctx.fs.resolvePath(out, ctx.cwd), bytes);
+    try { await ctx.fs.writeFile(ctx.fs.resolvePath(out, ctx.cwd), bytes); }
+    catch (e: any) { err(`(23) Failure writing output to destination: ${String(e?.message ?? e).slice(0, 120)}`); return 23; }
     if (name === 'wget' && !req.silent) ctx.stderr += `'${out}' saved [${bytes.length}]\n`;
   } else {
     ctx.stdout += bytesToText(bytes);
@@ -157,7 +158,17 @@ export const curlCmd: Command = {
           if (c > 0) req.headers[h.slice(0, c).trim()] = h.slice(c + 1).trim();
           break;
         }
-        case '-d': case '--data': case '--data-binary': case '--data-urlencode':
+        case '--data-urlencode': {
+          // curl's forms: content, =content, name=content, @file, name@file; only the content is percent-encoded.
+          const v = next(); const eq = v.indexOf('='), at = v.indexOf('@');
+          let name = '', content: string;
+          if (eq >= 0 && (at < 0 || eq < at)) { name = v.slice(0, eq); content = v.slice(eq + 1); }
+          else if (at >= 0) { name = v.slice(0, at); content = await readData(ctx, v.slice(at)); }
+          else content = v;
+          req.body = (req.body ? req.body + '&' : '') + (name ? name + '=' : '') + encodeURIComponent(content);
+          break;
+        }
+        case '-d': case '--data': case '--data-binary':
           req.body = (req.body ? req.body + '&' : '') + await readData(ctx, next()); break;
         case '--data-raw':                  req.body = (req.body ? req.body + '&' : '') + next(); break;
         case '--json':

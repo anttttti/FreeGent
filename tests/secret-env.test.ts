@@ -10,6 +10,11 @@ describe('scrubEnv', () => {
             DATABASE_URL: 'postgres://user:dbpass@host/db' });
         expect(Object.keys(env).sort()).toEqual(['HOME', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);
     });
+    it('removes a URL whose user slot is a long token (a Sentry DSN), and keeps a plain user name', () => {
+        const env = scrubEnv({ ...base, SENTRY_DSN: 'https://0123456789abcdef0123456789abcdef@o0.ingest.sentry.io/123', REPO: 'git@github.com:o/r.git', REMOTE: 'ssh://git@host/r' });
+        expect(Object.keys(env)).toEqual(expect.arrayContaining(['REPO', 'REMOTE']));
+        expect(env.SENTRY_DSN).toBeUndefined();
+    });
     it('keeps what is not a secret: the working directory every shell exports, and look-alikes', () => {
         const env = scrubEnv({ ...base, PWDX: 'x', SPASS: 'y', KEYBOARD: 'us', MONKEY_PATCH: '1', HOTKEY: 'f5', SECRETARY: 'a' });
         expect(Object.keys(env)).toEqual(expect.arrayContaining(['PWD', 'OLDPWD', 'PWDX', 'SPASS', 'KEYBOARD', 'MONKEY_PATCH', 'HOTKEY', 'SECRETARY']));

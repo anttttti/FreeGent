@@ -62,3 +62,12 @@ describe('mime', () => {
         }
     });
 });
+
+describe('mime edge cases', () => {
+    it('a dot in a folder name is not an extension, and archive formats are unreadable as text', () => {
+        expect(extOf('archive.d/file')).toBe('');
+        expect(extOf('archive.d/file.TXT')).toBe('.txt');
+        for (const n of ['a.7z', 'a.rar', 'a.xz', 'a.zst', 'a.sqlite', 'a.woff2', 'a.ttf']) expect(UNREADABLE_BINARY_RE.test(n), n).toBe(true);
+        expect(UNREADABLE_BINARY_RE.test('notes.txt')).toBe(false);
+    });
+});

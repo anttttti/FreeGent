@@ -599,7 +599,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
             task?.setOutput(JSON.stringify(refused, null, 2));
             task?.complete();
             onResult?.(name, args, refused);
-            return { name, args, result: refused };
+            return { name, args, result: refused, ms: 0 };
         }
         // Paused for this step (not offered in the tool list); a call written anyway is refused.
         if (pausedTools?.has(name)) {
@@ -607,7 +607,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
             task?.setOutput(JSON.stringify(refused, null, 2));
             task?.complete();
             onResult?.(name, args, refused);
-            return { name, args, result: refused };
+            return { name, args, result: refused, ms: 0 };
         }
         if (_ledger && name === 'read_file') {
             const verdict = _checkRedundantRead(_ledger, args);
@@ -615,7 +615,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
                 task?.setOutput(JSON.stringify(verdict, null, 2));
                 task?.complete();
                 onResult?.(name, args, verdict);
-                return { name, args, result: verdict };
+                return { name, args, result: verdict, ms: 0 };
             }
             if (verdict?.note) {
                 const pNorm = _normPath(String(args?.path ?? ''));
@@ -645,7 +645,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
                     task?.setOutput(JSON.stringify(stub, null, 2));
                     task?.complete();
                     onResult?.(name, args, stub);
-                    return { name, args, result: stub };
+                    return { name, args, result: stub, ms: 0 };
                 }
                 // An earlier copy was pruned or compacted away: serve the lines again. Let the history
                 // dedup gate (keyed by exact range) pass the content instead of an "Already read" stub.
@@ -667,7 +667,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
                 task?.complete();
                 onResult?.(name, args, hit);
                 onRepeat?.(name);
-                return { name, args, result: hit };
+                return { name, args, result: hit, ms: 0 };
             }
         }
         // Snapshot mtimes of any files with pending replace-failure counters so we can

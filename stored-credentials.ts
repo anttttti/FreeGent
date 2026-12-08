@@ -9,7 +9,7 @@
 //   - the key lock's values (key-vault.ts), which localStorage cannot enumerate while it is on.
 // The redaction itself (known values plus well-known key shapes) is secrets.ts.
 
-import { isCredentialKey } from './profile-keys.js';
+import { isCredentialKey, isCredentialParam } from './profile-keys.js';
 import { keyVaultValues, KEY_VAULT_LS } from './key-vault.js';
 
 const STRUCTURED = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
@@ -34,7 +34,7 @@ function _urlSecrets(raw: string): string[] {
     // The query by its raw text too: URLSearchParams gives the decoded value, and the original spelling (`opaque%2fvalue`, lower case) is what an error may echo.
     for (const pair of u.search.replace(/^\?/, '').split('&')) {
         const eq = pair.indexOf('='), k = dec((eq < 0 ? pair : pair.slice(0, eq)).replace(/\+/g, ' '));
-        if (eq < 0 || !isCredentialKey(k)) continue;
+        if (eq < 0 || !isCredentialParam(k)) continue;
         const rawV = pair.slice(eq + 1);
         add(dec(rawV.replace(/\+/g, ' '))); add(rawV);
     }

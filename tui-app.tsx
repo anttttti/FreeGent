@@ -328,7 +328,7 @@ function StepView({ step, turn, width }: { step: Store.StepState; turn: Store.Tu
     const tokIn  = step.tokens.inp != null ? `↑${step.tokens.inp}` : '';
     const tokOut = step.tokens.out != null ? `↓${step.tokens.out}` : '';
     const tok = (tokIn || tokOut) ? ' ' + [tokIn, tokOut].filter(Boolean).join(' ') : '';
-    const secs  = ` ${step.elapsed.toFixed(1)}s`;
+    const secs  = ` ${(step.elapsed ?? 0).toFixed(1)}s`;
     const why = step.status === 'truncated' && step.truncatedReason ? ` (${step.truncatedReason})` : '';
     const header = stripControls(`  ${sym} ${label}${model}${tok}${secs}${why}`);   // the label can carry text the model wrote (N028)
     const visibleSections = SECTION_ORDER.filter(s => _hasSection(step, s));
@@ -585,12 +585,12 @@ function ModelPanel({ height }: { height: number }) {
         Store.askConfirm({
             text: `Remove ${target} from the priority list?`,
             choices: [
-                { key: 'y', label: 'Remove', run: () => {
+                { key: 'r', label: 'Remove', run: () => {
                     removeMainModel(target);
                     setMarked(previous => new Set([...previous].filter(item => item !== target)));
                     Store.movePanelCursor(0, models.length - 1);
                 } },
-                { key: 'n', label: 'Cancel', run: () => {} },
+                { key: 'c', label: 'Cancel', run: () => {} },
             ],
         });
     }
@@ -1356,7 +1356,7 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '', mod
             Store.setActivePanel('model');
             return;
         }
-        if (key.return) { onSubmit(v); return; }
+        if (key.return) { chordAt.current = 0; onSubmit(v); return; }   // a Ctrl+X before Enter must not turn a Ctrl+S after the submit into a steer
         if (key.leftArrow)  { setCursor(prevBoundary(v, c)); return; }
         if (key.rightArrow) { setCursor(nextBoundary(v, c)); return; }
         // Whole characters: an emoji is two UTF-16 units, and half of one must never reach the model (case 019, 023). Delete is its own key
@@ -1530,7 +1530,7 @@ function InputLine({ ready, running, promptSuggestion, activePanel }: {
 
     // Tab with empty input accepts the prompt suggestion.
     useInput((_, key) => {
-        if (Store.getState().activePanel === 'model') return;
+        if (Store.getState().activePanel === 'model' || Store.getState().confirm) return;   // a pending question owns the keys
         if (key.tab && !value && promptSuggestion) {
             setValue(promptSuggestion);
             Store.setPromptSuggestion('');

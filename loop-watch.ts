@@ -30,7 +30,7 @@ export interface Stall {
 
 /**
  * Calls `onStall` whenever a timer fires more than `thresholdMs` late. Returns a function that stops the watcher.
- * A gap over `maxMs` is ignored: the machine was suspended, not the program.
+ * A gap over `maxMs` is ignored when the process was mostly idle in it: the machine was suspended, not the program.
  */
 export function startLoopWatch(onStall: (s: Stall) => void, opts: { intervalMs?: number; thresholdMs?: number; maxMs?: number } = {}): () => void {
     const interval = opts.intervalMs ?? 100, threshold = opts.thresholdMs ?? 500, max = opts.maxMs ?? 60_000;
@@ -41,8 +41,9 @@ export function startLoopWatch(onStall: (s: Stall) => void, opts: { intervalMs?:
         const late = now - last - interval;
         const used = process.cpuUsage(cpu);
         last = now; cpu = process.cpuUsage();
-        if (late < threshold || late > max) return;
         const cpuMs = (used.user + used.system) / 1000;
+        // A gap over `maxMs` is a suspended machine, unless the process spent most of it computing: that is a freeze, and the one worth reporting.
+        if (late < threshold || (late > max && cpuMs < late * 0.6)) return;
         try { onStall({ ms: late, busy: cpuMs >= late * 0.6, ops: activeOps() }); } catch { /* a report must not break the loop it measures */ }
     }, interval);
     timer.unref?.();

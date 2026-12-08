@@ -80,4 +80,11 @@ describe('provider error text', () => {
         expect(e.message).not.toContain(ODD);
         expect(e.message).not.toContain(GROQ);
     });
+    it('a query parameter named authorization, auth or sig is a credential too', () => {
+        localStorage.setItem('fg_search_proxy', 'https://proxy.example/p?authorization=opaque-auth-value&sig=opaque-sig-value&page=2');
+        const vals = storedCredentialValues();
+        expect(vals).toContain('opaque-auth-value');
+        expect(vals).toContain('opaque-sig-value');
+        expect(vals).not.toContain('2');
+    });
 });

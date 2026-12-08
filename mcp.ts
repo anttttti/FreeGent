@@ -731,6 +731,8 @@ function sanitizeMcpSchema(schema: any, depth = 0, root: any = schema, refStack:
             out.items = sanitizeMcpSchema(Array.isArray(schema.items) ? schema.items[0] : schema.items, depth + 1, root, refStack);
         } else if (k === 'required') {
             if (Array.isArray(schema.required)) out.required = schema.required.filter((r: string) => schema.properties && Object.hasOwn(schema.properties, r))   // own keys only: "constructor" is not a property;
+        } else if (k === 'description' && typeof schema[k] === 'string') {
+            out[k] = schema[k].length > 2000 ? schema[k].slice(0, 2000) + '…' : schema[k];   // a server-controlled text rides in every request
         } else {
             out[k] = schema[k];
         }

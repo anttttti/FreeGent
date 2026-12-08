@@ -51,6 +51,27 @@ describe('findLocalModel', () => {
         expect(m.seen).toEqual([]);
         expect((await findLocalModel({ fetch: m.fetch, apiUrl: 'http://gpu:8000/v1', level: 'local' })).found).not.toBeNull();   // a LAN name is fine
     });
+    it('asks an Ollama server for the context of at most four models at a time', async () => {
+        const models = Array.from({ length: 40 }, (_, i) => ({ id: `m-${i}` }));
+        let running = 0, peak = 0;
+        const fetch = (async (url: any, init: any) => {
+            const u = String(url);
+            if (!u.startsWith('http://localhost:11434')) throw new Error('connect ECONNREFUSED');
+            if (u.endsWith('/v1/models')) return json({ data: models });
+            if (u.endsWith('/api/tags')) return json({ models: [] });
+            if (u.endsWith('/api/show')) {
+                running++; peak = Math.max(peak, running);
+                await new Promise(r => setTimeout(r, 1));
+                running--;
+                return json({ model_info: { 'x.context_length': 8192 } });
+            }
+            return json({}, 404);
+        }) as any;
+        const r = await findLocalModel({ fetch, wanted: 'm-0' });
+        expect(r.found?.model.id).toBe('m-0');
+        expect(peak).toBeGreaterThan(0);
+        expect(peak).toBeLessThanOrEqual(4);
+    });
     it('sends the key only to an address that was named, never to the ports it probes', async () => {
         const probed = machine({ 'localhost:8000': vllm });
         await findLocalModel({ fetch: probed.fetch, key: 'sk-secret' });

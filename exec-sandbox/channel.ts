@@ -30,7 +30,7 @@ function requestToPage(msg: any): Promise<any> {
     const id = ++seq;
     return new Promise((resolve, reject) => {
         waiting.set(id, { resolve, reject });
-        post({ ...msg, id });
+        try { post({ ...msg, id }); } catch (e) { waiting.delete(id); reject(e); }   // a message that cannot be posted gets no reply: do not keep its entry
     });
 }
 

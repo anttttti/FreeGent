@@ -125,6 +125,7 @@ function _startFlush(): void {
         _dirtySteps.clear();
         _notify();
     }, 50);
+    (_flushTimer as any).unref?.();   // an idle store must not keep the process alive
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────

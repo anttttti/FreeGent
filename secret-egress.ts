@@ -83,8 +83,10 @@ export function resetSecrets(): void { _seen.clear(); }
 const _b64 = (s: string) => { try { return btoa(String.fromCharCode(...new TextEncoder().encode(s))); } catch { return ''; } };
 const _named = (file: string, request: string) => {
     const base = String(file).split(/[/\\]/).pop() ?? '';
-    const r = request.toLowerCase();
-    return !!base && (r.includes(base.toLowerCase()) || (/^\.env\b/i.test(base) && /(?:^|[^\w])\.env\b/i.test(request)));
+    if (!base) return false;
+    // The file's name as a whole name: not inside a longer one, and not followed by a template suffix (.env.example names a different file than .env).
+    const esc = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^\\w-])${esc}(?!\\.(?:example|sample|template|dist)\\b)(?![\\w-])`, 'i').test(request);
 };
 
 /** Why `outgoing` (a URL, headers and body as text) must not be sent, or null: it contains a value read from a credential file

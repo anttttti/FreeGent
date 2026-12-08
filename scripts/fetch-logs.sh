@@ -22,7 +22,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$DIR" "$(dirname "$REVIEWED")"; touch "$REVIEWED"
 
 is_reviewed() { grep -qxF "$1" "$REVIEWED"; }
-downloaded()  { for f in "$DIR"/*.json; do [ -e "$f" ] && basename "$f" .json; done; }
+downloaded()  { for f in "$DIR"/*.json; do [ -e "$f" ] && basename "$f" .json; done; true; }   # true: with no file the glob stays literal and the loop ends with status 1, which set -e turned into a silent exit
 
 cmd="${1:-fetch}"
 case "$cmd" in

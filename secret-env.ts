@@ -35,7 +35,8 @@ function isBundlerCredential(name: string, value: string): boolean {
 // A value that carries a password in a URL: scheme://user:password@host (DATABASE_URL, REDIS_URL,
 // a DSN). The name says nothing, so these passed the name filter with their passwords.
 // The user name may be empty (redis://:password@host).
-const _URL_CREDENTIAL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:[^\s/@]+@/i;
+// user:password@host, and a long token alone in the user slot (a Sentry DSN, redis://<token>@host); a short user name (git@github.com) is not one.
+const _URL_CREDENTIAL_RE = /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/:@]*:[^\s/@]+|[A-Za-z0-9_.~%-]{20,})@/i;
 // A value that holds a secret whatever its name: a PEM private key (a service-account JSON), or an Azure-style connection string with its key.
 const _INLINE_SECRET_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AccountKey|SharedAccessKey|SharedAccessSignature)=[^;\s]{8,}/i;
 export function hasUrlCredential(value: string): boolean {

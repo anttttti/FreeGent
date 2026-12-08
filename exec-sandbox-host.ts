@@ -15,6 +15,7 @@
 // Not used headless: there execute_code runs through nativeExec.
 
 import { checkFetchAllowed } from './fetch-allow.js';
+import { secretEgressReason } from './secret-egress.js';
 import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
 import { sandboxCspMeta } from './privacy.js';
@@ -144,6 +145,9 @@ async function _answerNet(d: any, target:Window): Promise<void> {
         if (mentionsServerKey(url, d.headers)) throw new Error('a server-key placeholder cannot be used from sandboxed code');
         const denied = checkFetchAllowed(url);
         if (denied) throw new Error(denied);
+        // A value the code read from a credential file leaves the way fetch_url would send it only when the request names that file (secret-egress.ts).
+        const leak = secretEgressReason('sandbox fetch', `${url}\n${JSON.stringify(d.headers ?? {})}`, String((globalThis as any)._currentUserIntent ?? ''));
+        if (leak) throw new Error(leak);
         const proxy = typeof getEffectiveProxy === 'function' ? getEffectiveProxy() : '';
         if (!proxy) throw new Error('no fetch proxy is configured');
         const resp = await fetch(`${proxy}?url=${encodeURIComponent(url)}`, { signal: combineSignals(activeAbortController?.signal, NET_TIMEOUT_MS) });

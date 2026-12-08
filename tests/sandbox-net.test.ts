@@ -103,6 +103,18 @@ describe('curl', () => {
             { method: 'PUT', headers: { Authorization: 'Bearer t' }, body: new TextEncoder().encode('a=1'), signal: expect.any(AbortSignal) });
     });
 
+    it('--data-urlencode encodes the content only, and a failed -o write is a coded error', async () => {
+        directFetch.mockResolvedValue(new Response('ok'));
+        const c = ctx(['--data-urlencode', 'q=a b&c', '--data-urlencode', 'x y', 'https://api.example.com/x']);
+        expect(await curlCmd.exec(c)).toBe(0);
+        expect(directFetch).toHaveBeenCalledWith('https://api.example.com/x', expect.objectContaining({ body: new TextEncoder().encode('q=a%20b%26c&x%20y') }));
+        directFetch.mockResolvedValue(new Response('ok'));
+        const d = ctx(['-o', 'no/such/out.bin', 'https://example.com/a']);
+        (d.fs.writeFile as any).mockRejectedValue(new Error('ENOENT: no such directory'));
+        expect(await curlCmd.exec(d)).toBe(23);
+        expect(d.stderr).toMatch(/Failure writing output/);
+    });
+
     it('-f fails on HTTP errors, -w prints the status', async () => {
         directFetch.mockResolvedValue(new Response('gone', { status: 404 }));
         const c = ctx(['-sf', 'https://example.com/x']);

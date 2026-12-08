@@ -181,7 +181,7 @@ export class Session {
 
         this._applySurface(event as SessionEvent);
         this._log.push(event as SessionEvent);
-        this.onAppend?.(event as SessionEvent);
+        try { this.onAppend?.(event as SessionEvent); } catch (e) { console.warn('[session] onAppend failed:', (e as any)?.message ?? e); }   // the event is committed: a failing write-behind hook must not fail the caller's turn
         return event;
     }
 
@@ -242,7 +242,7 @@ export class Session {
             data: snapshotJson(data),
         } as unknown as SessionEvent<T>);
         this._log.push(event as SessionEvent);
-        this.onAppend?.(event as SessionEvent);
+        try { this.onAppend?.(event as SessionEvent); } catch (e) { console.warn('[session] onAppend failed:', (e as any)?.message ?? e); }   // the event is committed: a failing write-behind hook must not fail the caller's turn
     }
 
     private _applySurface(event: SessionEvent): void {

@@ -264,6 +264,12 @@ describe('Session.onAppend', () => {
         sess.append('turn/end', { turn: 0, reason: 'completed' });
         expect(calls).toEqual(['turn/start', 'user/message', 'turn/end']);
     });
+    it('a hook that throws does not fail the append: the event is committed', () => {
+        const sess = new Session({ id: 'oa2', chatId: 'c' });
+        sess.onAppend = () => { throw new Error('mirror down'); };
+        expect(() => sess.append('turn/start', { turn: 0, chatId: 'c' })).not.toThrow();
+        expect(sess.events.map(e => e.type)).toEqual(['turn/start']);
+    });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

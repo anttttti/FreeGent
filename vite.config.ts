@@ -26,6 +26,7 @@ function _resolvePort(): number {
     const next = idx !== -1 ? process.argv[idx + 1] : undefined;
     const eqArg = process.argv.find(a => a.startsWith('--port='));
     const fromCli = next && !next.startsWith('-') ? parseInt(next, 10) : eqArg ? parseInt(eqArg.split('=')[1], 10) : NaN;
+    if ((next && !next.startsWith('-') || eqArg) && !Number.isFinite(fromCli)) console.warn(`[freegent] --port ${next ?? eqArg?.split('=')[1]} is not a number: using FG_PORT or 5000`);
     const port = Number.isFinite(fromCli) ? fromCli : parseInt(process.env.FG_PORT ?? '5000', 10);
     // Port 0 would bind an ephemeral port, but the API's allowed origins are built from this number before the server reports the real one (codex R873).
     if (port === 0) throw new Error('FG_PORT / --port 0 is not supported: choose a fixed port.');

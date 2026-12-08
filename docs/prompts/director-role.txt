@@ -47,7 +47,7 @@ After a tool fails: retry with a fix (corrected args, exact text re-read from th
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 NOTES:
-- role.tools (API ceiling): (none)
+- role.tools (API ceiling): (computed when it runs: every tool enabled in Settings plus the enabled MCP tools; a fixed set for headless runs)
 - _filterRoleBody() removes any of the above absent from enabledTools at runtime.
 - Effective tool set the model sees = role.tools ∩ enabledTools.
 - tier: orchestrator — can spawn sub-workers via run_workers.

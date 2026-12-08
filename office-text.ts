@@ -22,6 +22,7 @@ export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
     const count = u16(bytes, eocd + 10);
     let p = u32(bytes, eocd + 16);
     const out = new Map<string, ZipEntry>();
+    let inflated = 0;   // what this archive's entries have expanded to so far: many entries each declaring the cap are not allowed to add up past it
     for (let n = 0; n < count && u32(bytes, p) === 0x02014b50; n++) {
         const method = u16(bytes, p + 10), csize = u32(bytes, p + 20), usize = u32(bytes, p + 24);
         const nameLen = u16(bytes, p + 28), extraLen = u16(bytes, p + 30), commentLen = u16(bytes, p + 32);
@@ -31,7 +32,13 @@ export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
             const start = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
             const data = bytes.subarray(start, start + csize);
             if (method === 0) return data;
-            if (method === 8) return inflateRaw(data, 0, Math.min(usize, ZIP_ENTRY_MAX_BYTES));
+            if (method === 8) {
+                const room = ZIP_ENTRY_MAX_BYTES - inflated;
+                if (room <= 0) throw new Error(`The archive expands past ${ZIP_ENTRY_MAX_BYTES >> 20} MB in total`);
+                const bytesOut = inflateRaw(data, 0, Math.min(usize, room));
+                inflated += bytesOut.length;
+                return bytesOut;
+            }
             throw new Error(`Unsupported ZIP compression (${method}) for ${name}`);
         }, { size: usize }));
         p += 46 + nameLen + extraLen + commentLen;

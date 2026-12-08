@@ -28,7 +28,7 @@ export class GitController {
     private local(): Promise<Record<string, LocalFile>> { return this.d.readFiles().then(snapshot); }
 
     async link(repo: string, branch = 'main'): Promise<GitBinding> {
-        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Repository must be written owner/name');
+        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || repo.split('/').some(s => /^\.+$/.test(s))) throw new Error('Repository must be written owner/name');
         return this.save(await bindBranch(this.d.call, repo, branch.trim() || 'main', this.d.auth.mode === 'none' ? undefined : this.d.auth.mode));
     }
     unlink() { saveBinding(this.d.projectId, null); }

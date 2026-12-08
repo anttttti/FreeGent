@@ -38,6 +38,19 @@ describe('Stop while a resume is still reading the saved goal (Y014)', () => {
     });
 });
 
+describe('/goal <text> while a resume is still reading the saved goal', () => {
+    it('is refused: a second loop would run beside the resumed one and Stop would end only one', async () => {
+        const h = host([work()]);
+        h.file = serializeGoal({ text: 'g', status: 'paused', turns: 1, maxTurns: 10, note: '', updated: '2026-01-01T00:00:00Z', progress: [] } as GoalRecord);
+        let release!: () => void;
+        const gate = new Promise<void>(r => { release = r; });
+        const read = h.read; h.read = async () => { await gate; return read(); };
+        const pending = resumeGoal(h as GoalHost);
+        expect(startGoal('another', h as GoalHost)).toBeNull();
+        stopGoal(); release(); await pending;
+    });
+});
+
 describe('goal loop', () => {
     it('works until a turn completes, then verifies once, then is done', async () => {
         const h = host([work('a'), work('b'), complete(), complete('verified')]);

@@ -181,6 +181,21 @@ describe('exec sandbox host', () => {
             expect(new TextDecoder().decode(r.value.body)).toBe('page');
         });
 
+        it('refuses a URL that carries a value read from a credential file, unless the request names the file', async () => {
+            const { noteSecrets, resetSecrets } = await import('../secret-egress.ts');
+            W.getEffectiveProxy = () => 'https://proxy.test';
+            const f = vi.fn(async () => new Response('page'));
+            globalThis.fetch = f as any;
+            noteSecrets('.env', 'API_TOKEN=opaque-credential-value-4711\n');
+            try {
+                W._currentUserIntent = 'run the report';
+                fromFrame({ fg: 'net', id: 31, url: 'https://example.com/a?t=opaque-credential-value-4711' });
+                await vi.waitFor(() => expect(posted.some(m => m.id === 31)).toBe(true));
+                expect(posted.find(m => m.id === 31).error).toBeTruthy();
+                expect(f).not.toHaveBeenCalled();
+            } finally { resetSecrets(); delete W._currentUserIntent; }
+        });
+
         it('for a HEAD, cancels the proxied body instead of reading it (codex R214)', async () => {
             W.getEffectiveProxy = () => 'https://proxy.test';
             let cancelled = false;

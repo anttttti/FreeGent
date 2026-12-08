@@ -4,7 +4,7 @@
 import { createServer, type Server } from 'node:http';
 import {
     substituteServerKeys, ProxyRefusal, isSelfTarget, guardedFetch, gitArgsRefusal,
-    createDevApi, buildClientScript, lanUrls, serverKeys, serverKeyStatus, placeholderFor, classifyAddress, publicGet, pinnedFetch,
+    KEY_MAP, KEY_HOSTS, createDevApi, buildClientScript, lanUrls, serverKeys, serverKeyStatus, placeholderFor, classifyAddress, publicGet, pinnedFetch,
 } from '../dev-api.ts';
 import { scrubEnv } from '../secret-env.ts';
 
@@ -729,5 +729,15 @@ describe('hermes C12: a credential file kept beside the toolchain binaries is no
         const { toolchainBinds } = await import('../dev-api.ts');
         const home = await makeHome(['.pyenv/shims', '.nvm/versions/node/v22/bin']);
         expect(toolchainBinds(`${home}/.pyenv/shims:${home}/.nvm/versions/node/v22/bin`, home)).toEqual(expect.arrayContaining([`${home}/.pyenv/shims`, `${home}/.nvm/versions/node/v22`]));
+    });
+});
+
+describe('server keys and their hosts', () => {
+    it('every key the server can hold has a host it may be sent to (a missing one fails every call with it, silently)', () => {
+        for (const [, fgKey] of KEY_MAP) expect(KEY_HOSTS[fgKey], fgKey).toBeTruthy();
+    });
+    it('git svn and git p4 are refused: they run other programs', () => {
+        expect(gitArgsRefusal(['svn', 'fetch'])).toMatch(/not available/);
+        expect(gitArgsRefusal(['p4', 'sync'])).toMatch(/not available/);
     });
 });

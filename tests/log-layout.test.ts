@@ -71,3 +71,10 @@ describe('lazyHeights: a redraw measures only the items the window reaches', () 
         expect(asked).toBe(1);
     });
 });
+
+describe('layoutWindow on a very short window', () => {
+    it('never asks for more tail rows than the window has', () => {
+        expect(layoutWindow([1, 50], 1, 0).tailRows).toBeLessThanOrEqual(1);
+        expect(layoutWindow([1, 50], 2, 0).tailRows).toBeLessThanOrEqual(2);
+    });
+});

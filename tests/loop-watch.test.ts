@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { startLoopWatch, stallAnnouncer, trackOp, activeOps, type Stall } from '../loop-watch.ts';
 
 const spin = (ms: number) => { const t = Date.now(); while (Date.now() - t < ms); };
@@ -25,12 +25,22 @@ describe('loop watch', () => {
         stop();
         expect(seen).toEqual([]);
     });
-    it('a gap longer than the suspend bound is not a stall', async () => {
+    it('an idle gap longer than the suspend bound is not a stall, a busy one is', async () => {
         const seen: Stall[] = [];
         const stop = startLoopWatch(s => seen.push(s), { intervalMs: 20, thresholdMs: 100, maxMs: 200 });
-        await new Promise(r => setTimeout(r, 30)); spin(400); await new Promise(r => setTimeout(r, 60));
+        await new Promise(r => setTimeout(r, 30)); spin(400); await new Promise(r => setTimeout(r, 60));   // the program computed through the gap: a freeze
         stop();
-        expect(seen).toEqual([]);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen[0].busy).toBe(true);
+        vi.useFakeTimers();
+        try {
+            const quiet: Stall[] = [];
+            const stop2 = startLoopWatch(s => quiet.push(s), { intervalMs: 20, thresholdMs: 100, maxMs: 200 });
+            vi.setSystemTime(Date.now() + 400);   // the clock jumped, no CPU was used: the machine slept
+            vi.advanceTimersByTime(40);
+            stop2();
+            expect(quiet).toEqual([]);
+        } finally { vi.useRealTimers(); }
     });
 });
 

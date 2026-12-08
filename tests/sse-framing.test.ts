@@ -1,6 +1,6 @@
 // codex report 8, cases 400, 402, 415: SSE framing and Content-Type handling.
 import { describe, it, expect, vi } from 'vitest';
-import { readSSE, SSEPayloads, decodeOAIResponse } from '../stream-decode.ts';
+import { readSSE, SSEPayloads, decodeOAIResponse, nonStreamOAICompat } from '../stream-decode.ts';
 
 const resp = (chunks: string[], contentType = 'text/event-stream') => {
     const enc = new TextEncoder(); let i = 0;
@@ -105,5 +105,23 @@ describe('streamed tool-call index', () => {
         const msg: any = await streamOAICompat(resp([`data: ${ev(chunk)}\n\n`, 'data: [DONE]\n\n']), () => {});
         expect(({} as any).id).toBeUndefined();
         expect(msg.tool_calls.map((t: any) => [t.id, t.function.name])).toEqual([['c1', 'list_files']]);
+    });
+});
+
+describe('readSSE with no line break', () => {
+    it('stops a stream that sends over 2 MB without one, and keeps reading a long line that ends', async () => {
+        await expect(collect(['data: ' + 'x'.repeat(1024 * 1024), 'x'.repeat(1024 * 1024 + 10)])).rejects.toThrow(/without a line break/);
+        expect(await collect([`data: ${ev({ a: 1 })}`, '\n\ndata: [DONE]\n\n'])).toEqual([{ a: 1 }]);
+    });
+});
+
+describe('nonStreamOAICompat with a body that stalls', () => {
+    it('gives up at the idle limit', async () => {
+        vi.useFakeTimers();
+        try {
+            const p = nonStreamOAICompat({ json: () => new Promise(() => {}) }, () => {}).then(() => 'done', (e: any) => e.message);
+            await vi.advanceTimersByTimeAsync(5 * 60_000 + 1);
+            expect(await p).toBe('Stream idle timeout');
+        } finally { vi.useRealTimers(); }
     });
 });

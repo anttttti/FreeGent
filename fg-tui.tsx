@@ -665,9 +665,10 @@ async function main() {
 // Save settings on exit, clear timers, and disable mouse protocol.
 let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose 'exit' event calls it again
 let _undoLocal: (() => void) | null = null;   // --detect-local: the model it put first is not part of the saved profile
-const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} saveProfile(); _dropCheckpoints(); } catch {} };
+const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} try { saveProfile(); } catch {} /* a full disk must not leave the checkpoints behind */ _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
-process.on('SIGTERM', () => { _cleanup(); process.exit(0); });
-process.on('SIGINT',  () => { _cleanup(); process.exit(0); });
+process.on('SIGTERM', () => { _cleanup(); process.exit(143); });
+process.on('SIGINT',  () => { _cleanup(); process.exit(130); });
+process.on('SIGHUP',  () => { _cleanup(); process.exit(129); });   // the terminal window closed
 
 main().catch(e => { process.stderr.write(String(e?.stack ?? e) + '\n'); process.exit(1); });

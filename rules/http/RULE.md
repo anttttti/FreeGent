@@ -57,7 +57,7 @@ fetch_url({
   method: "POST",
   headers: { "Authorization": "Bearer ghp_TOKEN" },
   body: {
-    query: `{ search(query: "repo:OWNER/REPO truncateResultForHistory", type: CODE, first: 5) {
+    query: `{ search(query: "repo:OWNER/REPO SEARCH_TERM", type: CODE, first: 5) {
       edges { node { ... on Blob { path repository { nameWithOwner } } } }
     } }`
   }

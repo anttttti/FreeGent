@@ -4,6 +4,8 @@
 // vanished on exit (TUI report case 026); a token budget is a setting, a "…_token" is a credential.
 const CREDENTIAL = /key|secret|password|passphrase|(?:^|_)token$/i;
 export const isCredentialKey = (k: string): boolean => CREDENTIAL.test(k);
+/** A URL query parameter that carries a credential: a setting-name match, or the names APIs use for one (`?authorization=Bearer …`, `?sig=…`). Not for setting names: `auth` or `session` there are ordinary settings. */
+export const isCredentialParam = (k: string): boolean => isCredentialKey(k) || /^(?:authorization|auth|credentials?|sig|signature|session|sessionid|cookie|bearer)$/i.test(k);
 
 // fg_custom_models holds each model's API key beside its settings. Profiles are shared files and are
 // documented as credential-free, so the keys are dropped from every profile and put back on apply.
@@ -11,7 +13,7 @@ export const isCredentialKey = (k: string): boolean => CREDENTIAL.test(k);
 // A URL that carries a credential: user info, or a query parameter named like a credential (?key=…, ?api_key=…, ?access_token=…), by the rule stored-credentials.ts uses (review of 75c664a).
 export function urlCarriesCredential(v: unknown): boolean {
     if (typeof v !== 'string' || !/^[a-z][a-z0-9+.-]*:\/\//i.test(v.trim())) return false;
-    try { const u = new URL(v.trim()); return !!u.username || !!u.password || [...u.searchParams].some(([k, val]) => val && isCredentialKey(k)); } catch { return /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(v.trim()); }
+    try { const u = new URL(v.trim()); return !!u.username || !!u.password || [...u.searchParams].some(([k, val]) => val && isCredentialParam(k)); } catch { return /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(v.trim()); }
 }
 
 export function stripModelKeys(json: string | null | undefined): string | null | undefined {

@@ -77,13 +77,16 @@ export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: t
             const tags = await getJson(f, `${root}/api/tags`, headers, timeoutMs);
             if (Array.isArray(tags?.models)) {
                 server = 'Ollama'; apiFormat = 'ollama';
-                await Promise.all(models.map(async m => {
+                // Four requests at a time: a server that lists a hundred models is not asked for all of them at once.
+                let next = 0;
+                const lane = async () => { for (let i = next++; i < models.length; i = next++) { const m = models[i];
                     try {
                         const info = await getJson(f, `${root}/api/show`, headers, timeoutMs, { method: 'POST', body: JSON.stringify({ model: m.id }), headers: { 'Content-Type': 'application/json' } });
                         const ctxKey = Object.keys(info?.model_info ?? {}).find(k => k.endsWith('.context_length'));
                         Object.assign(m, ctxOf(ctxKey ? info.model_info[ctxKey] : undefined));
                     } catch { /* the context stays unknown */ }
-                }));
+                } };
+                await Promise.all(Array.from({ length: Math.min(4, models.length) }, lane));
             }
         } catch { /* not Ollama */ }
         if (server === 'OpenAI-compatible') {

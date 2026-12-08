@@ -13,5 +13,6 @@ import(new URL('../headless-runner.ts', import.meta.url).href).then(mod => {
     console.log('globalThis visibility:', missing.length === 0 ? 'ALL PRESENT' : 'MISSING: ' + missing.join(', '));
     const gt = need.filter(n => typeof globalThis[n] === 'function');
     console.log(`directly on globalThis: ${gt.length}/${need.length}`);
-    process.exit(missing.length ? 1 : 0);
-}).catch(e => { console.error('BOOT FAILED:', e.message); process.exit(2); });
+    // exit once stdout is written: process.exit right after console.log drops what a pipe has not taken yet
+    process.stdout.write('', () => process.exit(missing.length ? 1 : 0));
+}).catch(e => { process.stderr.write(`BOOT FAILED: ${e.message}\n`, () => process.exit(2)); });

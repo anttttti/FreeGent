@@ -105,7 +105,7 @@ If execute_code is available, reproduce the original error first, then confirm t
         body: `When writing or extending tests for a file or function:
 
 ### Step 1 — Read the target and existing tests
-Read the file to test. Look for an existing test file (same name with .test/.spec suffix, or under tests//__tests__) — if found, read it and match its style exactly.
+Read the file to test. Look for an existing test file (same name with .test/.spec suffix, or under tests/ or __tests__/) — if found, read it and match its style exactly.
 
 ### Step 2 — Detect the test framework
 Check package.json / pyproject.toml for: Jest, Vitest, Mocha, pytest, unittest. If none configured: default to Vitest for JS/TS, pytest for Python.
@@ -1043,7 +1043,7 @@ export async function loadSkills() {
             try {
                 const content = await agentReadFile(f.name);
                 const fm = parseFrontmatter(content);
-                if (!fm.name) return null;
+                if (!fm.name) { console.warn(`[skills] ${f.name}: no name in the frontmatter (the file starts with --- on its first line and has name: <name>); skipped`); return null; }
                 const norm = content.replace(/\r\n/g, '\n');
                 const body = (splitFrontmatter(norm)?.body ?? norm).trim();
                 return { name: fm.name, description: fm.description || '', trigger: fm.trigger || '', requires: fm.requires || '', requires_tools: fm.requires_tools || '', roles: fm.roles || '', exclude_roles: fm.exclude_roles || '', exclude_mode: fm.exclude_mode || '', trigger_on_tool: fm.trigger_on_tool || '', trigger_on_failure: fm.trigger_on_failure || '', trigger_on_event: fm.trigger_on_event || '', trigger_on_filetype: fm.trigger_on_filetype || '', trigger_on_media: fm.trigger_on_media || '', trigger_on_file_present: fm.trigger_on_file_present || '', trigger_on_message_pattern: fm.trigger_on_message_pattern || '', trigger_on_history_tool: fm.trigger_on_history_tool || '', trigger_on_turn: fm.trigger_on_turn || '', trigger_on_repeat: fm.trigger_on_repeat || '', trigger_on_completion: fm.trigger_on_completion || '', body, path: f.name, type };

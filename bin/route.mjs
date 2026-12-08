@@ -19,6 +19,8 @@ export function route(args, { stdinTTY, stdoutTTY }) {
         // `--prompt --model m` has no message: the next option must not become the request.
         if (i >= 0 && (i + 1 >= args.length || args[i + 1].startsWith('--'))) return { program: 'error', message: 'freegent: --prompt needs a message' };
         if (i >= 0) return { program: 'cli', args: ['-p', args[i + 1], ...args.slice(0, i), ...args.slice(i + 2)] };
+        const eq = args.findIndex(a => a.startsWith('--prompt='));   // the same request written with an equals sign
+        if (eq >= 0) return args[eq].length > 9 ? { program: 'cli', args: ['-p', args[eq].slice(9), ...args.slice(0, eq), ...args.slice(eq + 1)] } : { program: 'error', message: 'freegent: --prompt needs a message' };
         return { program: 'cli', args: ['-p', ...args] };
     }
     return { program: 'tui', args };

@@ -704,6 +704,7 @@ async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise
     setAgentStreaming(true);
     setInputState(false);
     repairOAIHistory();
+    _resetPerTurnState(getChatHistory());   // the failure counts and tool-call history of the attempt being rerun would end this one early
     const _ph: RenderAdapter = makePlaceholder();
     setActivePlaceholder(_ph);
     setActiveAbortController(new AbortController());
@@ -1324,6 +1325,8 @@ const _turnPreparing = (): boolean => currentPreparation()?.kind === 'turn';
 function cancelSendPreparation(): boolean { return cancelPreparation(); }
 // The response placeholder (the working indicator) made right after the user's message is shown, until the turn adopts it.
 let _earlyPlaceholder: RenderAdapter | null = null;
+/** The text just taken out of the composer, until the message is in the history: an error before that puts it back (the box was emptied before the long awaits). */
+let _unsentText: string | null = null;
 // Text attachments are capped at 50,000 characters each, but there was no cap on all of them together: 12 files made one 601,080-character
 // message (codex R155). Together they get at most 40% of the model's context (about 4 characters a token; never less than one whole file).
 // A file past the budget is not inlined: the model is told where its workspace copy is, or, with no copy, gets what still fits.
@@ -1398,6 +1401,9 @@ async function agentSend(container: HTMLElement | null = null): Promise<void> {
         if (_earlyPlaceholder) { try { (_earlyPlaceholder as any).div?.remove(); } catch {} _earlyPlaceholder = null; }
         if (agentStreaming) _tearDownTurn();
         appendMessage('model', `<em>Message was not sent: ${esc(error.message || String(error))}</em>`, container);
+        // The composer was emptied before the long awaits: put the text back, unless something was typed meanwhile.
+        if (_unsentText) { const box = document.getElementById('agent-input') as HTMLTextAreaElement | null; if (box && !(box.textContent || '').trim()) { box.textContent = _unsentText; try { autoResizeTextarea(box); } catch {} } }
+        _unsentText = null;
     } finally {
         for (const id of _leaseIds) releaseChatLease(id);
         _leaseIds.clear();
@@ -1561,6 +1567,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // for the turn left a long Cowork run labeled "New Chat" until it finished.
     if (chatHistoryLength() === 0 && activeChatId) autoNameChat(activeChatId, text).catch(() => {});
 
+    _unsentText = rawText;
     input.innerHTML = '';
     autoResizeTextarea(input);
     window.clearInputDraft?.();  // remove saved draft now that the message is sent (bridged late by init.ts)
@@ -1673,6 +1680,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // History is always in OAI format. Media is stored as OAI content types
     // (image_url, input_audio, video_url) and sent directly to the OAI-compat endpoint.
     _pushHistoryMessage(provider, _mediaGeminiModel, _mediaOAIEndpoint, sendImages, _binaryFiles, historyText);
+    _unsentText = null;
     // Persist now: a reload, crash or sleep before the turn ends must not lose the message just sent.
     try { saveHistory(); } catch {}
 
@@ -1768,6 +1776,7 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     if (msgs?.lastElementChild?.classList.contains('agent-msg-model'))
         msgs.lastElementChild.remove();
 
+    _resetPerTurnState(getChatHistory());   // a retry starts with no failure counts: those of the failed turn would stop it again at once
     setSoftStopPending(false);   // a "stop after this step" left from the turn being retried would end this one after its first step (deep review 33); every other turn entry clears it
     setAgentStreaming(true);
     setInputState(false);
@@ -2223,6 +2232,7 @@ async function runGoalCommand(text: string, _container: HTMLElement | null = nul
     catch (e: any) { _goalNote(`The goal could not start: ${e?.message ?? e}`); }
     if (!loop) { setAiJob(''); releaseChatLease(chat); return; }
     try { await loop; }
+    catch (e: any) { console.error('[goal]', e); _goalNote(`The goal stopped with an error: ${e?.message ?? e}`); }   // the TUI catches it too; here it was an unhandled rejection
     finally { setAiJob(''); releaseChatLease(chat); _setGoalStatus(await loadGoal(host)); setTimeout(() => _processQueue(), 0); }
 }
 // A stop that reaches a turn in progress as well as the loop.

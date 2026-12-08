@@ -78,6 +78,15 @@ describe('FWFileSystem keeps workspace bytes', () => {
         expect([...(await fs.readFile('/workspace/g') as Uint8Array)]).toEqual([...samples[name], 120, 10]);
     });
 
+    it('resolves . and .. before choosing the workspace key: a climb out is outside the workspace', async () => {
+        const fs = new FWFileSystem();
+        await fs.writeFile('/workspace/a/../b.txt', Uint8Array.from([104]));
+        expect([...files.keys()]).toEqual(['b.txt']);
+        files.clear();
+        await fs.writeFile('/workspace/../tmp/x', Uint8Array.from([104])).catch(() => {});   // /tmp does not exist in memory: it fails, and nothing reaches the workspace
+        expect([...files.keys()]).toEqual([]);
+    });
+
     it('stores UTF-8 text as text records and everything else as base64', async () => {
         const fs = new FWFileSystem();
         await fs.writeFile('/workspace/t.txt', Uint8Array.from(samples.crlf));

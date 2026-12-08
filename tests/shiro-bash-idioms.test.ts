@@ -60,6 +60,7 @@ const CASES: [string, string, string][] = [
     ["printf reuse", "printf \"%s\\n\" \"one two\" three", "one two\nthree\n"],
     ["printf pairs", "printf \"%s=%s\\n\" a 1 b 2", "a=1\nb=2\n"],
     ["xargs -0", "printf 'a b\\0c\\0' | xargs -0 -n1 echo", "a b\nc\n"],
+    ["xargs -L takes its value", "printf 'a\\nb\\n' | xargs -L 1 echo", "a\nb\n"],
     ["mkdir empty", "mkdir -p newdir\n[ -d newdir ] && echo isdir\nls -d newdir", "isdir\nnewdir\n"],
     ["mkdir then file", "mkdir -p d2/sub\necho hi > d2/sub/f.txt\ncat d2/sub/f.txt", "hi\n"],
     ["heredoc in if", "if true; then\n  cat > gen.txt <<EOF\nline one\nline two\nEOF\nfi\ncat gen.txt", "line one\nline two\n"],

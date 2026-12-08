@@ -35,7 +35,7 @@ console.log(result); // 6
 
 ### Browser static (virtual filesystem)
 
-Only `fs` and `path` are available via `require()`. No npm packages, no `import`, no subprocess.
+Only `fs`, `fs/promises`, `path`, `buffer` and `util` are available via `require()`. No npm packages, no `import`, no subprocess.
 
 ```javascript
 // Read a workspace file
@@ -64,7 +64,7 @@ console.log(entries.join('\n'));
 
 - Prefer `bash` for running npm scripts, installing packages, or any shell command.
 - Use `javascript` for logic validation, quick transformations, or reading/writing files programmatically.
-- In browser sandbox: `require()` only accepts `'fs'` and `'path'` — anything else throws. Wrap in try/catch if unsure.
+- In browser sandbox: `require()` only accepts `'fs'`, `'fs/promises'`, `'path'`, `'buffer'` and `'util'` — anything else throws. Wrap in try/catch if unsure.
 - `console.log` output appears in `stdout`; `console.error`/`console.warn` in `stderr`.
 - Top-level `await` is supported in all environments.
 - Written files sync back to workspace automatically — a subsequent `read_file` sees the updated content.

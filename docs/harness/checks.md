@@ -13,7 +13,7 @@ The harness checks the agent's own output while it works, and asks you before ri
 
 ## Intent validation
 
-**Settings → Agent → Tool call intent validation** screens calls to `fetch_url`, `write_file`, `execute_code` and `delete_file` for signs of prompt injection from fetched pages. A flagged call is not run, the agent is told why, and the attempt is logged to `memory/injection-attempts.md` in the project.
+**Settings → Agent → Tool call intent validation** screens calls to `fetch_url`, `execute_code`, `write_file`, `replace_in_file`, `append_file`, `apply_patch`, `delete_file`, `run_git` and the tools of MCP servers for signs of prompt injection from fetched pages. A flagged call is not run, the agent is told why, and the attempt is logged to `memory/injection-attempts.md` in the project.
 
 | Setting | What it does |
 |---|---|

@@ -238,7 +238,7 @@ function _begin(rec: GoalRecord, host: GoalHost, resuming: boolean): Promise<Goa
 export interface StartOptions { maxTurns?: number }
 /** `/goal <text>`. Resolves when the loop ends (met, blocked, capped, stopped). */
 export function startGoal(text: string, host: GoalHost, opts: StartOptions = {}): Promise<GoalRecord> | null {
-    if (_run) { host.notify('A goal is already running. /goal stop ends it first.'); return null; }
+    if (_run || _resuming) { host.notify('A goal is already running. /goal stop ends it first.'); return null; }
     const t = text.trim();
     if (!t) return null;
     return _begin({ text: t, status: 'active', turns: 0, maxTurns: opts.maxTurns && opts.maxTurns > 0 ? opts.maxTurns : DEFAULT_MAX_TURNS, note: '', updated: nowIso(), progress: [] }, host, false);

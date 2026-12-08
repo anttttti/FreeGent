@@ -74,3 +74,18 @@ describe('verification of shell commands', () => {
         expect(run('Found 3 errors.')).toBe('failed_verification');
     });
 });
+
+describe('shellWrites: wrappers, dd, install and input redirects', () => {
+    it.each([
+        ['cat l | xargs tee out.txt', ['out.txt']],
+        ['cat l | xargs -n 1 tee out.txt', ['out.txt']],
+        ['dd if=a of=big.bin bs=1M', ['big.bin']],
+        ['sudo -u root tee /f', ['/f']],
+        ['install -m 644 src dst', ['dst']],
+        ['install -d newdir', []],
+        ['tee a.txt < b.txt', ['a.txt']],
+        ['sort < in.txt > out.txt', ['out.txt']],
+    ])('%s', (cmd, paths) => {
+        expect(shellWrites(cmd).paths).toEqual(paths);
+    });
+});

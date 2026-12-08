@@ -16,7 +16,7 @@ interface ShellWrites {
     patched: boolean;
 }
 
-type Tok = { k: 'w'; v: string } | { k: 'op' } | { k: 'sep' };
+type Tok = { k: 'w'; v: string } | { k: 'op' } | { k: 'sep' } | { k: 'in' };
 
 function _stripHeredocs(code: string): string {
     const out: string[] = [];
@@ -65,9 +65,11 @@ function _tokens(src: string): Tok[] {
                 flush(); i += src[i + 2] === '>' ? 2 : 1; toks.push({ k: 'op' });
             } else { flush(); toks.push({ k: 'sep' }); }
         } else if (c === '<') {
-            flush();                                        // input redirect or heredoc marker: not a write
+            flush();                                        // input redirect or heredoc marker: not a write, and its operand is not an argument of the command
+            const heredoc = src[i + 1] === '<';
             if (src[i + 1] === '<') i++;
             if (src[i + 1] === '<') i++;
+            if (!heredoc) toks.push({ k: 'in' });
         } else if (c === '>') {
             if (inWord && /^\d+$/.test(cur)) { cur = ''; inWord = false; }   // 2>file: the fd is not an argument
             else flush();
@@ -95,12 +97,19 @@ export function shellWrites(code: string): ShellWrites {
         const words = cmd.filter(w => w !== '\u0000');
         cmd = [];
         let i = 0;
-        while (i < words.length && (_ENV_ASSIGN.test(words[i]) || words[i] === 'sudo' || words[i] === 'env' || words[i] === 'command')) i++;
+        while (i < words.length && (_ENV_ASSIGN.test(words[i]) || words[i] === 'sudo' || words[i] === 'env' || words[i] === 'command' || words[i] === 'xargs')) {
+            const w = words[i++];
+            // options of the wrapper: sudo -u USER, xargs -n N (the value is not the command)
+            const valued = w === 'sudo' ? /^-[ugCDhpRrTU]$/ : w === 'xargs' ? /^-[nIidEsLP]$/ : null;
+            while (valued && i < words.length && words[i].startsWith('-') && words[i].length > 1) i += valued.test(words[i]) ? 2 : 1;
+        }
         const name = (words[i] ?? '').split('/').pop();
         const args = words.slice(i + 1);
         const opts = args.filter(a => a.startsWith('-') && a.length > 1);
         const plain = args.filter(a => !(a.startsWith('-') && a.length > 1));
         if (name === 'tee') out.paths.push(...plain);
+        else if (name === 'dd') { for (const a of args) if (a.startsWith('of=')) out.paths.push(a.slice(3)); }
+        else if (name === 'install' && plain.length >= 2 && !opts.some(o => /^-[A-Za-z]*[dt]$|^--target-directory|^--directory/.test(o)) && !plain[plain.length - 1].endsWith('/')) out.paths.push(plain[plain.length - 1]);
         // cp and mv overwrite their destination: with two or more plain arguments it is the last one (a destination written as a directory is not a file) (codex R663).
         else if ((name === 'cp' || name === 'mv') && plain.length >= 2 && !opts.some(o => /^-[A-Za-z]*t$|^--target-directory/.test(o)) && !plain[plain.length - 1].endsWith('/')) out.paths.push(plain[plain.length - 1]);
         else if (name === 'sed' && opts.some(o => /^-[A-Za-z]*i/.test(o) || o.startsWith('--in-place'))) {
@@ -120,9 +129,11 @@ export function shellWrites(code: string): ShellWrites {
         else if (name === 'git' && args[0] === 'apply'
             && !args.some(a => a === '--check' || a === '--stat' || a === '--numstat' || a === '--summary')) out.patched = true;
     };
-    let expectTarget = false;
+    let expectTarget = false, skipInput = false;
     for (const t of toks) {
-        if (t.k === 'sep') { expectTarget = false; endCommand(); continue; }
+        if (t.k === 'in') { skipInput = true; continue; }
+        if (skipInput && t.k === 'w') { skipInput = false; continue; }   // `< file`: read, not an argument
+        if (t.k === 'sep') { expectTarget = false; skipInput = false; endCommand(); continue; }
         if (t.k === 'op') { expectTarget = true; continue; }
         if (expectTarget) {
             expectTarget = false;

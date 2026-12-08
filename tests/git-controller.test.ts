@@ -22,6 +22,8 @@ describe('GitController', () => {
         const { ctl } = await setup({ 'a.txt': 'A', 'doc.txt': L('1', '2', '3') });
         expect(await ctl.summary()).toMatchObject({ binding: null, status: null });
         await expect(ctl.link('not a repo')).rejects.toThrow(/owner\/name/);
+        await expect(ctl.link('../x')).rejects.toThrow(/owner\/name/);
+        await expect(ctl.link('o/..')).rejects.toThrow(/owner\/name/);
         const b = await ctl.link('o/r', 'main');
         expect(b).toMatchObject({ repo: 'o/r', branch: 'main', base: C1, identity: 'own' });
         expect(await ctl.summary()).toMatchObject({ status: { added: [], modified: [], deleted: [] }, remote: { relation: 'same' } });

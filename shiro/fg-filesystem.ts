@@ -76,6 +76,12 @@ function makeError(code: string, msg: string): Error {
  * /tmp/foo            → null (in-memory)
  */
 function toWsPath(absPath: string): string | null {
+    // `..` and `.` are resolved first: a path that climbs out of /workspace is outside it, and one that stays inside names the file it reaches.
+    if (/(?:^|\/)\.\.?(?:\/|$)/.test(absPath)) {
+        const parts: string[] = [];
+        for (const seg of absPath.split('/')) { if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); }
+        absPath = '/' + parts.join('/');
+    }
     if (absPath === WORKSPACE_MOUNT) return '';
     if (absPath.startsWith(WORKSPACE_MOUNT + '/')) {
         return absPath.slice(WORKSPACE_MOUNT.length + 1);

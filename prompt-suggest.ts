@@ -177,9 +177,9 @@ export async function generateAndShowSuggestion(): Promise<void> {
             } else if ((isServer || is429) && ep.provider !== 'custom' && ep.provider !== 'vllm') {
                 // Transient: mark cooldown so subsequent suggest runs skip this model
                 // until the rate-limit window clears.
-                const markCooldown = _markCooldown;
+                const markCooldown = typeof _markCooldown === 'function' ? _markCooldown : null;   // a bare name throws if model-router did not load
                 const retryAfterMs = (err as any)?.retryAfterMs ?? null;
-                if (typeof markCooldown === 'function') markCooldown(ep, retryAfterMs, err);
+                if (markCooldown) markCooldown(ep, retryAfterMs, err);
                 console.log('[suggest] cooling (5xx/429):', spec);
             }
             continue;

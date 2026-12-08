@@ -55,6 +55,8 @@ export function inflateRaw(src: Uint8Array, start = 0, maxOut = Infinity): Uint8
         if (type === 0) {
             bitBuf = 0; bitCnt = 0;
             const len = src[pos] | (src[pos + 1] << 8);
+            const nlen = src[pos + 2] | (src[pos + 3] << 8);
+            if (len !== (~nlen & 0xffff)) throw new Error('Invalid stored block lengths');
             pos += 4;
             if (pos + len > src.length) throw new Error('Unexpected end of compressed data');
             ensure(len);

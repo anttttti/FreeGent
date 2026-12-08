@@ -46,7 +46,7 @@ const DOC_KIND_BY_MIME: Record<string, string> = {
 /** Lower-case extension of a file name or path, with the leading dot ('' if none). */
 export function extOf(name: string): string {
     const i = name.lastIndexOf('.');
-    return i >= 0 ? name.slice(i).toLowerCase() : '';
+    return i >= 0 && !name.slice(i).includes('/') ? name.slice(i).toLowerCase() : '';   // a dot in a folder name (archive.d/file) is not an extension
 }
 const bare = (ext: string): string => ext.replace(/^\./, '').toLowerCase();
 
@@ -94,7 +94,7 @@ export function imageMimeOfName(name: string): string {
 }
 
 /** Extensions read_file refuses to return as text (binary formats beyond the doc/media sets). */
-export const UNREADABLE_BINARY_RE = /\.(so|pyc|pkl|bin|gz|zip|tar|jar|class|o|a|whl|pyd|dylib|dex|exe|dll)$/i;
+export const UNREADABLE_BINARY_RE = /\.(so|pyc|pkl|bin|gz|zip|tar|jar|class|o|a|whl|pyd|dylib|dex|exe|dll|7z|rar|bz2|xz|zst|lz4|iso|img|ttf|otf|woff2?|eot|sqlite|db|pdb|lib|obj|ko)$/i;
 
 /** Python imports of libraries that need a display and cannot run headless or in a Web Worker. */
 export const DISPLAY_LIBS_RE = /^\s*(?:import|from)\s+(pygame|pygame_ce|turtle|tkinter|wx|gi\.repository|PyQt[456]|PySide[26])\b/m;

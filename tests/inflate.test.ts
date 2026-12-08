@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
-import { gunzipSync } from '../inflate.js';
+import { gunzipSync, inflateRaw } from '../inflate.js';
 
 describe('inflate fallback', () => {
     it('decodes gzip output (dynamic, fixed, stored)', () => {
@@ -16,5 +16,12 @@ describe('inflate fallback', () => {
         const bomb = new Uint8Array(gzipSync(new Uint8Array(4 * 1024 * 1024)));
         expect(() => gunzipSync(bomb, 1024 * 1024)).toThrow(/expands past/);
         expect(gunzipSync(bomb).length).toBe(4 * 1024 * 1024);
+    });
+});
+
+describe('stored blocks', () => {
+    it('checks the complement of the length, and reads a good block', () => {
+        expect(new TextDecoder().decode(inflateRaw(Uint8Array.from([0x01, 0x05, 0x00, 0xfa, 0xff, ...new TextEncoder().encode('HELLO')])))).toBe('HELLO');
+        expect(() => inflateRaw(Uint8Array.from([0x01, 0x05, 0x00, 0x00, 0x00, ...new TextEncoder().encode('HELLO')]))).toThrow(/stored block/);
     });
 });

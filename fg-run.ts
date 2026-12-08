@@ -32,7 +32,7 @@ const _VALUE_FLAGS = new Set(['--api-key', '--api-url', '--browser-url', '--comp
     '--enable-tools', '--fetch-allow', '--write-allow', '--llm', '--log', '--main-role', '--max-rounds', '--mcp-config', '--model', '--prompt', '--provider',
     '--reply-channel-hint', '--retry-fixed-ms', '--retry-mode', '--sidecar-dir', '--task', '--task-file', '--temperature', '--thinking-level',
     '--timeout', '--workflow', '--workspace']);
-const _OPTION_NAMES = new Set([..._VALUE_FLAGS, '--help', '-h', '--no-log', '--print-model', '--no-tools', '-p', '--print',
+const _OPTION_NAMES = new Set([..._VALUE_FLAGS, '--help', '-h', '--no-log', '--print-model', '--no-tools', '--no-stdin', '-p', '--print',
     '--yolo', '--dangerously-skip-permissions']);   // accepted for scripts written for other agents: this form never asks anyway
 // `-p [text]` / `--print [text]` (the `freegent -p` pipeline form): run the agent on the text and the piped input, print only the answer.
 // The text is optional because the input may come entirely from stdin; it is taken out of `args` here so the option checks below never see it.
@@ -120,7 +120,7 @@ if (_flag('--help') || _flag('-h')) _usage(0);
 if (args.length === 0 && !printMode) _usage(1);
 
 let stdinText = '';
-if (printMode && !process.stdin.isTTY) {
+if (printMode && !process.stdin.isTTY && !_flag('--no-stdin')) {   // --no-stdin: a wrapper whose pipe is never closed must not block the run here
     const chunks: Buffer[] = [];
     for await (const c of process.stdin) chunks.push(c as Buffer);
     stdinText = Buffer.concat(chunks).toString('utf8').trim();

@@ -50,6 +50,7 @@ with `--api-url` and `--api-key`.
 | `--api-key`, `--api-url` | | Also `FREEGENT_API_KEY`, `FREEGENT_API_URL` |
 | `-p`, `--print` | | Pipeline form: only the answer on stdout, piped text added to the request (see above) |
 | `--no-tools` | | With `-p`: a plain model call without tools |
+| `--no-stdin` | | With `-p`: do not read standard input (for a wrapper whose pipe is never closed) |
 | `--print-model` | | Print the resolved primary model and exit |
 | `-h`, `--help` | | Print the usage and exit |
 | `-v`, `--version` | | `freegent` only: print the version and exit (the deployment tag, or `git describe` in a clone, e.g. `v1.0.77-3-gabc1234`) |
