@@ -377,8 +377,10 @@ export function getMcpServers(): McpServer[] {
 }
 
 function saveMcpServers(list: McpServer[]): void {
-    // A server with many tools can pass the storage quota; the in-memory list is still right, so the error is told, not thrown out of the refresh that mutated it.
-    try { localStorage.setItem(MCP_SERVERS_KEY, JSON.stringify(list)); } catch (e: any) { console.warn('[mcp] could not save the server list:', e?.message ?? e); }
+    // There is no in-memory copy: getMcpServers() reads storage. A save that fails (a server with many tools can pass the quota) must reach the caller, which shows the error;
+    // swallowing it left an add that looked done and a rug-pull switch-off that was lost (review of 36a5a9d).
+    try { localStorage.setItem(MCP_SERVERS_KEY, JSON.stringify(list)); }
+    catch (e: any) { throw new Error(`The MCP server list could not be saved (browser storage is full or blocked): ${e?.message ?? e}`); }
 }
 
 function _slug(s: string): string {
@@ -544,7 +546,7 @@ export function plainHttpAllowed(hostname: string): boolean {
         const a = Number(m[1]), b = Number(m[2]);
         return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);   // not 169.254/16: that is where cloud metadata services answer (dev-api's proxy refuses it too)
     }
-    if (h.includes(':')) return /^f[cd]|^fe[89ab]/.test(h);   // IPv6 unique-local / link-local
+    if (h.includes(':')) return /^f[cd]/.test(h);   // IPv6 unique-local (fe80::/10 link-local is refused like 169.254/16)
     return !h.includes('.') || h.endsWith('.local') || h.endsWith('.lan') || h.endsWith('.internal');
 }
 

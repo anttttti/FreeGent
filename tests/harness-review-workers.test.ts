@@ -106,7 +106,7 @@ describe('4.5 a conflict resolution that still holds conflict markers is not use
 });
 
 describe('a merge that dropped much of the longer side is not used (ZE25a)', () => {
-    it('falls back to one version when the merge is 70% of two close-sized versions, keeps one that holds both sides', async () => {
+    it('falls back to one version when the merge is about 53% of two close-sized versions (below the 60% floor), keeps one that holds both sides', async () => {
         const { resolveFileConflicts } = await import('../workers.ts');
         const line = (n: string) => `line ${n} of the file with some text\n`;
         const a = line('1') + line('2') + line('3') + line('4') + 'edit by w1\n', b = line('1') + line('2') + line('3') + line('4') + 'edit by w2 here\n';

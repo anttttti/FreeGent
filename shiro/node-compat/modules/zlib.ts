@@ -30,7 +30,7 @@ const MAX_INFLATED = 256 * 1024 * 1024;
 /** Inflate a raw deflate stream; `end` is the index after the last byte it used. */
 /** `limit` is what the caller still has room for (a gzip file of many members shares one bound). */
 export function inflateRaw(src: Uint8Array, limit = MAX_INFLATED): { data: Uint8Array; end: number } {
-  let pos = 0, bitbuf = 0, bitcnt = 0, out = new Uint8Array(Math.max(1024, src.length * 4)), o = 0;
+  let pos = 0, bitbuf = 0, bitcnt = 0, out = new Uint8Array(Math.min(limit, Math.max(1024, src.length * 4))), o = 0;
   // Past MAX_INFLATED a stream is a bomb (KB to GB), not data: the other inflaters of the repo stop at the same 256 MB (inflate.ts, shiro/utils/streams.ts).
   const need = (n: number) => { if (o + n > limit) throw new ZlibError('inflated data is larger than the 256 MB limit', 'ERR_BUFFER_TOO_LARGE', -5); if (o + n > out.length) { const b = new Uint8Array(Math.min(Math.max(out.length * 2, o + n), limit)); b.set(out.subarray(0, o)); out = b; } };
   const bits = (n: number): number => {

@@ -225,7 +225,9 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     });
     let cleaned = text;
     // Anthropic-style envelope under an XML namespace (`<atem:function_calls><atem:invoke name=…>`, tinsel-alpha on OpenRouter 2026-12-09, intermittent): the prefix goes, the tags are read as plain.
-    if (typeof cleaned === 'string') cleaned = cleaned.replace(/<(\/?)[A-Za-z][\w-]*:(function_calls|invoke|parameter)\b/g, '<$1$2');
+    // Only the prefix of an envelope that opens with <P:function_calls>, and only for these three tag names: other namespaced text, and the argument strings of a JSON call, stay as written (review of 4cc036f).
+    const _ns = typeof cleaned === 'string' ? /<([A-Za-z][\w-]*):function_calls\b/.exec(cleaned) : null;
+    if (_ns) cleaned = cleaned.replace(new RegExp(`<(/?)${_ns[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:(function_calls|invoke|parameter)\\b`, 'g'), '<$1$2');
     const _known = _knownToolNames();
     const _knownAlt = [..._known].map(_reEsc).join('|');
 

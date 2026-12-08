@@ -25,7 +25,7 @@ async function bodyText(body: any): Promise<string> {
 
 export async function summarizeRequest(input: any, init: any = {}): Promise<RequestSummary> {
     const isReq = typeof Request === 'function' && input instanceof Request;
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input?.url ?? '');
+    const url = isReq ? input.url : String(input ?? '');   // fetch coerces anything else with String() too, so the check sees what is sent
     const method = String(init.method ?? (isReq ? input.method : 'GET')).toUpperCase();
     const headers: Record<string, string> = {};
     new Headers(init.headers ?? (isReq ? input.headers : undefined)).forEach((v, k) => { headers[k] = v; });

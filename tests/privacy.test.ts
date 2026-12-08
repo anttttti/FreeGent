@@ -20,7 +20,8 @@ describe('privacyBlockReason', () => {
     it('an http address that does not parse is not contacted at a restricting level (ZE31c); a non-URL string is not its business', () => {
         expect(privacyBlockReason('https://', 'local', hosted)).toMatch(/not an address that can be checked/);
         expect(privacyBlockReason('https://', 'routed', hosted)).toBeNull();
-        expect(privacyBlockReason('not a url', 'local', hosted)).toBeNull();
+        expect(privacyBlockReason('not a url', 'local', hosted)).toBeNull();   // resolves as a relative path: not an address
+        expect(privacyBlockReason('not a url', 'local', { ...hosted, pageOrigin: '' })).toBeNull();   // no base, no scheme: the catch, and it is no http address
     });
     it('routed blocks nothing', () => {
         expect(privacyBlockReason('https://proxy.freegent.ai/', 'routed', hosted)).toBeNull();

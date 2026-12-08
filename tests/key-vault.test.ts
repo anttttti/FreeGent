@@ -161,8 +161,10 @@ describe('key vault', () => {
         otherTabWrote();
         await unlockKeyVault();
         expect(localStorage.getItem('fg_custom_models')).toBe('[{"id":"m"}]');
+        expect(rawNames()).toContain('fg_custom_models');   // still plain while its encrypted copy is being written: a reload now must not lose it
+        await flushKeyVault();
         expect(rawNames()).not.toContain('fg_custom_models');
-        await flushKeyVault(); lockKeyVault(); await unlockKeyVault();
+        lockKeyVault(); await unlockKeyVault();
         expect(localStorage.getItem('fg_custom_models')).toBe('[{"id":"m"}]');
     });
 

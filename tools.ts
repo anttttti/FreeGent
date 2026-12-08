@@ -19,12 +19,12 @@ import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, isFileWriteTool } from './tool-effe
 import { annotateUrl, blacklistAdd, blacklistRemove, stripUnavailable } from './fetch-blacklist.js';
 import { checkFetchAllowed, isFetchAllowActive } from './fetch-allow.js';
 import { checkWriteAllowed, isWriteAllowActive } from './write-allow.js';
-import { isCredentialPath, credentialFilesIn, noteSecrets, secretEgressReason } from './secret-egress.js';
+import { isCredentialPath, credentialFilesIn, noteSecrets, noteCredentialInputs, secretEgressReason } from './secret-egress.js';
 import { _invalidateReadDedup } from './history.js';
 import { sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
 import { omittedFileWriteMessage, omittedFileDeleteMessage, namesFile, EXEC_COPY_MAX_CHARS, planWorkspaceCopy, shrinkNote, snapshotEpoch, snapshotWorkspace, staleGuard, workspaceEpoch, addLiveFolderInput, withLiveFiles } from './exec-limits.js';
 import { bytesToBase64, isTextBytes } from './shiro/utils/bytes.js';
-import { DISPLAY_LIBS_RE, UNREADABLE_BINARY_RE } from './mime.js';
+import { DISPLAY_LIBS_RE, UNREADABLE_BINARY_RE, isBinaryExt, isDocExt } from './mime.js';
 import { combineSignals } from './abort.js';
 import { isTaskPath, isTaskFile, isScratchTask, canonTaskStatus, isLedgerPath, TASK_STATUSES, keepTaskFrontMatter } from './task-status.js';
 import { parseFrontmatter } from './frontmatter.js';
@@ -1018,9 +1018,10 @@ async function _handleDeleteFile(args: any, context: any) {
             return { error: `delete_file: ${args.path} not found` };
         // The text goes into a checkpoint, so undo_write brings the file back (a delete used to leave none: permanent, and the checkpoints of its earlier writes could no longer be undone, ZE25d). A file that cannot be read as text has none.
         const _ep = workspaceEpoch();
+        // Plain text only: agentReadFile gives the extracted text of an Office or PDF record and an "[extraction failed]" note for other binaries, and undo would write that over the path (review of 36a5a9d).
         let before: string | null = null;
-        try { before = await agentReadFile(args.path); } catch { before = null; }
-        await agentDeleteFile(args.path);
+        if (!isBinaryExt(args.path) && !isDocExt(args.path)) { try { before = await agentReadFile(args.path); } catch { before = null; } }
+        await agentDeleteFile(args.path, { epoch: _ep });
         if (before != null) _pushCheckpoint(args.path, before, true, null, _ep);
         _noteSyntax(args.path, null);
         return { success: true };
@@ -3109,6 +3110,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
             // storage or the dev server) with fs/path over this copy of the files, at /workspace
             // like bash and Python (exec-sandbox/js-fs.ts). Its writes and deletions apply even
             // when it throws, as they would in the shell.
+            noteCredentialInputs(files);
             let run;
             const _notice = onProgress ? setTimeout(() => {
                 try { onProgress(`JS is still running after ${JS_SANDBOX_NOTICE_MS / 1000} s — press Stop to cancel it (it is ended automatically after ${JS_SANDBOX_TIMEOUT_MS / 1000} s)`); } catch {}

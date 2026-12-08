@@ -80,6 +80,10 @@ export function noteSecrets(file: string | string[], text: string): void {
     for (const v of secretValues(text)) { if (_seen.size >= _SEEN_MAX) return; if (!_seen.has(v)) _seen.set(v, files); }
 }
 export function resetSecrets(): void { _seen.clear(); }
+/** The credential files among the text files copied into a sandbox run: remembered before the code runs, so what it reads it cannot send out unnamed (review of 0c7051f: a read and a request in one run). */
+export function noteCredentialInputs(files: Record<string, unknown>): void {
+    for (const [name, v] of Object.entries(files)) if (isCredentialPath(name) && typeof v === 'string') noteSecrets(name, v);
+}
 
 const _b64 = (s: string) => { try { return btoa(String.fromCharCode(...new TextEncoder().encode(s))); } catch { return ''; } };
 const _named = (file: string, request: string) => {

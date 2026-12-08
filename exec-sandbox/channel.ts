@@ -53,7 +53,8 @@ export function pageFetch(url: string, method: 'GET' | 'HEAD' = 'GET'): Promise<
 
 // Ask the page whether a request the code is about to send directly may leave (exec-sandbox-host.ts _vetNet). Rejects with the reason when not.
 export function netCheck(r: import('./net-vet').RequestSummary): Promise<void> {
-    return requestToPage({ fg: 'net-check', ...r });
+    // Named fields only: r can come from a worker, and must not choose the message's own `fg` (review of 0c7051f).
+    return requestToPage({ fg: 'net-check', url: String(r.url ?? ''), method: String(r.method ?? 'GET'), headers: r.headers && typeof r.headers === 'object' ? r.headers : {}, body: typeof r.body === 'string' ? r.body : '' });
 }
 
 window.addEventListener('message', async (e: MessageEvent) => {

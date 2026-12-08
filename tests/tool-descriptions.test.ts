@@ -166,8 +166,8 @@ describe('file tools', () => {
         expect(await W.agentReadFile('p.txt')).toBe('A\nb\nc\nD\ne\n');
     });
 
-    it('undo_write: "Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file) on a path"', async () => {
-        claims(described('undo_write'), 'Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file) on a path');
+    it('undo_write: "Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file, delete_file) on a path"', async () => {
+        claims(described('undo_write'), 'Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file, delete_file) on a path');
         await tool('write_file', { path: 'u.txt', content: 'one' });
         await tool('replace_in_file', { path: 'u.txt', old_string: 'one', new_string: 'two' });
         await tool('undo_write', { path: 'u.txt' });

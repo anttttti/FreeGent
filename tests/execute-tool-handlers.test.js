@@ -68,6 +68,12 @@ describe('delete_file — _handleDeleteFile', () => {
         expect(files.get('keep.md')).toBe('precious');
     });
 
+    it('leaves no checkpoint for a binary or Office file: undo would write extracted text over it (review of 36a5a9d)', async () => {
+        files.set('report.docx', 'UEsDBA==');
+        await W.executeToolAsync('delete_file', { path: 'report.docx' }, null);
+        expect((await W.executeToolAsync('undo_write', { path: 'report.docx' }, null)).error).toMatch(/no checkpoint/);
+    });
+
     it('returns an error when the file does not exist', async () => {
         const res = await W.executeToolAsync('delete_file', { path: 'ghost.txt' }, null);
         expect(res.error).toBeTruthy();

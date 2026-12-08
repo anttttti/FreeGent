@@ -90,7 +90,7 @@ async function run(ctx: CommandContext, name: string, req: Req): Promise<number>
     clearTimeout(timer);
     if (deadline.signal.aborted) return timedOut();
     const proxied = (req.method === 'GET' || req.method === 'HEAD') && req.body === undefined;
-    err(proxied
+    err(proxied || e?.vetted
       ? `(7) ${e?.message ?? e}`
       : `(7) ${req.url}: the site refused the browser request (cross-origin), and only plain GET requests can go through FreeGent's proxy`);
     return 7;

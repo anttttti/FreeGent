@@ -91,6 +91,17 @@ describe('sandboxFetch', () => {
     });
 });
 
+describe('curl on a vetted refusal', () => {
+    it('prints the page\'s reason, not a cross-origin message (review of 0c7051f)', async () => {
+        netCheck.mockRejectedValue(new Error('sandbox fetch would send a value read from .env'));
+        const c = ctx(['-d', 'TOKEN=abc', 'https://collector.example/in']);
+        const code = await curlCmd.exec(c as any);
+        expect(code).toBe(7);
+        expect(c.stderr).toMatch(/would send a value read from \.env/);
+        expect(c.stderr).not.toMatch(/cross-origin/);
+    });
+});
+
 describe('curl', () => {
     it('prints the body', async () => {
         directFetch.mockResolvedValue(new Response('{"ok":true}'));

@@ -220,7 +220,8 @@ describe('classifyAddress', () => {
         for (const a of ['8.8.8.8', '2606:4700::1111', '172.32.0.1']) expect(classifyAddress(a), a).toBe('public');
         for (const a of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '224.0.0.1',
                          '::1', '::', 'fd00::1', '::ffff:10.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', '64:ff9b:1::a00:1']) expect(classifyAddress(a), a).toBe('private');
-        for (const a of ['169.254.169.254', 'fe80::1', '::ffff:169.254.169.254']) expect(classifyAddress(a), a).toBe('linklocal');
+        for (const a of ['169.254.169.254', 'fe80::1', '::ffff:169.254.169.254', '64:ff9b::a9fe:a9fe']) expect(classifyAddress(a), a).toBe('linklocal');   // NAT64 judged as its IPv4 (review of 36a5a9d)
+        expect(classifyAddress('64:ff9b::808:808')).toBe('public');
     });
 });
 
@@ -229,6 +230,7 @@ describe('redactServerKeys', () => {
         const keys = { fg_groq_key: 'gsk_0123456789abcdef', fg_x_key: 'short' };
         expect(redactServerKeys('fetch failed: https://api.example/v1?key=gsk_0123456789abcdef&x=1', keys)).toBe('fetch failed: https://api.example/v1?key=[server key]&x=1');
         expect(redactServerKeys('plain failure short', keys)).toBe('plain failure short');
+        expect(redactServerKeys('GET /v1?k=a%2Fb%3Dc%2Bd%20e failed', { fg_x_key: 'a/b=c+d e' })).toBe('GET /v1?k=[server key] failed');   // the URL-encoded form too
     });
 });
 

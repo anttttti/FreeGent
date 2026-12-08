@@ -303,7 +303,10 @@ export function classifyAddress(addr: string): AddressClass {
     if (a === '::' || a === '::1') return 'private';
     if (/^fe[89ab]/.test(a)) return 'linklocal';
     if (/^f[cd]/.test(a) || /^ff/.test(a)) return 'private';
-    if (/^64:ff9b:/.test(a)) return 'private';   // NAT64 (RFC 6052, 64:ff9b::/96 and the local-use 64:ff9b:1::/48): the low bits are an IPv4 address that may be loopback or private on a dual-stack host (ZE20b)
+    // NAT64 (RFC 6052, 64:ff9b::/96): the low 32 bits are an IPv4 address that may be loopback, private or metadata on a dual-stack host (ZE20b); it is judged as that address. The local-use 64:ff9b:1::/48 is private.
+    const nat = a.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (nat) { const hi = parseInt(nat[1], 16), lo = parseInt(nat[2], 16); return classifyAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`); }
+    if (/^64:ff9b:/.test(a)) return 'private';
     return 'public';
 }
 
@@ -790,7 +793,7 @@ function jsonErr(res: ServerResponse, status: number, message: string): void {
 /** `text` with every server key's value cut out: an error that quotes the request URL or a header must not carry the real key back to the page (ZE21a). */
 export function redactServerKeys(text: string, keys: Record<string, string> = serverKeys()): string {
     let out = String(text);
-    for (const v of Object.values(keys)) if (v.length >= 8) out = out.split(v).join('[server key]');
+    for (const v of Object.values(keys)) if (v.length >= 8) for (const form of new Set([v, encodeURIComponent(v)])) out = out.split(form).join('[server key]');
     return out;
 }
 
@@ -998,7 +1001,7 @@ export function createDevApi(opts: DevApiOptions) {
             res.end(up.body);
         } catch (err: any) {
             if (err instanceof ProxyRefusal) proxyErr(res, 403, err.message);
-            else proxyErr(res, 502, `Proxy error: ${err?.message ?? err}`);
+            else proxyErr(res, 502, redactServerKeys(`Proxy error: ${err?.message ?? err}`, keys));
         }
     }
 
@@ -1046,7 +1049,7 @@ export function createDevApi(opts: DevApiOptions) {
                     }
                 } catch (streamErr: any) {
                     if (upstreamAbort.signal.aborted) { reader.cancel().catch(() => {}); return; }
-                    try { res.write(`data: ${JSON.stringify({ error: { message: redactServerKeys(`Stream error: ${streamErr}`) } })}\n\n`); }
+                    try { res.write(`data: ${JSON.stringify({ error: { message: redactServerKeys(`Stream error: ${streamErr}`, keys) } })}\n\n`); }
                     catch { /* client disconnected */ }
                 }
             }
@@ -1055,11 +1058,11 @@ export function createDevApi(opts: DevApiOptions) {
             if (!headersSent) {
                 try {
                     if (err instanceof ProxyRefusal) proxyErr(res, 403, err.message);
-                    else proxyErr(res, 502, `Proxy error: ${err}`);
+                    else proxyErr(res, 502, redactServerKeys(`Proxy error: ${err}`, keys));
                 } catch { /* client disconnected */ }
             } else {
                 try {
-                    res.write(`data: ${JSON.stringify({ error: { message: `Proxy error: ${err}` } })}\n\n`);
+                    res.write(`data: ${JSON.stringify({ error: { message: redactServerKeys(`Proxy error: ${err}`, keys) } })}\n\n`);
                     res.end();
                 } catch { /* client disconnected */ }
             }

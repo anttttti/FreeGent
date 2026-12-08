@@ -2,6 +2,7 @@
 // Loaded first; all other modules depend on this.
 import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { getChatHistory } from './chat-history.js';
+import { noteCredentialInputs } from './secret-egress.js';
 import { KEYS, roleBodyKey, roleBodyFnKey } from './storage-keys.js';
 import { createSandboxedPyodideWorker, sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
 import { omittedFileWriteMessage, snapshotEpoch, snapshotWorkspace, staleGuard, addLiveFolderInput, withLiveFiles, EXEC_TIMEOUT_MS } from './exec-limits.js';
@@ -1443,6 +1444,7 @@ async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_
     // Include FSA local-folder files so Python can read and write them at local/ paths, and so the stale-write guard knows what the run saw.
     // Skip large dirs (logs) to keep startup time reasonable.
     try { await addLiveFolderInput({ list: agentListFiles, read: agentReadFile, maxChars: EXEC_FILE_MAX_CHARS, put: (n, c) => { files[n] = c; }, snap: sentSnap, omitted, skip: /^local\/logs\// }); } catch {}
+    noteCredentialInputs(files);   // what the run reads from a credential file it cannot send out unnamed (review of 0c7051f)
     const id = ++pyodideMsgId;
     return new Promise(resolve => {
         pyodideCallbacks[id] = async data => {

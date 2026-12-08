@@ -66,7 +66,7 @@ const TOOLS_SPEC = [
     },
     {
         name: 'delete_file',
-        description: 'Permanently delete a workspace file. Use a relative path — never /workspace/ prefix.',
+        description: 'Delete a workspace file (a text file can be brought back with undo_write). Use a relative path — never /workspace/ prefix.',
         parameters: {
             type: 'object',
             properties: { path: { type: 'string' } },
@@ -100,7 +100,7 @@ const TOOLS_SPEC = [
     },
     {
         name: 'undo_write',
-        description: 'Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file) on a path, restoring previous content. In a worker run it drops every change this worker has made to the path, back to the file as the worker found it.',
+        description: 'Revert the most recent file edit (write_file, replace_in_file, apply_patch, append_file, delete_file) on a path, restoring previous content. In a worker run it drops every change this worker has made to the path, back to the file as the worker found it.',
         parameters: {
             type: 'object',
             properties: {

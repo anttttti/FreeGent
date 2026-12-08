@@ -995,3 +995,11 @@ describe('short MCP credentials (codex R775)', () => {
     });
 });
 
+
+describe('plainHttpAllowed: local networks yes, link-local and the public internet no (ZE24a, review of 36a5a9d)', () => {
+    it('allows loopback, RFC1918, unique-local and single-label hosts; refuses 169.254/16 and fe80::/10', async () => {
+        const { plainHttpAllowed } = await import('../mcp.ts');
+        for (const h of ['localhost', '127.0.0.1', '10.1.2.3', '192.168.0.5', '172.20.0.1', '[fd00::1]', 'intranet', 'printer.local']) expect(plainHttpAllowed(h), h).toBe(true);
+        for (const h of ['169.254.169.254', '[fe80::1]', '8.8.8.8', 'example.com']) expect(plainHttpAllowed(h), h).toBe(false);
+    });
+});

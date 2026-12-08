@@ -15,7 +15,7 @@
 // Not used headless: there execute_code runs through nativeExec.
 
 import { checkFetchAllowed } from './fetch-allow.js';
-import { secretEgressReason } from './secret-egress.js';
+import { secretEgressReason, noteSecrets } from './secret-egress.js';
 import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
 import { sandboxCspMeta } from './privacy.js';
@@ -104,9 +104,15 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
         // The shell's raw record read goes through the folder for local/ paths, as every other read does (codex R268).
         const fn = (globalThis as any)[d.op === 'readWorkspaceFile' ? 'readWorkspaceRecord' : d.op] ?? (globalThis as any)[d.op];
         if (typeof fn !== 'function') throw new Error(`workspace op unavailable: ${d.op}`);
-        reply({ value: await (_WS_WRITES.has(d.op)
+        const value = await (_WS_WRITES.has(d.op)
             ? (d.op === 'agentWriteFile' ? fn(d.args[0], d.args[1], d.args[2] ?? null, { epoch }) : fn(d.args[0], { epoch }))
-            : fn(...d.args)) });
+            : fn(...d.args));
+        // A credential file the shell reads is remembered at once, so a request later in the same command (`curl -d @.env`) is checked against it (_vetNet; review of 0c7051f).
+        if (!_WS_WRITES.has(d.op) && typeof d.args?.[0] === 'string' && isCredentialPath(d.args[0])) {
+            const text = typeof value === 'string' ? value : typeof value?.content === 'string' ? value.content : '';
+            if (text) noteSecrets(d.args[0], text);
+        }
+        reply({ value });
     } catch (err: any) {
         reply({ error: String(err?.message ?? err) });
     }
@@ -147,7 +153,7 @@ function _vetNet(d: any): void {
     const denied = checkFetchAllowed(url);
     if (denied) throw new Error(denied);
     // A value the code read from a credential file leaves the way fetch_url would send it only when the request names that file (secret-egress.ts).
-    const leak = secretEgressReason('sandbox fetch', `${url}\n${JSON.stringify(d.headers ?? {})}\n${typeof d.body === 'string' ? d.body : ''}`, String((globalThis as any)._currentUserIntent ?? ''));
+    const leak = secretEgressReason('sandbox fetch', `${url}\n${Object.entries(d.headers && typeof d.headers === 'object' ? d.headers : {}).map(([k, v]) => `${k}: ${v}`).join('\n')}\n${typeof d.body === 'string' ? d.body : ''}`, String((globalThis as any)._currentUserIntent ?? ''));
     if (leak) throw new Error(leak);
 }
 

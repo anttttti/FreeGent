@@ -102,13 +102,13 @@ class RangeDecoder {
 class OutBuf {
   buf: Uint8Array;
   len = 0;
-  constructor(hint: number) { this.buf = new Uint8Array(Math.max(1024, hint)); }
+  constructor(hint: number) { this.buf = new Uint8Array(Math.min(MAX_EXPANDED_BYTES, Math.max(1024, hint))); }
   ensure(extra: number) {
-    if (this.len + extra <= this.buf.length) return;
     if (this.len + extra > MAX_EXPANDED_BYTES) throw new Error(`the data expands to more than ${MAX_EXPANDED_BYTES >> 20} MB`);   // as gzip and zip do (a 1 MB .tar.xz could fill the tab, ZE26b)
+    if (this.len + extra <= this.buf.length) return;
     let n = this.buf.length * 2;
     while (n < this.len + extra) n *= 2;
-    const nb = new Uint8Array(n);
+    const nb = new Uint8Array(Math.min(n, MAX_EXPANDED_BYTES));
     nb.set(this.buf.subarray(0, this.len));
     this.buf = nb;
   }

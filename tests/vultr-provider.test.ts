@@ -12,6 +12,6 @@ it('needs a key, then calls the Vultr API directly (it echoes browser origins)',
     localStorage.setItem('fg_vultr_key', 'synthetic-vultr-credential');
     expect(W.getActiveMainModelList()).toEqual([SPEC]);
     expect(W.oaiEndpoint()).toMatchObject({ provider: 'vultr', model: 'qwen3.8-flash-next:free', key: 'synthetic-vultr-credential',
-        url: 'https://api.vultrinference.com/v1/chat/completions' });
+        url: 'https://api.vultrinference.com/v1/chat/completions', proxy: false });
     expect(modelPageUrl('vultr', 'qwen3.8-flash-next:free')).toBe('https://api.vultrinference.com/docs/models/qwen3.8-flash-next%3Afree');
 });

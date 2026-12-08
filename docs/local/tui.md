@@ -16,7 +16,7 @@ npm run tui -- --api-url http://localhost:8000/v1 --provider custom --model qwen
 
 ## Keys and provider detection
 
-The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev server does (shell variables win; see [API keys](index.md#api-keys)). With no `--provider` it picks the first of these variables that is set: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `NOUSPORTAL_API_KEY` / `NOUS_API_KEY`, `KILO_API_KEY`, `VERCEL_API_KEY`, `TOKENHARBOR_API_KEY`, `MOONMATH_API_KEY`, `REQUESTY_API_KEY`, `NUMES_API_KEY` / `NUMES_AI_KEY` (`GOOGLE_API_KEY` also counts as Gemini). For any other provider or endpoint, pass `--provider`, `--api-key` and, for a custom server, `--api-url`.
+The TUI loads `~/.config/freegent/credentials` and `.env` the same way the dev server does (shell variables win; see [API keys](index.md#api-keys)). With no `--provider` it picks the first of these variables that is set: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `NOUSPORTAL_API_KEY` / `NOUS_API_KEY`, `KILO_API_KEY`, `VERCEL_API_KEY`, `TOKENHARBOR_API_KEY`, `MOONMATH_API_KEY`, `REQUESTY_API_KEY`, `NUMES_API_KEY` / `NUMES_AI_KEY`, `VULTR_API_KEY` / `VULTR_INFERENCE_API_KEY` (`GOOGLE_API_KEY` also counts as Gemini). For any other provider or endpoint, pass `--provider`, `--api-key` and, for a custom server, `--api-url`.
 
 ## Local model detection
 

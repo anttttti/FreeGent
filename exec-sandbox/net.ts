@@ -33,7 +33,7 @@ function proxyable(url: string, method: string, hasBody: boolean): boolean {
 export async function sandboxFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
     // The page checks every request before it leaves, as it does the proxied ones (a credential value in the URL, headers or body; --fetch-allow). A refusal reads as a failed fetch.
     const req = await summarizeRequest(input, init);
-    if (needsVetting(req.url)) await netCheck(req).catch(e => { throw new TypeError(`Failed to fetch: ${e?.message ?? e}`); });
+    if (needsVetting(req.url)) await netCheck(req).catch(e => { throw Object.assign(new TypeError(`Failed to fetch: ${e?.message ?? e}`), { vetted: true }); });   // `vetted`: the page refused it, and curl says why
     try {
         return await directFetch(input, init);
     } catch (err) {

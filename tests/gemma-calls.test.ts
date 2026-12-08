@@ -100,5 +100,6 @@ describe('Anthropic-style calls under an XML namespace prefix (tinsel-alpha, Ope
     it('a prefix on other tags, or text about the tags, is left alone', () => {
         const t = 'use <b:invoke name="x"> and <foo:bar>';
         expect(W.parseFnTagCalls(t).tool_calls).toEqual([]);
+        expect(W.parseFnTagCalls(t).cleaned).toBe(t);   // and not rewritten: the prefix goes only from an envelope that opens with <P:function_calls> (review of 4cc036f)
     });
 });

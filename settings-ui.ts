@@ -279,6 +279,7 @@ const ENV_KEY_MAP: Record<string, { ls: string; input: string; label: string; pr
     REQUESTY_API_KEY:     { ls: 'fg_requesty_key',      input: 'requesty-key',      label: 'Requesty',      prefixes: ['rqsty-'] },
     NUMES_API_KEY:        { ls: 'fg_numes_key',          input: 'numes-key',         label: 'Numes',         prefixes: [] }, // sk- is not provider-specific
     VULTR_API_KEY:        { ls: 'fg_vultr_key',          input: 'vultr-key',         label: 'Vultr',         prefixes: [] },
+    VULTR_INFERENCE_API_KEY: { ls: 'fg_vultr_key',       input: 'vultr-key',         label: 'Vultr',         prefixes: [] },   // the name in Vultr's own docs
     NOUSPORTAL_API_KEY:   { ls: 'fg_nous_key',          input: 'nous-key',          label: 'Nous Portal',   prefixes: ['sk-nous-', 'nsk-'] },
     HF_API_KEY:           { ls: 'fg_hf_key',            input: 'hf-key',            label: 'HuggingFace',   prefixes: ['hf_'] },
     TAVILY_API_KEY:       { ls: 'fg_tavily_key',        input: 'tavily-key',        label: 'Tavily',        prefixes: ['tvly-'] },

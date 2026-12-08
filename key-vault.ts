@@ -331,7 +331,11 @@ export async function unlockKeyVault(): Promise<void> {
     const changed = _install(values);
     _salt = blob.salt;
     _cryptoKey = key;
-    for (const [k, v] of plain) { _persist(k, v); _rawRemove(k); }
+    // A plain copy goes only once its encrypted copy has been written (enableKeyVault writes the blob first too): a reload or a quota error while the save is queued must not leave
+    // the value in neither place (review of f68cde7). A save that failed stays in _pending, and its plain copy stays.
+    for (const [k, v] of plain) _persist(k, v);
+    const moved = [...plain.keys()];
+    _writeChain = _writeChain.then(() => { for (const k of moved) if (!_pending.has(k)) _rawRemove(k); });
     _announce(changed, 'unlock');
 }
 

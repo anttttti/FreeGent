@@ -177,9 +177,10 @@ const temperatureArg  = _arg('--temperature');
 const temperature     = temperatureArg != null ? parseFloat(temperatureArg) : null;
 // Documented range 0–2 (--help); 3.5 used to go to the provider as it was (case 031).
 if (temperature != null && !(temperature >= 0 && temperature <= 2)) _fail(`--temperature must be a number in the range 0–2 (got "${temperatureArg}").`);
-const thinkingLevel   = _arg('--thinking-level') || process.env.FREEGENT_THINKING_LEVEL || '';   // the variable is checked too (_parseOpts reads it otherwise unchecked)
+const _thinkingLevelArg = _arg('--thinking-level');
+const thinkingLevel   = _thinkingLevelArg || process.env.FREEGENT_THINKING_LEVEL || '';   // the variable is checked too (_parseOpts reads it otherwise unchecked)
 // An unknown level read as "off" for a custom endpoint, so a typo switched reasoning off without a word (codex R510).
-if (thinkingLevel && !isThinkingLevel(thinkingLevel)) _fail(`--thinking-level must be one of ${THINKING_LEVELS.join(', ')} (got "${thinkingLevel}"; also read from FREEGENT_THINKING_LEVEL).`);
+if (thinkingLevel && !isThinkingLevel(thinkingLevel)) _fail(`--thinking-level must be one of ${THINKING_LEVELS.join(', ')} (got "${thinkingLevel}"${_thinkingLevelArg ? '' : ', from FREEGENT_THINKING_LEVEL'}).`);
 const retryMode       = _arg('--retry-mode')     || '';
 const retryFixedMs    = parseInt(_arg('--retry-fixed-ms') || '') || 0;
 const maxRounds       = parseInt(_arg('--max-rounds')     || '') || 0;
