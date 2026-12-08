@@ -2741,12 +2741,13 @@ async function _handleGenerateImage(args) {
     let lastError: string | null = null;
 
     // Through the dev server's proxy (CORS) when there is one; headless has none and needs none.
-    const _viaProxy = (url: string, init: { method: string; headers?: Record<string, string>; body?: string }) => {
+    const _viaProxy = (url: string, { signal, ...init }: { method: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal | null }) => {
         const proxy = typeof getLocalApiProxy === 'function' ? getLocalApiProxy() : '';
+        const sig = signal ?? activeAbortController?.signal;
         return proxy
             ? fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url, ...init }), signal: activeAbortController?.signal })
-            : fetch(url, { ...init, signal: activeAbortController?.signal });
+                body: JSON.stringify({ url, ...init }), signal: sig })
+            : fetch(url, { ...init, signal: sig });
     };
 
     // ── 1. Pollinations.ai — free, no API key required ───────────────────────
@@ -2755,7 +2756,7 @@ async function _handleGenerateImage(args) {
         const seed = Math.floor(Math.random() * 1_000_000);
         const polUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}`
             + `?width=1024&height=1024&model=flux&nologo=true&seed=${seed}`;
-        const resp = await _viaProxy(polUrl, { method: 'GET' });
+        const resp = await _viaProxy(polUrl, { method: 'GET', signal: combineSignals(activeAbortController?.signal, 90_000) });   // a hung image service ended no turn (ZE46 T-2)
         const result = await _saveImageResp(resp, 'pollinations/flux');
         if (result) return result;
         const errText = await resp.text().catch(() => '');

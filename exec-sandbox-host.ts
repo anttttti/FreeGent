@@ -41,6 +41,7 @@ const abandoned = new Set<number>();
 // caller no longer applies), so while one of them may still be running, workspace writes from the frame are refused (codex R212).
 const abandonedBash = new Set<number>();
 const _WS_WRITES = new Set(['agentWriteFile', 'agentDeleteFile']);
+const EXEC_WRITE_MAX_CHARS = 256 * 1024 * 1024;   // as the shell's own output bound (dd, tar): only an unbounded producer reaches it
 
 // Workspace operations the frame may request (the page's bridged workspace functions).
 const WS_OPS = new Set(['agentWriteFile', 'agentDeleteFile', 'agentListFiles', 'readWorkspaceFile']);
@@ -91,6 +92,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             epoch = calls[calls.length - 1].epoch;
             const [path, content, encoding] = d.args;
             if (new Set(calls.map(p => p.epoch)).size > 1) throw new Error('shell commands of different projects are running: the sandbox cannot tell which one this write belongs to');   // (a write is checked against one project; harness security review)
+            if (d.op === 'agentWriteFile' && typeof content === 'string' && content.length > EXEC_WRITE_MAX_CHARS) throw new Error(`workspace write of ${(content.length / 1048576).toFixed(0)} M characters refused: over the ${EXEC_WRITE_MAX_CHARS >> 20} M a single write may hold`);   // SB1
             if (typeof path !== 'string' || d.args.length > (d.op === 'agentWriteFile' ? 3 : 1) || (d.op === 'agentWriteFile' && (typeof content !== 'string' || (encoding != null && typeof encoding !== 'string'))))
                 throw new Error(`workspace op ${d.op}: the arguments are not (path, content, encoding)`);
             // On the raw path and on the path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file).

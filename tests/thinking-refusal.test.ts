@@ -39,6 +39,13 @@ describe('thinking-field refusal', () => {
         expect(r(4096).reasoning).toBeUndefined();
         expect(stripThinkingFields(r(0)).reasoning).toBeUndefined();
     });
+    it('NVIDIA Off sends enable_thinking:false (omitting it leaves a Qwen3 template thinking), and a refusal strips it (ZE38)', () => {
+        const off = buildChatPayload(nv, { messages: [{ role: 'user', content: 'hi' }], temperature: 0.5, maxTokens: 100, thinkingBudget: 0 });
+        expect(off.chat_template_kwargs).toEqual({ enable_thinking: false });
+        expect(off.reasoning_budget).toBeUndefined();
+        expect(hasThinkingFields(off)).toBe(true);
+        expect(stripThinkingFields(off).chat_template_kwargs).toBeUndefined();
+    });
     it('hasThinkingFields: a request built before the model was marked still has them, one built after does not', () => {
         const before = req(nv);
         markModelRejectsThinkingFields('nvidia|z-ai/glm-5.3');

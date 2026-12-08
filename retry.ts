@@ -10,6 +10,7 @@
 // (same stranded-sibling pattern as nonStreamOAICompat before stream-decode.ts).
 //
 // Follows the step-validator/…/stream-decode pattern: ES module, exports, window bridge.
+import { runtime } from './runtime.js';
 import { KEYS } from './storage-keys.js';
 import { redactText } from './secrets.js';
 import { storedCredentialValues } from './stored-credentials.js';
@@ -185,6 +186,7 @@ const MAX_BACKOFF_MS = 60_000; // 60s — long retries hurt more than they help 
 
 // fg_retry_mode: 'exponential' (default) | 'fixed'
 // fg_retry_fixed_ms: delay in ms when mode is 'fixed' (default 120000 = 2 min)
+const CLOUD_429_WAIT_LIMIT_MS = 2 * 3_600_000;
 export function retryDelay(attempt, e) {
     const mode    = (typeof localStorage !== 'undefined' ? localStorage.getItem(KEYS.RETRY_MODE) : null) || 'exponential';
     const fixedMs = parseInt(typeof localStorage !== 'undefined' ? localStorage.getItem(KEYS.RETRY_FIXED_MS) : null) || 120_000;
@@ -390,9 +392,16 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
     // down (OOM, crash, wrong port) was retried every 5-60 s until the task's wall clock ended (review
     // 2026-10-14, opencode H3). Past this much waiting the error is reported and the loop's own recovery
     // runs. A cloud 429 is not bounded: its cooldown is a quota window, and waiting it out is the point.
-    let _sameEpWaitedMs = 0;
+    let _sameEpWaitedMs = 0, _cloud429WaitedMs = 0;
     const _boundedWait = (ms: number, ep: any, e: any, is429: boolean, isCustom: boolean): number | false => {
-        if (is429 && !isCustom) return ms;
+        if (is429 && !isCustom) {
+            // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). EXPERIMENT `retry_budget`.
+            if (!runtime.experiment('retry_budget')) return ms;
+            _cloud429WaitedMs += ms;
+            if (_cloud429WaitedMs <= CLOUD_429_WAIT_LIMIT_MS) return ms;
+            onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(_cloud429WaitedMs / 60_000)} min of waiting on rate limits in this turn]`);
+            return false;
+        }
         _sameEpWaitedMs += ms;
         if (_sameEpWaitedMs <= SAME_ENDPOINT_WAIT_LIMIT_MS) return ms;
         onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(_sameEpWaitedMs / 60_000)} min of retries on this endpoint with nowhere to rotate: ${String(e.message || '').slice(0, 120)}]`);

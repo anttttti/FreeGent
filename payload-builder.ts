@@ -61,8 +61,9 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
     if (provider === 'vultr') return budget === 0 ? { reasoning: { enabled: false } } : {};
     if (provider === 'google' && budget > 0)
         return { thinking: { type: 'enabled', budget_tokens: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) } };
-    if (provider === 'nvidia' && budget > 0)
-        return { reasoning_budget: budget, chat_template_kwargs: { enable_thinking: true } };
+    if (provider === 'nvidia')
+        return budget > 0 ? { reasoning_budget: budget, chat_template_kwargs: { enable_thinking: true } }
+            : { chat_template_kwargs: { enable_thinking: false } };   // Off: omitting the field leaves thinking ON on a Qwen3 template (this module's own v0.10 lesson); a model that refuses it is resent without (hasThinkingFields; ZE38)
     if (provider === 'vllm')
         return budget > 0
             ? { chat_template_kwargs: { enable_thinking: true, ...(preserveThinking && { preserve_thinking: true }) }, thinking_token_budget: budget }
@@ -209,7 +210,7 @@ export function stripImageParts(hist: any[]): any[] {
 export function buildRequestMessages(hist: any[], provider: string): any[] {
     const _clean = (n: string) => (n || '').replace(/[^a-zA-Z0-9_-]/g, '_');
     const raw = hist
-        .filter(m => !(m.role === 'assistant' && m.content == null && !m.tool_calls?.length))
+        .filter(m => !(m.role === 'assistant' && (m.content == null || m.content === '') && !m.tool_calls?.length))   // an empty string is as bare as null: strict providers answer 400 to either (ZE06)
         .map(m => {
             if (m.role === 'assistant' && m.tool_calls?.some(tc => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)))
                 return { ...m, tool_calls: m.tool_calls.map(tc => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)

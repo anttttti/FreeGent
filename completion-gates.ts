@@ -36,6 +36,7 @@ export interface GateContext {
     taskIds?: () => Promise<Set<string> | null>;   // ids (as numbers) of the task files on the board: what the reply may name; null: this run has no board
     planning?: boolean;   // Cowork, and this chat wrote numbered task files: it planned the board (fg-tasks writes are not in editedPaths)
     noCriteria?: () => Promise<string[]>;   // task files on the board that have no ## Acceptance Criteria list
+    verification?: () => string;   // verification.ts verdict() of this turn's changes: 'failed_verification' when the last check failed
     taskText?: () => Promise<string>;   // the text of every task file on the board, lower case
 }
 export interface GateHit { name: string; text: string; force: boolean }
@@ -159,8 +160,20 @@ const plannedTasksMissing: CompletionGate = {
     },
 };
 
+// A check the agent ran on its change is still failing and the reply says COMPLETED. The state was collected on every step (verification.ts) and read only after the run
+// (fg-run's report): the interactive turn accepted it. EXPERIMENT `verify_gate` (FG_EXPERIMENTS=verify_gate): once per turn, only for `failed_verification`, never for `unverified` (ZE14).
+const failedVerification: CompletionGate = {
+    name: 'failed_verification',
+    run(c) {
+        if (!runtime.experiment('verify_gate') || !completionDeclared(c) || c.ps.verifCheck || c.verification?.() !== 'failed_verification') return null;
+        c.ps.verifCheck = 1;
+        return { name: 'failed_verification', force: true,
+            text: 'You declared COMPLETED, but the last test or check you ran on your change is still failing. Fix it and run the check again, or say plainly in your answer which check fails and why it is not caused by your change, then reply COMPLETED.' };
+    },
+};
+
 /** In the order they are tried; the first to answer ends the step with a nudge. */
-export const COMPLETION_GATES: CompletionGate[] = [brokenSyntax, testFixturesLeft, inventedData, plannedTasksMissing];   // bench-policy.ts appends no_edit_complete, no_change_fix and blocked_untried_fix for a benchmark run
+export const COMPLETION_GATES: CompletionGate[] = [brokenSyntax, testFixturesLeft, inventedData, plannedTasksMissing, failedVerification];   // bench-policy.ts appends no_edit_complete, no_change_fix and blocked_untried_fix for a benchmark run
 
 export async function runCompletionGates(c: GateContext): Promise<GateHit | null> {
     for (const g of COMPLETION_GATES) {

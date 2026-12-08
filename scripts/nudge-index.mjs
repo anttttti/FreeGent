@@ -28,6 +28,7 @@ export const WHEN = {
     planned_tasks_missing: 'gate: the COMPLETED reply names tasks (Task 002:, fg-tasks/002-…) that have no file on the board',
     env_failure: 'execute_code failing repeatedly with the same error (3) or in total (8); also two inline python3 -c syntax failures in a row',
     invented_data: 'gate: the work created stand-in data or files nobody supplied',
+    failed_verification: 'gate (experiment verify_gate): COMPLETED while the last check on the change still fails',
     test_fixtures_left: 'gate: users, groups or sudoers.d files the run created to test with, which the task did not ask for',
     no_change_fix: 'benchmark policy: a "fix" that changed nothing',
     no_edit_complete: 'benchmark policy: COMPLETED on a task that needs an edit, with no edit made',

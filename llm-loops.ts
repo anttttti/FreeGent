@@ -23,7 +23,7 @@ import { _lcsDiff, _diffContent } from './diff-utils.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { KEYS, getProvider, getTemperature, modelSupportsThinking, getWorkerThinkingBudget, thinkingLevelBudget, getOAIContextTokens, getEndpointContextTokens, getAgentMaxSteps, getAgentProactiveCompact, getAgentCompactTokens, getContextThreshold, isContextSizeKnown, getAgentCompactAt, estimateTokens, getSamplingParams, getLocalApiProxy, ls, enabledTools, getActiveMainModelList, getMainModelList, mainModelListIsEmptyByChoice, getEndpointRotation, getPreserveThinking, recordModelSuccess } from './config.js';
 import { executeToolAsync, toolLabel, fetchSaidNoStore, resetLookalikeRefusals, brokenFileReport, _callerHasTool, openSyntaxErrors, isEmptyArgRefusal } from './tools.js';
-import { newVerification, noteStep as noteVerification } from './verification.js';
+import { newVerification, noteStep as noteVerification, verdict as verificationVerdict } from './verification.js';
 import { taskPolicy } from './task-policy.js';
 import { runCompletionGates, writesTaskFile, lacksCriteria } from './completion-gates.js';
 import { agentReadFile, agentFileMtime } from './workspace.js';
@@ -1548,7 +1548,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             const _gate = await runCompletionGates({
                 text: textContent, step, loopMax: _loopMax, softStopPending, ps,
                 editedPaths: _editedPaths, shellWrites: _shellWrites, editsThisRun: !!_editsThisRun, editEvents: _editEvents,
-                stateChanged: _stateChanged,
+                stateChanged: _stateChanged, verification: () => verificationVerdict(_verif),
                 reactiveFired: _reactiveFired,
                 firstUserText: _firstUser?.content ?? '', task: _originalTask(_histR(_s)),
                 editRequired: taskPolicy.editRequired(), changeRequired: taskPolicy.changeRequired(), gradedTestIds: () => taskPolicy.gradedTestIds(_task),

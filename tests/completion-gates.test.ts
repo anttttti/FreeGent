@@ -13,7 +13,7 @@ const ctx = (over: Partial<GateContext> = {}): GateContext => ({
 describe('completion gates', () => {
     it('are tried in a fixed order', () => {
         expect(COMPLETION_GATES.map(g => g.name)).toEqual(
-            ['broken_syntax', 'test_fixtures_left', 'invented_data', 'planned_tasks_missing', 'no_edit_complete',
+            ['broken_syntax', 'test_fixtures_left', 'invented_data', 'planned_tasks_missing', 'failed_verification', 'no_edit_complete',
              'no_change_fix', 'blocked_untried_fix']);
     });
     it('never fire for BLOCKED, on the last step, or in soft stop', async () => {
@@ -30,6 +30,17 @@ describe('completion gates', () => {
         expect(hit?.text).toContain('(supplied with the task)');
         const edit = await runCompletionGates(ctx({ firstUserText: prompt, shellWrites: new Set(['file1.log']), editRequired: true, editsThisRun: true, task: 'Fix the parser bug.' }));
         expect(edit).toBeNull();
+    });
+    it('a failing check at COMPLETED bounces once, only under the verify_gate experiment, never for unverified (ZE14)', async () => {
+        const failing = () => ctx({ editsThisRun: true, verification: () => 'failed_verification' });
+        expect(await runCompletionGates(failing())).toBeNull();   // off by default
+        process.env.FG_EXPERIMENTS = 'verify_gate';
+        try {
+            const c = failing();
+            expect((await runCompletionGates(c))?.name).toBe('failed_verification');
+            expect(await runCompletionGates(c)).toBeNull();   // once
+            expect(await runCompletionGates(ctx({ editsThisRun: true, verification: () => 'unverified' }))).toBeNull();
+        } finally { delete process.env.FG_EXPERIMENTS; }
     });
     it('no edit on an edit task bounces once and forces a tool call', async () => {
         const c = ctx({ editRequired: true });

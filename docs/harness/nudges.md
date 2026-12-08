@@ -15,6 +15,7 @@ the loop appends after a step (`type: nudge` in the turn log); a **gate** is a c
 | `dup_cycle` | nudge | `llm-loops.ts` | the same sequence of calls repeating in a cycle |
 | `empty_code` | nudge | `llm-loops.ts` | execute_code called with no code argument |
 | `env_failure` | nudge | `llm-loops.ts` | execute_code failing repeatedly with the same error (3) or in total (8); also two inline python3 -c syntax failures in a row |
+| `failed_verification` | gate | `completion-gates.ts` | gate (experiment verify_gate): COMPLETED while the last check on the change still fails |
 | `invented_data` | gate | `completion-gates.ts` | gate: the work created stand-in data or files nobody supplied |
 | `no_change_fix` | gate | `bench-policy.ts` | benchmark policy: a "fix" that changed nothing |
 | `no_edit_complete` | gate | `bench-policy.ts` | benchmark policy: COMPLETED on a task that needs an edit, with no edit made |

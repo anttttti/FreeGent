@@ -1849,15 +1849,16 @@ function stopNow(): void {
 /** Stop whatever turn is running and wait (up to 5 s) for it to wind down. For actions that replace the open conversation
  *  (import a chat or a project, delete the running chat): a turn left running keeps its tool calls and its replies, and they
  *  land in whatever chat is open when they arrive. Returns false when the user declined to stop a running Autopilot, or when the turn did not wind down within 5 s (nothing is replaced then). */
-async function stopTurnAndWait(): Promise<boolean> {
+async function stopTurnAndWait(opts: { onlyOpenChat?: boolean } = {}): Promise<boolean> {
     // A command the turn started is part of it: the turn is not over while it can still write.
     const busy = () => aiBusy() || turnsInFlight() > 0 || runtime.nativeBusy;
     // Autopilot owns the chat: stopping the turn ends the whole run, so that is the user's call.
     if (busy() && aiJob === 'runner' && !confirm('Autopilot is running. Doing this stops it.\n\nOK stops Autopilot and continues; Cancel leaves everything as it is.')) return false;
     // Messages queued behind the running turn were written for the conversation that is being replaced: left in
     // the queue they would start as soon as the stopped turn ends, in whatever chat and project is open then.
-    const parked = MsgQueue.getAll();
-    MsgQueue.clear();
+    // `onlyOpenChat` (an import of one chat, deleting the running one): the messages parked for other chats are still theirs; a project replace takes every chat (ZE28a).
+    const parked = opts.onlyOpenChat ? MsgQueue.getAll().filter(m => m.chatId === activeChatId) : MsgQueue.getAll();
+    if (opts.onlyOpenChat) MsgQueue.dropChat(activeChatId as string); else MsgQueue.clear();
     if (!busy()) return true;
     stopNow();
     for (let i = 0; i < 100 && busy(); i++) await new Promise(r => setTimeout(r, 50));

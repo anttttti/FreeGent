@@ -562,7 +562,9 @@ async function attachFromWorkspace(): Promise<void> {
 }
 
 // Store an uploaded file in the workspace under attachments/ (as chat attachments are) and return its path.
+const TASK_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 async function saveFileToWorkspace(file: File): Promise<string> {
+    if (file.size > TASK_UPLOAD_MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB; a task upload over ${TASK_UPLOAD_MAX_BYTES >> 20} MB is not stored (it is read whole into memory).`);   // ZE27b
     const url = await _readAttachment(file, 'readAsDataURL');
     const basename = file.name.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..').pop() || 'attachment';
     const path = `attachments/${Date.now()}-${Math.random().toString(36).slice(2, 10)}/${basename}`;

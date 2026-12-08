@@ -813,7 +813,7 @@ function _applyProposals(proposals: Proposal[]): void {
                     provider: p.provider,
                     model:    p.model,
                     label:    p.label,
-                    contextK: p.contextK ?? 128,
+                    ...(p.contextK ? { contextK: p.contextK } : {}),   // unknown stays unknown: readers take `contextK > 0` or the shared default, and an invented 128 mis-sized the window of a 32K or 1M model (ZE42 MU-1)
                     note:     p.note,
                     ..._modelCapabilities(p),
                     // Provider date when it gave a real one; otherwise the day the update first saw
