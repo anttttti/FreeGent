@@ -10,7 +10,7 @@
 // The redaction itself (known values plus well-known key shapes) is secrets.ts.
 
 import { isCredentialKey, isCredentialParam } from './profile-keys.js';
-import { keyVaultValues, KEY_VAULT_LS } from './key-vault.js';
+import { keyVaultNames, KEY_VAULT_LS } from './key-vault.js';
 
 const STRUCTURED = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
 
@@ -75,6 +75,7 @@ export function storedCredentialValues(): string[] {
         for (const n of STRUCTURED) for (const v of _structuredValues(n, s.getItem(n))) add(v);
     } catch {}
     // With the key lock on, its names are not enumerable in localStorage: add what it holds (while unlocked).
-    for (const v of keyVaultValues()) if (!v.trimStart().startsWith('[')) add(v);
+    // (The structured names were read above through getItem; adding their raw values made a plain URL such as http://localhost:11434/v1 a credential, redacted everywhere.)
+    try { for (const n of keyVaultNames()) if (!STRUCTURED.includes(n)) add(s.getItem(n)); } catch {}
     return [...vals];
 }

@@ -281,7 +281,7 @@ export async function loadGoal(host: GoalHost): Promise<GoalRecord | null> {
     return rec;
 }
 export async function clearGoal(host: GoalHost): Promise<boolean> {
-    if (_run) { host.notify('Stop the goal first (/goal stop).'); return false; }
+    if (_run || _resuming) { host.notify('Stop the goal first (/goal stop).'); return false; }   // a resume still reading would start the goal that was just cleared
     // Remove the record; "cleared" is only said when it is gone (a failed write used to be swallowed, and the goal came back on the next load: codex R1-004).
     try {
         if (!await host.read().catch(() => null)) { host.onChange?.(null); return true; }   // nothing stored: already clear

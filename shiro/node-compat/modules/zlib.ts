@@ -28,10 +28,11 @@ export class ZlibError extends Error { code: string; errno: number; constructor(
 const MAX_INFLATED = 256 * 1024 * 1024;
 
 /** Inflate a raw deflate stream; `end` is the index after the last byte it used. */
-export function inflateRaw(src: Uint8Array): { data: Uint8Array; end: number } {
+/** `limit` is what the caller still has room for (a gzip file of many members shares one bound). */
+export function inflateRaw(src: Uint8Array, limit = MAX_INFLATED): { data: Uint8Array; end: number } {
   let pos = 0, bitbuf = 0, bitcnt = 0, out = new Uint8Array(Math.max(1024, src.length * 4)), o = 0;
   // Past MAX_INFLATED a stream is a bomb (KB to GB), not data: the other inflaters of the repo stop at the same 256 MB (inflate.ts, shiro/utils/streams.ts).
-  const need = (n: number) => { if (o + n > MAX_INFLATED) throw new ZlibError('inflated data is larger than the 256 MB limit', 'ERR_BUFFER_TOO_LARGE', -5); if (o + n > out.length) { const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out.subarray(0, o)); out = b; } };
+  const need = (n: number) => { if (o + n > limit) throw new ZlibError('inflated data is larger than the 256 MB limit', 'ERR_BUFFER_TOO_LARGE', -5); if (o + n > out.length) { const b = new Uint8Array(Math.min(Math.max(out.length * 2, o + n), limit)); b.set(out.subarray(0, o)); out = b; } };
   const bits = (n: number): number => {
     let v = bitbuf;
     while (bitcnt < n) { if (pos >= src.length) throw new ZlibError('unexpected end of file', 'Z_BUF_ERROR', -5); v |= src[pos++] << bitcnt; bitcnt += 8; }
@@ -124,7 +125,7 @@ const concat = (...p: ArrayLike<number>[]): Uint8Array => { const out = new Uint
 
 export function gzipBytes(data: Uint8Array): Uint8Array { return concat([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3], deflateRaw(data), le32(crc32(data)), le32(data.length >>> 0)); }
 export function gunzipBytes(src: Uint8Array): Uint8Array {
-  const parts: Uint8Array[] = []; let p = 0;
+  const parts: Uint8Array[] = []; let p = 0, total = 0;
   do {
     if (src.length - p < 10 || src[p] !== 0x1f || src[p + 1] !== 0x8b) throw new ZlibError('incorrect header check');
     if (src[p + 2] !== 8) throw new ZlibError('unknown compression method');
@@ -133,7 +134,7 @@ export function gunzipBytes(src: Uint8Array): Uint8Array {
     if (flg & 8) { while (src[p++] !== 0 && p < src.length); }
     if (flg & 16) { while (src[p++] !== 0 && p < src.length); }
     if (flg & 2) p += 2;
-    const { data, end } = inflateRaw(src.subarray(p)); p += end;
+    const { data, end } = inflateRaw(src.subarray(p), MAX_INFLATED - total); p += end; total += data.length;
     if (src.length - p < 8) throw new ZlibError('unexpected end of file', 'Z_BUF_ERROR', -5);
     const crc = (src[p] | (src[p + 1] << 8) | (src[p + 2] << 16) | (src[p + 3] << 24)) >>> 0;
     if (crc !== crc32(data)) throw new ZlibError('incorrect data check');

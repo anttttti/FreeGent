@@ -100,6 +100,10 @@ describe('browser action approvals', () => {
         expect(approvalSummary('browser_type', { ref: 'e12', text: 'ada@example.com', submit: true })).toBe('browser_type element e12: types "ada@example.com" and presses Enter');
         expect(approvalSummary('browser_select', { ref: 'e3', values: ['NZ'] })).toBe('browser_select element e3: chooses "NZ"');
     });
+    it('apply_patch shows its diff when the call sent it as `diff`', async () => {
+        const { approvalSummary } = await import('../tools.ts');
+        expect(approvalSummary('apply_patch', { path: 'a.txt', diff: '--- a\n+++ b\n@@ -1 +1 @@\n-x\n+y' })).toContain('+++ b');
+    });
     it('an MCP call shows what it is sent (codex R708)', async () => {
         const { approvalSummary } = await import('../tools.ts');
         expect(approvalSummary('mcp__crm__delete_contact', { id: 42, hard: true })).toBe('mcp__crm__delete_contact: {"id":42,"hard":true}');

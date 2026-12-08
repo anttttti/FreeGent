@@ -35,6 +35,11 @@ beforeAll(async () => {
 });
 
 describe('browser shell commands', () => {
+    it('xargs -L 0 names -L in its error', async () => {
+        const r = await run('echo a | xargs -L 0 echo');
+        expect(r.code).not.toBe(0);
+        expect(r.err).toBe('xargs: invalid number for -L option: 0\n');
+    });
     it('cp -v and mkdir -v say what they did, as GNU does', async () => {
         await run('echo x > vv.txt');
         expect((await run('cp -v vv.txt vv2.txt')).out).toBe("'vv.txt' -> 'vv2.txt'\n");

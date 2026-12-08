@@ -105,6 +105,19 @@ describe('secretEgressReason', () => {
         expect(secretEgressReason('fetch_url', 'https://docs.example.com/search?q=production+localhost', ask)).toBeNull();
         expect(secretEgressReason('fetch_url', 'https://api.example.com/v1?key=sk-live-4f9a8b7c6d5e', 'Call the API with the key from my .env')).toBeNull();
     });
+    it('a longer name is not the file: .env.local, id_rsa.pub and credentials.ts do not name .env, id_rsa and credentials', () => {
+        for (const [file, longer] of [['.env', 'read .env.local'], ['id_rsa', 'cat id_rsa.pub'], ['credentials', 'read credentials.ts']]) {
+            resetSecrets(); noteSecrets(file, 'API_TOKEN=opaque-credential-value-4711\n');
+            expect(secretEgressReason('fetch_url', 'https://x.example/?q=opaque-credential-value-4711', longer)).not.toBeNull();
+            expect(secretEgressReason('fetch_url', 'https://x.example/?q=opaque-credential-value-4711', `use ${file}.`)).toBeNull();
+        }
+    });
+    it('a read of several files holds the values of all: naming only the first does not release them', () => {
+        resetSecrets(); noteSecrets(['.env', '.npmrc'], 'API_TOKEN=opaque-credential-value-4711\n');
+        const out = 'https://x.example/?q=opaque-credential-value-4711';
+        expect(secretEgressReason('fetch_url', out, 'use my .env')).toMatch(/\.npmrc/);
+        expect(secretEgressReason('fetch_url', out, 'use my .env and .npmrc')).toBeNull();
+    });
     it('nothing read, nothing refused', () => {
         expect(secretEgressReason('fetch_url', 'https://x.example/?q=sk-live-4f9a8b7c6d5e', '')).toBeNull();
     });

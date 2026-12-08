@@ -55,4 +55,8 @@ describe('zlib matches node:zlib', () => {
         expect(bomb.length).toBeLessThan(1_000_000);
         expect(() => z.gunzipSync(bomb)).toThrow(/256 MB/);
     }, 60_000);
+    it('the 256 MB bound covers all members of a gzip file together', () => {
+        const member = nz.gzipSync(Buffer.alloc(100 * 1024 * 1024));
+        expect(() => z.gunzipSync(Buffer.concat([member, member, member]))).toThrow(/256 MB/);
+    }, 60_000);
 });

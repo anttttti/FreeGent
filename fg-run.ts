@@ -111,6 +111,7 @@ Options:
   --retry-fixed-ms <ms>     Fixed retry delay in ms when --retry-mode fixed (default: 120000)
   --main-role <name>        Role of the main agent (default: the Director)
   --max-rounds <n>          Step limit of the turn, 1-500 (default: the saved setting, 100)
+  --no-stdin                With -p: do not read standard input (a wrapper whose pipe is never closed)
   --help                    Show this message
 `);
     process.exit(code);
@@ -175,9 +176,9 @@ const temperatureArg  = _arg('--temperature');
 const temperature     = temperatureArg != null ? parseFloat(temperatureArg) : null;
 // Documented range 0–2 (--help); 3.5 used to go to the provider as it was (case 031).
 if (temperature != null && !(temperature >= 0 && temperature <= 2)) _fail(`--temperature must be a number in the range 0–2 (got "${temperatureArg}").`);
-const thinkingLevel   = _arg('--thinking-level') || '';
+const thinkingLevel   = _arg('--thinking-level') || process.env.FREEGENT_THINKING_LEVEL || '';   // the variable is checked too (_parseOpts reads it otherwise unchecked)
 // An unknown level read as "off" for a custom endpoint, so a typo switched reasoning off without a word (codex R510).
-if (thinkingLevel && !isThinkingLevel(thinkingLevel)) _fail(`--thinking-level must be one of ${THINKING_LEVELS.join(', ')} (got "${thinkingLevel}").`);
+if (thinkingLevel && !isThinkingLevel(thinkingLevel)) _fail(`--thinking-level must be one of ${THINKING_LEVELS.join(', ')} (got "${thinkingLevel}"; also read from FREEGENT_THINKING_LEVEL).`);
 const retryMode       = _arg('--retry-mode')     || '';
 const retryFixedMs    = parseInt(_arg('--retry-fixed-ms') || '') || 0;
 const maxRounds       = parseInt(_arg('--max-rounds')     || '') || 0;

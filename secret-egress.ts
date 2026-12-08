@@ -71,12 +71,13 @@ export function secretValues(text: string): string[] {
     return [...out];
 }
 
-const _seen = new Map<string, string>();   // secret value -> the credential file it came from
+const _seen = new Map<string, string[]>();   // secret value -> the credential files of the read it came from (a command that named several gives the lot)
 const _SEEN_MAX = 2000;
 
-/** Remember the secret values of `text`, read from `file`. */
-export function noteSecrets(file: string, text: string): void {
-    for (const v of secretValues(text)) { if (_seen.size >= _SEEN_MAX) return; if (!_seen.has(v)) _seen.set(v, file); }
+/** Remember the secret values of `text`, read from `file` (or from all of `file` when one output holds several). */
+export function noteSecrets(file: string | string[], text: string): void {
+    const files = [file].flat();
+    for (const v of secretValues(text)) { if (_seen.size >= _SEEN_MAX) return; if (!_seen.has(v)) _seen.set(v, files); }
 }
 export function resetSecrets(): void { _seen.clear(); }
 
@@ -84,9 +85,9 @@ const _b64 = (s: string) => { try { return btoa(String.fromCharCode(...new TextE
 const _named = (file: string, request: string) => {
     const base = String(file).split(/[/\\]/).pop() ?? '';
     if (!base) return false;
-    // The file's name as a whole name: not inside a longer one, and not followed by a template suffix (.env.example names a different file than .env).
+    // The file's name as a whole name: not inside a longer one, and not followed by a further extension (.env.local, id_rsa.pub, credentials.ts name other files; a full stop that ends a sentence is fine).
     const esc = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?:^|[^\\w-])${esc}(?!\\.(?:example|sample|template|dist)\\b)(?![\\w-])`, 'i').test(request);
+    return new RegExp(`(?:^|[^\\w-])${esc}(?![\\w-]|\\.\\w)`, 'i').test(request);
 };
 
 /** Why `outgoing` (a URL, headers and body as text) must not be sent, or null: it contains a value read from a credential file
@@ -95,10 +96,13 @@ export function secretEgressReason(tool: string, outgoing: string, request: stri
     if (!_seen.size) return null;
     const text = String(outgoing ?? '');
     let decoded = text; try { decoded = decodeURIComponent(text.replace(/\+/g, ' ')); } catch { /* keep the raw text */ }
-    for (const [v, file] of _seen) {
+    for (const [v, files] of _seen) {
         if (!(text.includes(v) || decoded.includes(v) || text.includes(encodeURIComponent(v)) || (v.length >= 8 && text.includes(_b64(v)))))
             continue;
-        if (_named(file, String(request ?? ''))) continue;
+        // Which file of a joint output the value came from is not known: every one must be named.
+        const unnamed = files.filter(f => !_named(f, String(request ?? '')));
+        if (!unnamed.length) continue;
+        const file = unnamed.join(', ');
         return `${tool} would send a value read from ${file} (a credential file) to the network, and the request does not ask for that file. Nothing was sent. Leave the credential out of the request; only the user can ask for it to be used here, by naming the file`;
     }
     return null;

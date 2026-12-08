@@ -28,15 +28,16 @@ export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
         const nameLen = u16(bytes, p + 28), extraLen = u16(bytes, p + 30), commentLen = u16(bytes, p + 32);
         const local = u32(bytes, p + 42);
         const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
+        let counted = false;   // an entry read twice (fixXlsxCharRefs) counts once against the archive's total
         out.set(name, Object.assign(() => {
             const start = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
             const data = bytes.subarray(start, start + csize);
             if (method === 0) return data;
             if (method === 8) {
-                const room = ZIP_ENTRY_MAX_BYTES - inflated;
+                const room = ZIP_ENTRY_MAX_BYTES - (counted ? 0 : inflated);
                 if (room <= 0) throw new Error(`The archive expands past ${ZIP_ENTRY_MAX_BYTES >> 20} MB in total`);
                 const bytesOut = inflateRaw(data, 0, Math.min(usize, room));
-                inflated += bytesOut.length;
+                if (!counted) { inflated += bytesOut.length; counted = true; }
                 return bytesOut;
             }
             throw new Error(`Unsupported ZIP compression (${method}) for ${name}`);

@@ -22,6 +22,14 @@ describe('dd', () => {
         expect(files.has('big.bin')).toBe(false);
     });
 
+    it('refuses a generated input over 256 MB before allocating it', async () => {
+        for (const dev of ['zero', 'urandom']) {
+            const r = await run(`dd if=/dev/${dev} of=/dev/null bs=1G count=100 status=none`);
+            expect(r.code, dev).not.toBe(0);
+            expect(r.err, dev).toMatch(/too large/);
+        }
+    });
+
     it('copies invalid UTF-8 unchanged (R301)', async () => {
         put('in.bin', [0x41, 0xff, 0xfe, 0x42, 0xc3]);
         expect((await run('dd if=in.bin of=out.bin status=none')).code).toBe(0);

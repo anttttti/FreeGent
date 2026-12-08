@@ -660,7 +660,7 @@ export function approvalSummary(toolName: string, args: any): string {
     if (cmd) summary += `: ${clip(cmd, 300)}`;
     // A file writer: the start of what it writes, so an overwrite can be judged and not only its path.
     else if (/^(?:write_file|append_file|replace_in_file|apply_patch)$/.test(toolName)) {
-        const body = args.content ?? args.new_string ?? args.patch;
+        const body = args.content ?? args.new_string ?? args.patch ?? args.diff;   // apply_patch also takes `diff`
         if (typeof body === 'string' && body) summary += `\n${clip(body, 300)}`;
     }
     // An MCP call: what it is sent, so the person approves the action and not just a tool name (codex R708).
@@ -3417,7 +3417,7 @@ function _noteCredentialReads(name: string, args: any, result: any): void {
         if (isCredentialPath(path) && typeof result.content === 'string') noteSecrets(path, result.content);
     } else if (name === 'execute_code') {
         const files = credentialFilesIn(_execView(args).code);
-        if (files.length) for (const f of files) noteSecrets(f, `${result.stdout ?? ''}\n${result.stderr ?? ''}`);   // every file the command names: `cat .env ~/.aws/credentials` held the first only
+        if (files.length) noteSecrets(files, `${result.stdout ?? ''}\n${result.stderr ?? ''}`);   // every file the command names: `cat .env ~/.aws/credentials` held the first only
     }
 }
 

@@ -152,6 +152,20 @@ describe('key vault', () => {
         expect(localStorage.getItem('fg_mcp_servers')).toBe('[{"id":"a"}]');
     });
 
+    it('a plain copy of a name that became a vault name after the lock was set is moved in on unlock', async () => {
+        await lockOn();
+        const blob = rawVault()!;
+        await disableKeyVault();
+        localStorage.setItem('fg_custom_models', '[{"id":"m"}]');   // saved by a version that did not vault it, next to the old lock
+        localStorage.setItem(KEY_VAULT_LS, blob);
+        otherTabWrote();
+        await unlockKeyVault();
+        expect(localStorage.getItem('fg_custom_models')).toBe('[{"id":"m"}]');
+        expect(rawNames()).not.toContain('fg_custom_models');
+        await flushKeyVault(); lockKeyVault(); await unlockKeyVault();
+        expect(localStorage.getItem('fg_custom_models')).toBe('[{"id":"m"}]');
+    });
+
     it('turning it off stores the keys in plain localStorage again', async () => {
         localStorage.setItem('fg_groq_key', GROQ);
         await lockOn();
@@ -288,6 +302,15 @@ describe('credentials while locked', () => {
         expect(vals).toContain(ODD);
         expect(vals).toContain('opaque-mcp-credential');
         expect(vals.some(v => v.includes('"ct"'))).toBe(false);          // never the encrypted blob
+    });
+
+    it('a vaulted plain URL is not a credential value, but its user:password is', async () => {
+        localStorage.setItem('fg_openai_url', 'http://localhost:11434/v1');
+        localStorage.setItem('fg_search_proxy', 'https://user:opaque-proxy-pass@proxy.example/s');
+        await lockOn();
+        const vals = storedCredentialValues();
+        expect(vals).not.toContain('http://localhost:11434/v1');
+        expect(vals.some(v => v.includes('opaque-proxy-pass'))).toBe(true);
     });
 
     it('its version changes when a credential is written', () => {

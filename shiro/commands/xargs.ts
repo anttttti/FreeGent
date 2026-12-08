@@ -22,7 +22,8 @@ export const xargs: Command = {
     const { flags, positional, values } = parseArgs(args, ["n", "I", "i", "d", "delimiter", "L", "s", "E", "P"]);
     const onePerLine = flags.I || flags.L || flags.l;
     const replaceStr = values.I || values.i; // -I{} or -i
-    const maxArgs = values.n ? parseInt(values.n) : values.L ? parseInt(values.L) : undefined;   // -L N: N input lines per command (one word per line is the usual case)
+    const maxArgsText = values.n || values.L;
+    const maxArgs = maxArgsText ? parseInt(maxArgsText) : undefined;   // -L N: N input lines per command (one word per line is the usual case)
     const nullDelim = nullFlag;
     const delimiter = nullDelim ? '\0' : (values.d || values.delimiter || /\s+/);
     const verbose = flags.t || flags.verbose;
@@ -30,7 +31,7 @@ export const xargs: Command = {
 
     const template = positional.length ? positional : ['echo'];
     if (maxArgs !== undefined && (!Number.isInteger(maxArgs) || maxArgs < 1)) {
-      ctx.stderr += `xargs: invalid number for -n option: ${values.n}\n`;
+      ctx.stderr += `xargs: invalid number for -${values.n ? 'n' : 'L'} option: ${maxArgsText}\n`;
       return 1;
     }
     let items: string[];

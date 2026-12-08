@@ -126,8 +126,10 @@ if (args.includes('--api-key'))
 if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes routed, provider or local, not "${_privacyArg}".\n`); process.exit(2); }
 // --thinking-level is the Thinking select of the WebUI's toolbar (`/thinking` and Settings change it later): default sends no thinking field, off turns thinking off,
 // the others are effort levels. It is set in main() after setup(), so it beats the saved profile, and it is saved with the profile like the other settings.
-const _thinkingArg = _flag('--thinking-level');
-if ((_thinkingArg || args.includes('--thinking-level')) && !isThinkingLevel(_thinkingArg)) { process.stderr.write(`freegent: --thinking-level takes ${THINKING_LEVELS.join(', ')}, not "${_thinkingArg}".\n`); process.exit(2); }
+// A bare --thinking-level is refused even when FREEWORKER_THINKING_LEVEL is set (_flag would hand back the variable).
+const _tIdx = args.indexOf('--thinking-level'), _tNext = args[_tIdx + 1];
+const _thinkingArg = _tIdx >= 0 ? (_tNext && !_tNext.startsWith('--') ? _tNext : '') : _flag('--thinking-level');
+if ((_thinkingArg || _tIdx >= 0) && !isThinkingLevel(_thinkingArg)) { process.stderr.write(`freegent: --thinking-level takes ${THINKING_LEVELS.join(', ')}, not "${_thinkingArg}".\n`); process.exit(2); }
 if (args.includes('--developer-key') || args.includes('--developer_key'))
     process.stderr.write('freegent: --developer-key puts the key in the process list where other users of this machine can read it; prefer the FREEWORKER_DEVELOPER_KEY variable (also in ./.env or ~/.config/freegent/credentials).\n');
 dom.window._fgTui = true;   // before setup(): the privacy level is the saved one in the TUI (privacy.ts), not always Routed as in other headless runs
@@ -579,7 +581,7 @@ async function main() {
     if (_thinkingArg) dom.window.localStorage.setItem(KEYS.THINKING_LEVEL, _thinkingArg);
     if (_local) {
         const f = _local.found, w: any = dom.window;
-        if (!f) Store.addNotice(`_\`--detect-local\`: ${_local.error}. The usual models are used._`);
+        if (!f) Store.addNotice(`_\`--detect-local\`: ${_local.error}. ${opts.apiUrl ? 'The address you named is used as it is' : 'The usual models are used'}._`);
         else {
             _undoLocal = useLocalModel({ localStorage: w.localStorage, getMainModelList: w.getMainModelList, saveMainModelList: w.saveMainModelList,
                 getPausedMainModels: w.getPausedMainModels, savePausedMainModels: w.savePausedMainModels, getDefaultMainModelList }, f, _localKey);

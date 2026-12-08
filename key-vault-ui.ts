@@ -106,7 +106,7 @@ export async function unlockKeysAtStartup(): Promise<void> {
     try {
         await passkeyDialog({
             title: 'Unlock your API keys',
-            text: 'Your saved API keys are locked with a passkey. Without it, FreeGent runs without your keys (guest access and local models still work) until you unlock them in Settings → Credentials.',
+            text: 'Your saved API keys are locked with a passkey. Without it, FreeGent runs without your keys (guest access still works; your custom models and their addresses wait for the unlock) until you unlock them in Settings → Credentials.',
             actionLabel: '🔑 Unlock with passkey',
             cancelLabel: 'Continue without keys',
             action: unlockKeyVault,

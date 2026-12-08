@@ -118,6 +118,12 @@ describe('office-text', () => {
         setDeclaredSize(zip, 'big.txt', 1000);
         expect(() => readZip(zip).get('big.txt')!()).toThrow(/declared size/);
     });
+    it('an entry read twice counts once against the archive total', async () => {
+        const zip = await zipFiles([{ name: 'big.bin', data: new Uint8Array(150 * 1024 * 1024) }]);
+        const get = readZip(zip).get('big.bin')!;
+        expect(get().length).toBe(150 * 1024 * 1024);
+        expect(get().length).toBe(150 * 1024 * 1024);
+    }, 60_000);
     it('a workbook declaring more than the rewrite budget goes to SheetJS unchanged', async () => {
         const zip = await zipFiles([
             { name: 'xl/sharedStrings.xml', data: enc('<sst><si><t>&#128578;</t></si></sst>') },

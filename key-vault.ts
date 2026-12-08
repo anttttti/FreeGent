@@ -319,12 +319,19 @@ export async function unlockKeyVault(): Promise<void> {
         try { values = await _decrypt(key, latest); blob = latest; } catch { break; }
     }
     if (vg !== _vaultGen || lg !== _lockGen || _readVault().blob?.salt !== blob.salt) throw new Error('Cancelled');
+    // A name that became a vault name after the lock was turned on (fg_custom_models, fg_openai_url, fg_search_proxy) still has its plain copy, which getItem would
+    // hide: move it into the vault, as enableKeyVault does for the names it knew (review of ed290fa).
+    const plain = new Map<string, string>();
+    const ls = _ls();
+    for (let i = 0; ls && i < ls.length; i++) { const k = ls.key(i); const v = k && isVaultName(k) && !values.has(k) ? _rawGet(k) : null; if (k && v !== null) plain.set(k, v); }
+    for (const [k, v] of plain) values.set(k, v);
     _lockGen++;
     _pending.clear();
     _mem = new Map();
     const changed = _install(values);
     _salt = blob.salt;
     _cryptoKey = key;
+    for (const [k, v] of plain) { _persist(k, v); _rawRemove(k); }
     _announce(changed, 'unlock');
 }
 
@@ -371,9 +378,7 @@ export function resetKeyVault(): void {
     if (wasOn) _announce([], 'off');
 }
 
-/** Values held by the vault (for redaction: they are not enumerable through localStorage). */
-export function keyVaultValues(): string[] { return [..._mem.values()].filter(Boolean); }
-/** The names of the keys held while unlocked (their values are not exposed here). */
+/** The names held while unlocked (not enumerable through localStorage; the values are read with getItem). */
 export function keyVaultNames(): string[] { return [..._mem.keys()]; }
 
 // ── Storage interception ────────────────────────────────────────────────────

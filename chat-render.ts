@@ -427,7 +427,11 @@ export function renderMarkdown(text: any): any {
 
 export function _dropRemoteMedia(node: any): void {
     // As the browser reads it: tabs and newlines inside the URL and leading control characters or spaces go, and https:host (no slashes) from an http page is still the host.
-    const isRemote = (u: string) => { try { const p = new URL(u.replace(/[\t\n\r]/g, '').replace(/^[\0-\x20]+/, ''), 'http://x'); return (p.protocol === 'http:' || p.protocol === 'https:') && !isLocalAddress(p.hostname); } catch { return true; } };
+    // The page may be http or https: against an https page `http:host/p.png` is the remote host, against an http page it is a path on this one, so both bases are tried.
+    const isRemote = (u: string) => { try {
+        const t = u.replace(/[\t\n\r]/g, '').replace(/^[\0-\x20]+/, '');
+        return ['http://x', 'https://x'].some(b => { const p = new URL(t, b); return (p.protocol === 'http:' || p.protocol === 'https:') && !isLocalAddress(p.hostname); });
+    } catch { return true; } };
     for (const a of ['src', 'srcset', 'poster']) {
         const v = node.getAttribute?.(a);
         if (!v) continue;
