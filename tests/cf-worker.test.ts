@@ -90,6 +90,17 @@ describe('CF Worker', () => {
         expect(env.FG_RATE_LIMITER.limit).toHaveBeenCalledWith({ key: 'key:203.0.113.9' });
     });
 
+    it('rate-limits an IPv6 client by its /64: its temporary addresses are one client, as for the guest quota', async () => {
+        const env = { OPENROUTER_API_KEY: 'shared', FG_DEV_KEY: 'pw', FG_RATE_LIMITER: limiter(true) };
+        for (const ip of ['2001:db8:1:2::1', '2001:DB8:1:2:aaaa:bbbb:cccc:dddd']) {
+            const req = post(LLM); req.headers.set('CF-Connecting-IP', ip);
+            await worker.fetch(req, env);
+        }
+        const keys = env.FG_RATE_LIMITER.limit.mock.calls.map((c: any) => c[0].key as string);
+        expect(keys.length).toBeGreaterThanOrEqual(2);
+        expect(keys.every(k => k.endsWith(':2001:db8:1:2'))).toBe(true);   // both addresses, every limiter call: the /64, lower-cased
+    });
+
     it('uses no Worker key without the matching passphrase', async () => {
         // OpenRouter is a guest provider: with the guest quota off, the keyless call stops at the Worker.
         const env = { OPENROUTER_API_KEY: 'shared', FG_DEV_KEY: 'other', FG_RATE_LIMITER: limiter(true) };

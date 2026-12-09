@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "coverageSha256": "cb5b9906bf41c035fe40b4a8f773a093a25d81773c4343a853d6cebd6da163b6",
-  "generatorSha256": "2677f73241815170e8714b048950398fbb60892826ba381fffbb097837ad85a1",
+  "generatorSha256": "f9e06f037b609c9f0a90ab7553246e445fb24e907bd94fa441b53c7a26b03c0d",
   "source": "live COMMAND_CATALOG, parser branches, package manifest, integrity pins and static imports",
   "commands": [
     {
@@ -10272,7 +10272,7 @@
     "shiro/commands/mv.ts": "ef94dbcc097982214adeb349f06d24c88bb80d6f5ea9fa3502346844007734a0",
     "shiro/commands/nl.ts": "74fcb997193b6932f9ffb8976923c65122db7e8966e211c00283f97c76c13b09",
     "shiro/commands/nohup.ts": "7942f26efc9b83ccfcd81b375f46e3d8a602aaa1ce0c58204c6bdce414fb02b9",
-    "shiro/commands/npm.ts": "03396aa64903a1058cc4c90281ddb84be2c1a4a48222840b9d20cd1b3b9db65b",
+    "shiro/commands/npm.ts": "b83bae4431612d65944acb261e945de23d10ef7e8f1b7597daf6de5d7e31696b",
     "shiro/commands/nproc.ts": "a62f3525ab213a707914ab24bd8b16780dea34a6869b0c41c9e78aa12895fd99",
     "shiro/commands/npx.ts": "289bbcdf5a83ecbc9f8053c149d33fb1a5ef7c730350cfc17c423e7d601d6f5f",
     "shiro/commands/numfmt.ts": "b70bc079f7d57aee0ac6cf2fa52d4cc01571d0087bc42dfddb02716bdf6bce12",

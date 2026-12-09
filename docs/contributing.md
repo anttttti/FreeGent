@@ -18,9 +18,11 @@ npm run dev            # http://localhost:5000
 | `npm run typecheck` | `tsc` for the app and the Node entry points |
 | `npm test` (or `npx vitest run`) | Unit and integration tests in `tests/` |
 | `npm run build` | The production bundle (`dist/`) |
+| `npm run docs:build` | The documentation site; VitePress fails the build on a dead link |
 | `npm run probe:headless` | That the headless runner loads every module and bridge. Run it after changing bridges or load order. |
 | `node scripts/nudge-index.mjs --check` | That `docs/harness/nudges.md` lists every harness nudge and completion gate by name (`--update` regenerates it; a new name also needs a line in `WHEN` in the script) |
 | `npx tsx scripts/shiro-inventory.mjs --check` | That `docs/shiro/command-matrix.json` matches the sources (`--update-note` regenerates it; it hashes `headless-runner.ts`, so run it after editing that file or adding a root module) |
+| `node scripts/gen-role-docs.mjs --check` | That `docs/prompts/*-role.txt` match the roles in `workers.ts` (running the script without `--check` regenerates them; run it after changing a role) |
 
 End-to-end smoke tasks, simulations, browser-level checks and benchmarks are kept in a separate repository. A defect found by hand gets a unit test.
 

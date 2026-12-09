@@ -47,6 +47,25 @@ describe('npm install', () => {
         expect(r.err).toMatch(/install is incomplete/);
         expect(files.get('package.json')!.content).not.toContain('no-such-pkg-r274');
     });
+    it('an archive that does not match the checksum the registry lists is not extracted; one that matches is (pm examination 183)', async () => {
+        // One package per case: the command keeps a package's metadata for an hour.
+        const listed = (name: string, set: (dist: any, bytes: Uint8Array) => Promise<void> | void) => {
+            pkgMeta(name, { '1.0.0': {} });
+            const dist = registry[name].versions['1.0.0'].dist;
+            return Promise.resolve(set(dist, new TextEncoder().encode(dist.tarball)));   // the mock serves the URL as the archive
+        };
+        const b64 = (d: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(d)));
+        const installed = (name: string) => [...files.keys()].some(k => k.startsWith(`node_modules/${name}`));
+        await listed('sum-bad-sri-pm183', d => { d.integrity = 'sha512-' + b64(new Uint8Array(64).buffer); });
+        await listed('sum-bad-sha1-pm183', d => { d.shasum = '0'.repeat(40); });
+        await listed('sum-good-pm183', async (d, bytes) => { d.integrity = 'sha512-' + b64(await crypto.subtle.digest('SHA-512', bytes)); });
+        for (const name of ['sum-bad-sri-pm183', 'sum-bad-sha1-pm183']) {
+            const r = await run(`npm install ${name}`);
+            expect(r.code).toBe(1); expect(r.err).toMatch(/does not match the checksum/); expect(installed(name)).toBe(false);
+        }
+        const r = await run('npm install sum-good-pm183');
+        expect(r.err).toBe(''); expect(r.code).toBe(0); expect(installed('sum-good-pm183')).toBe(true);
+    });
     it('two versions of one package are refused, nothing installed (R275)', async () => {
         pkgMeta('c-r275', { '1.0.0': {}, '2.0.0': {} });
         pkgMeta('a-r275', { '1.0.0': { deps: { 'c-r275': '1.0.0' } } });

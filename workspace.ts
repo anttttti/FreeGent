@@ -3856,7 +3856,7 @@ async function _restoreProjectData(data) {
     const endChatLoad = activeId && typeof (window as any).beginChatLoad === 'function' ? (window as any).beginChatLoad(activeId) as () => void : () => {};
     try {
     setActiveChatId(activeId);
-    lastUserMessageText = '';
+    setLastUserMessageText('');
     setLastProvider('');
     // An import with no chat leaves no active chat: the replaced project's conversation must not stay in
     // memory, where the next message would send it to the model.

@@ -305,7 +305,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ── Populate recent chats in the rail and expand it on desktop ───────────
     updateRailRecentChats?.();
     // On desktop: expand the left rail so the chat titles are visible by default.
-    // The sliding Chats panel (rail-sidebar) stays closed until the user clicks Chats.
     if (window.innerWidth > 700) {
         document.getElementById('left-rail')?.classList.add('expanded');
     }

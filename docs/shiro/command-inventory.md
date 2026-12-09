@@ -6,9 +6,9 @@ Generated from the working tree by `npx tsx scripts/shiro-inventory.mjs --update
 
 ## Registration and lookup
 
-`shell-singleton.ts` registers `COMMAND_CATALOG` once. The catalog declares one owner per name; `CommandRegistry` rejects duplicates. Registration order does not replace previous owners.
+`shiro/shell-singleton.ts` registers `COMMAND_CATALOG` once. The catalog declares one owner per name; `CommandRegistry` rejects duplicates. Registration order does not replace previous owners.
 
-Lookup precedence: grammar → alias expansion → function → enabled builtin → remembered command location → user PATH executable → catalog command → lazy package. Shell grammar and enabled builtin handling remain owned by `shell.ts`. A user PATH executable may override a catalog external command. Managed alternative package stubs do not override its catalog default; their explicit paths remain callable.
+Lookup precedence: grammar → alias expansion → function → enabled builtin → remembered command location → user PATH executable → catalog command → lazy package. Shell grammar and enabled builtin handling remain owned by `shiro/shell.ts`. A user PATH executable may override a catalog external command. Managed alternative package stubs do not override its catalog default; their explicit paths remain callable.
 
 `hash` remembers external command locations and participates in lookup. PATH assignments invalidate remembered locations; discovery does not download lazy packages.
 

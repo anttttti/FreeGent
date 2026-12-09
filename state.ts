@@ -199,7 +199,7 @@ const _setters = {
     setChatHistory, getChatHistory, setAgentStreaming, setActivePlaceholder,
     setActiveAbortController, setLastProvider, setSoftStopPending, setPendingAgentsContextInject,
     setCurrentTurnSkills, setReactiveFired, setFailureCounts,
-    setActiveChatId, setSeenReadFiles, setSeenListFiles, setMainAgentRoleObject, setWorkflowMode, setToolCallHistory,
+    setActiveChatId, setLastUserMessageText, setCurrentUserIntent, setSeenReadFiles, setSeenListFiles, setMainAgentRoleObject, setWorkflowMode, setToolCallHistory,
     setSessionToolFilter, _clearHistory, setAiJob, aiBusy,
     // §A2: createSession exposed so headless / test code that reads window.createSession can
     // build a proper AgentSession without falling back to the bare {history,abortController,role} stub.

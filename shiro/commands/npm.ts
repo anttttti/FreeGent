@@ -56,6 +56,7 @@ interface NpmPackageMetadata {
       dist: {
         tarball: string;
         shasum: string;
+        integrity?: string;
       };
     };
   };
@@ -65,6 +66,9 @@ interface ResolvedPackage {
   name: string;
   version: string;
   tarballUrl: string;
+  /** What the registry lists for the archive: `integrity` is an SRI string (sha512-...), `shasum` the older SHA-1 in hex. */
+  integrity?: string;
+  shasum?: string;
   dependencies: Record<string, string>;
 }
 
@@ -302,6 +306,8 @@ async function resolveDependencyTree(
         name,
         version,
         tarballUrl: versionData.dist.tarball,
+        integrity: versionData.dist.integrity,
+        shasum: versionData.dist.shasum,
         dependencies: versionData.dependencies || {},
       });
 
@@ -324,6 +330,17 @@ function parsePackageSpec(spec: string): { name: string; version: string } {
 }
 
 const MAX_TARBALL_BYTES = 64 * 1024 * 1024;
+/** The archive must be the one the registry lists: its `integrity` (sha512) when there is one, else its `shasum` (sha1); metadata with neither is accepted, as npm does.
+ *  Skipped where there is no SubtleCrypto (a page on plain http); the code is extracted and run, so a replaced archive is code the user did not ask for. */
+async function verifyTarball(pkg: ResolvedPackage, data: Uint8Array): Promise<void> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return;
+  const sri = (pkg.integrity ?? '').split(/\s+/).find(h => h.startsWith('sha512-'));
+  let ok = true;
+  if (sri) ok = btoa(String.fromCharCode(...new Uint8Array(await subtle.digest('SHA-512', data as BufferSource)))) === sri.slice(7);
+  else if (pkg.shasum) ok = [...new Uint8Array(await subtle.digest('SHA-1', data as BufferSource))].map(b => b.toString(16).padStart(2, '0')).join('') === pkg.shasum.toLowerCase();
+  if (!ok) throw new Error(`${pkg.name}@${pkg.version}: the downloaded archive does not match the checksum the registry lists, so it was not extracted`);
+}
 /** Download a package tarball and extract it into `packageDir` (created if missing). */
 async function downloadAndExtract(pkg: ResolvedPackage, ctx: CommandContext, packageDir: string): Promise<void> {
   const response = await fetch(pkg.tarballUrl);
@@ -334,6 +351,8 @@ async function downloadAndExtract(pkg: ResolvedPackage, ctx: CommandContext, pac
   if (Number(response.headers.get('content-length')) > MAX_TARBALL_BYTES) throw new Error(`${pkg.name}: the package archive is larger than ${MAX_TARBALL_BYTES >> 20} MB`);
   // Counted while it is read, so a reply with no Content-Length is cut at the limit too.
   const tarballData = await readBytesCapped(response, MAX_TARBALL_BYTES, () => new Error(`${pkg.name}: the package archive is larger than ${MAX_TARBALL_BYTES >> 20} MB`));
+
+  await verifyTarball(pkg, tarballData);
 
   await ctx.fs.mkdir(packageDir, { recursive: true });
 

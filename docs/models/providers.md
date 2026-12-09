@@ -121,9 +121,13 @@ limited number of requests at once" with `Retry-After: 60`; a slot frees as soon
 finishes, so FreeGent retries that model after 5 seconds and does not cool the other one.
 With "one request per endpoint" on (the default), two MoonMath models at most are in flight.
 
-## Removed: APInex
+## Removed providers
 
-APInex (`api.apinex.bond`) was added and removed on 2026-11-01. Its `free/` routes need a daily check-in on its site, behind a
-CAPTCHA, before they answer, and the free allowance (20M weighted tokens a day, about 5 to 10M real tokens) ran out within one
-model-ladder conversation at 153K context (GPT-6 Luna: 12 of 21 microtasks). Saved APInex keys, models and priority-list entries are
-dropped on load.
+Saved keys, models and priority-list entries of a removed provider are dropped on load.
+
+- **OpenCode**: its free tier answers only the official OpenCode client (HTTP 403 `FreeTierError` for any other since 2026-09-16). Removed 2026-09-27.
+- **Mistral**: the free "Experiment" tier was replaced, and free keys get a limit of 0 requests a minute on every model. Removed 2026-09-27.
+- **Cerebras**: every model answers 402 "Payment required" on an account without a payment method. Removed 2026-09-27.
+- **APInex** (`api.apinex.bond`): added and removed on 2026-11-01. Its `free/` routes need a daily check-in on its site, behind a
+  CAPTCHA, before they answer, and the free allowance (20M weighted tokens a day, about 5 to 10M real tokens) ran out within one
+  model-ladder conversation at 153K context (GPT-6 Luna: 12 of 21 microtasks).

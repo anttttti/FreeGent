@@ -17,6 +17,7 @@
     /* Aliases — several rules referenced these without a definition, silently
        falling back to initial values. Mapped to the closest existing tokens. */
     --bg2:           var(--code-bg);
+    --surface:       var(--sidebar-bg);   /* the attach menu and the workspace picker had no background; the privacy menu's #fff fallback sat under light text in dark mode */
     --surface2:      var(--sidebar-bg);
     --surface3:      var(--code-bg);
     --hover:         rgba(127, 127, 127, 0.12);
@@ -134,17 +135,6 @@ html, body {
 .rail-divider { width: 28px; height: 1px; background: var(--border); margin: 4px 0; flex-shrink: 0; }
 .left-rail.expanded .rail-divider { width: calc(100% - 4px); margin: 4px 2px; }
 
-/* ── Rail sidebar (chat history) ── */
-.rail-sidebar {
-    width: 0; overflow: hidden;
-    transition: width 0.2s ease;
-    background: var(--sidebar-bg);
-    border-right: 0px solid var(--border);
-    flex-shrink: 0;
-    display: flex; flex-direction: column;
-}
-.rail-sidebar.open { width: 270px; border-right-width: 1px; }
-
 /* ── File tabs (inside content, hidden when empty) ── */
 #tab-bar {
     display: flex; flex-shrink: 0;
@@ -211,7 +201,6 @@ html, body {
     z-index: 5;
     min-width: 24px; min-height: 24px;   /* a mouse target: the bare glyph was 13x14 px */
 }
-@keyframes bg-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 .toolbar-divider {
     width: 1px; height: 18px;

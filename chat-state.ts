@@ -1113,13 +1113,13 @@ async function switchToChat(id, force = false) {
         (window as any).parkPendingAttachments?.(activeChatId);                       // so do its pending attachments: parked per chat
         if (typeof clearImageAttachments === 'function') clearImageAttachments();
     }
-    activeChatId        = id;
+    setActiveChatId(id);
     setSessionToolFilter?.(null);   // tools the keyword matcher added for the chat being left are not this chat's (codex R551)
     const endLoad       = beginChatLoad(id);
     localStorage.setItem(KEYS.ACTIVE_CHAT, id);
     setChatHistory([]);
-    lastProvider        = '';
-    lastUserMessageText = '';
+    setLastProvider('');
+    setLastUserMessageText('');
     if (typeof clearMainAgentRole === 'function') clearMainAgentRole(false);   // not persisted: activeChatId is the chat being opened now, whose saved role the next line reads (as at start-up, init.ts)
     if (typeof restoreRoleForChat === 'function') restoreRoleForChat(id);
     const msgs = getMessagesEl();
@@ -1167,7 +1167,7 @@ async function deleteChat(id) {
     clearChatStorage(id);
     (window as any).msgQueue?.dropChat?.(id); setTimeout(() => (window as any)._processQueue?.(), 0);   // its queued messages would sit at the head and hold back the other chats'
     if (id === activeChatId) {
-        activeChatId = null;
+        setActiveChatId(null);
         if (list.length > 0) {
             switchToChat(list[list.length - 1].id);
         } else {

@@ -159,16 +159,17 @@ export function odfText(bytes: Uint8Array): string {
 
 /** A workbook whose XML writes characters above U+FFFF as numeric references (&#128578;, what openpyxl does) with those
  *  references written out as the characters themselves. SheetJS 0.18 turns &#128578; into U+F642, the low 16 bits.
- *  Returns the same bytes when there is nothing to change or the file cannot be rewritten. */
-// Only the string and sheet parts are read; the other members are inflated only when the workbook is rewritten, and not at all when
-// the archive declares more than this in total (codex R306: every member was inflated and held, a small file could expand without bound).
-// Past the budget the workbook goes to SheetJS as it is, with those characters as SheetJS reads them.
+ *  Returns the same bytes when there is nothing to change or the file cannot be rewritten; throws when the archive declares more than
+ *  ZIP_ENTRY_MAX_BYTES once unzipped, because every caller hands the result to SheetJS, which inflates all of it (a 25 MB bomb froze the tab: pm examination 128). */
+// Only the string and sheet parts are read; the other members are inflated only when the workbook is rewritten (codex R306: every member was
+// inflated and held, a small file could expand without bound). A header that declares less than the archive really holds is not caught here.
 export async function fixXlsxCharRefs(bytes: Uint8Array): Promise<Uint8Array> {
+    let zip: Map<string, ZipEntry>;
+    try { zip = readZip(bytes); } catch { return bytes; }   // not a ZIP (an .xls) or unreadable: nothing to rewrite
+    let total = 0;
+    for (const get of zip.values()) total += get.size;
+    if (total > ZIP_ENTRY_MAX_BYTES) throw new Error(`This workbook unzips to more than ${ZIP_ENTRY_MAX_BYTES >> 20} MB, too large to open here`);
     try {
-        const zip = readZip(bytes);
-        let total = 0;
-        for (const get of zip.values()) total += get.size;
-        if (total > ZIP_ENTRY_MAX_BYTES) return bytes;
         // Any spelling of a reference to a character past U+FFFF, leading zeros included (the pinned SheetJS reads it as a BMP character): the value decides,
         // not the number of digits; a part is rewritten only when a reference really changed (explorations U009).
         const astral = /&#(?:x([0-9a-fA-F]{1,24})|(\d{1,24}));/g;

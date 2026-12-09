@@ -30,8 +30,10 @@ const SECRET_SHAPES: RegExp[] = [
     /\bdop_v1_[a-f0-9]{40,}/g,                                           // DigitalOcean
     /\bBSA[A-Za-z0-9_-]{20,}/g,                                           // Brave Search
     /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,   // JWT (Kilo and others)
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,   // a PEM private key block of any type; one cut off before its END line goes to the end of the text
 ];
 const BEARER_RE = /\b(Bearer\s+)[A-Za-z0-9._~+\/=-]{16,}/gi;
+const BASIC_RE = /\b(Authorization:\s*Basic\s+)[A-Za-z0-9+\/=]{8,}/gi;   // only in a header: "Basic" is also a word
 
 /** Every form a known secret value can take in text: as given, bare token, URL-encoded. */
 export function secretForms(value: unknown): string[] {
@@ -53,5 +55,5 @@ export function redactText(text: string, knownValues: Iterable<unknown> = []): s
     let out = text;
     for (const f of [...forms].sort((a, b) => b.length - a.length)) out = out.split(f).join(REDACTED);
     for (const re of SECRET_SHAPES) out = out.replace(re, REDACTED);
-    return out.replace(BEARER_RE, (_m, g1) => g1 + REDACTED);
+    return out.replace(BEARER_RE, (_m, g1) => g1 + REDACTED).replace(BASIC_RE, (_m, g1) => g1 + REDACTED);
 }

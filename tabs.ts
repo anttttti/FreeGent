@@ -68,6 +68,13 @@ function activateTab(key) {
     if (key === 'chat')     _updateChatEmpty?.();
 }
 
+/** A tab is a div: without these it takes no focus and answers neither Enter nor Space. A key pressed on its close button stays the button's (pm examination 86). */
+function _tabKeyboard(tab: HTMLElement, activate: () => void): void {
+    tab.tabIndex = 0;
+    tab.setAttribute('role', 'button');
+    tab.onkeydown = e => { if (e.target === tab && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(); } };
+}
+
 function openFileTab(name) {
     if (fileTabs.has(name)) { activateTab(name); return; }
 
@@ -79,6 +86,7 @@ function openFileTab(name) {
     const tab = document.createElement('div');
     tab.className = 'tab';
     tab.onclick = () => activateTab(name);
+    _tabKeyboard(tab, () => activateTab(name));
     const label = document.createElement('span');
     label.textContent = name;
     const closeBtn = document.createElement('button');
@@ -238,6 +246,7 @@ function openFileTab(name) {
             editorWrap.textContent = '';
             editorWrap.style.cssText = 'flex:1;display:flex;padding:0;overflow:hidden;height:100%;';
             const iframe = document.createElement('iframe');
+            iframe.title = 'PDF preview';
             iframe.style.cssText = 'flex:1;border:none;width:100%;height:100%;';
             iframe.src = url;
             editorWrap.appendChild(iframe);
@@ -304,6 +313,7 @@ function openFileTab(name) {
                 const html = (await mammoth.convertToHtml({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })).value;
                 editorWrap.style.cssText = 'flex:1;display:flex;padding:0;overflow:hidden;height:100%;';
                 const frame = document.createElement('iframe');
+                frame.title = 'Document preview';
                 frame.setAttribute('sandbox', '');
                 frame.style.cssText = 'flex:1;border:none;width:100%;height:100%;background:#fff;';
                 frame.srcdoc = '<!DOCTYPE html><meta charset="utf-8">' + sandboxCspMeta() + '<style>body{font:15px/1.55 system-ui,sans-serif;max-width:46em;margin:0 auto;padding:20px;color:#222}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style>' + html;
@@ -1129,6 +1139,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     const iframe = document.createElement('iframe');
     // artifact-iframe: lets the page's cross-origin GETs use the preview fetch relay.
     iframe.className = 'artifact-iframe fg-check-iframe';
+    iframe.title = 'Page check';
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms');
     iframe.setAttribute('aria-hidden', 'true');
     iframe.tabIndex = -1;
@@ -1373,6 +1384,7 @@ async function openArtifactTab(title, html, { isPreview = true, generated = fals
     const tab = document.createElement('div');
     tab.className = 'tab';
     tab.onclick = () => activateTab(key);
+    _tabKeyboard(tab, () => activateTab(key));
     const label = document.createElement('span');
     label.textContent = `▶ ${title.split('/').pop()}`;
     const closeBtn = document.createElement('button');
@@ -1385,6 +1397,7 @@ async function openArtifactTab(title, html, { isPreview = true, generated = fals
     panel.className = 'tab-panel artifact-panel';
     const iframe = document.createElement('iframe');
     iframe.className = 'artifact-iframe';
+    iframe.title = 'Preview';
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
     iframe.srcdoc = content;
     panel.appendChild(iframe);

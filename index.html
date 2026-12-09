@@ -207,7 +207,7 @@
 
             <!-- Active model display (replaces dropdown selectors) -->
             <div class="hdr-model-wrap-outer" onmouseenter="showModelCooldownPopup()" onmouseleave="hideModelCooldownPopup()">
-                <div class="hdr-model-display-wrap" onclick="activateTab('settings');switchSettingsTab('model')" title="Click to configure models">
+                <div class="hdr-model-display-wrap" role="button" tabindex="0" onclick="activateTab('settings');switchSettingsTab('model')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" title="Click to configure models">
                     <span class="hdr-model-icon">⬡</span>
                     <span id="hdr-model-display" class="hdr-model-text">—</span>
                 </div>

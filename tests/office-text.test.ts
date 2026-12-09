@@ -124,12 +124,12 @@ describe('office-text', () => {
         expect(get().length).toBe(150 * 1024 * 1024);
         expect(get().length).toBe(150 * 1024 * 1024);
     }, 60_000);
-    it('a workbook declaring more than the rewrite budget goes to SheetJS unchanged', async () => {
+    it('a workbook declaring more than the archive budget is refused, not handed to SheetJS to inflate (a 25 MB bomb declares gigabytes; pm examination 128)', async () => {
         const zip = await zipFiles([
             { name: 'xl/sharedStrings.xml', data: enc('<sst><si><t>&#128578;</t></si></sst>') },
             { name: 'xl/media/image1.png', data: enc('p'.repeat(5000)) },
         ]);
         setDeclaredSize(zip, 'xl/media/image1.png', 300 * 1024 * 1024);
-        expect(await fixXlsxCharRefs(zip)).toBe(zip);
+        await expect(fixXlsxCharRefs(zip)).rejects.toThrow(/more than 256 MB/);
     });
 });

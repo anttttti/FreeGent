@@ -42,6 +42,17 @@ describe('redactText: credential shapes', () => {
     it('keeps the Bearer word and redacts its token', () => {
         expect(redactText('Authorization: Bearer abcdefghijklmnop12345')).toBe(`Authorization: Bearer ${REDACTED}`);
     });
+    it('redacts a whole PEM private key block, whatever it is called, and keeps the text around it (pm examination 167)', () => {
+        const dash = '-----', body = 'MIIEowIBAAKCAQEAyn1Xk3q9zZ0aJm8\nQ2xhdWRlIHdhcyBoZXJl';
+        for (const kind of ['RSA PRIVATE KEY', 'PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'EC PRIVATE KEY'])
+            expect(redactText(`key:\n${dash}BEGIN ${kind}${dash}\n${body}\n${dash}END ${kind}${dash}\nend`)).toBe(`key:\n${REDACTED}\nend`);
+        expect(redactText(`a certificate is not one: ${dash}BEGIN CERTIFICATE${dash}\nMIIB\n${dash}END CERTIFICATE${dash}`)).toContain('BEGIN CERTIFICATE');
+    });
+    it('keeps "Basic" and redacts its credentials in an Authorization header, but not the word in prose', () => {
+        expect(redactText('Authorization: Basic dXNlcjpwYXNzd29yZDEyMw==')).toBe(`Authorization: Basic ${REDACTED}`);
+        const t = 'Basic internationalization of the interface is on the list';
+        expect(redactText(t)).toBe(t);
+    });
     it('leaves ordinary text alone', () => {
         const t = 'Use the sk prefix, a short-token, and https://example.com/path?x=1';
         expect(redactText(t)).toBe(t);

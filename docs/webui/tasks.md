@@ -38,7 +38,7 @@ Gates check a task before it moves to Review or Done. They are set in **Settings
 |---|---|
 | Acceptance criteria review | Checks each acceptance criterion against the changed files |
 | Test runner | Runs the project's tests: `npm test` when `package.json` has a real test script, otherwise each test file on its own (`test_*.mjs`/`.js`/`.py`, `*.test.js`, `*.spec.js`, `*_test.py`, also under `tests/`; JavaScript with `node`, Python with `python3`, which runs its `test_*` functions and `unittest` cases without pytest). A failing test blocks Done and names the file. Needs a code sandbox. A suite still running after 90 seconds does not hold Done: it passes as unverified (`qa: unverified`). |
-| Page check | In the browser, with its own checkbox (**Browser page check**, independent of the test runner): loads the project's root `index.html` (or its only root page) as `check_page` does; an error on load blocks Done. A page that loads without errors but shows nothing (no text, media, controls, or drawn canvas) is bounced once; the second Done is accepted as unverified. |
+| Page check | In the browser, with its own checkbox (**QA page check**, independent of the test runner): loads the project's root `index.html` (or its only root page) as `check_page` does; an error on load blocks Done. A page that loads without errors but shows nothing (no text, media, controls, or drawn canvas) is bounced once; the second Done is accepted as unverified. |
 
 The test runner and the page check bounce a given failure once. If the agent marks the task done again with the same failure (it may predate the task), the task moves to Done marked `qa: unverified`, and the agent is told to say so. A test tool the sandbox lacks (for example `node:test` or pytest) is not counted as a failure.
 | Regression guard | Runs the project's build, lint or typecheck command (from `WORKFLOW.md` or detected from `package.json`). Off by default. |
@@ -52,4 +52,4 @@ Also in Settings → Agent, under Autonomous Agent Loop:
 
 - **Task/Progress Ledger** keeps explicit ledger files for coherence over long runs.
 - **Review message logs** saves each session log to `logs/` and creates a task to review it for inefficiencies.
-- **Consecutive failure limit** pauses the loop when that many tasks in a row fail without progress, so you can look and redirect.
+- **Runner failure limit** pauses the loop when that many tasks in a row fail without progress, so you can look and redirect.

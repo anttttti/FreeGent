@@ -23,6 +23,7 @@ function _makeSvgObject(svgText) {
     const w  = parseFloat(wm?.[1] ?? vb?.[1] ?? '0') || 400;
     const h  = parseFloat(hm?.[1] ?? vb?.[2] ?? '0') || 400;
     const iframe = document.createElement('iframe');
+    iframe.title = 'SVG image';
     iframe.setAttribute('sandbox', '');
     iframe.style.cssText = `display:block;width:min(100%,${w}px);aspect-ratio:${w}/${h};border:none;border-radius:6px;margin:6px 0;`;
     // At the Local level the frame's own requests are limited like the code sandbox's: an <image href="https://…"> in a model's SVG is a request out (review of de2c857).
@@ -1165,8 +1166,8 @@ export function createResponsePlaceholder(container: null | undefined = null, op
             setPrompt(text) {
                 colTabs.pres.Prompt.textContent = text;
                 // Auto-open the Prompt tab in the live column so the step graph
-                // shows content immediately (before Output/Thinking tokens arrive).
-                colTabs.openTab('Prompt');
+                // shows content immediately (before Output/Thinking tokens arrive). Not for a finished step: complete() closed its tabs (as in append).
+                if (!done) colTabs.openTab('Prompt');
                 _ensureAggEntry(); aggTabs.pres.Prompt.textContent = text;
                 _stepPanes.touch(_panes);
                 scrollBottom(msgs);
@@ -1261,11 +1262,11 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                 if (text && _ghostCol && _ghostCol !== colEl) { _ghostColClose?.(); _ghostColClose = null; _ghostCol.remove(); _ghostCol = null; }
                 if (text) hasOutput = true;
                 latestOut = null;
-                colTabs.openTab('Output');
+                if (!done) colTabs.openTab('Output');
                 _renderOutputText(colTabs.pres.Output, text);
                 if (text) {
                     _ensureAggEntry();
-                    aggTabs.openTab('Output');
+                    if (!done) aggTabs.openTab('Output');
                     if (!aggTabs.pres.Output.hasChildNodes()) {
                         // Lead with \n so consecutive step-output boxes in the aggregate
                         // panel are visually separated rather than running together.

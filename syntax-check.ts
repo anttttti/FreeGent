@@ -72,14 +72,16 @@ function _parseJs(acorn: any, text: string, kind: 'module' | 'script' | 'either'
     if (!asScript) return null;
     return (asScript.pos ?? 0) > (asModule.pos ?? 0) ? asScript : asModule;
 }
-// JSX or Flow in a .js file (a React app's components) is not JavaScript to acorn: an error at a "<" or ":" that the file's
-// syntax explains is not reported.
-const _looksLikeJsx = (text: string) => /<\/?[A-Za-z][\w.:-]*(\s[^<>]*)?\/?>/.test(text) && /\breturn\s*\(?\s*</.test(text);
+// JSX in a .js file (a React app's components) is not JavaScript to acorn: an error at a "<" that opens a tag or a fragment, where an
+// expression may start (after return, "(", "=>" and the like), is not reported. Whether the file has a `return <` somewhere says nothing
+// about this one: `() => <div/>` and `p ? <b/> : <i/>` were reported as syntax errors.
+const _startsJsx = (text: string, pos: number) =>
+    /^<[A-Za-z>]/.test(text.slice(pos, pos + 2)) && /(?:\breturn|=>|[(=?:,&|[{])\s*$/.test(text.slice(Math.max(0, pos - 40), pos));
 
 function _jsError(acorn: any, text: string, kind: 'module' | 'script' | 'either'): { loc: Loc; msg: string } | null {
     const e = _parseJs(acorn, text, kind);
     if (!e) return null;
-    if (text[e.pos] === '<' && _looksLikeJsx(text)) return null;
+    if (_startsJsx(text, e.pos)) return null;
     return { loc: e.loc ? { line: e.loc.line, column: e.loc.column } : _locOfOffset(text, e.pos ?? 0), msg: String(e.message).replace(/\s*\(\d+:\d+\)$/, '') };
 }
 

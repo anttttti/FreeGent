@@ -4,7 +4,7 @@ The agent runs code through the `execute_code` tool. Where that code runs depend
 
 | Language | Where it runs | Needs |
 |---|---|---|
-| JavaScript | A sandboxed frame in the browser, inside a Worker (a tight loop cannot freeze the page; Stop and a 60 s timeout end it) | nothing, always on; `tool()` loads [processing programs](browser.md#processing-programs) on demand |
+| JavaScript | A sandboxed frame in the browser, inside a Worker (a tight loop cannot freeze the page; Stop and a 60 s timeout end it); a headless run (`fg-run`, `freegent -p`) runs it as a `node` process under the limit of every command there: 120 s, or the call's `timeout_s` up to 900 s | nothing, always on; `tool()` loads [processing programs](browser.md#processing-programs) on demand |
 | Python | Pyodide (Python in WebAssembly) in the browser. Pure-Python packages install with `micropip`. | loads on first use or at startup |
 | Bash | **WASM** (default): a bash-compatible shell in the browser. 256 of the most common bash commands, builtins and keywords are implemented there: `grep`, `sed`, `awk`, `find`, `sort`, `tr` and similar. **Local**: real bash on your machine through the dev server. **None**: bash disabled. | The WebAssembly packages (29, such as `jq` and `lua`) download on first use and are cached in IndexedDB; `ffmpeg`, `ffprobe`, `duckdb` and `tesseract` load on first use too |
 

@@ -211,7 +211,7 @@ export class SessionPersistence {
                 const { appendFile, mkdir, stat, open } = await import('node:fs/promises') as any;
                 // @ts-ignore
                 const { join }              = await import('node:path') as any;
-                await mkdir(this.dir, { recursive: true });
+                await mkdir(this.dir, { recursive: true, mode: 0o700 });   // the logs are transcripts: the user's alone (a directory or file that already exists keeps its mode)
                 while (todo.length) {
                     const [id, events] = todo[0];
                     if (events.length) {
@@ -234,11 +234,11 @@ export class SessionPersistence {
                                 // One marker line (not an event) so that load() can say the tail is missing; a resumed session otherwise looked complete (review 2026-11-12 H03).
                                 // The marker always starts on its own line (a blank line is skipped on load): a log whose last write was torn, in an earlier run, has no newline to end on (review of a7f8091).
                                 // A failed append rejects and is retried with the batch, like an event write; the session counts as capped only once the marker is there (X004).
-                                await appendFile(path, '\n' + JSON.stringify({ capped: true, maxFileBytes: this.limits.maxFileBytes }) + '\n', 'utf8');
+                                await appendFile(path, '\n' + JSON.stringify({ capped: true, maxFileBytes: this.limits.maxFileBytes }) + '\n', { encoding: 'utf8', mode: 0o600 });
                                 this.capped.add(id);
                             } else {
                                 this.dirty.add(id);          // until the append is known to have completed
-                                await appendFile(path, lines, 'utf8');
+                                await appendFile(path, lines, { encoding: 'utf8', mode: 0o600 });
                                 this.dirty.delete(id);
                                 this.sizes.set(id, size! + bytes);
                             }

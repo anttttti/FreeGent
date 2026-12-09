@@ -70,6 +70,11 @@ with `--api-url` and `--api-key`.
 | `--mcp-config` | | JSON array of MCP servers for this run; replaces saved ones |
 | `--sidecar-dir` | | Write `fg-tasks/` and `memory/` here instead of the workspace |
 | `--log`, `--no-log` | `~/.freegent/fg-agent.log` | JSONL turn log |
+| `--yolo`, `--dangerously-skip-permissions` | | Accepted and ignored, so scripts written for other agents still run: this form has nobody to ask and allows everything (the [TUI](tui.md#tool-approval) uses them to skip its questions) |
+
+## Exit codes
+
+`0`: the run finished (also `--help` and `--print-model`). `1`: the run or the model call ended in an error, a task file or MCP config could not be read, or no request was given (the usage is printed). `2`: the command line is invalid: an unknown option, a value that is missing or out of range, or inputs that conflict.
 
 QA gates are off by default in headless runs, unlike in the browser.
 

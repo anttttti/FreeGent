@@ -47,19 +47,19 @@ after touching bridges or load order.
 - **No raw `fetch(...)` to LLM completion endpoints** — use `callLLMComplete` or the streaming loops (see below). Model catalogs and OAuth key exchanges are not completions.
 - **`buildSystemPrompt()` runs on every LLM request** — keep it cheap; don't cache its output.
 - **All history uses OAI format.** The chat's history is a Session event log (`chat-history.ts`); `getChatHistory()` projects it to `{role: 'user'|'assistant'|'tool', content}` messages, and that plain array is also the persisted and exported format (the export key is still `openaiHistory`). Gemini requests are converted from OAI format at call time; fn-tag models get a text-tag projection per request (`fnTagMessages`). Workers get their own local history (`localOH`); they never touch the chat's.
-- **Tool results go through `truncateResultForHistory()` before history storage** (`llm-loops.ts`). Add a truncation case there for any new tool that can return large results.
+- **Tool results go through `truncateResultForHistory()` before history storage** (`history.ts`). Add a truncation case there for any new tool that can return large results.
 
 ## Key global mutable state (state.ts)
 
 Owned by `state.ts` (ES module): ~21 shared vars, each with `export let X` + `setX()` setter +
-a `globalThis` bridge (unused since all files are modules). Highlights:
+a `globalThis` bridge (a reactive getter and setter per name, and the setters themselves: files that do not import `state.ts`, such as `chat-state.ts` and `workspace.ts`, read and call them through it; the bridge is load-bearing). Highlights:
 
 | Variable | Purpose |
 |---|---|
 | `getChatHistory()` / `setChatHistory()` (`chat-history.ts`) | Director conversation history: a projection of the chat's Session (OAI format; converted for Gemini at call time) |
 | `activePlaceholder` | Current chat response container; null between turns |
 | `activeAbortController` | Stop-button AbortController; null between turns |
-| `agentBreaking` | True while a break (partial stop) is in progress |
+| `softStopPending` | True while a break (partial stop) is in progress |
 | `mainAgentRole` | Active main-agent role (Agent by default; Director after handover) |
 | `currentTurnSkills` / `_reactiveFired` | Per-turn skill trigger state |
 
@@ -212,7 +212,7 @@ Role injection (`workers.ts` → `_roleSkillBodies(roleName)`): skills with a ma
 - `system-prompt.ts` — `buildSystemPrompt()` (split out of tools.ts)
 - `skill-guidance.ts` — trigger evaluation, `buildTriggeredGuidance()`, `reactiveSkillGuidance()`, `completionGateGuidance()`
 - `step-validator.ts` — three-band output validation engine + `AGENT_TOOL_NAMES` canonical list
-- `llm-loops.ts` — `runTurn()`, `_handleTurnState()`, `_runToolCalls()`, `_STEP_CHECKS`, nudge helpers, `truncateResultForHistory()`
+- `llm-loops.ts` — `runTurn()`, `_handleTurnState()`, `_runToolCalls()`, `_STEP_CHECKS`, nudge helpers
 - `llm-shared.ts` — `withRetry()`, retry handlers, compaction, `specToEndpoint()`, `oaiEndpoint()`
 - `workers.ts` — `callLLMComplete()`, `executeWorkers()`, `runWorkerTurn()`, roles, diff/merge utils
 - `agent-core.ts` — `agentSend` entry point, checkpoint system, per-turn skill/tool trigger evaluation, Agent→Director handover

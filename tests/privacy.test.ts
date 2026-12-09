@@ -14,6 +14,12 @@ describe('isLocalAddress', () => {
         for (const h of ['api.groq.com', '8.8.8.8', '172.32.0.1', '172.15.0.1', '192.169.0.1', '11.0.0.1', 'localhost.evil.com', '2606:4700::1', ''])
             expect(isLocalAddress(h), h).toBe(false);
     });
+    it('reads an address as the URL parser does: a bare integer or a hex or octal form is an IPv4 address, not a single-label LAN name (pm examination 165)', () => {
+        for (const h of ['2130706433', '0x7f.1', '0177.0.0.1', '3232235777', '0xc0a80101'])   // 127.0.0.1, 127.0.0.1, 127.0.0.1, 192.168.1.1, 192.168.1.1
+            expect(isLocalAddress(h), h).toBe(true);
+        for (const h of ['134744072', '0x8080808', '010100000010', '4294967296'])   // 8.8.8.8 twice, 65.0.0.8 (octal), and one past the IPv4 range (no address)
+            expect(isLocalAddress(h), h).toBe(false);
+    });
 });
 
 describe('privacyBlockReason', () => {

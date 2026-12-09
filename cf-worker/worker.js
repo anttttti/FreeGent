@@ -814,7 +814,7 @@ async function _unlocked(request, env) {
 async function _rateLimited(request, env, kind) {
     const limiter = env && env.FG_RATE_LIMITER;
     if (!limiter) return false;
-    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const ip = _clientNet(request) || 'unknown';   // the client's network, as for the guest quota: an IPv6 client's temporary addresses are one key, not a new budget each
     try {
         const { success } = await limiter.limit({ key: `${kind}:${ip}` });
         return !success;

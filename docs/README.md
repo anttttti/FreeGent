@@ -20,4 +20,4 @@ The user guide below is built with VitePress and published at <https://freegent.
 | [contributing.md](contributing.md) | Checks, tests, deploying |
 | [../AGENTS.md](../AGENTS.md) | Module model, rules, agent-loop architecture |
 | [prompts/](prompts/README.md) | Generated snapshots of the runtime system prompts |
-| [shiro/](shiro) | Coverage of the in-browser shell's commands |
+| [shiro/](shiro/command-inventory.md) | Coverage of the in-browser shell's commands |

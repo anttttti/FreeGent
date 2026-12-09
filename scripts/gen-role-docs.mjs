@@ -9,10 +9,11 @@
  * role.tools with enabledTools, so the model only sees what it can actually call.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const check = process.argv.includes('--check'), stale = [];   // --check: write nothing, exit 1 when a generated file differs from what the code gives
 const __dir = dirname(fileURLToPath(import.meta.url));
 const root  = resolve(__dir, '..');
 const src   = readFileSync(resolve(root, 'workers.ts'), 'utf8');
@@ -191,8 +192,12 @@ for (const role of roles) {
     ].filter(l => l !== null).join('\n');
 
     const outPath = resolve(root, 'docs/prompts', outFile);
+    if (check) { if (!existsSync(outPath) || readFileSync(outPath, 'utf8') !== content) stale.push(outFile); continue; }
     writeFileSync(outPath, content, 'utf8');
     console.log(`  wrote ${outFile} (${role.tools.length} tools)`);
 }
 
-console.log('Done.');
+if (check) {
+    if (stale.length) { console.error(`role docs are stale: ${stale.join(', ')}. Run: node scripts/gen-role-docs.mjs`); process.exit(1); }
+    console.log('role docs current');
+} else console.log('Done.');

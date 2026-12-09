@@ -229,14 +229,14 @@ async function speakText(text) {
     const clean = _cleanForSpeech(text);
     for (const entry of _getTtsList()) {
         const [provider, model] = entry.split('|');
-        if (provider === 'browser') { _webSpeechSpeak(clean); return; }
+        if (provider === 'browser') { if (_webSpeechSpeak(clean)) return; continue; }   // a browser that cannot speak leaves the next entry of the list to try
         const key = _providerKey(provider);
         if (key) { await _apiSpeak(clean, key, provider, model, entry); return; }
     }
 }
 
-function _webSpeechSpeak(text) {
-    if (!window.speechSynthesis) return;
+function _webSpeechSpeak(text): boolean {
+    if (!window.speechSynthesis) return false;
     const utt = new SpeechSynthesisUtterance(text);
     const voiceName = localStorage.getItem(KEYS.VOICE_TTS_VOICE);
     if (voiceName) {
@@ -246,6 +246,7 @@ function _webSpeechSpeak(text) {
     utt.rate  = parseFloat(localStorage.getItem(KEYS.VOICE_TTS_RATE)  || '1');
     utt.pitch = parseFloat(localStorage.getItem(KEYS.VOICE_TTS_PITCH) || '1');
     window.speechSynthesis.speak(utt);
+    return true;
 }
 
 let _ttsSeq = 0;   // the newest speech request: an older one that answers late, or one made before Stop, does not play (review of de28506)

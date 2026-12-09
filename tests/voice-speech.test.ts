@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
 import { pcmToWav, playableSpeech } from '../voice.ts';
-import { renameRetiredVoiceModels, voiceListOf } from '../storage-keys.ts';
+import { renameRetiredVoiceModels, voiceListOf, KEYS } from '../storage-keys.ts';
 
 // jsdom's Blob has no arrayBuffer(); browsers do.
 beforeAll(() => { vi.stubGlobal('Blob', NodeBlob); });
@@ -36,5 +36,19 @@ describe('retired voice models', () => {
         expect(voiceListOf([], dflt)).toEqual([]);
         expect(voiceListOf(null, dflt)).toBe(dflt);
         expect(voiceListOf({ 0: 'x' }, dflt)).toBe(dflt);
+    });
+});
+
+describe('speakText with a browser entry first', () => {
+    it('goes on to the next entry of the list when the browser cannot speak, instead of staying silent (pm examination 143)', async () => {
+        const W = window as any;
+        delete W.speechSynthesis;   // Firefox on some systems, headless, blocked
+        localStorage.setItem(KEYS.VOICE_TTS_LIST, JSON.stringify(['browser|webspeech', 'openrouter|google/gemini-3.8-flash-tts']));
+        W.getOpenRouterKey = () => 'synthetic-key';
+        const f = vi.fn(async () => ({ ok: false, text: async () => 'refused' }));
+        vi.stubGlobal('fetch', f);
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try { await W.speakText('hello'); } finally { err.mockRestore(); vi.unstubAllGlobals(); delete W.getOpenRouterKey; localStorage.removeItem(KEYS.VOICE_TTS_LIST); }
+        expect(f).toHaveBeenCalledTimes(1);
     });
 });

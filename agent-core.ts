@@ -329,7 +329,7 @@ async function applyCheckpoint(ckptId: string): Promise<boolean> {
     }
     if (restored === 'missing' && !confirm('There is no workspace snapshot for this point, so the files cannot be put back.\n\nOK rewinds the conversation only (the workspace stays as it is); Cancel changes nothing.')) return false;
     setChatHistory(getChatHistory().slice(0, openaiLen));
-    lastUserMessageText  = '';
+    setLastUserMessageText('');
     // Checkpoint id is a Date.now() timestamp — see saveCheckpoint.
     _pruneLogsFrom(parseInt(ckptId, 10));
     // Restore the role active at checkpoint time so rerun starts from the right role.
@@ -1571,8 +1571,8 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     input.innerHTML = '';
     autoResizeTextarea(input);
     window.clearInputDraft?.();  // remove saved draft now that the message is sent (bridged late by init.ts)
-    lastUserMessageText = rawText;
-    _currentUserIntent  = rawText; // used by intent validation in executeToolAsync
+    setLastUserMessageText(rawText);
+    setCurrentUserIntent(rawText); // used by intent validation in executeToolAsync
     (window as any).resetIntentTaint?.();   // a new request: nothing external has been read yet
     if (rawText.trim()) _userInputHistory.push(rawText);
     endPreparation(_prep);
@@ -1925,7 +1925,7 @@ function createNewChat(): void {
     localStorage.setItem(KEYS.ACTIVE_CHAT, id);
     setChatHistory([]);
     setLastProvider('');
-    lastUserMessageText = '';
+    setLastUserMessageText('');
     if (typeof clearMainAgentRole === 'function') clearMainAgentRole();
     (window as any).cancelPendingApprovals?.();   // an approval from the previous chat must not act on this one
     clearImageAttachments();
@@ -1993,7 +1993,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
                             prepLease: Lease | null = null, prep: Preparation | null = null): Promise<TurnResult> {
     const _s = session ?? defaultSession;
     // The request this turn serves (a task prompt for Autopilot), for the intent check on risky tool calls.
-    if (_s === defaultSession) { _currentUserIntent = prompt; (window as any).resetIntentTaint?.(); }
+    if (_s === defaultSession) { setCurrentUserIntent(prompt); (window as any).resetIntentTaint?.(); }
 
     autoloadPyodideIfEnabled?.();
 

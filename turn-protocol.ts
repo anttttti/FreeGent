@@ -117,7 +117,9 @@ export async function _asksUser(text: string, ps: any): Promise<boolean> {
 //   textContent : the model's text this step
 //   step        : current step index
 //   ps          : mutable protocol state { finalCheck, cont, saved, substCheck, checkFires } (caller reads back)
-//   adapter     : { pushNudge(text), spliceFromSecondLast(count), histLen() }
+//   adapter     : { pushNudge(text), spliceFromSecondLast(count), histLen(), spliceReminder?(alsoReply) }; spliceReminder removes the completion
+//                 reminder by identity and returns true when it dealt with it (one the model has since worked past is left in place); on false, or
+//                 without it, the last one or two entries are spliced
 // Returns a control signal the caller acts on:
 //   { kind: 'return', text }  → caller returns text
 //   { kind: 'continue' }      → caller continues the step loop

@@ -45,6 +45,9 @@ export function isLocalAddress(host: string): boolean {
     let h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
     if (!h) return false;
     if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
+    // A number is an address, read the way the URL parser reads it (2130706433, 0x7f.1 and 0177.0.0.1 are 127.0.0.1; 134744072 is 8.8.8.8): it is no single-label LAN name, and one
+    // the parser rejects is no address at all.
+    if (/^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$/.test(h)) { try { h = new URL(`http://${h}/`).hostname; } catch { return false; } }
     const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
     if (v4) {
         const [a, b] = [Number(v4[1]), Number(v4[2])];

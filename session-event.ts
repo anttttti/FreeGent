@@ -38,10 +38,6 @@ export interface SessionEventMap {
     // stopped by the loop (repeated calls, step limit — then stopReason names it).
     'turn/end':          { turn: number; reason: TurnEndReason; durationMs?: number;
                            finish?: 'complete' | 'blocked' | 'running' | 'stopped' | 'error'; stopReason?: string | null };
-    // Open one model call + tool-execution cycle within a turn.
-    'step/start':        { turn: number; step: number; model: string; provider: string };
-    // Close a step.
-    'step/end':          { turn: number; step: number };
 
     // ── Surface events (produce LLM messages) ────────────────────────────────
     // User prompt or injected content (nudges, skills, context injections).
@@ -63,8 +59,6 @@ export interface SessionEventMap {
     };
 
     // ── Log-only events (not surfaced to model) ──────────────────────────────
-    // Streaming delta token — log-only, for replay fidelity.
-    'assistant/chunk':   { turn: number; step: number; delta: string };
     // Model-issued tool invocation before execution.
     'tool/call':         { turn: number; step: number; callId: string; name: string; arguments: string };
     // System prompt + tool schema snapshot before each LLM request.
