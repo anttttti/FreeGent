@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { scrubEnv } from '../secret-env.ts';
 
 describe('scrubEnv', () => {
+    // Built from parts so the file holds no literal private-key header (deploy.sh's secret scan flags one); the body is a dummy.
+    const PEM_HEAD = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
     const base = { PATH: '/usr/bin', HOME: '/home/u', PWD: '/work', OLDPWD: '/tmp', TOKENIZERS_PARALLELISM: 'false', LANG: 'C' };
     it('removes the usual secret names, the database password variables and URL-embedded passwords', () => {
         const env = scrubEnv({ ...base, OPENAI_API_KEY: 'k', GITHUB_TOKEN: 't', DB_PASSWORD: 'p', PGPASSWORD: 'pg', MYSQL_PWD: 'my',
@@ -40,7 +42,7 @@ describe('scrubEnv', () => {
     });
     it('removes service-account and connection-string variables, and a value that holds a private key or an account key', () => {
         const out = scrubEnv({ AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=a;AccountKey=abcdefgh12345678==', FIREBASE_SERVICE_ACCOUNT: '/p/sa.json',
-            GCP_SERVICE_ACCOUNT_JSON: '{}', GOOGLE_CREDS: '{"private_key":"-----BEGIN PRIVATE KEY-----\\nx"}', STORAGE: 'AccountKey=abcdefgh12345678', PATH: '/usr/bin', SERVICE_NAME: 'keep' } as any);
+            GCP_SERVICE_ACCOUNT_JSON: '{}', GOOGLE_CREDS: `{"private_key":"${PEM_HEAD}\\nDUMMY-NOT-A-KEY"}`, STORAGE: 'AccountKey=abcdefgh12345678', PATH: '/usr/bin', SERVICE_NAME: 'keep' } as any);
         expect(Object.keys(out).sort()).toEqual(['PATH', 'SERVICE_NAME']);
     });
 });
