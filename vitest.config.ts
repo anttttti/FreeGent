@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
+process.env.NODE_ENV = 'test';   // vitest 4 reads NODE_ENV at config load; containers/CI wrappers may set it to something else
+
 export default defineConfig({
     test: {
         globals:     true,
