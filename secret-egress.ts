@@ -77,7 +77,11 @@ const _SEEN_MAX = 2000;
 /** Remember the secret values of `text`, read from `file` (or from all of `file` when one output holds several). */
 export function noteSecrets(file: string | string[], text: string): void {
     const files = [file].flat();
-    for (const v of secretValues(text)) { if (_seen.size >= _SEEN_MAX) return; if (!_seen.has(v)) _seen.set(v, files); }
+    for (const v of secretValues(text)) {
+        if (_seen.has(v)) continue;
+        if (_seen.size >= _SEEN_MAX) _seen.delete(_seen.keys().next().value as string);   // the oldest goes: a new secret must be remembered, not dropped unseen
+        _seen.set(v, files);
+    }
 }
 export function resetSecrets(): void { _seen.clear(); }
 /** The credential files among the text files copied into a sandbox run: remembered before the code runs, so what it reads it cannot send out unnamed (review of 0c7051f: a read and a request in one run). */

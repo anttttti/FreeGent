@@ -26,7 +26,7 @@ let _loadId = 0;
 function _channel(): BroadcastChannel | null {
     if (_ch) return _ch;
     if (typeof BroadcastChannel === 'undefined') return null;
-    _ch = new BroadcastChannel(CHANNEL);
+    try { _ch = new BroadcastChannel(CHANNEL); } catch { return null; }   // a blocked or sandboxed context throws here
     _ch.onmessage = (e: MessageEvent) => {
         const d = e.data || {};
         if (d.kind === 'beat' || d.kind === 'hello') _lastBeat = Date.now();

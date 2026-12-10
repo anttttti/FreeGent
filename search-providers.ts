@@ -71,7 +71,7 @@ export async function tavilySearch(query: any): Promise<{ error: string; authFai
         const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
         return {
             source:  'Tavily',
-            results: data.results.map((r: any) => ({ title: r.title, url: _an(r.url), snippet: (r.content || '').slice(0, 400) }))
+            results: data.results.filter((r: any) => r?.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: (r.content || '').slice(0, 400) }))
         };
     } catch (e: any) { return { error: `Tavily: ${e.message}` }; }
 }
@@ -123,7 +123,7 @@ export async function braveSearch(query: any): Promise<any> {
         if (!Array.isArray(results)) return { error: 'Brave returned a reply without a results list' };
         const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
         // The fields of the other providers (title, url, snippet), not Brave's whole result object (thumbnail, profile, meta_url, extra_snippets…): fewer tokens, and deep-research reads `snippet`, which Brave's own field name (`description`) left empty.
-        return { source: 'Brave', results: results.filter((r: any) => r && typeof r === 'object').map((r: any) => r?.url ? { title: r.title, url: _an(r.url), snippet: String(r.description ?? r.snippet ?? r.content ?? '').slice(0, 400) } : r) };
+        return { source: 'Brave', results: results.filter((r: any) => r && typeof r === 'object' && r.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: String(r.description ?? r.snippet ?? r.content ?? '').slice(0, 400) })) };
     } catch (e: any) { return { error: `Brave: ${e.message}` }; }
 }
 

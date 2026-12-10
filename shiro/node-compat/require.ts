@@ -143,7 +143,7 @@ export function createRequireFunction(deps: RequireDeps): (modPath: string, from
                   // Try wildcard exports: "./*" -> "./dist/*"
                   for (const [key, value] of Object.entries(pkg.exports)) {
                     if (key.includes('*')) {
-                      const pattern = key.replace('./', '').replace('*', '(.*)');
+                      const pattern = key.replace('./', '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace('*', '(.*)');
                       const regex = new RegExp(`^${pattern}$`);
                       const match = subpath.match(regex);
                       if (match) {

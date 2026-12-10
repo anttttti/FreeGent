@@ -3,8 +3,7 @@
 // state — raw search results and page text are discarded after each synthesis round, so
 // no LLM call ever needs more than ~20k tokens of context regardless of research depth.
 // All LLM calls go through callLLMComplete (fully routed: rate limits, retry, rotation).
-// Depends on: config.js, workers.js (callLLMComplete), tools.js (executeToolAsync),
-//             state.js (softStopPending, activePlaceholder).
+// Depends on: state.js (softStopPending, activePlaceholder); the rest comes from the window bridge.
 import { softStopPending, activePlaceholder, activeAbortController } from './state.js';
 
 // Stop (not only a pause after the step): the turn has gone on, and this run must not search, spend model calls or write a report for it (harness review 4.7).
@@ -192,7 +191,7 @@ export const _DR_GAPS_CHECKS = [{
 // Entry point — executed as the deep_research tool.
 const DR_DEADLINE_MS = 20 * 60_000;
 export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUNDS }: { max_rounds?: number | undefined; } | undefined = {}): Promise<any> {
-    question = (question || '').trim();
+    question = String(question ?? '').trim();
     if (!question) return { error: 'deep_research: question is required' };
     if (question.length > 4000) question = question.slice(0, 4000);   // every round sends it to the model again: a pasted document would be paid for many times over (ZE33 DR1)
     const maxRounds = Math.min(Math.max(1, Number(max_rounds) || _DR_MAX_ROUNDS), 6);

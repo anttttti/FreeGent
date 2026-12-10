@@ -1007,7 +1007,7 @@
 <script>
 (function () {
     try {
-        if (navigator.doNotTrack === '1' || localStorage.getItem('fg_analytics') === '0') return;
+        if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || localStorage.getItem('fg_analytics') === '0') return;
         if (localStorage.getItem('fg_privacy_level') === 'local') return;
         // A copy run on the person's own machine or network (npm run dev, a self-hosted server) is not counted: the counter is for freegent.ai.
         if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1|.*\.(local|lan|internal)$)/i.test(location.hostname)) return;

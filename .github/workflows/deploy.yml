@@ -63,6 +63,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'   # workflow_dispatch from another branch builds but never publishes
     runs-on: ubuntu-latest
     permissions:
       pages: write

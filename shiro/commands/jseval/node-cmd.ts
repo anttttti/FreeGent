@@ -100,7 +100,6 @@ export const nodeCmd: Command = {
         new Function(`return (async () => {\n${transformESModules(stripShebang(code))}\n})`);
         return 0;
       } catch (e: any) {
-        if (!(e instanceof SyntaxError)) return 0;
         ctx.stderr += `${scriptPath || '[eval]'}\n${e.name}: ${e.message}\n`;
         return 1;
       }

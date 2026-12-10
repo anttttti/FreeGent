@@ -380,7 +380,7 @@ const WORKERS_TOOL_SPEC = {
     }
 };
 
-// Context7 tools are in TOOLS_SPEC and included whenever the role allows them.
+// Context7 tools are in TOOLS_SPEC; they are opt-in (tool-effects.ts), so they run only once enabled and the role allows them.
 // Disable per-config by adding context7_docs to disabledTools.
 
 export function _hasBashOrCode() {

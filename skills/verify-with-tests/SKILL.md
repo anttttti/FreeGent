@@ -3,7 +3,6 @@ name: verify-with-tests
 description: After editing code, use the project's own test suite to verify changes (pytest, unittest, npm test, etc.) when tests exist for the affected files.
 trigger_on_file_present: tests/, test/, spec/, __tests__/
 trigger_on_completion: triggered
-verify_criteria: The project's existing test suite was run against the edited files and all relevant tests passed.
 type: rule
 requires_tools: execute_code
 ---

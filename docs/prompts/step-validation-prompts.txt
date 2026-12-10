@@ -58,7 +58,7 @@ The output below is either meaningful text or degenerate garbage (repetitive/rep
 - Has >3 unique non-whitespace characters (likely real text)
 
 ### re_fail (deterministic garbage detection):
-- Any character repeated ≥25 times consecutively: /([\s\S])\1{24,}/
+- Any character repeated ≥25 times consecutively: /(\S)\1{24,}/ (whitespace is excluded: table padding is legitimate)
 - Leaked </thinking> or </think> at end of output (unclosed think tag)
 - Entire output is a bare open/close thinking tag
 

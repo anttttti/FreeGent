@@ -12,6 +12,16 @@ describe('inflate fallback', () => {
             }
         }
     }, 30_000);   // 2 s on a fast machine: it was the test that timed out at 5 s on the CI runner (exploration G01)
+    it('checks the trailer: a flipped payload byte or a wrong size throws, and concatenated members are all decoded', () => {
+        const gz = new Uint8Array(gzipSync(new TextEncoder().encode('hello hello hello hello')));
+        const badCrc = gz.slice(); badCrc[badCrc.length - 8] ^= 1;
+        expect(() => gunzipSync(badCrc)).toThrow(/checksum/);
+        const badSize = gz.slice(); badSize[badSize.length - 1] ^= 1;
+        expect(() => gunzipSync(badSize)).toThrow(/checksum/);
+        expect(() => gunzipSync(gz.slice(0, gz.length - 4))).toThrow(/Truncated|Unexpected/);
+        const two = Buffer.concat([gzipSync('first '), gzipSync('second')]);
+        expect(Buffer.from(gunzipSync(new Uint8Array(two))).toString()).toBe('first second');
+    });
     it('refuses gzip data that expands past the limit', () => {
         const bomb = new Uint8Array(gzipSync(new Uint8Array(4 * 1024 * 1024)));
         expect(() => gunzipSync(bomb, 1024 * 1024)).toThrow(/expands past/);

@@ -14,7 +14,6 @@
 
 export type TurnEndReason =
     | { kind: 'completed' }
-    | { kind: 'aborted' }
     | { kind: 'error'; message: string }
     | { kind: 'max-turns' }
     | { kind: 'soft-stop' };
@@ -60,7 +59,6 @@ export interface SessionEventMap {
 
     // ── Log-only events (not surfaced to model) ──────────────────────────────
     // Model-issued tool invocation before execution.
-    'tool/call':         { turn: number; step: number; callId: string; name: string; arguments: string };
     // System prompt + tool schema snapshot before each LLM request.
     // Stores lengths rather than full text to keep events lean.
     'request/header':    {

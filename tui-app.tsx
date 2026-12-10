@@ -1279,11 +1279,11 @@ function _setModel(spec: string): void {
         const w: any = dom.window;
         const known = (w.getAllModels?.() ?? []).some((m: any) => `${m.provider}|${m.model}` === spec);
         if (!known) {
-            const reg: any[] = JSON.parse(w.localStorage?.getItem?.('fg_custom_models') || '[]');
+            const reg: any[] = JSON.parse(w.localStorage?.getItem?.(KEYS.CUSTOM_MODELS) || '[]');
             if (!reg.find(m => `${m.provider}|${m.model}` === spec)) {
                 reg.push({ provider, model, label: model, released: '', contextK: 128,
                            params: 0, media: ['text'], tools: true, thinking: false, note: 'tui' });
-                w.localStorage?.setItem?.('fg_custom_models', JSON.stringify(reg));
+                w.localStorage?.setItem?.(KEYS.CUSTOM_MODELS, JSON.stringify(reg));
             }
         }
         const list: string[] = w.getMainModelList?.() ?? [];

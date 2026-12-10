@@ -137,8 +137,6 @@ export const KEYS = {
     RETRY_MODE:         'fg_retry_mode',
     RETRY_FIXED_MS:     'fg_retry_fixed_ms',
 
-    // Legacy global history keys (pre-multi-chat, migrated on first load)
-
     // ── Keys that were only raw strings in their modules, now in the registry ─────────
     ANALYTICS:                  'fg_analytics',
     APINEX_OBSERVED_RPM:        'fg_apinex_observed_rpm',

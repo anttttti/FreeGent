@@ -308,7 +308,7 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
 
         // Track read state for pruneSessionHistory & dedup check above.
         const contentLen = typeof result.content === 'string' ? result.content.length : 0;
-        _rf.set(rangeKey, contentLen > limit ? 'truncated' : 'full');
+        if (contentLen > 0) _rf.set(rangeKey, contentLen > limit ? 'truncated' : 'full');   // a read past the end of the file is not "read in full"
         if (contentHash !== null) _rf.set(hashKey, contentHash);
         // Only count full (unranged) reads — ranged reads are targeted navigation and should not be capped.
         if (!result.start_line && !result.end_line) _rf.set(countKey, readCount + 1);

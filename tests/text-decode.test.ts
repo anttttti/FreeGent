@@ -22,4 +22,10 @@ describe('decodeTextBytes (codex campaign 7, case 074)', () => {
         expect(decodeTextBytes(u(0x41, 0x00, 0xff, 0x80))).toBeNull();
         expect(decodeTextBytes(u(0x00, 0x01, 0x02))).toBeNull();
     });
+    it('a UTF-8 character cut at the end of a partial read is not an error, so the text stays UTF-8', () => {
+        const full = new TextEncoder().encode('naïve café');
+        const cut = full.subarray(0, full.length - 1);                 // ends inside the two-byte "é"
+        expect(decodeTextBytes(cut, true)).toBe('naïve caf');
+        expect(decodeTextBytes(cut, false)).not.toBe('naïve caf');       // whole file: falls back to windows-1252
+    });
 });

@@ -53,6 +53,7 @@ const _indent = (l: string): string => (/^[ \t]*/.exec(l) ?? [''])[0];
 function _lineSim(a: string, b: string): number {
     if (a === b) return 1;
     if (!a || !b) return 0;
+    if (a.length > 400 || b.length > 400) return 0;   // O(a*b): 5000-char lines took 3 s per call; long lines match only when equal
     if (Math.abs(a.length - b.length) > Math.max(a.length, b.length) / 2) return 0;
     const n = b.length; let prev = new Array(n + 1).fill(0), cur = new Array(n + 1).fill(0);
     for (let i = 1; i <= a.length; i++) {

@@ -19,7 +19,7 @@ function build(lengths: ArrayLike<number>, n: number): Huff {
 let fixedL: Huff | null = null, fixedD: Huff | null = null;
 
 /** `maxOut`: the most bytes the data may expand to (a ZIP entry's declared size); more throws instead of growing the buffer. */
-export function inflateRaw(src: Uint8Array, start = 0, maxOut = Infinity): Uint8Array {
+export function inflateRaw(src: Uint8Array, start = 0, maxOut = Infinity, endRef?: { end: number }): Uint8Array {
     let pos = start, bitBuf = 0, bitCnt = 0;
     let out = new Uint8Array(Math.min(maxOut, Math.max(1024, src.length * 4))), op = 0;
     const bits = (n: number): number => {
@@ -109,17 +109,41 @@ export function inflateRaw(src: Uint8Array, start = 0, maxOut = Infinity): Uint8
             }
         }
     }
+    if (endRef) endRef.end = pos;   // the first byte after the stream (a gzip trailer starts here)
     return out.subarray(0, op);
 }
 
-/** `maxOut`: the most bytes the data may expand to (default 256 MB): a few KB of gzip can otherwise expand to gigabytes. */
+let _crcTable: Uint32Array | null = null;
+function crc32(data: Uint8Array): number {
+    if (!_crcTable) { _crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; _crcTable[n] = c >>> 0; } }
+    let c = 0xffffffff;
+    for (let i = 0; i < data.length; i++) c = _crcTable[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+}
+
+/** `maxOut`: the most bytes the data may expand to (default 256 MB, all members together): a few KB of gzip can otherwise expand to gigabytes.
+ *  Every member's CRC-32 and size are checked, and concatenated members are all decoded (as `gunzip` does). */
 export function gunzipSync(data: Uint8Array, maxOut = 256 * 1024 * 1024): Uint8Array {
     if (data.length < 18 || data[0] !== 0x1f || data[1] !== 0x8b) throw new Error('Not a gzip file');
-    const flg = data[3];
-    let p = 10;
-    if (flg & 4) p += 2 + (data[p] | (data[p + 1] << 8));
-    if (flg & 8) { while (data[p++]); }
-    if (flg & 16) { while (data[p++]); }
-    if (flg & 2) p += 2;
-    return inflateRaw(data, p, maxOut);
+    const parts: Uint8Array[] = []; let total = 0, p = 0;
+    do {
+        const flg = data[p + 3];
+        p += 10;
+        if (flg & 4) p += 2 + (data[p] | (data[p + 1] << 8));
+        if (flg & 8) { while (data[p++]); }
+        if (flg & 16) { while (data[p++]); }
+        if (flg & 2) p += 2;
+        const ref = { end: 0 };
+        const out = inflateRaw(data, p, maxOut - total, ref);
+        p = ref.end;
+        if (data.length - p < 8) throw new Error('Truncated gzip data');
+        const crc = (data[p] | (data[p + 1] << 8) | (data[p + 2] << 16) | (data[p + 3] << 24)) >>> 0;
+        const size = (data[p + 4] | (data[p + 5] << 8) | (data[p + 6] << 16) | (data[p + 7] << 24)) >>> 0;
+        if (crc !== crc32(out) || size !== (out.length >>> 0)) throw new Error('Corrupt gzip data (checksum mismatch)');
+        p += 8; total += out.length; parts.push(out);
+    } while (p + 18 <= data.length && data[p] === 0x1f && data[p + 1] === 0x8b);
+    if (parts.length === 1) return parts[0];
+    const all = new Uint8Array(total); let o = 0;
+    for (const x of parts) { all.set(x, o); o += x.length; }
+    return all;
 }

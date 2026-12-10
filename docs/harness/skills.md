@@ -47,6 +47,6 @@ trigger_on_filetype: .md
 2. …
 ```
 
-- `name` must match the folder name. Everything after the front matter is the body, injected as written.
+- `name` is what the skill is called (the Settings form makes the folder from it; the loader reads the name from the front matter). Everything after the front matter is the body, injected as written.
 - Keep skills short. Prefer a specific trigger over `session-start`.
 - Writing a file under `skills/` reloads the list at once.

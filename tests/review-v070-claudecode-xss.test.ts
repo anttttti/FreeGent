@@ -1,7 +1,7 @@
 // Review of 2026-10-14: the spreadsheet preview must not parse cell values as HTML, and the
 // passphrase header goes only to the Worker's own origin.
 import { describe, it, expect } from 'vitest';
-import { buildSheetTable, SHEET_PREVIEW_MAX_ROWS } from '../sheet-table.js';
+import { buildSheetTable, SHEET_PREVIEW_MAX_ROWS, SHEET_PREVIEW_MAX_COLS } from '../sheet-table.js';
 import { isDefaultWorkerUrl } from '../proxy.js';
 
 describe('buildSheetTable', () => {
@@ -17,6 +17,11 @@ describe('buildSheetTable', () => {
         const t = buildSheetTable(document, rows);
         expect(t.querySelectorAll('tr')).toHaveLength(SHEET_PREVIEW_MAX_ROWS + 1);
         expect(t.lastElementChild!.textContent).toContain('3 more rows');
+    });
+    it('caps the columns too and says so', () => {
+        const t = buildSheetTable(document, [Array.from({ length: SHEET_PREVIEW_MAX_COLS + 50 }, (_, i) => i)]);
+        expect(t.querySelectorAll('td')).toHaveLength(SHEET_PREVIEW_MAX_COLS + 1);
+        expect(t.lastElementChild!.textContent).toContain(`columns after ${SHEET_PREVIEW_MAX_COLS}`);
     });
 });
 

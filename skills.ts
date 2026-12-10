@@ -52,7 +52,7 @@ const TOOL_DESCRIPTIONS = {
     search_workspace:          'Search all workspace files for a literal string or regex',
     context7_docs:             'Look up library docs from Context7',
     run_git:                   'Run git commands in the workspace',
-    ast_query:                 'Query code structure with tree-sitter AST patterns',
+    ast_query:                 'List symbols, calls or references of a source file (regex based, not a parser)',
     generate_image:            'Generate an image via Hugging Face Inference API',
     check_page:                'Load an HTML page in a hidden sandbox; report errors and console output, click/press keys, probe state (browser only)',
 };
@@ -988,7 +988,7 @@ export const _skillNameConflicts: string[] = [];
 export async function loadSkills() {
     const seq = ++_skillsLoadSeq;
     const next = new Map<string, any>();
-    // Built-in skills (procedural; trigger-invoked like rules — there is no slash dispatcher)
+    // Built-in skills (procedural; trigger-invoked like rules; the skills registry also answers their slash commands)
     for (const skill of BUILTIN_SKILLS) {
         if (enabledBuiltinSkills.has(skill.name)) {
             next.set(skill.name, { ...skill, type: 'skill', path: 'builtin' });

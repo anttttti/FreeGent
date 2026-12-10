@@ -19,7 +19,8 @@ export async function findLocalModel(opts: { apiUrl?: string; key?: string; want
     const urls = opts.apiUrl ? [opts.apiUrl] : LOCAL_ENDPOINT_PRESETS.map(p => p.url);
     // Each request has its own timeout, but an Ollama that lists a hundred models is asked for each one's context size: the whole search has a deadline too, so boot does not wait for it (ZE30 D7).
     const deadline = new Promise<DetectResult[]>(res => { const t = setTimeout(() => res(urls.map(() => ({ ok: false, error: `no answer within ${DETECT_DEADLINE_MS / 1000} s` } as DetectResult))), opts.deadlineMs ?? DETECT_DEADLINE_MS); (t as any).unref?.(); });
-    const results = await Promise.race([Promise.all(urls.map(u => detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 }))), deadline]);
+    // The deadline applies to each server on its own: one slow server must not discard the answer of one that is up.
+    const results = await Promise.all(urls.map((u, i) => Promise.race([detectEndpoint(u, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500 }), deadline.then(r => r[i])])));
     const up = results.filter(r => r.ok);
     if (!up.length) return { found: null, also: [], error: opts.apiUrl ? results[0].error : `no model server answered at ${urls.join(', ')}` };
     const hit = up.find(r => !opts.wanted || r.models.some(m => m.id === opts.wanted));

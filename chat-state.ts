@@ -294,6 +294,7 @@ function evictOldChatCaches(retry: () => boolean): boolean {
 function saveHistory() {
     if (!activeChatId) return;
     if (activeChatId === _loadingChatId) return;
+    if ((window as any).chatLeaseHeld?.(activeChatId) === false) return;   // another tab took this chat over: a save from here would overwrite its history
     const _wfMode = typeof workflowMode !== 'undefined' && workflowMode;
     // A8 (updated): in headless/bench mode, SQLite is authoritative; the localStorage
     // history write is kept so browser-runner chats (workflowMode=true in a real
@@ -662,7 +663,7 @@ function _renderHistoryFallback() {
             const noteMatch = cleaned.match(/^<nudge>([\s\S]*)<\/nudge>$/);
             if (noteMatch) {
                 if (typeof getShowNudges === 'function' && getShowNudges()) {
-                    emitNudge?.('history', noteMatch[1], { suppressHistory: true, suppressLog: true });
+                    emitNudge?.('history:' + noteMatch[1], noteMatch[1], { suppressHistory: true, suppressLog: true });
                 }
             } else if (cleaned.startsWith('<tool_response>')) {
                 // Text-tag tool-calling path's synthetic result message — raw JSON tool output,

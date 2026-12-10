@@ -58,7 +58,8 @@ function _loadCM() {
 function _pickLanguage(filename, mods) {
     const ext = (filename.split('.').pop() || '').toLowerCase();
     if (['js','mjs','cjs'].includes(ext))       return mods.langJS();
-    if (['ts','tsx'].includes(ext))              return mods.langJS({ typescript: true });
+    if (ext === 'tsx')                          return mods.langJS({ typescript: true, jsx: true });
+    if (ext === 'ts')                           return mods.langJS({ typescript: true });
     if (['jsx'].includes(ext))                   return mods.langJS({ jsx: true });
     if (ext === 'py')                            return mods.langPY();
     if (['html','htm'].includes(ext))            return mods.langHTML();

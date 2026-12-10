@@ -253,7 +253,7 @@ function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
 
 function onPyodideAutoloadChange(checked) {
     localStorage.setItem('fg_pyodide_autoload', checked ? '1' : '0');
-    if (checked && (typeof pyodideStatus === 'undefined' || pyodideStatus === 'idle'))
+    if (checked && (typeof pyodideStatus === 'undefined' || pyodideStatus === 'idle' || pyodideStatus === 'error'))
         startPyodide?.();
 }
 
@@ -558,7 +558,7 @@ function populateSettingsForm() {
     const geoCb = (document.getElementById('privacy-geo') as HTMLInputElement);
     if (geoCb) geoCb.checked = localStorage.getItem('fg_geo_lookup') !== '0';
     const anCb = (document.getElementById('privacy-analytics') as HTMLInputElement);
-    if (anCb) anCb.checked = localStorage.getItem('fg_analytics') !== '0' && navigator.doNotTrack !== '1';
+    if (anCb) anCb.checked = localStorage.getItem('fg_analytics') !== '0' && navigator.doNotTrack !== '1' && !(navigator as any).globalPrivacyControl;
     const sbp = (document.getElementById('sandbox-provider') as HTMLInputElement);
     if (sbp) {
         let sbpVal = getSandboxProvider();
@@ -809,7 +809,7 @@ function renderModelCatalogTable() {
   <td class="model-table-id">${_lnk(_idText, _pageUrl, m.model)}</td>
   <td class="mt-label">${escapeHtml(m.label)}</td>
   <td class="model-table-params" data-l="Params">${_fmtParams(m.params ?? null)}</td>
-  <td data-l="Context">${m.contextK}K</td>
+  <td data-l="Context">${m.contextK ? m.contextK + 'K' : '?'}</td>
   <td data-l="Released"${m.releasedEstimated ? ' style="color:var(--muted)" title="Estimated: the provider gave no release date, so this is when the model was first found"' : ''}>${escapeHtml(m.released || '')}</td>
   <td data-l="Tools">${m.tools ? '✓' : ''}</td>
   <td data-l="Think">${m.thinking ? '✓' : ''}</td>

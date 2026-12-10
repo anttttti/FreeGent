@@ -38,6 +38,6 @@ export async function sitesSuffix(worker: string): Promise<string | null> {
     try {
         const r = await fetch(`${worker.replace(/\/$/, '')}/keys`);
         const s = (await r.json())?.sitesSuffix;
-        return typeof s === 'string' && /^\.[a-z0-9.-]+$/i.test(s) ? s : null;
+        return typeof s === 'string' && /^\.[a-z0-9]+(?:[.-][a-z0-9]+)*$/i.test(s) ? s : null;
     } catch { return null; }
 }

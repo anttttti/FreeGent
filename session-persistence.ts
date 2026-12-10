@@ -156,6 +156,7 @@ export class SessionPersistence {
      *   - an event past a gap (events lost before it).
      */
     async load(sessionId: string): Promise<SessionEvent[]> {
+        if (!/^[\w.-]+$/.test(sessionId) || sessionId.includes('..')) return [];   // an id is a file name here, never a path
         let text: string;
         try {
             // @ts-ignore — node:protocol imports; no @types/node in browser tsconfig (resolved at runtime)

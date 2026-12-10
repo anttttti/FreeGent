@@ -41,6 +41,7 @@ class ProcessTable {
     proc.kill();
     proc.status = 'killed';
     proc.exitCode = 130;
+    setTimeout(() => this.processes.delete(pid), 30_000);
     return true;
   }
 

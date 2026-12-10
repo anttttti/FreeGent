@@ -70,7 +70,7 @@ a `globalThis` bridge (a reactive getter and setter per name, and the setters th
 **Background LLM calls go through `callLLMComplete`** (the one exception is `compactHistory` in `llm-shared.ts`, which sends the main loop's own request so the endpoint's prefix cache is reused, with its own retry handler)**.** It handles provider routing, retry logic via `withRetry` + `_makeOAIRetryHandler`, model fallback, proxy support, and stepbox UI visibility.
 
 ```js
-callLLMComplete(prompt, { temperature, maxTokens, endpoint, label }, handle)
+callLLMComplete(prompt, { temperature, maxTokens, endpoint, label, history, maxAttempts, allowPartial, allowTokenCap }, handle)
 ```
 
 - `endpoint` — override with a specific `{provider, url, key, model}` object; null = active main model.
@@ -96,8 +96,7 @@ These manage their own streaming fetch because token-by-token display and mid-st
 ### Retry infrastructure (llm-shared.ts)
 
 - `withRetry(fn, onRetry, maxAttempts, isTransientOverride)` — core retry loop.
-- `_makeOAIRetryHandler({getEp, setEp, onNote, onContextOverflow, ...})` — handles 429s, server errors, model rotation, context overflow for OAI calls.
-- `_makeGeminiRetryHandler({getModel, setModel, onNote, ...})` — same for Gemini.
+- `_makeOAIRetryHandler({getEp, setEp, onNote, onContextOverflow, ...})` — handles 429s, server errors, model rotation, context overflow for OAI-format calls. There is no separate Gemini handler.
 - `parseContextOverflow(e)` — extracts available token headroom from vLLM/OpenAI overflow error messages.
 
 ### Context management
@@ -122,7 +121,7 @@ Framework messages injected mid-conversation use role to carry the signal where 
 - `executeWorkers(args)` — spawns parallel `runWorkerTurn` calls, applies staged file writes, resolves conflicts, optionally synthesises outputs.
 - `resolveFileConflicts(conflicts, snapshot, handle)` — LLM-assisted 3-way merge. Pass the outer stepbox handle to avoid a redundant sub-step.
 - `reduceWorkerOutputs(outputs, handle)` — synthesis LLM call. Pass the outer `reduceHandle`.
-- Worker model resolution: `getWorkerModel()` → first non-paused entry in the worker model list, or empty string (falls back to main model).
+- Worker model resolution: `getEffectiveWorkerModel()` → the saved `getWorkerModel()` choice if it is usable, else the next usable entry after it in the list, or empty string (falls back to main model). `getWorkerModel()` alone is the saved preference.
 - `resolveWorkerModelSpec(spec, role)` — resolves a spec string or role to a concrete `{provider, url, model}` endpoint.
 
 ## Stepbox handle contract
@@ -136,7 +135,7 @@ Every LLM step in the UI is represented by a handle with these methods:
 
 - `local/<name>` — File System Access API (real filesystem). Requires directory grant.
 - Bare `<name>` — IndexedDB workspace.
-- `agentWriteFile`, `agentReadFile`, `agentListFiles`, `agentDeleteFile` handle the routing. Writing `AGENTS.md` auto-calls `loadAgentsContext()`; writing `roles/*` auto-calls `loadRoles()`; writing `skills/*` auto-calls `loadSkills()`.
+- `agentWriteFile`, `agentReadFile`, `agentListFiles`, `agentDeleteFile` handle the routing. Writing `AGENTS.md` auto-calls `loadAgentsContext()`; writing `roles/*` auto-calls `loadRoles()`; writing `skills/*` or `rules/*` auto-calls `loadSkills()`.
 
 ## Skills
 
@@ -181,8 +180,8 @@ Everything after the frontmatter is the skill body — injected verbatim into th
 | `activeSkills` | Always-on skills toggled on by the user | Persisted in `fg_active_skills`; loaded at startup |
 | `currentTurnSkills` | `activeSkills` ∪ keyword-triggered matches | Rebuilt at start of each turn in `turn-context.ts` (`applyTurnTriggers`) |
 
-**Trigger matching** (`turn-context.ts` (`applyTurnTriggers`)): five passes run at the start of each turn, in order:
-1. **keyword (`trigger`)** — whole-word (`\b…\b`) match against the lower-cased user message
+**Trigger matching** (`turn-context.ts` (`applyTurnTriggers`)): these passes run at the start of each turn, in order (all trigger fields: `docs/harness/skills.md`):
+1. **keyword (`trigger`)** — whole-word match against the lower-cased user message (ASCII letters, digits and `_` make a word; any other character separates)
 2. **filetype (`trigger_on_filetype`)** — checks message text for the extension string AND (unless `:msg` suffix) checks workspace file extensions from the DOM (`.workspace-file-row[data-filename]`). Multi-part extensions like `.test.js` are matched against both the last and second-to-last dot segments.
 3. **lifecycle (`trigger_on_event`)** — `session-start` fires on the first message of a session; `task-start` fires when `_isTaskCompletionRequest()` returns true.
 4. **media (`trigger_on_media`)** — fires when the user's message includes an attachment of the specified type. Values: `image` (any image), `audio`, `video`, `pdf`, `file` (text file attachment). Checked before `clearImageAttachments()` so attachment state is still live.
@@ -217,7 +216,7 @@ Role injection (`workers.ts` → `_roleSkillBodies(roleName)`): skills with a ma
 - `workers.ts` — `callLLMComplete()`, `executeWorkers()`, `runWorkerTurn()`, roles, diff/merge utils
 - `agent-core.ts` — `agentSend` entry point, checkpoint system, per-turn skill/tool trigger evaluation, Agent→Director handover
 - `search-providers.ts` — web-search backends (split out of tools.ts)
-- `mcp.ts` — MCP client (Streamable HTTP) + server registry (`fg_mcp_servers`): discovery, `mcp__<server>__<tool>` specs appended in `activeTools()`, dispatch via `executeMcpTool`, standard library (`MCP_LIBRARY`). Servers' `instructions` go into the system prompt in full ("## MCP servers", only for servers with an enabled tool the role can call). Settings → MCP tab lives in `settings-ui.ts`
+- `mcp.ts` — MCP client (Streamable HTTP) + server registry (`fg_mcp_servers`): discovery, `mcp__<server>__<tool>` specs appended in `activeTools()`, dispatch via `executeMcpTool`, standard library (`MCP_LIBRARY`). Servers' `instructions` go into the system prompt (up to 12,000 characters in all, shared smallest-first) ("## MCP servers", only for servers with an enabled tool the role can call). Settings → MCP tab lives in `settings-ui.ts`
 - `chat-render.ts` — `createTask()` stepbox rendering; `step-label.ts` — `friendlyLabel()` label → display name
 - `settings-ui.ts` — settings form, `updateActiveModelDisplay()`, `applyHdrReasoning()`
 - `profiles.ts` — `PROFILE_KEYS`, `profileApply()` — **credentials must never be in `PROFILE_KEYS`**
@@ -246,8 +245,8 @@ FreeGent runs in three distinct execution environments. The system prompt is bui
 | Global | Type | Meaning |
 |---|---|---|
 | `nativeExec` | function \| undefined | Present in headless (Node/JSDOM) only; absent in browser |
-| `fgTargetContainer` | string \| undefined | Non-empty string when agent runs inside a Docker task container (set by `fg-run.ts`); undefined or `''` in native headless |
-| `pyodideStatus` | string | `'ready'` or `'loading'` when Pyodide is loaded in the browser |
+| `fgTargetContainer` | string \| undefined | Non-empty string when agent runs inside a Docker task container (set by `headless-runner.ts` from `FG_TARGET_CONTAINER`); undefined or `''` in native headless |
+| `pyodideStatus` | string | `'idle'`, `'loading'`, `'ready'` or `'error'` (Pyodide in the browser) |
 
 ### Environment matrix
 
@@ -280,7 +279,7 @@ All three are on the window bridge and declared in `globals.d.ts`:
 
 **Add a tool:**
 1. Add spec to `TOOLS_SPEC` in `tool-schemas.ts`; add its row to the tool table of `tool-effects.ts` (it builds `ALL_TOOL_NAMES`; `config.ts` re-exports it)
-   and to `AGENT_TOOL_NAMES` in `step-validator.ts` (pseudo-call detection)
+   (`AGENT_TOOL_NAMES` in `step-validator.ts`, used for pseudo-call detection, is an alias of that list: no second edit)
 2. Add handler in `executeToolAsync()` (`tools.ts`); add label in `toolLabel()`
 3. Add mention in `buildSystemPrompt()` (`system-prompt.ts`)
 4. If result can be large: add truncation case in `truncateResultForHistory()`

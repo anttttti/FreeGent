@@ -76,6 +76,11 @@ describe('_repairToolNames — embedded-name extraction', () => {
         expect(calls[0].name).toBe('read_file');
         expect(calls[1].name).toBe('totally_unknown');
     });
+    it('does not cut a known name out of a longer unknown one, and prefers the longest whole name', () => {
+        const calls = [{ name: 'undo_read_file', args: {} }, { name: '<function=read_file_range', args: {} }, { name: 'x.read_file', args: {} }];
+        _repairToolNames(calls, [...NAMES, 'read_file_range']);
+        expect(calls.map(c => c.name)).toEqual(['undo_read_file', 'read_file_range', 'read_file']);
+    });
 });
 
 describe('_repairExecCodeArgs — alias + fence + language-token cleanup', () => {

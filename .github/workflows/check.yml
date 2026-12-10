@@ -29,4 +29,5 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run docs:build
+      - run: node scripts/gen-role-docs.mjs --check
       - run: npm run probe:headless

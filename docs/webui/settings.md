@@ -55,12 +55,12 @@ Also on this tab:
 | Group | Options |
 |---|---|
 | **Context Management** | Tool result truncation for workers and the main agent, proactive compaction and its threshold. See [Context and compaction](../harness/context.md). |
-| **Prompt Construction** | Script-generation steering, concise prompts, and a prompt template that is added at the top of the system prompt |
+| **Prompt Construction** | Concise prompts, and a prompt template that is added at the top of the system prompt |
 | **Agent loop** | Max steps per turn, rate-limit cooldown, rotate endpoints every N steps |
 | **Workers** | Lean worker context, whether director workers fork the full context, worker output reduce, role model routing, max delegation depth, worker thinking budget, preserve thinking across turns (vLLM). See [Roles and sub-agents](../harness/roles.md). |
 | **QA gates** | Lifecycle gates, acceptance review, test runner, regression guard, rework limit. See [Tasks](tasks.md). |
 | **Checks** | Edit review for large file changes, tool-call intent validation, tool approval. See [Checks and approval](../harness/checks.md). |
-| **Autonomous Agent Loop** | QA gates after each task, task ledger, message log review, consecutive failure limit |
+| **Autonomous Agent Loop** | QA gates before starting a task, task ledger, message log review, consecutive failure limit |
 
 ## Skills, Tools, MCP and Roles
 

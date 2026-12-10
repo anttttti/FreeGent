@@ -19,10 +19,10 @@ export const xargs: Command = {
     const optArgs = ctx.args.slice(0, optEnd), cmdArgs = ctx.args.slice(optEnd);
     const nullFlag = optArgs.some(a => a === '-0' || a === '--null');
     const args = [...optArgs.filter(a => a !== '-0' && a !== '--null' && a !== '--'), '--', ...cmdArgs];
-    const { flags, positional, values } = parseArgs(args, ["n", "I", "i", "d", "delimiter", "L", "s", "E", "P"]);
+    const { flags, positional, values } = parseArgs(args, ["n", "max-args", "I", "i", "d", "delimiter", "L", "s", "E", "P"]);
     const onePerLine = flags.I || flags.L || flags.l;
     const replaceStr = values.I || values.i; // -I{} or -i
-    const maxArgsText = values.n || values.L;
+    const maxArgsText = values.n || values['max-args'] || values.L;
     const maxArgs = maxArgsText ? parseInt(maxArgsText) : undefined;   // -L N: N input lines per command (one word per line is the usual case)
     const nullDelim = nullFlag;
     const delimiter = nullDelim ? '\0' : (values.d || values.delimiter || /\s+/);

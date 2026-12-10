@@ -101,6 +101,7 @@ export function responseCutOff(msg: any): string | null {
 }
 
 export function isTransient(e) {
+    if (e == null) return false;   // `throw null` is not a network error
     const msg = e.message || '';
     // Permanent configuration errors — model ID or endpoint wrong, retrying won't help
     if (/does not exist|you do not have access|model not found|no such model/i.test(msg)) return false;
@@ -289,7 +290,7 @@ export async function withRetry(fn, onRetry, maxAttempts = 12, isTransientOverri
             // Chrome versions (message "The user aborted a request." rather than "signal timed
             // out"), which the old message-based guard incorrectly threw as a fatal error,
             // sending execution to the outer executeWorkers retry loop (3×90s = 270s stall).
-            if (e.name !== 'AbortError' && !isTransient(e) && !isTransientOverride?.(e)) throw e;
+            if (e?.name !== 'AbortError' && !isTransient(e) && !isTransientOverride?.(e)) throw e;
             if (attempt + 1 >= maxAttempts) throw e;
             // An error that matched only on weak prose ("not found", "try again later") gets a
             // short bounded run, not an unbounded one: a wording coincidence must not loop a turn.

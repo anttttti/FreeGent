@@ -19,6 +19,7 @@ DIR="${FG_LOGS_DIR:-$HOME/.local/share/freegent/logs}"
 REVIEWED="${FG_REVIEWED_FILE:-$HOME/.config/freegent/reviewed-logs.txt}"
 CREDS="$HOME/.config/freegent/credentials"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+umask 077   # users' chats: new files 0600, new directories 0700
 mkdir -p "$DIR" "$(dirname "$REVIEWED")"; touch "$REVIEWED"
 
 is_reviewed() { grep -qxF "$1" "$REVIEWED"; }
@@ -28,7 +29,7 @@ cmd="${1:-fetch}"
 case "$cmd" in
   fetch)
     if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && [ -f "$CREDS" ]; then
-      CLOUDFLARE_API_TOKEN="$(grep -E '^CLOUDFLARE_API_TOKEN=' "$CREDS" | cut -d= -f2-)"
+      CLOUDFLARE_API_TOKEN="$(grep -E '^CLOUDFLARE_API_TOKEN=' "$CREDS" | cut -d= -f2- | tr -d '\r')"
     fi
     export CLOUDFLARE_API_TOKEN
     cd "$ROOT/cf-worker"

@@ -36,6 +36,12 @@ describe('findLocalModel', () => {
         expect(miss.found).toBeNull();
         expect(miss.error).toMatch(/nope is not listed by vLLM \(Qwen\/Qwen3-32B\) or Ollama/);
     });
+    it('a slow server at the deadline does not discard the answer of one that is up', async () => {
+        const up = machine({ 'localhost:8000': vllm }).fetch;
+        const fetch = ((url: any, init: any) => String(url).includes(':8000') ? up(url, init) : new Promise(() => {})) as any;
+        const r = await findLocalModel({ fetch, deadlineMs: 50, timeoutMs: 10_000 });
+        expect(r.found).toMatchObject({ server: 'vLLM' });
+    });
     it('gives up after the whole-search deadline, not only each request\'s own timeout (ZE30 D7)', async () => {
         const hang = (() => new Promise(() => {})) as any;
         const r = await findLocalModel({ fetch: hang, timeoutMs: 60_000, deadlineMs: 30 });

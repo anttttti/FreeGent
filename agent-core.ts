@@ -309,7 +309,14 @@ async function applyCheckpoint(ckptId: string): Promise<boolean> {
         appendMessage?.('model', '<em style="color:var(--muted)">Checkpoint data no longer available — history context was cleared. You can still read the conversation above.</em>');
         return false;
     }
-    const { openaiLen, roleName, chatId: ckptChat } = JSON.parse(raw);
+    let rec: any;
+    try { rec = JSON.parse(raw); } catch { rec = null; }
+    if (!rec || typeof rec !== 'object' || Array.isArray(rec) || !Number.isInteger(rec.openaiLen) || rec.openaiLen < 0) {   // a damaged record: the same notice as a missing one, not a throw out of the button
+        console.warn('[checkpoint] unreadable:', ckptId);
+        appendMessage?.('model', '<em style="color:var(--muted)">Checkpoint data is damaged and cannot be restored. You can still read the conversation above.</em>');
+        return false;
+    }
+    const { openaiLen, roleName, chatId: ckptChat } = rec;
     // A checkpoint belongs to the chat it was taken in: applied to another one it would cut that chat's history and restore the wrong workspace.
     if (ckptChat && activeChatId && ckptChat !== activeChatId) {
         console.warn('[checkpoint] belongs to another chat:', ckptId);
@@ -673,16 +680,23 @@ async function rerunFromStep(btn: HTMLElement): Promise<void> {
         alert('This step can no longer be rerun: the conversation history it started from is gone (compacted, rewound or cleared).');
         return;
     }
+    const startChat = activeChatId;
     const choice = await _confirmRerunStep();
     if (!choice) return;
+    if (aiBusy() || activeChatId !== startChat) return;   // the modal awaited: a turn may have started or the chat changed meanwhile
     const oldDiv = btn.closest('.agent-msg') as HTMLElement | null;
     if (!oldDiv) return;
     const ckptId = oldDiv.dataset.checkpointId || _turnCheckpointId(btn);
-    setChatHistory(hist.slice(0, histLen));
     if (choice.resetWorkspace) {
-        if (ckptId) await _restoreCheckpointWorkspaceUI(ckptId);
-        else alert('The turn-initial workspace snapshot is no longer available; the workspace was left as it is.');
+        // The workspace goes back first, as in applyCheckpoint: when it cannot, the history stays and nothing is rerun against newer files.
+        if (!ckptId) { alert('The turn-initial workspace snapshot is no longer available; the workspace was left as it is.'); }
+        else {
+            const restored = await _restoreCheckpointWorkspaceUI(ckptId);
+            if (restored === 'failed') { alert('The workspace could not be restored to this step, so nothing was rerun.'); return; }
+            if (aiBusy() || activeChatId !== startChat) return;
+        }
     }
+    setChatHistory(hist.slice(0, histLen));
     updateTokenLabel();
     // Later messages belong to a history that no longer exists.
     while (oldDiv.nextElementSibling) oldDiv.nextElementSibling.remove();
@@ -723,7 +737,7 @@ async function runTurnFromHistory(makePlaceholder: () => RenderAdapter): Promise
     } finally {
         _tearDownTurn(undefined, _ctrl0);
     }
-    runPostTurnAgents().catch(() => {});
+    runPostTurnAgents().catch((e: any) => console.warn('[post-turn]', e?.message ?? e));
     setTimeout(() => _processQueue(), 0);
 }
 
@@ -1742,7 +1756,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     }
 
     // Fire-and-forget post-turn agents (log review, memory, task extraction).
-    runPostTurnAgents().catch(() => {});
+    runPostTurnAgents().catch((e: any) => console.warn('[post-turn]', e?.message ?? e));
     _fireSuggestion('post-turn');
 
     // Process next queued message (if any) after all synchronous post-turn work.

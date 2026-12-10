@@ -15,3 +15,12 @@ describe('tavilySearch auth failure', () => {
         expect(r.error).not.toContain(key);
     });
 });
+
+describe('tavilySearch results', () => {
+    it('drops a result with no url', async () => {
+        localStorage.setItem('fg_tavily_key', ['tvly', 'dev-AbCdEf0123456789XyZ'].join('-'));
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ results: [{ title: 'a', url: 'https://a.example/', content: 'x' }, { title: 'b', content: 'y' }] }), { status: 200 })));
+        const r: any = await tavilySearch('anything');
+        expect(r.results.map((x: any) => x.title)).toEqual(['a']);
+    });
+});

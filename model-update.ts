@@ -9,6 +9,7 @@
 
 // Returns the active proxy base URL — CF Worker on GitHub Pages, local /api/proxy otherwise.
 import { escapeHtml } from './html-escape.js';
+import { KEYS } from './storage-keys.js';
 import { bestLadder, formatLadder } from './ladder-info.js';
 import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
 function _proxyBase(): string {
@@ -776,7 +777,7 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
 
 // Removals the person unchecked on Apply. Until 2026-10-29 removals started unchecked, so one Apply (to take the additions)
 // suppressed every pending removal for good; that list (fg_suppressed_removes) held no real choices and is dropped.
-const _SUPPRESSED_REMOVES_KEY = 'fg_suppressed_removes_v2';
+const _SUPPRESSED_REMOVES_KEY = KEYS.SUPPRESSED_REMOVES_V2;
 function _getSuppressedRemoves(): Set<string> {
     try { localStorage.removeItem('fg_suppressed_removes'); } catch {}
     try { return new Set(JSON.parse(localStorage.getItem(_SUPPRESSED_REMOVES_KEY) || '[]')); }

@@ -38,7 +38,7 @@ function repeatsRepetition(p: string): boolean {
         else if (c === '(') holds.push(false);
         else if (c === ')' && holds.length > 1) {
             const inner = holds.pop()!;
-            if (inner && /^\s*(?:[+*]|\{\d*,)/.test(p.slice(i + 1))) return true;
+            if (inner && /^\s*(?:[+*]|\{\d*,|\{(?:[2-9]|\d\d+)\})/.test(p.slice(i + 1))) return true;
             if (inner) holds[holds.length - 1] = true;
         } else if (c === '|' || c === '+' || c === '*' || c === '{') holds[holds.length - 1] = true;
     }

@@ -8,8 +8,8 @@ The Project tab opens each file type in the way that suits it.
 | Markdown | Rendered preview, with an **Edit** toggle |
 | HTML, SVG | **Preview** opens the page in a sandboxed pane |
 | PNG, JPEG, GIF, WebP, APNG, BMP, ICO, AVIF (HEIC and TIFF where the browser decodes them) | Image preview, with **Download** |
-| MP3, WAV, OGG/Opus, M4A, FLAC, AAC, AIFF | Audio player, with **Download** |
-| MP4, M4V, WebM, OGV, MOV, MKV, MPEG | Video player, with **Download**. A format the browser cannot play says so and offers the download. |
+| MP3, WAV, OGG/Opus, M4A, FLAC, AAC, AIFF, WEBA | Audio player, with **Download** |
+| MP4, M4V, WebM, OGV, MOV, MKV, MPEG, AVI, MPG, 3GP | Video player, with **Download**. A format the browser cannot play says so and offers the download. |
 | PDF | Embedded PDF viewer, with **Download**. A `.pdf` file that contains text instead of a real PDF is shown as text. |
 | Excel, OpenDocument sheet (`xlsx`, `xls`, `ods`) | One table per sheet |
 | Word (`docx`) | Rendered document |
@@ -35,6 +35,7 @@ Open the file for the built-in player, or ask the agent for a page with an `<aud
 ## Attaching media to a chat
 
 Images go to the model as pixels; PNG, JPEG, GIF and WebP are sent as they are, and other formats (BMP, AVIF, ICO, HEIC, TIFF) are converted to PNG first. A format the browser cannot decode is attached as a file with its project path. Audio and video are sent natively to models that accept them and otherwise noted with their project path. PDF, Word, Excel, PowerPoint and OpenDocument files are read as text. Every attachment is also kept in the project under `attachments/`.
+An attachment that is not text can be at most 25 MB; text longer than 50,000 characters is cut at that length and says so.
 
 ## Images the agent creates
 

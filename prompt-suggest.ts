@@ -92,7 +92,7 @@ export async function generateAndShowSuggestion(): Promise<void> {
     if (typeof callLLMComplete !== 'function') return;
     if (typeof isUtilityDisabled === 'function' && isUtilityDisabled()) return;
 
-    const prompt = _PROMPT.replace('{{CONTEXT}}', ctx);
+    const prompt = _PROMPT.replace('{{CONTEXT}}', () => ctx);
 
     // If a utility model is configured, use it exclusively — don't walk the priority list.
     if (typeof utilityEndpoint === 'function') {

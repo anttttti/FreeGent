@@ -278,10 +278,10 @@ export class FWFileSystem extends FileSystem {
         if (wsPath !== null) {
             // Enumerate workspace files under this dir
             const prefix = wsPath ? wsPath + '/' : '';
-            const all = await agentListFiles();
-            for (const f of all) {
-                if (!f.name.startsWith(prefix)) continue;
-                const rest = f.name.slice(prefix.length);
+            const { names } = await this._listing();
+            for (const n of names) {
+                if (!n.startsWith(prefix)) continue;
+                const rest = n.slice(prefix.length);
                 const seg = rest.split('/')[0];
                 if (seg) children.add(seg);
             }

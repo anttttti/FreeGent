@@ -1428,8 +1428,9 @@ function autoloadPyodideIfEnabled() {
     try { startPyodide(); } catch (e) { console.warn('[pyodide] failed to start:', e); }
 }
 async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_TIMEOUT_MS }: { filepath?: string; signal?: AbortSignal; timeoutMs?: number } = {}) {
+    if (pyodideStatus === 'error') await startPyodide().catch(() => {});   // one more try after a failed start (the worker was torn down)
     if (pyodideStatus === 'loading') await pyodideReadyPromise.catch(() => {});
-    if (pyodideStatus !== 'ready') throw new Error('Pyodide not loaded');
+    if (pyodideStatus !== 'ready') throw new Error('Pyodide not loaded: use another language, or check the Pyodide status in Settings and retry');
     const wsFiles = await listWorkspaceFiles();
     const sentSnap = snapshotWorkspace(wsFiles);
     // Too large to copy into the run: the run cannot see them, so it may not replace them.

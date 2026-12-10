@@ -10,7 +10,7 @@ export interface LocalFile { bytes: Uint8Array; sha: string }
 
 // Not part of a project's repo: the imported local-folder snapshot, dependencies, git's own directory, FreeGent's state, and credential files (.env, keys:
 // the cloud sync leaves them out the same way, workspace.ts; a commit or pull of them would send or overwrite a secret).
-export const IGNORED = /^(local\/|node_modules\/|\.git\/|\.freegent\/)/;
+export const IGNORED = /^local\/|(^|\/)(node_modules|\.git|\.freegent)\//;
 export const tracked = (path: string) => !IGNORED.test(path) && !isCredentialPath(path);
 
 export async function gitBlobSha(bytes: Uint8Array): Promise<string> {

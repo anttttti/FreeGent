@@ -720,7 +720,7 @@ async function _runEpisode(task: Task): Promise<EpisodeResult> {
                 const note    = failReason || blockedReason || 'runner ended without completion';
                 await agentWriteFile(task.path, updated.trimEnd() + `\n### ${date} — runner: ${note}\n`);
             }
-        } catch {}
+        } catch (e: any) { console.warn('[runner] could not record the outcome:', e?.message ?? e); }
     }
 
     // Restore Director role for any follow-up (e.g. post-task chat).

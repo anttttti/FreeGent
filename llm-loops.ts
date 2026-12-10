@@ -1,6 +1,6 @@
 import { collectRanAsBash } from './step-shared.js';
 import { runtime } from './runtime.js';
-import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS } from './tool-effects.js';
+import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
 import { activeAbortController, softStopPending, activeChatId, mainAgentRole, workflowMode, type AgentSession, defaultSession, _reactiveFired, currentTurnSkills, setLastTurnDoneToken, setLastTurnBlockedToken } from './state.js';
 import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine } from './detectors.js';
 export { isScratchPath };
@@ -702,7 +702,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
             if (_mark && !forWorker && _LONG_TOOLS.has(name)) { _lastStepSave = Date.now(); try { (globalThis as any).saveHistory?.(); } catch {} }
             if (_crashedAlready) result = { error: `${_crashedAlready.script ? `This call runs ${_crashedAlready.script}, which took` : 'This exact call took'} the browser tab down at ${new Date(_crashedAlready.at).toISOString().slice(11, 16)}Z (it had run ${_crashedAlready.seconds} s) and no file has changed since, so it was not run again. Change it: run one test file per call with \`timeout 20 node file.mjs\`, cut the loop or the data, or fix the code first.` };
             else try { result = await executeToolAsync(name, args, context, task ? (message: string) => task.append(message + '\n', 'thinking') : undefined); }
-            catch (e) { result = { error: e.message, hint: _toolErrorHint(name) }; }
+            catch (e) { result = { error: String(e?.message ?? e), hint: _toolErrorHint(name) }; }
             finally { if (_mark) endToolCall(_mark); }
         }
         if (_rereadNote && result && !result.error) {
@@ -966,9 +966,7 @@ export async function _gracefulSynthesis(reason: string, lastContent: string = '
 // ({"action": "execute_code", "action_input": {...}}); it was missing, so such a reply ending in COMPLETED
 // passed as finished (SWE Lite scikit-learn-13439, v0.70: empty patch, `completed`).
 const _TOOL_KEY_ALT = 'name|tool|function|tool_name|action';
-const _toolNamesRe = () => (typeof AGENT_TOOL_NAMES !== 'undefined' && AGENT_TOOL_NAMES
-    ? AGENT_TOOL_NAMES.join('|')
-    : 'execute_code|write_file|read_file|replace_in_file|list_files|apply_patch|run_workers|search_workspace');
+const _toolNamesRe = () => ALL_TOOL_NAMES.join('|');
 // Save the turn's candidate answer. NEVER replace an existing answer with a body-less
 // response: a reasoning-only step (empty visible text) or a bare state line ("COMPLETED")
 // carries no answer of its own, and overwriting one produced empty "(no text response)"

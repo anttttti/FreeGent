@@ -42,7 +42,7 @@ async function init() {
 
         self.postMessage({ type: 'ready' });
     } catch (e) {
-        self.postMessage({ type: 'error', message: e.message });
+        self.postMessage({ type: 'error', message: String(e?.message ?? e) });
     }
 }
 
@@ -50,19 +50,6 @@ let _runChain: Promise<void> = Promise.resolve();
 
 self.onmessage = async ({ data }) => {
     if (handleNetReply(data)) return;
-    if (data.type === 'install_packages') {
-        const { id, packages } = data;
-        try {
-            await pyodide.runPythonAsync(`
-                import micropip
-                await micropip.install(${JSON.stringify(packages)})
-            `);
-            self.postMessage({ type: 'result', id, stdout: '', stderr: '', exit_code: 0, changedFiles: {} });
-        } catch (e) {
-            self.postMessage({ type: 'result', id, stdout: '', stderr: e.message, exit_code: 1, changedFiles: {} });
-        }
-        return;
-    }
 
     if (data.type !== 'run') return;
     const { id, code, files, filepath } = data;

@@ -846,7 +846,7 @@ function _publicUrlOk(target) {
         // IPv6 literal: loopback, unspecified, unique-local, link-local, IPv4-mapped
         if (h.startsWith('[')) {
             h = h.slice(1, -1);
-            if (h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith('::ffff:')) return false;
+            if (h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || /^ff/.test(h) || h.startsWith('::ffff:')) return false;
             return true;
         }
         const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -857,6 +857,7 @@ function _publicUrlOk(target) {
         if (a === 172 && b >= 16 && b <= 31) return false;                   // private
         if (a === 192 && b === 168) return false;                            // private
         if (a === 100 && b >= 64 && b <= 127) return false;                  // carrier-grade NAT
+        if (a === 198 && (b === 18 || b === 19)) return false;               // benchmarking range
         if (a >= 224) return false;                                          // multicast / reserved
         return true;
     } catch { return false; }

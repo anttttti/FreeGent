@@ -1,4 +1,4 @@
-// office-text.ts — FreeGent: text of PowerPoint (.pptx) and OpenDocument (.odt / .odp) files.
+// office-text.ts — FreeGent: text of Word (.docx), PowerPoint (.pptx) and OpenDocument (.odt / .odp) files.
 // Pure (no DOM): a minimal ZIP reader over the central directory plus regex text extraction, shared by
 // the file-tab preview and the chat attachment reader.
 
@@ -105,7 +105,7 @@ function canonicalPrefixes(xml: string): string {
     }
     // Only inside tags, and outside their quoted values: a literal "q:item" in the text (or an attribute value) is the document's own words.
     for (const [alias] of renames) {
-        const name = new RegExp(`("[^"]*"|'[^']*')|(<\\/?|\\s)${alias}:(?=[\\w.-])`, 'g');
+        const name = new RegExp(`("[^"]*"|'[^']*')|(<\\/?|\\s)${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:(?=[\\w.-])`, 'g');
         xml = xml.replace(/<[^!?](?:[^>"']|"[^"]*"|'[^']*')*>/g, tag => tag.replace(name, (m, quoted, pre) => quoted ?? `${pre}\u0001${alias}\u0001:`));
     }
     for (const [alias, canon] of renames) xml = xml.split(`\u0001${alias}\u0001:`).join(`${canon}:`);

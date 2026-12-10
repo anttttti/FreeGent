@@ -74,6 +74,8 @@ with `--api-url` and `--api-key`.
 
 ## Exit codes
 
+The `freegent` command itself exits `2` for a routing error (such as `--prompt` with no message), `0` for `--help` and `--version`, and `1` when the `tsx` package is not installed; everything else is the exit code of the program it started. When it is not run in a terminal, `--prompt "…"` is rewritten to `-p "…"`.
+
 `0`: the run finished (also `--help` and `--print-model`). `1`: the run or the model call ended in an error, a task file or MCP config could not be read, or no request was given (the usage is printed). `2`: the command line is invalid: an unknown option, a value that is missing or out of range, or inputs that conflict.
 
 QA gates are off by default in headless runs, unlike in the browser.

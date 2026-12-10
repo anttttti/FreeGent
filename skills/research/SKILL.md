@@ -15,6 +15,7 @@ When invoked with `/research [topic]`:
 | Preprints, CS/math/physics | `academic_search` `source:"arxiv"` |
 | Most-cited / cross-discipline | `academic_search` `source:"semantic_scholar"` |
 | Biomedical peer-reviewed | `academic_search` `source:"pubmed"` |
+| DOI metadata, citations of a known paper | `academic_search` `source:"crossref"` |
 
 arXiv field prefixes: `ti:` title, `au:` author, `abs:` abstract, `cat:` category (e.g. `cat:cs.AI`).
 

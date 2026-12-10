@@ -179,7 +179,7 @@ const _ALIASES_NORM = new Map<string, string>(
 // Streaming assembly and fn-tag parsing can produce mangled names; three-pass repair:
 //   1. Normalized alias lookup  — semantic abbreviations ("execute" → "execute_code")
 //   2. Normalized canonical     — case/punct variants of the real name ("WebSearch" → "web_search")
-//   3. Substring search         — name embedded in garbage ("<tool_call>\nexecute_code")
+//   3. Embedded whole name      — name embedded in garbage ("<tool_call>\nexecute_code")
 // Mutates normCalls in place.
 export function _repairToolNames(normCalls: any[], toolNames: string[] | null = null): void {
     const names = toolNames ?? ALL_TOOL_NAMES;   // the owner of the list, not step-validator's window bridge (a bare AGENT_TOOL_NAMES threw where that had not run)
@@ -199,7 +199,8 @@ export function _repairToolNames(normCalls: any[], toolNames: string[] | null = 
         const canon = normCanon.get(norm);
         if (canon) { c.name = canon; continue; }
         // 3. Known name embedded in garbage (e.g. "<tool_call>\nexecute_code")
-        const found = names.find((n: string) => c.name.includes(n));
+        // Whole names only, longest first: undo_write_file must not become write_file.
+        const found = names.filter((n: string) => new RegExp(`(?:^|[^A-Za-z0-9_])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`).test(c.name)).sort((a: string, b: string) => b.length - a.length)[0];
         if (found) c.name = found;
     }
 }

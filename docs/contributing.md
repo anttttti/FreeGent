@@ -28,7 +28,7 @@ End-to-end smoke tasks, simulations, browser-level checks and benchmarks are kep
 
 Structure questions about the code (the longest functions, exports nothing else mentions, import cycles) are answered from the syntax tree by `node scripts/code-index.mjs functions|exports --unused|cycles` (`--root-only` for the files directly in the repository root).
 
-Pull requests run typecheck, tests, build and the headless probe (`.github/workflows/check.yml`).
+Pull requests run typecheck, tests, build, the docs build and the headless probe (`.github/workflows/check.yml`).
 
 ## Deploying (maintainers)
 

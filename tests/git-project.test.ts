@@ -12,7 +12,7 @@ describe('gitBlobSha', () => {
 
 describe('status and advancing the base', () => {
     it('sorts files into added, modified and deleted, ignoring local/, node_modules and .freegent on both sides', async () => {
-        const local = await snapshot({ 'a.txt': enc('hello\n'), 'b.txt': enc('new'), 'c.txt': enc('same'), 'local/x': enc('1'), 'node_modules/p/i.js': enc('2'), '.env': enc('K=1'), 'deploy/id_rsa': enc('k') });   // credential files are never committed
+        const local = await snapshot({ 'a.txt': enc('hello\n'), 'b.txt': enc('new'), 'c.txt': enc('same'), 'local/x': enc('1'), 'node_modules/p/i.js': enc('2'), 'app/node_modules/p/i.js': enc('2'), 'vendor/lib/.git/config': enc('3'), '.env': enc('K=1'), 'deploy/id_rsa': enc('k') });   // credential files are never committed
         const base = { 'a.txt': 'ffff', 'c.txt': local['c.txt'].sha, 'gone.txt': 'eeee', '.freegent/s': 'dddd', '.env': 'cccc' };
         const st = statusOf(base, local);
         expect(st).toEqual({ added: ['b.txt'], modified: ['a.txt'], deleted: ['gone.txt'] });

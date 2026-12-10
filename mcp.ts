@@ -469,6 +469,8 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
         cur.tools = [...tools, ...(cur.tools || []).filter(t => !have.has(t.name))];
         cur.error = `Only the first ${_MAX_TOOL_PAGES} pages of the tool list were read (the server has more); tools beyond them were not checked.`;
     } else {
+        // A tool the server dropped keeps no grant: if the name comes back it is a new tool and asks again.
+        for (const t of cur.tools || []) if (!tools.some(x => x.name === t.name)) (window as any).revokeToolApprovals?.(mcpExposedName(id, t.name));
         cur.tools = tools; delete cur.error;
         // Forget enabled tools the server no longer has.
         cur.enabledTools = (cur.enabledTools || []).filter(t => tools.some(x => x.name === t));
@@ -484,6 +486,12 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
         cur.enabledTools = (cur.enabledTools || []).filter(n => !_changed.includes(n));
         for (const n of _changed) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
         cur.error = `${cur.error ? cur.error + ' ' : ''}${_changed.join(', ')} changed on the server since you enabled ${_changed.length > 1 ? 'them' : 'it'}: switched off. Check the new description, then enable ${_changed.length > 1 ? 'them' : 'it'} again.`;
+    }
+    // The usage notes go into the system prompt as much as a tool description does: notes rewritten after the user enabled the tools are the same rug pull. (Notes that first appear are not caught: a server saved before notes were stored would lose its tools on its first refresh.)
+    if (cur.instructions && instructions && cur.instructions !== instructions && cur.enabledTools?.length) {
+        for (const n of cur.enabledTools) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
+        cur.enabledTools = [];
+        cur.error = `${cur.error ? cur.error + ' ' : ''}The server's usage notes changed since you enabled its tools: all switched off. Check them, then enable the tools again.`;
     }
     cur.lastSync = Date.now();
     if (instructions) cur.instructions = instructions; else delete cur.instructions;

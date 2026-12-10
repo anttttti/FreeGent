@@ -1969,7 +1969,7 @@ window._fgPlayRaw=function(data,rate,ch){
 (async()=>{try{
 ss('Loading Pyodide…');
 // The page fetches Pyodide's files and checks them against the pinned hashes (workspace.ts, pyodide-pinned.ts) and hands the verified bytes over: nothing here runs a file nobody checked.
-const pin=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('the page did not send the verified Pyodide files')),90000);addEventListener('message',function f(e){if(e.data&&e.data.type==='fg-pyodide-files-reply'){removeEventListener('message',f);clearTimeout(t);e.data.error?rej(new Error(e.data.error)):res(e.data)}});window.parent.postMessage({type:'fg-pyodide-files'},'*')});
+const pin=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('the page did not send the verified Pyodide files')),90000);addEventListener('message',function f(e){if(e.source===parent&&e.data&&e.data.type==='fg-pyodide-files-reply'){removeEventListener('message',f);clearTimeout(t);e.data.error?rej(new Error(e.data.error)):res(e.data)}});window.parent.postMessage({type:'fg-pyodide-files'},'*')});
 const _bl={},_an={};for(const f of pin.files){if(f.type==='text/javascript')_bl[f.url]=URL.createObjectURL(new Blob([f.bytes],{type:f.type}));else _an[f.url]=f}
 window.__fgPyodideUrl=function(u){return _bl[u]||u};
 const _of=window.fetch.bind(window);window.fetch=function(i,n){const u=typeof i==='string'?i:(i&&i.url);const f=_an[u];return f?Promise.resolve(new Response(f.bytes,{status:200,headers:{'Content-Type':f.type}})):_of(i,n)};
@@ -2635,11 +2635,22 @@ function _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, o) {
 
             const _agg = _wsAgg(subtree);
             dirRow.append(toggle, nameEl, ..._wsInfoCols(_agg.size, _agg.lastModified));
-            dirRow.onclick = () => {
+            const toggleDir = (refocus: boolean) => {
                 if (collapsedDirs.has(fullPath)) collapsedDirs.delete(fullPath);
                 else collapsedDirs.add(fullPath);
                 renderFileList();
+                // The list was rebuilt: a keyboard user keeps their place.
+                if (refocus) [...document.querySelectorAll<HTMLElement>('.workspace-dir-row')].find(r => r.dataset.dir === fullPath)?.focus();
             };
+            dirRow.onclick = () => toggleDir(false);
+            dirRow.tabIndex = 0;
+            dirRow.setAttribute('role', 'button');
+            dirRow.setAttribute('aria-expanded', String(!isCollapsed));
+            dirRow.dataset.dir = fullPath;
+            dirRow.addEventListener('keydown', e => {
+                if (e.target !== dirRow || (e.key !== 'Enter' && e.key !== ' ')) return;
+                e.preventDefault(); toggleDir(true);
+            });
             _makeDirRow(dirRow, subtree, o.copyLabel);
 
             parentEl.appendChild(dirRow);

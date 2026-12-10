@@ -29,7 +29,7 @@ export function readFailureMessage(err: any, path: string): string {
         case 'ENOENT': case 'ENOTDIR': return `File not found: ${path}`;
         case 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER': case 'ERR_FS_FILE_TOO_LARGE':
             return `"${path}" is too large to read whole — read a range with start_line/end_line, or use execute_code (head, tail, grep).`;
-        default: return `File not found: ${path}`;
+        default: return `Could not read "${path}" (${err?.code ?? err?.message ?? 'unknown error'}) — it may exist; try again or read it another way.`;
     }
 }
 

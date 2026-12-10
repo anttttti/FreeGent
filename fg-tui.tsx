@@ -133,6 +133,8 @@ if (_privacyArg && !_privacy) { process.stderr.write(`freegent: --privacy takes 
 const _tIdx = args.indexOf('--thinking-level'), _tNext = args[_tIdx + 1];
 const _thinkingArg = _tIdx >= 0 ? (_tNext && !_tNext.startsWith('--') ? _tNext : '') : _flag('--thinking-level');
 if ((_thinkingArg || _tIdx >= 0) && !isThinkingLevel(_thinkingArg)) { process.stderr.write(`freegent: --thinking-level takes ${THINKING_LEVELS.join(', ')}, not "${_thinkingArg}".\n`); process.exit(2); }
+if (args.includes('--help') || args.includes('-h')) { const { HELP } = await import('./bin/route.mjs'); console.log(HELP); process.exit(0); }
+if (!process.stdin.isTTY || !process.stdout.isTTY) { process.stderr.write('freegent: the terminal UI needs an interactive terminal. For one request from a script use `freegent -p "…"`.\n'); process.exit(2); }   // Ink would die on raw mode with a stack trace
 if (args.includes('--developer-key') || args.includes('--developer_key'))
     process.stderr.write('freegent: --developer-key puts the key in the process list where other users of this machine can read it; prefer the FREEWORKER_DEVELOPER_KEY variable (also in ./.env or ~/.config/freegent/credentials).\n');
 dom.window._fgTui = true;   // before setup(): the privacy level is the saved one in the TUI (privacy.ts), not always Routed as in other headless runs

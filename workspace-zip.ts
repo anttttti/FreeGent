@@ -23,6 +23,7 @@ export async function zipFiles(files: { name: string; data: Uint8Array; mtime?: 
         }
         const crc = crc32(f.data);
         const name = enc.encode(f.name);
+        if (name.length > 0xffff) throw new Error(`The file name is too long for a ZIP entry (${name.length} bytes): ${f.name.slice(0, 60)}…`);
         const utf8 = /[^\x00-\x7f]/.test(f.name) ? 0x800 : 0;
         const lh = new Uint8Array(30 + name.length);
         const l = new DataView(lh.buffer);

@@ -15,7 +15,7 @@ interface StorageUsage {
     chats:        Map<string, number>;   // chat id → history cache + draft + its checkpoints
 }
 
-const _CHAT_KEY_RE  = /^fg_chat_(.+)_(gh|oh|msgs|role|raw|log|run_ckpt)$/;
+const _CHAT_KEY_RE  = /^fg_chat_(.+)_(gh|oh|rev|msgs|role|raw|log|run_ckpt)$/;
 const _DRAFT_KEY_RE = /^fg_draft_(.+)$/;
 const _CKPT_KEY_RE  = /^fg_ckpt_(\d+)(?:_[a-z0-9]+)?$/;
 

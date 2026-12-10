@@ -9,7 +9,7 @@ import { remoteFiles, remoteState, branchHead, statusOf, isClean, tracked, gitBl
 export interface Workspace { write(path: string, bytes: Uint8Array): Promise<void>; remove(path: string): Promise<void> }
 type Files = Record<string, string>;
 
-const b64decode = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64decode = (s: string) => { try { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); } catch { throw new Error('a file from the remote is not valid base64'); } };
 function b64encode(bytes: Uint8Array): string { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
 export async function fetchBlob(call: GhCall, repo: string, sha: string): Promise<Uint8Array> {
     const j = await need(call, 'GET', `/repos/${repo}/git/blobs/${sha}`);

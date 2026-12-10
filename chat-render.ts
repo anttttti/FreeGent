@@ -1006,7 +1006,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
             pres[name] = pre;
 
             const btn = document.createElement('button');
-            btn.className = 'step-tab-btn'; btn.textContent = name;
+            btn.className = 'step-tab-btn'; btn.textContent = name; btn.setAttribute('aria-pressed', 'false');
             tabsEl.appendChild(btn);
             btns[name] = btn;
 
@@ -1020,9 +1020,9 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         }
 
         function _set(name) {
-            if (active) { pres[active].style.display = 'none'; btns[active].classList.remove('step-tab-active'); }
+            if (active) { pres[active].style.display = 'none'; btns[active].classList.remove('step-tab-active'); btns[active].setAttribute('aria-pressed', 'false'); }
             active = name;
-            if (name) { pres[name].style.display = ''; btns[name].classList.add('step-tab-active'); contentEl.style.display = ''; }
+            if (name) { pres[name].style.display = ''; btns[name].classList.add('step-tab-active'); btns[name].setAttribute('aria-pressed', 'true'); contentEl.style.display = ''; }
             else { contentEl.style.display = 'none'; }
         }
         return {
