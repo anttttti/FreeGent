@@ -4,7 +4,7 @@
 // Mirror of msg-queue.ts types — kept in sync manually; msg-queue runs in JSDOM,
 // this module runs in Node.js, so we cannot share the module instance directly.
 import { typedText } from './tui-input-history.js';
-import { requestKeeper, trimKeptRequest } from './request-trim.js';
+import { requestKeeper, trimKeptRequest, trimStepText } from './request-trim.js';
 
 export type QueueMode = 'steering' | 'queued';
 export interface QueuedMsg { id: string; text: string; mode: QueueMode; }
@@ -315,8 +315,14 @@ export function flushStep(step: StepState): void {
 const _requests = requestKeeper<StepState>((old) => {
     for (const k of ['request', 'prompt'] as const) { const v = old[k]; if (typeof v === 'string') old[k] = trimKeptRequest(v); }
 });
+// A finished step's thinking and output: the newest 40 stay whole, older ones keep their start and end (a 38 h session reached the 4 GB heap limit).
+const _outputs = requestKeeper<StepState>((old) => {
+    if (old.status === 'running') return;
+    old.thinking = trimStepText(old.thinking); old.output = trimStepText(old.output);
+}, 40);
 export function patchStep(step: StepState, patch: Partial<StepState>): void {
     Object.assign(step, patch);
+    if (patch.status && patch.status !== 'running') _outputs.touch(step);
     if (typeof patch.request === 'string' || typeof patch.prompt === 'string') _requests.touch(step);
     _notify();
 }

@@ -6,7 +6,7 @@ import { _stripTerminal } from './turn-protocol.js';
 import { escapeHtml } from './html-escape.js';
 import { getPrivacyLevel, isLocalAddress, sandboxCspMeta } from './privacy.js';
 import { friendlyLabel } from './step-label.js';
-import { requestKeeper, trimKeptRequest } from './request-trim.js';
+import { requestKeeper, trimKeptRequest, trimStepText } from './request-trim.js';
 
 // ── Media rendering helpers ────────────────────────────────────────────────
 
@@ -775,11 +775,7 @@ const _stepPanes = requestKeeper<() => HTMLPreElement[]>((panes) => {
 // page text in 53k nodes after 22 minutes (autopilot exploration AE-23, 2026-10-28): every step's thinking and output, twice (live column
 // and event log), although the answers are in the chat's own messages.
 export const KEEP_WHOLE_STEP_OUTPUTS = 12;
-const _STEP_TEXT_KEEP = 1500;
-export function trimStepText(text: string, keep = _STEP_TEXT_KEEP): string {
-    if (text.length <= keep * 2 + 200) return text;
-    return `${text.slice(0, keep)}\n[… ${(text.length - keep * 2).toLocaleString('en-US')} characters of an older step not kept …]\n${text.slice(-keep)}`;
-}
+export { trimStepText };
 const _stepOutputs = requestKeeper<() => HTMLPreElement[]>((panes) => {
     for (const pre of panes()) {
         const t = pre.textContent || '';

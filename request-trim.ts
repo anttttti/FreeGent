@@ -10,6 +10,13 @@ export function trimKeptRequest(v: string): string {
     return `${v.slice(0, KEPT_REQUEST_CHARS)}\n… [${(v.length - KEPT_REQUEST_CHARS).toLocaleString('en-US')} more characters dropped to save memory]`;
 }
 
+// Thinking and Output of finished steps: older ones keep their start and end (the answers are in the chat's own messages).
+const _STEP_TEXT_KEEP = 1500;
+export function trimStepText(text: string, keep = _STEP_TEXT_KEEP): string {
+    if (text.length <= keep * 2 + 200) return text;
+    return `${text.slice(0, keep)}\n[… ${(text.length - keep * 2).toLocaleString('en-US')} characters of an older step not kept …]\n${text.slice(-keep)}`;
+}
+
 // Newest-last list of the steps whose text is still whole. touch() moves a step to the end (one entry per step, so evicting an
 // old position cannot trim a step still being updated) and trims the steps that fall off the front.
 export function requestKeeper<T>(trim: (step: T) => void, keep = KEEP_WHOLE_REQUESTS): { touch(step: T): void } {
