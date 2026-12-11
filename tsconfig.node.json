@@ -36,6 +36,7 @@
     "request-ledger.ts",
     "bootstrap-jsdom.ts",
     "node-fs-adapter.ts",
-    "node-sqlite-adapter.ts"
+    "node-sqlite-adapter.ts",
+    "tui-input-log.ts"
   ]
 }

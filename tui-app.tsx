@@ -19,6 +19,7 @@ import { Box, Text, useInput, useWindowSize, useApp } from 'ink';
 import * as Store from './tui-store.js';
 import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, runLoop, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
 import { goalRunning } from './goal.js';
+import { activeLoop } from './loop.js';
 import { forceSkillsNextTurn } from './turn-context.js';
 import { dom } from './headless-runner.js';
 import { KEYS } from './storage-keys.js';
@@ -31,6 +32,7 @@ import { SETTINGS_DEF, keyedFields, numberFieldError, type FieldDef } from './pa
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 import { _stripTerminal } from './turn-protocol.js';
 import * as InputHistory from './tui-input-history.js';
+import { inputLogPath, appendInputLog } from './tui-input-log.js';
 import { getChatHistory } from './chat-history.js';
 import { activeChatId } from './state.js';
 import { friendlyLabel } from './step-label.js';
@@ -1488,7 +1490,7 @@ function InputLine({ ready, running, promptSuggestion, activePanel }: {
         // With no model to send to, the message used to be dropped without a word (TUI report case 008). Now it is kept aside, named in a
         // note, and put back in the box as soon as a model is available (see below), so choosing one does not mean typing it again. It is
         // kept out of the box meanwhile: typing "/model …" after it would have sent both as one message.
-        const accept = () => { setValue(''); setSuggestions([]); Store.setPromptSuggestion(''); setBrowsing(null); InputHistory.record(_historyList(), t); };
+        const accept = () => { setValue(''); setSuggestions([]); Store.setPromptSuggestion(''); setBrowsing(null); InputHistory.record(_historyList(), t); appendInputLog(inputLogPath(_workspaceRoot), t); };
         const restoreDraft = () => {
             if (!unsentRef.current || !(dom.window.getActiveMainModelList?.() ?? []).length) return;
             setValue(unsentRef.current); unsentRef.current = '';
@@ -1540,7 +1542,7 @@ function InputLine({ ready, running, promptSuggestion, activePanel }: {
         }
         // ↑/↓ recall earlier messages. A panel with a list owns the arrows while it is open.
         if ((key.upArrow || key.downArrow) && !Store.getState().activePanel && !Store.getState().confirm) {
-            const r = InputHistory.step(browseRef.current, key.upArrow ? 'older' : 'newer', _historyList(), valueRef.current);
+            const r = InputHistory.step(browseRef.current, key.upArrow ? 'older' : 'newer', InputHistory.entries(_historyList()), valueRef.current);
             if (!r) return;
             setBrowsing(r.browse);
             setSuggestions([]);
@@ -1575,7 +1577,7 @@ function InputLine({ ready, running, promptSuggestion, activePanel }: {
             )}
             {browse && (
                 <Box paddingLeft={2}>
-                    <Text color="cyan">{`message ${InputHistory.position(browse, _historyList().length)}`}</Text>
+                    <Text color="cyan">{`message ${InputHistory.position(browse, InputHistory.entries(_historyList()).length)}`}</Text>
                     <Text dimColor>{'  ↑ older · ↓ newer · past the newest: back to your draft · typing edits it'}</Text>
                 </Box>
             )}
@@ -1881,7 +1883,8 @@ export function TuiApp({ opts }: { opts: Record<string, any> }) {
         if (key.ctrl && input === 'c') {
             const asking = Store.getState().confirm;
             if (asking?.onCancel) { Store.askConfirm(null); asking.onCancel(); }   // a tool waiting for approval is denied, so the step can end
-            if (state.agentRunning) { try { dom.window.stopAfterStep?.(); } catch {} }
+            // A /loop between two runs is not idle: Ctrl+C ends the loop (and a run being prepared) instead of leaving the app with the loop going.
+            if (state.agentRunning || activeLoop()) { try { dom.window.stopAfterStep?.(); } catch {} }
             else exit();
             return;
         }

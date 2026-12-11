@@ -87,7 +87,7 @@ Open **Model Priority** with `/model`, `Alt+M`, or the button in Settings. In Se
 |---|---|
 | `Enter` | Send message |
 | `Esc` | Close the open panel |
-| `↑` / `↓` | Recall earlier messages in the message box (↓ goes later); in a list, move |
+| `↑` / `↓` | Recall earlier messages in the message box (↓ goes later), also those typed in earlier sessions in this folder, slash commands included (as typed: `/loop 5x …`). They are kept in `~/.freegent/input-history/`, one owner-only file per folder, the newest 500 lines; delete the file to forget them. In a list, move |
 | `PgUp` / `PgDn` | Scroll the event log by a page (the mouse wheel scrolls it too) |
 | `Ctrl+C` | Break after the current step while running; exit when idle |
 | `Alt+X` | Stop immediately |

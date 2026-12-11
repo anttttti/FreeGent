@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { userMessages, writtenText, record, step, position, type Browse } from '../tui-input-history.ts';
+import { userMessages, writtenText, record, step, position, setPast, entries, type Browse } from '../tui-input-history.ts';
 
 describe('what the list holds', () => {
     it('is the user messages of a chat, oldest first, without what the harness injected', () => {
@@ -114,7 +114,7 @@ describe('wired into the TUI', () => {
     const app = src('tui-app.tsx');
     it('the composer handles the arrows with a header, the app scrolls the log with PgUp/PgDn and only uses the arrows for a panel without a list', () => {
         expect(app).toMatch(/InputHistory\.step\(browseRef\.current, key\.upArrow \? 'older' : 'newer'/);
-        expect(app).toMatch(/message \$\{InputHistory\.position\(browse, _historyList\(\)\.length\)\}/);
+        expect(app).toMatch(/message \$\{InputHistory\.position\(browse, InputHistory\.entries\(_historyList\(\)\)\.length\)\}/);
         expect(app).toMatch(/if \(\(key\.upArrow \|\| key\.downArrow\) && !Store\.getState\(\)\.activePanel\b/);
         expect(app).toMatch(/if \(key\.pageUp\)\s+Store\.scroll\(Math\.max\(1, logH - 2\)\)/);
         expect(app).toMatch(/if \(state\.activePanel\) \{\s+if \(key\.upArrow\)\s+Store\.scroll\(1\)/);
@@ -143,5 +143,37 @@ describe('/resume and --resume choose from a list', () => {
     it('bare --resume opens the list instead of continuing the newest session; --resume <id> and a launch without the flag are unchanged', () => {
         expect(main).toMatch(/else if \(_resumeIdx >= 0\) \{\s+Store\.setActivePanel\('resume'\)/);
         expect(main).toMatch(/if \(_resumeId\) showRestoredConversation\(\)/);
+    });
+});
+
+describe('what the harness sends in the user role is not offered', () => {
+    it('the director\'s continuation and closing prompts', () => {
+        const h = [{ role: 'user', content: 'fix the bug' },
+            { role: 'user', content: 'The task is not yet complete. Take the single most useful next step now.' },
+            { role: 'user', content: 'You reached the step limit for this turn. Your work so far is kept. Use this closing turn (12 steps) to finish: x' },
+            { role: 'user', content: 'thanks' }];
+        expect(userMessages(h)).toEqual(['fix the bug', 'thanks']);
+    });
+});
+
+describe('earlier sessions (a fresh launch has no past of its own)', () => {
+    it('come first, oldest first, then the open chat\'s own messages', () => {
+        setPast(['a', 'b', 'c']);
+        expect(entries(['d'])).toEqual(['a', 'b', 'c', 'd']);
+        expect(entries([])).toEqual(['a', 'b', 'c']);
+        setPast([]);
+    });
+    it('do not repeat what a resumed chat already holds', () => {
+        setPast(['a', 'b', 'c']);
+        expect(entries(['b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+        setPast([]);
+    });
+    it('↑ on an empty new chat recalls the newest earlier message', () => {
+        setPast(['old one', 'newest']);
+        expect(step(null, 'older', entries([]), '')?.text).toBe('newest');
+        setPast([]);
+    });
+    it('without a past, the list is the chat\'s own', () => {
+        const own = ['x']; expect(entries(own)).toBe(own);
     });
 });

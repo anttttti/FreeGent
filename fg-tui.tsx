@@ -8,7 +8,7 @@
 // before any other module body runs. headless-runner re-exports dom for us.
 import './tui-env.js';
 import { detectProviderEnv, loadDotenv } from './dotenv.js';
-import { setup, dom, saveProfile, PROFILE_PATH, listWorkspaceSessions, resumeSession } from './headless-runner.js';
+import { setup, dom, saveProfile, PROFILE_PATH, listWorkspaceSessions, resumeSession, recentWorkspaceInputs } from './headless-runner.js';
 import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
 import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
 import { parsePrivacyLevel } from './privacy.js';
@@ -31,7 +31,8 @@ import { logAppend, defaultLogPath, rotateLog } from './safe-log.js';
 import { aiBusy, setAiJob, activeChatId, setSoftStopPending, setActiveAbortController, setAgentStreaming, activeAbortController } from './state.js';
 import { setChatHistory, getChatHistory } from './chat-history.js';
 import { stripInjected } from './history-util.js';
-import { typedText } from './tui-input-history.js';
+import { typedText, setPast } from './tui-input-history.js';
+import { inputLogPath, loadInputLog } from './tui-input-log.js';
 import { _stripTerminal } from './turn-protocol.js';
 import React from 'react';
 import { render } from 'ink';
@@ -586,6 +587,8 @@ async function main() {
     }
     await setup(opts);
     _t('main:after_setup');
+    // ↑ reaches back into earlier sessions even when none is resumed: what was typed (the log written from now on), after what the earlier chats hold (older sessions, before the log existed).
+    void recentWorkspaceInputs().catch(() => [] as string[]).then(chats => setPast([...chats, ...loadInputLog(inputLogPath(opts.workspaceRoot || process.cwd()))]));
     _applyRouting();
     if (_thinkingArg) dom.window.localStorage.setItem(KEYS.THINKING_LEVEL, _thinkingArg);
     if (_local) {

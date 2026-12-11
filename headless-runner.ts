@@ -615,7 +615,7 @@ async function _setupOnce(opts: Record<string, any> = {}): Promise<void> {
         const chatId = resumeSessionId || `${_wsPrefix}${Date.now().toString(36).padStart(9, '0')}${randomBytes(3).toString('hex')}`;
         const chatName = resumeSessionId
             ? undefined  // don't overwrite existing name of a resumed session
-            : `${_dirName} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+            : `${_dirName}${dom.window._fgTui ? '' : RUN_CHAT_MARK} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;   // a scripted run (-p, a benchmark) is named apart: ↑ in the TUI offers what a person typed, not what a script sent
 
         if (typeof dom.window.setActiveChatId === 'function')
             dom.window.setActiveChatId(chatId);
@@ -709,6 +709,28 @@ export async function listWorkspaceSessions(): Promise<
             } catch { return { messages: 0, firstMessage: '' }; }
         }));
         return mine.map((s, i) => ({ ...s, ...info[i] })).filter(s => s.messages > 0);
+    } catch { return []; }
+}
+
+/** In the name of a chat made by a scripted run, between the folder and the time. */
+const RUN_CHAT_MARK = ' run';
+const _SCRIPTED_CHAT = new RegExp(`${RUN_CHAT_MARK} \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$`);
+const MAX_PAST_INPUT = 2000;   // longer is a pasted file or a script's request (older scripted chats are not marked): not worth recalling into a one-line box
+
+/** What was typed in this workspace's earlier sessions, oldest first: the TUI offers it to ↑ at launch, when the open chat has no past of its own.
+ *  Newest sessions first and only as many as fill `max` (a long session's history is large to load). */
+export async function recentWorkspaceInputs(max = 200, maxSessions = 30): Promise<string[]> {
+    if (!_sessionAdapter || !_workspacePrefix) return [];
+    try {
+        const { userMessages } = await import('./tui-input-history.js');
+        const mine = (await _sessionAdapter.loadChatList()).filter(s => s.id.startsWith(_workspacePrefix) && !_SCRIPTED_CHAT.test(s.name ?? '')).sort((a, b) => b.lastAt - a.lastAt).slice(0, maxSessions);
+        const out: string[] = [];   // newest session's messages first while collecting; reversed at the end
+        for (const s of mine) {
+            const msgs = userMessages((await _sessionAdapter.loadHistory(s.id)) ?? []);
+            for (let i = msgs.length - 1; i >= 0 && out.length < max; i--) if (msgs[i].length <= MAX_PAST_INPUT) out.push(msgs[i]);
+            if (out.length >= max) break;
+        }
+        return out.reverse();
     } catch { return []; }
 }
 

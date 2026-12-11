@@ -3,14 +3,17 @@
 // What is in the list: the chat's own user messages (so a resumed chat has its past) and what was submitted since, slash commands
 // included. Oldest first; the position shown is n/total, the newest being total/total. Browsing starts with ↑ (the text being
 // typed is kept as the draft), ↓ past the newest gives the draft back, and editing a recalled message ends the browsing.
+// A fresh launch has no past of its own: the messages typed in this workspace's earlier sessions come first in the list (setPast), as a shell's history does.
 import { stripInjected } from './history-util.js';
 import { isGoalPrompt, goalCommand } from './goal.js';
+import { CONTINUATION_PROMPT, STEP_LIMIT_PROMPT } from './loop-director.js';
 
 export interface Browse { index: number; draft: string }
 
 // Messages the harness itself puts in a chat's history with the role "user": nudges, text-mode tool results, the compaction summary and its
 // notes, the task pin, and the turns the /goal loop sends. No one typed them, so ↑/↓ must not offer them.
-const SYNTHETIC_PREFIXES = ['<nudge>', '<tool_response>', '[SYSTEM', '[Files read before compaction', 'No results from "ls"', '~~~guidance'];
+const SYNTHETIC_PREFIXES = ['<nudge>', '<tool_response>', '[SYSTEM', '[Files read before compaction', 'No results from "ls"', '~~~guidance',
+    CONTINUATION_PROMPT, STEP_LIMIT_PROMPT().slice(0, 60)];   // the director's "continue" and "closing turn" prompts (loop-director.ts)
 const TASK_PIN = '[TASK — do not lose track of this]\n';   // llm-shared.ts: the first message, re-stated after a compaction (it IS the user's)
 
 /** The text of a "user" message with the injected blocks and the task pin taken off ('' for any other role). */
@@ -41,6 +44,20 @@ export function userMessages(history: readonly any[] | null | undefined): string
         if (text !== null && out[out.length - 1] !== text) out.push(text);
     }
     return out;
+}
+
+let _past: readonly string[] = [];
+/** What ↑ reaches before the open chat's own messages, oldest first (loaded in the background at launch). A text typed twice is offered once, at its latest place. */
+export function setPast(list: readonly string[]): void {
+    const last = new Map<string, number>(); list.forEach((t, i) => last.set(t, i));
+    _past = list.filter((t, i) => last.get(t) === i);
+}
+/** What ↑ walks through: the earlier sessions' messages, then the open chat's own (a resumed chat's are not offered twice). */
+export function entries(own: readonly string[]): readonly string[] {
+    if (!_past.length) return own;
+    const mine = new Set(own), out: string[] = [];
+    for (const t of _past) if (!mine.has(t) && out[out.length - 1] !== t) out.push(t);
+    return [...out, ...own];
 }
 
 /** Adds a submitted line to a chat's list, unless it repeats the last one. */

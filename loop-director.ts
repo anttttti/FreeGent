@@ -48,6 +48,8 @@ interface DirectorOpts {
 const _STEP_LIMIT_RE = /step budget exhausted|maximum step limit reached|role step cap/;
 /** True when a turn's forced-stop reason (TurnResult.stop.reason) is the step limit, not a repeat/failure-streak stop. */
 export function isStepLimitStop(reason: string | null | undefined): boolean { return _STEP_LIMIT_RE.test(reason ?? ''); }
+/** The user message of a continuation turn (the harness's, not the person's). */
+export const CONTINUATION_PROMPT = 'The task is not yet complete. Take the single most useful next step now.';
 export const STEP_LIMIT_PROMPT = (steps?: number, envFiles: string[] = []): string =>
     `You reached the step limit for this turn. Your work so far is kept. Use this closing turn${steps ? ` (${steps} steps)` : ''} to finish: `
     + (envFiles.length ? `first restore these test/packaging configuration edits or stub packages, which ship with your change and can break the graded tests (\`git checkout -- <file>\`, or delete a file or folder you created): ${envFiles.slice(0, 6).join(', ')}. Then ` : '')
@@ -76,7 +78,7 @@ export async function directorLoop(
 ): Promise<TurnResult> {
     const {
         maxContinuations  = 4,
-        continuationPrompt = 'The task is not yet complete. Take the single most useful next step now.',
+        continuationPrompt = CONTINUATION_PROMPT,
         onTurn,
         forceFirstToolCall = false,
         stepLimitContinuations = 0,

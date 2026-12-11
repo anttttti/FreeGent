@@ -1857,7 +1857,8 @@ function _closeSoftStop(finalText: string, sess?: any): void {
 function stopAfterStep(): void {
     if (aiJob === 'runner' && typeof runnerAbort === 'function') runnerAbort();
     if (aiJob === 'goal') stopGoal('stopped by you');
-    stopLoop('stopped by you');
+    // A loop's next run may already be taken from the queue and still preparing (no stream to abort): the break must end that one too, or Ctrl+C "starts the next request".
+    if (stopLoop('stopped by you')) cancelPreparation();
     setSoftStopPending(true);
     // A partial stop finishes the active tool. Stop-now still aborts it immediately.
     if (!sandboxBusy() && !runtime.nativeBusy && !pythonRunBusy()) activeAbortController?.abort();
