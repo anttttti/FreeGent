@@ -28,7 +28,9 @@ describe('generated model-ladder.ts', () => {
 
 describe('the ladder and the catalog agree (ZE45 W-LAD, Q40)', () => {
     // Routes the ladder measured that the catalog does not list and the blacklist does not name (withdrawn without a blacklist entry): kept as history, listed so a new one is noticed.
-    const KNOWN_UNLISTED = ['vercel|minimax/minimax-m3.1-flash', 'kilo|inclusionai/ling-3.1-flash-1019-free', 'nous|ornith/ornith-1.5-122b:free'];
+    const KNOWN_UNLISTED = ['vercel|minimax/minimax-m3.1-flash', 'kilo|inclusionai/ling-3.1-flash-1019-free', 'nous|ornith/ornith-1.5-122b:free',
+        // 2026-12-12 run, measured and left out of the catalog: too slow, too few tasks before a provider limit, or a weak score (see the comment in config.ts); the two local rows are for the local server, not a hosted route.
+        'numes|amazon/ergo-1.0:free', 'vercel|subquadratic/subq-savant-1.4', 'vercel|meta/muse-ember-1.1', 'nvidia|moonshotai/kimi-k3.1-pro', 'nvidia|nvidia/nemotron-3.5-bolt-e4b', 'local|qwen4-35b-a3b-iq4xs', 'local|qwen4-35b-a3b-iq4xs-strata'];
     it('every ladder row is a catalog model or a blacklisted one', () => {
         const all = new Set(W.getAllModels().map((m: any) => `${m.provider}|${m.model}`));
         const stray = Object.keys(MODEL_LADDER).filter(k => !all.has(k) && !W.isBlacklistedModel(k) && !KNOWN_UNLISTED.includes(k));
