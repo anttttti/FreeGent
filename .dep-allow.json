@@ -1,0 +1,41 @@
+{
+  "audit": {
+    "GHSA-4w7w-66w2-5vf9": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-v6wh-96g9-6wx3": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-698v-4r3x-3vcv": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-r825-w8mm-5pxw": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-587h-7wmj-h5pm": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-9jrq-w75r-8gcw": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-rq7h-c2jc-7f22": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-fx2h-pf6j-xcff": {
+      "reason": "vite 5.4.21 is vitepress 1.6.4 docs dev-server tooling (npm run docs:dev), never shipped or run in production; no fixed vitepress 1.x exists",
+      "expires": "2027-03-01"
+    },
+    "GHSA-37g9-w4hg-h9qr": {
+      "reason": "ws inside wrangler/miniflare local dev server only; the fix is wrangler 4.173.0, published 2026-12-10, still under the 7-day age limit; bump wrangler once it is old enough",
+      "expires": "2027-01-15"
+    }
+  },
+  "age": {}
+}

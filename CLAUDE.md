@@ -60,3 +60,11 @@ separate benchmark repository, whose `CLAUDE.md` and `BENCHMARKS.md` ("What test
 
 Follow `bench/rsi_guidelines.md`: evidence recomputed with commands, fix the cause, reuse existing code paths, prefer fewer tokens and fewer lines,
 no weakened guards or leaked credentials, tests only where they earn their place, outcome lines in the notes. The chore skills in `bench/skills/chores/` refer to it.
+
+## Dependencies
+
+`package.json` versions are exact (`.npmrc` sets `save-exact`); `cf-worker/` has its own `package.json` and lockfile with wrangler pinned.
+`node scripts/check-deps.mjs [dir] [--base <ref>]` (run by `deploy.sh` and `.github/workflows/check.yml`) fails on a range version, a lock entry
+without an integrity hash, a high/critical `npm audit` advisory, or a package new since the base ref that is under 7 days old.
+Exceptions go in `.dep-allow.json` with a reason and an expiry date. Use npm 10 for `npm install` (npm 11 writes a lockfile that npm 10's `npm ci` rejects).
+Workflow actions are pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) has a 7-day cooldown.

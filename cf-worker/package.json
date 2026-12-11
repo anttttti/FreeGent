@@ -1,0 +1,10 @@
+{
+  "name": "freegent-proxy",
+  "private": true,
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  },
+  "overrides": {
+    "form-data": "4.0.6"
+  }
+}

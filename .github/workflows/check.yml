@@ -17,14 +17,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # Exact versions, integrity, npm audit (high+), and 7-day minimum age for packages new against the base branch.
+      - run: |
+          BASE=origin/${{ github.base_ref || 'main' }}
+          node scripts/check-deps.mjs . --base "$BASE"
+          node scripts/check-deps.mjs cf-worker --base "$BASE"
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
