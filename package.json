@@ -65,7 +65,7 @@
     "fake-indexeddb": "6.2.5",
     "ink": "7.1.0",
     "jsdom": "25.0.1",
-    "node-inspect-extracted": "3.3.3",
+    "node-inspect-extracted": "3.3.6",
     "react": "19.2.7",
     "tsx": "4.23.0"
   },
