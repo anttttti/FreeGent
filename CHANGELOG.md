@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`/loop` in the web app, the terminal UI and `freegent -p`.** `/loop <prompt>` sends the prompt again after every turn, as the next queued message (what you type meanwhile runs first). The first words set limits: `5x` or `5 times`, a duration (`30m`, `2h`), `until 17:30` or `until 5pm`; the first one reached ends it. Stop, `/stop` or an empty `/loop` ends it, and so does a run that errors or waits for you.
 - **Programs in the browser sandbox.** `ffmpeg`, `ffprobe`, `duckdb` and `tesseract` run in bash, and `await tool("pdf-lib" | "mammoth" | "xlsx" | "jszip" | "sql.js" | "duckdb" | "tesseract" | "ffmpeg")` loads the same programs in JavaScript. Each is fetched from a pinned CDN version and checked against its SHA-256 before it runs (DuckDB's Parquet and JSON extensions are pinned too). At the Local privacy level only those directories are reachable. A Python import installs under its distribution name, and a package with no Pyodide build says what to use instead.
 - **Multimedia settings.** The Voice tab is now Multimedia and holds Media Model Routing (image, audio and video input). API speech plays, with a default voice per model, and the speech model lists are checked against the providers. New keyword-triggered instructions cover images, audio and video.
 - **Task board from chat.** A chat asked to create tasks writes the Tasks board files, through a keyword-triggered kanban-board skill.

@@ -17,7 +17,7 @@ import { fmtDelay } from './retry.js';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Text, useInput, useWindowSize, useApp } from 'ink';
 import * as Store from './tui-store.js';
-import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
+import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, runLoop, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
 import { goalRunning } from './goal.js';
 import { forceSkillsNextTurn } from './turn-context.js';
 import { dom } from './headless-runner.js';
@@ -984,7 +984,7 @@ function ProjectPanel({ workspaceRoot, height }: { workspaceRoot: string; height
                 {loading && <Text dimColor>loading…</Text>}
             </Box>
             <Text dimColor>{`  root: ${workspaceRoot}`}</Text>
-            <Text dimColor>{'  /project again to refresh  •  files shown below'}</Text>
+            <Text dimColor>{'  /project again to close  •  files shown below'}</Text>
             <Text> </Text>
             {files.length === 0 && !loading && (
                 <Text dimColor>  No files found in workspace root.</Text>
@@ -1020,6 +1020,7 @@ const HELP_LINES = [
     '  /resume  — choose a previous session from a list  (/resume N: by number)',
     '  /goal <text> — keep working until the goal is met',
     '  /goal resume · stop · clear · (alone: show it)',
+    '  /loop [5x] [30m] [until 17:30] <prompt> — send the prompt again after every turn; /loop alone ends it',
     '  /<skill> [text] — run a skill (see /skills)',
     '  /model [prov|model]    /role [name]',
     '  /set <key> <value>     /tasks /help',
@@ -1260,7 +1261,7 @@ function QueuePanel({ queue, rows }: { queue: Store.QueuedMsg[]; rows: number })
 
 const SLASH_COMMANDS = [
     '/clear', '/quit', '/exit', '/stop', '/break', '/retry', '/rerun', '/rewind', '/compact',
-    '/export', '/resume', '/goal',
+    '/export', '/resume', '/goal', '/loop',
     '/project', '/tasks', '/agent', '/model', '/role',
     '/set', '/approval', '/thinking', '/skills', '/settings', '/help',
     '/steer', '/queue', '/cancel',
@@ -1748,6 +1749,7 @@ async function _handleSlashInner(cmd: string) {
         case '/export':   await runExport(_workspaceRoot); break;
         case '/resume':   await runResume(parts[1]); break;
         case '/goal':     await runGoal(cmd.slice(base.length).trim()); break;
+        case '/loop':     runLoop(cmd.slice(base.length).trim()); break;
         case '/project':  Store.setActivePanel('project'); break;
         case '/tasks':    Store.setActivePanel('tasks'); break;
         case '/agent':    Store.setActivePanel('agent'); break;

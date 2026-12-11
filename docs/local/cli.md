@@ -28,6 +28,8 @@ git diff | freegent -p "review this"
 echo "What does this error mean: $(tail -3 build.log)" | freegent -p --no-tools
 ```
 
+A request that starts with `/loop` is repeated: `freegent -p "/loop 5x [30m] [until 17:30] run the tests and fix what fails"` runs the agent up to 5 times, for 30 minutes, or until 17:30 (the first limit reached ends it; with none it runs until you press Ctrl+C). A run in progress is never cut off, each run is separate in the same workspace, and a run that ends with an error ends the loop. It works with the agent run, not with `--prompt` or `--no-tools`.
+
 Exactly one of `--task` (alias `--workflow`), `--task-file` or `--prompt` is needed; giving two is an error, as is an option that needs a value and has none, or an option the command does not have (`--workspce`, or `--write-allow=out/`: write the value as the next argument). Output goes to stdout (only the answer, and for a task the metrics lines; progress and diagnostics go to stderr), and every model turn is logged as JSON lines. The workspace's `AGENTS.md` and `roles/*.md` are read, as in the web app. Run `npx tsx fg-run.ts --help` for the authoritative list.
 
 ## Keys

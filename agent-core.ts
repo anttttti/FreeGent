@@ -12,6 +12,7 @@ import { _BLOCKED_DECLARATION_RE } from './turn-protocol.js';
 import { type RenderAdapter, NULL_RENDER_ADAPTER } from './render-adapter.js';
 import { KEYS, chatKey, ckptKey } from './storage-keys.js';
 import * as MsgQueue from './msg-queue.js';
+import { parseLoopCommand, startLoop, stopLoop, nextLoopPrompt, activeLoop, onLoopChange, describeLimits } from './loop.js';
 import { registry } from './session-registry.js';
 import { setMainAgentRole } from './workers.js';
 import { sandboxBusy } from './exec-sandbox-host.js';
@@ -693,6 +694,7 @@ async function rerunFromStep(btn: HTMLElement): Promise<void> {
         else {
             const restored = await _restoreCheckpointWorkspaceUI(ckptId);
             if (restored === 'failed') { alert('The workspace could not be restored to this step, so nothing was rerun.'); return; }
+            if (restored === 'missing' && !confirm('There is no workspace snapshot for this point, so the files cannot be put back.\n\nOK reruns the step against the current files; Cancel changes nothing.')) return;   // as applyCheckpoint asks
             if (aiBusy() || activeChatId !== startChat) return;
         }
     }
@@ -1082,7 +1084,9 @@ async function _processQueue(): Promise<void> {
     // A background job (Autopilot, /goal, init) owns the chat between its turns: a queued message is not its turn. It waits; the job processes the queue when it lets go (codex R112).
     if (aiJob || _leasePing) return;
     // A message belongs to the chat it was written in; with another chat open it stays parked instead of becoming a request there (codex R114), and it does not hold back this chat's messages behind it (codex M11).
-    const head = MsgQueue.peekWhere(_queuedHere);
+    let head = MsgQueue.peekWhere(_queuedHere);
+    // /loop: nothing is waiting for this chat, so the loop's prompt goes in as the next message (what the person queued meanwhile has run first).
+    if (!head) { const t = nextLoopPrompt(activeChatId as string | null); if (t) { _loopMsgId = MsgQueue.enqueue(t, 'queued', activeChatId).id; head = MsgQueue.peekWhere(_queuedHere); } }
     if (!head) return;
     // The same cross-tab rule as a direct Send: a turn in a chat another tab is running would overwrite its history. The message stays queued and is tried again (codex R113).
     const leaseChat = activeChatId as string | null;
@@ -1129,9 +1133,12 @@ async function _processQueue(): Promise<void> {
         if (_dqPrep && !_dqPrep.lease.valid()) { releaseChatLease(leaseChat); return; }   // Stop or a new chat meanwhile
     }
     try {
-        await runAgentTurn(msg.text, null);
+        const r = await runAgentTurn(msg.text, null);
+        // A loop whose turn failed or is waiting for the person would only repeat the failure: it ends here (a stopped turn was ended by Stop, which ends the loop itself).
+        if (msg.id === _loopMsgId && (r?.finishSignal === 'error' || r?.finishSignal === 'blocked')) stopLoop(`stopped: the run ended ${r.finishSignal === 'error' ? 'with an error' : 'waiting for you'}`);
     } catch {
         // runAgentTurn catches and finalizes its own errors; nothing to surface here.
+        if (msg.id === _loopMsgId) stopLoop('stopped: the run failed');
     } finally { releaseChatLease(leaseChat); }
 }
 
@@ -1463,6 +1470,11 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
         // Agent busy — read text and enqueue as a pending message instead of sending now.
         const _qInput = document.getElementById('agent-input') as HTMLElement | null;
         const _qText  = _readInputText(_qInput);
+        if (_qText && /^\/loop(\s|$)/i.test(_qText)) {   // a loop command is not a message: a reset in particular must act now
+            if (_qInput) { _qInput.innerHTML = ''; autoResizeTextarea(_qInput as any); }
+            runLoopCommand(_qText.replace(/^\/loop/i, ''));
+            return;
+        }
         if (_qText) {
             MsgQueue.enqueue(_qText, 'queued', activeChatId);
             if (_qInput) { _qInput.innerHTML = ''; autoResizeTextarea(_qInput as any); }
@@ -1537,6 +1549,13 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
             input.innerHTML = '';
             autoResizeTextarea(input);
             showModelUpdateModal?.();
+            return;
+        } else if (cmd === 'loop') {
+            input.innerHTML = '';
+            autoResizeTextarea(input);
+            window.clearInputDraft?.();
+            endPreparation(_prep);
+            runLoopCommand(spaceIdx === -1 ? '' : rawText.slice(spaceIdx + 1));
             return;
         } else if (cmd === 'goal') {
             input.innerHTML = '';
@@ -1838,6 +1857,7 @@ function _closeSoftStop(finalText: string, sess?: any): void {
 function stopAfterStep(): void {
     if (aiJob === 'runner' && typeof runnerAbort === 'function') runnerAbort();
     if (aiJob === 'goal') stopGoal('stopped by you');
+    stopLoop('stopped by you');
     setSoftStopPending(true);
     // A partial stop finishes the active tool. Stop-now still aborts it immediately.
     if (!sandboxBusy() && !runtime.nativeBusy && !pythonRunBusy()) activeAbortController?.abort();
@@ -1850,6 +1870,7 @@ function stopNow(): void {
     // stream let its loop carry on with the next turn / task.
     if (aiJob === 'runner' && typeof runnerAbort === 'function') runnerAbort();
     if (aiJob === 'goal') stopGoal('stopped by you');   // the loop would otherwise start the next turn
+    stopLoop('stopped by you');
     setSoftStopPending(false);
     (window as any).cancelPendingApprovals?.();   // an approval left on screen would still run its tool
     cancelPreparation();   // a send or dequeued turn that has not started streaming has no stream to abort: it ends here
@@ -1873,6 +1894,7 @@ async function stopTurnAndWait(opts: { onlyOpenChat?: boolean } = {}): Promise<b
     // `onlyOpenChat` (an import of one chat, deleting the running one): the messages parked for other chats are still theirs; a project replace takes every chat (ZE28a).
     const parked = opts.onlyOpenChat ? MsgQueue.getAll().filter(m => m.chatId === activeChatId) : MsgQueue.getAll();
     if (opts.onlyOpenChat) MsgQueue.dropChat(activeChatId as string); else MsgQueue.clear();
+    if (!opts.onlyOpenChat || activeLoop()?.chatId === activeChatId) stopLoop('the conversation was replaced');
     if (!busy()) return true;
     stopNow();
     for (let i = 0; i < 100 && busy(); i++) await new Promise(r => setTimeout(r, 50));
@@ -2157,6 +2179,33 @@ function steerWithText(text: string): { did: 'composer' | 'goal' | 'none'; text:
     return { did: 'composer', text };
 }
 
+// ── /loop ───────────────────────────────────────────────────────────────────
+// loop.ts decides what the next run is; this puts it in the message queue when the queue has run dry (_processQueue) and says what happened.
+// The terminal sets window._loopNotice to show a line in its own log; the browser shows it in the chat.
+let _loopMsgId = '';
+function _loopNote(msg: string): void {
+    const f = (window as any)._loopNotice;
+    if (typeof f === 'function') f(msg); else appendMessage?.('model', `<em style="color:var(--muted)">${esc(msg)}</em>`);
+}
+onLoopChange((l, why) => {
+    if (l) return;
+    if (_loopMsgId) { MsgQueue.cancel(_loopMsgId); _loopMsgId = ''; }   // the run that was waiting behind a busy turn is not wanted any more
+    _loopNote(`Loop ${why}.`);
+});
+/** `/loop …` (the text after the command): start, or with nothing, end the loop. */
+function runLoopCommand(arg: string): void {
+    const cmd = parseLoopCommand(arg);
+    if (cmd.op === 'reset') { if (!stopLoop('reset')) _loopNote('No loop is running.'); return; }
+    if (cmd.op === 'error') { _loopNote(cmd.message); return; }
+    if (aiJob) { _loopNote('A background job (Autopilot, a goal or project init) is running — stop it or wait for it to finish, then run /loop again.'); return; }
+    const replaced = !!activeLoop();
+    if (replaced) stopLoop('replaced');
+    startLoop(cmd, activeChatId as string | null);
+    _loopMsgId = MsgQueue.enqueue(cmd.prompt, 'queued', activeChatId).id;
+    _loopNote(`Loop started (${describeLimits(cmd)}): after every turn the prompt is sent again. Stop, or /loop alone, ends it.`);
+    setTimeout(() => _processQueue(), 0);
+}
+
 // ── /goal ───────────────────────────────────────────────────────────────────
 // goal.ts owns the loop; this is the browser's end of it: a turn in the open chat, the record in the workspace, a line on the screen.
 const GOAL_WAIT_MS = 300_000;
@@ -2265,7 +2314,7 @@ if (typeof window !== 'undefined') window.addEventListener('fg-lease-lost', (e: 
     stopNow();
 });
 
-Object.assign(window, { steerWithText, steerNextQueued, runGoalCommand, refreshGoalStatus, _processQueue, cancelSendPreparation, stopTurnAndWait, turnsInFlight, restoreChatWorkspace, _htmlToMarkdown, _readInputText, _setInputText, showCheckpointDiff, rewindToCheckpoint, rerunCheckpoint, clearCheckpoints, deleteChatCheckpoints, migrateCheckpointAttachments, setInputState, _updateSendBtnVisibility, autoResizeTextarea, agentSend, userSend, runAgentTurn, retryLastTurn, stopAfterStep, stopNow, handleSendButton, createNewChat, newChat, _startEditUserMsg, msgQueue: MsgQueue, _userInputHistory });
+Object.assign(window, { steerWithText, steerNextQueued, runGoalCommand, runLoopCommand, refreshGoalStatus, _processQueue, cancelSendPreparation, stopTurnAndWait, turnsInFlight, restoreChatWorkspace, _htmlToMarkdown, _readInputText, _setInputText, showCheckpointDiff, rewindToCheckpoint, rerunCheckpoint, clearCheckpoints, deleteChatCheckpoints, migrateCheckpointAttachments, setInputState, _updateSendBtnVisibility, autoResizeTextarea, agentSend, userSend, runAgentTurn, retryLastTurn, stopAfterStep, stopNow, handleSendButton, createNewChat, newChat, _startEditUserMsg, msgQueue: MsgQueue, _userInputHistory });
 
 // §7: named ES module exports alongside window bridge (headless / harness adapter paths).
 export { runAgentTurn, stopNow, createNewChat, turnsInFlight, stopTurnAndWait, _closeSoftStop };

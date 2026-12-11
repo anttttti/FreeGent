@@ -7,7 +7,7 @@ import { Script } from 'node:vm';
 import { createHash } from 'node:crypto';
 
 const VENDOR = join(__dirname, '..', 'public', 'vendor');
-const scripts = [...readdirSync(VENDOR), ...readdirSync(join(VENDOR, 'katex')).map(f => join('katex', f))].filter(f => f.endsWith('.js'));
+const scripts = [...readdirSync(VENDOR), ...readdirSync(join(VENDOR, 'katex')).map(f => `katex/${f}`)].filter(f => f.endsWith('.js'));
 const W: any = window;
 
 describe('vendored scripts', () => {
@@ -22,7 +22,7 @@ describe('vendored scripts', () => {
 // A vendored library has no SRI or version line of its own: a file that changed without its pin changing is a replaced or hand-edited library (F12). An upgrade updates tests/vendor-pins.json with it.
 describe('vendored files are pinned', () => {
     const pins: Record<string, string> = JSON.parse(readFileSync(join(__dirname, 'vendor-pins.json'), 'utf8'));
-    const files = [...scripts, ...readdirSync(VENDOR).filter(f => f.endsWith('.css')), ...readdirSync(join(VENDOR, 'katex')).filter(f => f.endsWith('.css')).map(f => join('katex', f))];
+    const files = [...scripts, ...readdirSync(VENDOR).filter(f => f.endsWith('.css')), ...readdirSync(join(VENDOR, 'katex')).filter(f => f.endsWith('.css')).map(f => `katex/${f}`)];
     it('every vendored script and stylesheet has a pin, and no pin is for a missing file', () => {
         expect([...new Set(files)].sort()).toEqual(Object.keys(pins).sort());
     });

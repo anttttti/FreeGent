@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // code-index.mjs — structure questions about FreeGent's own TypeScript, answered from the syntax tree instead of regexes.
-//   node scripts/code-index.mjs functions [--top 15] [--dir .]        the longest functions (declarations, methods, functions/arrows assigned to a const)
-//   node scripts/code-index.mjs exports   [--unused] [--dir .]        exported names with the number of other files that mention them
-//   node scripts/code-index.mjs cycles    [--dir .]                   pairs of modules that import each other (static imports, root and subdirectories)
+//   node bench/scripts/code-index.mjs functions [--top 15] [--dir .]        the longest functions (declarations, methods, functions/arrows assigned to a const)
+//   node bench/scripts/code-index.mjs exports   [--unused] [--dir .]        exported names with the number of other files that mention them
+//   node bench/scripts/code-index.mjs cycles    [--dir .]                   pairs of modules that import each other (static imports, root and subdirectories)
 // Every command takes --root-only (only the files directly in --dir).
 // Written after the self-analysis runs T03/T14 (hand-made brace matching ranked nested pseudo-functions above the real longest function and
 // reported indexes into a comment-stripped line list) and T02 (a scanner that did not read .tsx files called a live function dead).
@@ -10,7 +10,7 @@
 import { readFileSync, readdirSync, statSync, lstatSync } from 'node:fs';
 import { join, relative, dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { localIgnoredDirs } from './local-ignored-dirs.mjs';
+import { localIgnoredDirs } from '../../scripts/local-ignored-dirs.mjs';
 const ts = createRequire(import.meta.url)('typescript');
 
 const SKIP = new Set([...localIgnoredDirs(), 'node_modules', 'dist', 'notes', 'logs', 'tmp', 'out', '.git', 'results', 'public', 'coverage', 'test-results', 'research', 'docs', '.vitepress']);

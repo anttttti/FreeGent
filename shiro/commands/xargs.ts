@@ -31,7 +31,7 @@ export const xargs: Command = {
 
     const template = positional.length ? positional : ['echo'];
     if (maxArgs !== undefined && (!Number.isInteger(maxArgs) || maxArgs < 1)) {
-      ctx.stderr += `xargs: invalid number for -${values.n ? 'n' : 'L'} option: ${maxArgsText}\n`;
+      ctx.stderr += `xargs: invalid number for -${values.n || values['max-args'] ? 'n' : 'L'} option: ${maxArgsText}\n`;
       return 1;
     }
     let items: string[];

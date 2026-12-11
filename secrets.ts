@@ -33,7 +33,7 @@ const SECRET_SHAPES: RegExp[] = [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,   // a PEM private key block of any type; one cut off before its END line goes to the end of the text
 ];
 const BEARER_RE = /\b(Bearer\s+)[A-Za-z0-9._~+\/=-]{16,}/gi;
-const BASIC_RE = /\b(Authorization:\s*Basic\s+)[A-Za-z0-9+\/=]{8,}/gi;   // only in a header: "Basic" is also a word
+const BASIC_RE = /\b(Authorization\\?["']?\s*:\s*\\?["']?Basic\s+)[A-Za-z0-9+\/=]{8,}/gi;   // only in a header (also as a JSON key, quoted or escaped in a stringified payload): "Basic" is also a word
 
 /** Every form a known secret value can take in text: as given, bare token, URL-encoded. */
 export function secretForms(value: unknown): string[] {

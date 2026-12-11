@@ -696,7 +696,7 @@
                         <p class="settings-hint agent-hint">Check each criterion in the task's ## Acceptance section against the changed files before marking done.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-test-runner" onchange="saveAgentSetting('fg_qa_test_runner', this.checked)"> Test runner</label>
                         <p class="settings-hint agent-hint">Find and run test files related to changed files. Blocks completion if tests fail. Requires a code sandbox.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-page-check" onchange="saveAgentSetting('fg_qa_page_check', this.checked)"> Browser page check</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-page-check" onchange="saveAgentSetting('fg_qa_page_check', this.checked)"> QA page check</label>
                         <p class="settings-hint agent-hint">Open the project’s index page in a browser and block completion if it reports errors or shows nothing. Independent of “Test runner”. Browser sandbox only.</p>
                         <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-regression-guard" onchange="saveAgentSetting('fg_qa_regression_guard', this.checked)"> Regression guard</label>
                         <p class="settings-hint agent-hint">Run the project build/lint/typecheck command before a task is marked done. The command comes from WORKFLOW.md (<code>regression_guard_command</code>) or is detected from package.json. Needs a code sandbox. Disabled by default.</p>
@@ -738,7 +738,7 @@
                         <p class="settings-hint agent-hint">Autopilot only: runs the dependency and enrichment gates before it starts a task, and a task that fails them is not started. The completion gates (acceptance review, test runner, page check) are controlled by “Enable lifecycle gates” alone and run for Autopilot even with this off.</p>
 <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-ledger" onchange="saveAgentSetting('fg_agent_ledger', this.checked)"> Rebuild the task ledger before chat turns</label>
 <p class="settings-hint agent-hint">Repairs the ledger of task files (a one-line-per-task index) before each turn if it is missing or out of step. A task status change always updates its ledger row, with this off too.</p>
-                        <label class="settings-input-label" style="margin-top:8px">Consecutive failure limit</label>
+                        <label class="settings-input-label" style="margin-top:8px">Runner failure limit</label>
                         <input class="settings-input" id="runner-max-failures" type="number" min="1" max="20" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_agent_loop_max_consecutive_failures', this.value)">
                         <p class="settings-hint agent-hint">Pause the loop if this many tasks in a row fail without progress. Gives you a chance to inspect and redirect before continuing.</p>
                         <label class="settings-input-label" style="margin-top:8px">Step-limit continuations per task</label>
@@ -780,7 +780,7 @@
                         </select>
 
                         <p class="settings-hint" id="sandbox-wasm-hint" style="display:none">
-                            Runs bash entirely in your browser, in a bash-compatible shell with 248 common commands, builtins and keywords
+                            Runs bash entirely in your browser, in a bash-compatible shell with 256 common commands, builtins and keywords
                             (<code>grep</code>, <code>sed</code>, <code>awk</code>, <code>find</code>, <code>sort</code>, <code>tr</code>, …).
                             Workspace files are available at <code>/workspace</code>; writes sync back automatically.
                             A few commands (jq, lua and others) are WebAssembly packages, fetched on first use and cached in the browser (IndexedDB).

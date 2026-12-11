@@ -47,7 +47,7 @@ The strongest option is for the page never to hold the key:
 
 **Settings → Credentials → Key lock → 🔑 Lock with a passkey…** encrypts your saved keys with a passkey: Touch ID or Face ID, Windows Hello, your phone, or a security key, whichever your browser offers. FreeGent then asks for the passkey each time it opens. Off by default.
 
-- **What it covers:** the API keys, the Developer key, the GitHub token, the MCP servers (with their credentials), the custom model list (with the key and address of each) and the endpoint and search-proxy addresses.
+- **What it covers:** the API keys, the Developer key, the GitHub token, the local server's token, the MCP servers (with their credentials), the custom model list (with the key and address of each) and the endpoint and search-proxy addresses.
 - **How it works:** the passkey's authenticator derives a secret only after it has verified you (fingerprint, face, PIN), through the WebAuthn PRF extension. FreeGent turns that secret into an AES-256 key and encrypts the keys with it. The secret is never stored: the browser holds only the encrypted keys and the passkey's ID.
 - **When FreeGent opens:** a dialog offers **🔑 Unlock with passkey**. **Continue without keys** opens FreeGent without them (guest access still works; your custom models and their addresses wait for the unlock); unlock later in Settings → Credentials.
 - **What it protects:** while FreeGent is closed or locked, someone using your browser profile, or a copy of it, cannot read the keys. **Lock now** locks them without closing the tab.

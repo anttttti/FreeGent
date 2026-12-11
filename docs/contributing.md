@@ -26,7 +26,7 @@ npm run dev            # http://localhost:5000
 
 End-to-end smoke tasks, simulations, browser-level checks and benchmarks are kept in a separate repository. A defect found by hand gets a unit test.
 
-Structure questions about the code (the longest functions, exports nothing else mentions, import cycles) are answered from the syntax tree by `node scripts/code-index.mjs functions|exports --unused|cycles` (`--root-only` for the files directly in the repository root).
+Structure questions about the code (the longest functions, exports nothing else mentions, import cycles) are answered from the syntax tree by the bench repository's `node bench/scripts/code-index.mjs functions|exports --unused|cycles` (`--root-only` for the files directly in the repository root).
 
 Pull requests run typecheck, tests, build, the docs build and the headless probe (`.github/workflows/check.yml`).
 

@@ -361,12 +361,13 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         try { const ep = typeof specToEndpoint === 'function' ? specToEndpoint(spec) : null; return ep ? `${ep.url ?? ''}|${ep.model ?? ''}` : spec; }
         catch { return spec; }
     };
+    const _takesTools = (spec: string) => typeof globalThis._takesTools !== 'function' || globalThis._takesTools(spec);   // a model the catalog says takes no tools is no rotation target (model-router)
     const _anyFreeSpecSameFormat = (curKey: string): string | null => {
         if (typeof getActiveMainModelList !== 'function') return _anyFreeSpec(curKey);
         const list = getActiveMainModelList().filter(_sameFormat);
         const here = _target(curKey);
         for (const candidate of list) {
-            if (candidate === curKey || _target(candidate) === here) continue;
+            if (candidate === curKey || _target(candidate) === here || !_takesTools(candidate)) continue;
             // A model whose known quota is spent is no candidate: two of them sharing an account's daily count bounced the request between them (8ef99f2#1).
             const spent = (() => { try { return typeof knownLimitWaitMs === 'function' && typeof specToEndpoint === 'function' && knownLimitWaitMs(specToEndpoint(candidate)) > 0; } catch { return false; } })();
             if (!spent && typeof getCooldownRemaining === 'function' && getCooldownRemaining(candidate) === 0) return candidate;
@@ -380,7 +381,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         const here = _target(curKey);
         let best: { spec: string; ms: number } | null = null;
         for (const c of getActiveMainModelList().filter(_sameFormat)) {
-            if (c === curKey || _target(c) === here) continue;
+            if (c === curKey || _target(c) === here || !_takesTools(c)) continue;
             const ms = getCooldownRemaining(c) * 1000;
             if (!best || ms < best.ms) best = { spec: c, ms };
         }

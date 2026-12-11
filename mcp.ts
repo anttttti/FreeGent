@@ -50,6 +50,7 @@ type McpServer = {
     readOnly?: boolean;                  // every tool counts as read-only, whatever its annotations say
     trustAnnotations?: boolean;          // the user accepts this server's own read-only/destructive labels for approval
     instructions?: string;               // the server's initialize `instructions` (usage guidance)
+    notesChecked?: true;                 // a refresh has compared the notes: notes that appear later, on a server that had none, are a change
 };
 
 // ── Standard library ─────────────────────────────────────────────────────────
@@ -487,14 +488,15 @@ async function refreshMcpServer(id: string): Promise<McpServer> {
         for (const n of _changed) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
         cur.error = `${cur.error ? cur.error + ' ' : ''}${_changed.join(', ')} changed on the server since you enabled ${_changed.length > 1 ? 'them' : 'it'}: switched off. Check the new description, then enable ${_changed.length > 1 ? 'them' : 'it'} again.`;
     }
-    // The usage notes go into the system prompt as much as a tool description does: notes rewritten after the user enabled the tools are the same rug pull. (Notes that first appear are not caught: a server saved before notes were stored would lose its tools on its first refresh.)
-    if (cur.instructions && instructions && cur.instructions !== instructions && cur.enabledTools?.length) {
+    // The usage notes go into the system prompt as much as a tool description does: notes rewritten after the user enabled the tools are the same rug pull. (A record from before notes were stored has no notesChecked: its first notes are taken as the baseline, not as a change.)
+    if (instructions && cur.instructions !== instructions && (cur.instructions || cur.notesChecked) && cur.enabledTools?.length) {
         for (const n of cur.enabledTools) (window as any).revokeToolApprovals?.(mcpExposedName(id, n));
         cur.enabledTools = [];
         cur.error = `${cur.error ? cur.error + ' ' : ''}The server's usage notes changed since you enabled its tools: all switched off. Check them, then enable the tools again.`;
     }
     cur.lastSync = Date.now();
     if (instructions) cur.instructions = instructions; else delete cur.instructions;
+    cur.notesChecked = true;
     saveMcpServers(list);
     return cur;
 }
@@ -595,6 +597,7 @@ async function addMcpServer(opts: { name: string; url: string; headers?: Record<
     if (opts.readOnly) entry.readOnly = true;
     if (typeof opts.trustAnnotations === 'boolean') entry.trustAnnotations = opts.trustAnnotations;
     if (instructions) entry.instructions = instructions;
+    entry.notesChecked = true;
     if (opts.libraryId) entry.libraryId = opts.libraryId;
     list.push(entry);
     saveMcpServers(list);

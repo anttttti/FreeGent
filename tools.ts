@@ -1020,7 +1020,7 @@ async function _handleDeleteFile(args: any, context: any) {
         const _ep = workspaceEpoch();
         // Plain text only: agentReadFile gives the extracted text of an Office or PDF record and an "[extraction failed]" note for other binaries, and undo would write that over the path (review of 36a5a9d).
         let before: string | null = null;
-        if (!isBinaryExt(args.path) && !isDocExt(args.path)) { try { before = await agentReadFile(args.path); } catch { before = null; } }
+        if (!isBinaryExt(args.path) && !isDocExt(args.path) && !UNREADABLE_BINARY_RE.test(args.path)) { try { before = await agentReadFile(args.path); } catch { before = null; } }
         await agentDeleteFile(args.path, { epoch: _ep });
         if (before != null) _pushCheckpoint(args.path, before, true, null, _ep);
         _noteSyntax(args.path, null);
@@ -2790,6 +2790,7 @@ async function _handleGenerateImage(args) {
                     method:  'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${hfKey}` },
                     body:    JSON.stringify(reqBody),
+                    signal:  combineSignals(activeAbortController?.signal, 90_000),   // as the Pollinations call: a hung model must not end the turn or hide the next one
                 });
                 const result = await _saveImageResp(resp, model);
                 if (result) return result;

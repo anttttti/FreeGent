@@ -146,8 +146,8 @@ describe('gunzipSync — header handling and round-trips', () => {
     });
 
     it('does not silently accept corrupt gzip body bytes as the original data', () => {
-        // Corrupt the first compressed bytes (right after the 10-byte gzip header). The decoder
-        // ignores the CRC/ISIZE trailer, so corruption must land in the deflate stream itself.
+        // Corrupt the first compressed bytes (right after the 10-byte gzip header), inside the deflate stream.
+        // The decoder also checks the CRC and size trailer, so a corruption that still inflates is refused there.
         const text = 'corrupt me please '.repeat(50);
         const gz = new Uint8Array(gzipSync(Buffer.from(text)));
         gz[10] ^= 0xff; gz[11] ^= 0xff;

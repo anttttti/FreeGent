@@ -45,10 +45,11 @@ describe('speakText with a browser entry first', () => {
         delete W.speechSynthesis;   // Firefox on some systems, headless, blocked
         localStorage.setItem(KEYS.VOICE_TTS_LIST, JSON.stringify(['browser|webspeech', 'openrouter|google/gemini-3.8-flash-tts']));
         W.getOpenRouterKey = () => 'synthetic-key';
-        const f = vi.fn(async () => ({ ok: false, text: async () => 'refused' }));
+        const f = vi.fn(async () => ({ ok: false, text: async () => 'refused' })), realFetch = globalThis.fetch;
         vi.stubGlobal('fetch', f);
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-        try { await W.speakText('hello'); } finally { err.mockRestore(); vi.unstubAllGlobals(); delete W.getOpenRouterKey; localStorage.removeItem(KEYS.VOICE_TTS_LIST); }
+        try { await W.speakText('hello'); } finally { err.mockRestore(); vi.stubGlobal('fetch', realFetch);   // not unstubAllGlobals: that would also drop the Blob stub of beforeAll
+            delete W.getOpenRouterKey; localStorage.removeItem(KEYS.VOICE_TTS_LIST); }
         expect(f).toHaveBeenCalledTimes(1);
     });
 });

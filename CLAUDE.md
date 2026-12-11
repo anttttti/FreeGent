@@ -40,9 +40,9 @@ cd cf-worker && CLOUDFLARE_API_TOKEN=... npx wrangler secret put <SECRET_NAME>
 
 Users can send chat logs to the Worker (stored in the `FG_LOGS` KV for 14 days). To review:
 ```
-scripts/fetch-logs.sh            # download logs not yet fetched/reviewed, prints file paths
-scripts/fetch-logs.sh pending    # downloaded but not yet reviewed
-scripts/fetch-logs.sh mark <id>… # or `mark --all`, once reviewed (so they're skipped next time)
+bench/scripts/fetch-logs.sh            # download logs not yet fetched/reviewed, prints file paths
+bench/scripts/fetch-logs.sh pending    # downloaded but not yet reviewed
+bench/scripts/fetch-logs.sh mark <id>… # or `mark --all`, once reviewed (so they're skipped next time)
 ```
 Sessions that have a Developer key saved (Settings → Credentials) also upload: console errors/warnings
 (`POST /errlog`, KV keys `err:<sessionId>:…`) and the chat of each finished/failed/blocked Autopilot task

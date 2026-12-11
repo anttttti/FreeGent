@@ -38,6 +38,7 @@ describe('thinking-field refusal', () => {
         expect(r(0).reasoning).toEqual({ enabled: false });
         expect(r(4096).reasoning).toBeUndefined();
         expect(stripThinkingFields(r(0)).reasoning).toBeUndefined();
+        expect(buildChatPayload({ ...vu, model: 'not-a-thinking-model' }, { messages: [{ role: 'user', content: 'hi' }], temperature: 0.5, maxTokens: 100, thinkingBudget: 0 }).reasoning).toBeUndefined();   // a model the catalog does not mark as thinking refuses the field
     });
     it('NVIDIA Off sends enable_thinking:false (omitting it leaves a Qwen3 template thinking), and a refusal strips it (ZE38)', () => {
         const off = buildChatPayload(nv, { messages: [{ role: 'user', content: 'hi' }], temperature: 0.5, maxTokens: 100, thinkingBudget: 0 });

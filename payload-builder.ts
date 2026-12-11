@@ -21,6 +21,7 @@
 // actually serves a Qwen3 template will NOT get chat_template_kwargs. Declare it 'vllm'
 // or 'custom' instead.
 import { KEYS } from './storage-keys.js';
+import { modelSupportsThinking } from './config.js';
 
 export function isCustomEndpoint(ep: any): boolean {
     if (!ep) return false;
@@ -60,7 +61,8 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
         return { reasoning_effort: budget === 0 ? 'none' : budget >= 49152 ? 'max' : budget >= 32768 ? 'xhigh' : budget >= 24576 ? 'high' : budget >= 8192 ? 'medium' : 'low' };
     // Vultr: "Off" is reasoning.enabled:false (api.vultrinference.com/docs/concepts/reasoning; probed 2026-12-09, both free models then answer with 0 reasoning tokens).
     // Other levels stay the model's own: Vultr takes effort names per model and answers a level a model does not take with a 400.
-    if (provider === 'vultr') return budget === 0 ? { reasoning: { enabled: false } } : {};
+    // A model the catalog does not mark as thinking refuses the field, so Off sends it only to a thinking model (utility calls pass 0 for every model).
+    if (provider === 'vultr') return budget === 0 && modelSupportsThinking('vultr', model) ? { reasoning: { enabled: false } } : {};
     if (provider === 'google' && budget > 0)
         return { thinking: { type: 'enabled', budget_tokens: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) } };
     if (provider === 'nvidia')

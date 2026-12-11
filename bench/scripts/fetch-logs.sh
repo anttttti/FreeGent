@@ -2,11 +2,11 @@
 # Pulls user-sent chat logs (POST /log -> FG_LOGS KV on the CF Worker) for review and keeps a
 # list of the ones already reviewed so they are skipped next time.
 #
-#   scripts/fetch-logs.sh            download logs not yet fetched or reviewed, print their paths
-#   scripts/fetch-logs.sh pending    list downloaded logs that are not marked reviewed
-#   scripts/fetch-logs.sh mark ID..  mark logs reviewed (ID = key without "log:"); "mark --all"
+#   bench/scripts/fetch-logs.sh            download logs not yet fetched or reviewed, print their paths
+#   bench/scripts/fetch-logs.sh pending    list downloaded logs that are not marked reviewed
+#   bench/scripts/fetch-logs.sh mark ID..  mark logs reviewed (ID = key without "log:"); "mark --all"
 #                                    marks every downloaded log
-#   scripts/fetch-logs.sh status     counts
+#   bench/scripts/fetch-logs.sh status     counts
 #
 # Logs hold users' chats, so they live outside the repo:
 #   downloads  ~/.local/share/freegent/logs/<id>.json   (override: FG_LOGS_DIR)
@@ -18,7 +18,7 @@ set -euo pipefail
 DIR="${FG_LOGS_DIR:-$HOME/.local/share/freegent/logs}"
 REVIEWED="${FG_REVIEWED_FILE:-$HOME/.config/freegent/reviewed-logs.txt}"
 CREDS="$HOME/.config/freegent/credentials"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 umask 077   # users' chats: new files 0600, new directories 0700
 mkdir -p "$DIR" "$(dirname "$REVIEWED")"; touch "$REVIEWED"
 
@@ -50,7 +50,7 @@ case "$cmd" in
         rm -f "$tmp"; echo "skipped $id: download failed or is not valid JSON" >&2
       fi
     done
-    echo "fetched $new new log(s); mark reviewed with: scripts/fetch-logs.sh mark <id>..." >&2 ;;
+    echo "fetched $new new log(s); mark reviewed with: bench/scripts/fetch-logs.sh mark <id>..." >&2 ;;
   pending)
     for id in $(downloaded); do is_reviewed "$id" || echo "$DIR/$id.json"; done ;;
   mark)

@@ -1866,6 +1866,8 @@ function updateSelectionUI() {
 
 // The Python runner page asks for Pyodide's files (its own frame is sandboxed and has no way to check a download): they are fetched here once, checked against the pinned hashes, and sent
 // as copies. Only public CDN files are ever sent, so any frame may ask (ZE27a).
+// The pinned runtime files are fixed CDN URLs checked against hashes, which Local allows the sandbox (privacy.ts CSP): the page fetches them with the fetch it had before the privacy guard wraps window.fetch (the Worker path does the same), or the Python runner would fail at Local.
+const _pageFetch: typeof fetch | null = typeof window !== 'undefined' ? window.fetch.bind(window) : null;
 let _pinnedForFrames: Promise<{ loader: string; files: { url: string; type: string; bytes: ArrayBuffer }[] }> | null = null;
 if (typeof window !== 'undefined') window.addEventListener('message', async (e: MessageEvent) => {
     if (e.data?.type !== 'fg-pyodide-files' || !e.source) return;
@@ -1873,7 +1875,7 @@ if (typeof window !== 'undefined') window.addEventListener('message', async (e: 
     try {
         _pinnedForFrames ??= (async () => {
             const { fetchPinnedFiles, patchLoaderModule } = await import('./pyodide-pinned.js');
-            const all = await fetchPinnedFiles(fetch.bind(window), true);
+            const all = await fetchPinnedFiles(_pageFetch ?? fetch, true);
             const mjs = [...all].find(([u]) => u.endsWith('/pyodide.mjs'))![1];
             const files = [...all].filter(([u]) => !/\/pyodide\.m?js$/.test(u)).map(([url, f]) => ({ url, type: f.type, bytes: f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer }));
             return { loader: patchLoaderModule(new TextDecoder().decode(mjs.bytes)), files };
@@ -1972,7 +1974,7 @@ ss('Loading Pyodide…');
 const pin=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('the page did not send the verified Pyodide files')),90000);addEventListener('message',function f(e){if(e.source===parent&&e.data&&e.data.type==='fg-pyodide-files-reply'){removeEventListener('message',f);clearTimeout(t);e.data.error?rej(new Error(e.data.error)):res(e.data)}});window.parent.postMessage({type:'fg-pyodide-files'},'*')});
 const _bl={},_an={};for(const f of pin.files){if(f.type==='text/javascript')_bl[f.url]=URL.createObjectURL(new Blob([f.bytes],{type:f.type}));else _an[f.url]=f}
 window.__fgPyodideUrl=function(u){return _bl[u]||u};
-const _of=window.fetch.bind(window);window.fetch=function(i,n){const u=typeof i==='string'?i:(i&&i.url);const f=_an[u];return f?Promise.resolve(new Response(f.bytes,{status:200,headers:{'Content-Type':f.type}})):_of(i,n)};
+const _of=window.fetch.bind(window);window.fetch=function(i,n){const u=i&&i.url||String(i);const f=_an[u];return f?Promise.resolve(new Response(f.bytes,{status:200,headers:{'Content-Type':f.type}})):_of(i,n)};
 const {loadPyodide}=await import(URL.createObjectURL(new Blob([pin.loader],{type:'text/javascript'})));
 const py=await loadPyodide({indexURL:'${PYODIDE_CDN}'});
 ss('Initializing…');
@@ -2635,10 +2637,10 @@ function _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, o) {
 
             const _agg = _wsAgg(subtree);
             dirRow.append(toggle, nameEl, ..._wsInfoCols(_agg.size, _agg.lastModified));
-            const toggleDir = (refocus: boolean) => {
+            const toggleDir = async (refocus: boolean) => {
                 if (collapsedDirs.has(fullPath)) collapsedDirs.delete(fullPath);
                 else collapsedDirs.add(fullPath);
-                renderFileList();
+                await renderFileList();   // it awaits the listing before it rebuilds the rows: focus the new row, not the one about to be replaced
                 // The list was rebuilt: a keyboard user keeps their place.
                 if (refocus) [...document.querySelectorAll<HTMLElement>('.workspace-dir-row')].find(r => r.dataset.dir === fullPath)?.focus();
             };

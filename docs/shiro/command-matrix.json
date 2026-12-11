@@ -10328,7 +10328,7 @@
     "shiro/commands/wc.ts": "d753f4c8d7ba0882e807dbfdf691fd3f089bb0b52cbf1c8c68e77874bc3b4a9f",
     "shiro/commands/while.ts": "29a4c6d3473a8f6ab72c2ff7fde8931dd29ebde84799b8ceae45da0e8b759a11",
     "shiro/commands/whoami.ts": "079834a08c0d56bbabe4de1e57ae5829625a4af94e1be365b6abb3172362ccdd",
-    "shiro/commands/xargs.ts": "0b996dc5ee9db2d37734bb033a07bcec41ce0caea05f0b72d2cd8c5cd24e8113",
+    "shiro/commands/xargs.ts": "5e593d813ffa227e4bdf4ee56bd3a17e49cbbef6bd8fa02a89f989a1e8afd5e8",
     "shiro/commands/xxd.ts": "fa51547aed5337fb58016b20d4c16e1f36f0d7291ff75d9000b67c5b0751d383",
     "shiro/commands/xz.ts": "623e47ab116f0fab47e0e244c2ec4c7fcbca1f6c7642b11ebe5e48c1d8754f8a",
     "shiro/commands/yes.ts": "179e28866dc09ed97f09dee6aa26fcd12e779bfcd73a44603a0cb361169d10f2",

@@ -21,6 +21,7 @@ import { activeAbortController } from './state.js';
 import { sandboxCspMeta } from './privacy.js';
 import { readBytesCapped } from './read-capped.js';
 import { workspaceEpoch } from './exec-limits.js';
+import { bytesToText, base64ToBytes } from './shiro/utils/bytes.js';
 import { isCredentialPath } from './secret-egress.js';
 
 const LOAD_TIMEOUT_MS = 30_000;
@@ -111,7 +112,8 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             : fn(...d.args));
         // A credential file the shell reads is remembered at once, so a request later in the same command (`curl -d @.env`) is checked against it (_vetNet; review of 0c7051f).
         if (!_WS_WRITES.has(d.op) && typeof d.args?.[0] === 'string' && isCredentialPath(d.args[0])) {
-            const text = typeof value === 'string' ? value : typeof value?.content === 'string' ? value.content : '';
+            // A local/ record from the synced folder arrives as base64: remember its text, not the encoding.
+            const text = typeof value === 'string' ? value : typeof value?.content !== 'string' ? '' : value.encoding === 'base64' ? bytesToText(base64ToBytes(value.content)) : value.content;
             if (text) noteSecrets(d.args[0], text);
         }
         reply({ value });

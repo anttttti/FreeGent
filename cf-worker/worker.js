@@ -214,10 +214,10 @@ async function _bodyCapped(request, max) {
     try { return await new Response(request.body.pipeThrough(_byteCap(max))).arrayBuffer(); }
     catch (e) { if (/larger than/.test(String(e?.message))) return null; throw e; }
 }
-// A JSON request body, read through the cap: a chunked body has no Content-Length to check, and request.json() buffers it whole. Null when over `max`; throws on bad JSON.
+// A JSON request body, read through the cap: a chunked body has no Content-Length to check, and request.json() buffers it whole. Undefined when over `max` (a body of JSON null is a valid null); throws on bad JSON.
 async function _jsonCapped(request, max) {
     const buf = await _bodyCapped(request, max);
-    return buf === null ? null : JSON.parse(new TextDecoder().decode(buf));
+    return buf === null ? undefined : JSON.parse(new TextDecoder().decode(buf));
 }
 const JSON_BODY_MAX = 10 * 1024 * 1024;
 async function _storeLog(request, env) {
@@ -315,6 +315,9 @@ function _clientNet(request) {
     const ip = (request.headers.get('CF-Connecting-IP') || '').toLowerCase();
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);   // an IPv4 client seen as IPv6: its own address, not the one bucket "0:0:0:0" every such client would share
     if (mapped) return mapped[1];
+    // A NAT64 client (64:ff9b::/96) is its embedded IPv4 address, as the mapped form above and as the relay's private-address check judge it.
+    const nat = /^64:ff9b::(\d+\.\d+\.\d+\.\d+)$/.exec(ip) || (m => m && [0, `${parseInt(m[1], 16) >> 8}.${parseInt(m[1], 16) & 255}.${parseInt(m[2], 16) >> 8}.${parseInt(m[2], 16) & 255}`])(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip));
+    if (nat) return nat[1];
     if (!ip.includes(':')) return ip;
     const [head, tail] = ip.split('::');
     const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
@@ -587,7 +590,7 @@ export default {
                 let body;
                 try { body = await _jsonCapped(request, JSON_BODY_MAX); }
                 catch { return _err(400, 'Invalid JSON body'); }
-                if (body === null) return _err(413, 'Request body too large');
+                if (body === undefined) return _err(413, `Request body larger than ${JSON_BODY_MAX >> 20} MB`);
 
                 const { url: target, method: rawMethod = 'POST', headers = {}, body: reqBody } = body;
                 if (!target) return _err(400, 'Missing url field in body');

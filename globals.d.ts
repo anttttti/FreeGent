@@ -418,6 +418,7 @@ declare global {
     var RATE_LIMIT_MAX_MS: any;
     var RATE_LIMIT_PENALTY_MS: any;
     var _anyFreeSpec: any;
+    var _takesTools: any;
     var _defaultEndpoint: any;
     var firstFreeEndpoint: any;
     var utilityEndpoint: any;

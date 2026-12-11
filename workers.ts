@@ -1279,7 +1279,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
     const _judgeMsgs = history ? [
         { role: 'system', content: buildSystemPrompt() },
         ...history
-            .filter(m => m != null && !(m.role === 'assistant' && m.content == null && !m.tool_calls?.length))
+            .filter(m => m != null && !(m.role === 'assistant' && (m.content == null || m.content === '') && !m.tool_calls?.length))
             .map(m => m.role === 'system' ? { role: 'user', content: `<nudge>${m.content ?? ''}</nudge>` } : m),
         { role: 'user', content: prompt },
     ] : [{ role: 'user', content: prompt }];

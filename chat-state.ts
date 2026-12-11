@@ -435,14 +435,14 @@ function _reattachStepGraphHandlers(msgs: HTMLElement) {
                     e.stopPropagation();
                     if (active === name) {
                         // Toggle off — clicking the active tab deactivates it.
-                        btn.classList.remove('step-tab-active');
+                        btn.classList.remove('step-tab-active'); btn.setAttribute('aria-pressed', 'false');
                         contentEl.querySelectorAll<HTMLElement>('.step-content-pre').forEach(p => { p.style.display = 'none'; });
                         contentEl.style.display = 'none';
                         active = null;
                     } else {
-                        tabsEl.querySelectorAll<HTMLElement>('.step-tab-btn').forEach(b => b.classList.remove('step-tab-active'));
+                        tabsEl.querySelectorAll<HTMLElement>('.step-tab-btn').forEach(b => { b.classList.remove('step-tab-active'); b.setAttribute('aria-pressed', 'false'); });
                         contentEl.querySelectorAll<HTMLElement>('.step-content-pre').forEach(p => { p.style.display = 'none'; });
-                        btn.classList.add('step-tab-active');
+                        btn.classList.add('step-tab-active'); btn.setAttribute('aria-pressed', 'true');
                         const pre = contentEl.querySelector<HTMLElement>(`.step-content-pre[data-tab-name="${name}"]`);
                         if (pre) { pre.style.display = ''; contentEl.style.display = ''; }
                         active = name;

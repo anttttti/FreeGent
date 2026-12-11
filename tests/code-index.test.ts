@@ -1,6 +1,6 @@
-// scripts/code-index.mjs: function lengths, unused exports and import cycles from the syntax tree (self-analysis T02/T03/T14).
+// bench/scripts/code-index.mjs (bench repo): function lengths, unused exports and import cycles from the syntax tree (self-analysis T02/T03/T14).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,9 +31,9 @@ beforeAll(() => {
     writeFileSync(join(dir, 'sub', 'c.ts'), "export function inSub() { return 1; }\n");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
-const run = (...args: string[]) => spawnSync(process.execPath, [resolve('scripts/code-index.mjs'), ...args, '--dir', dir], { encoding: 'utf8' });
+const run = (...args: string[]) => spawnSync(process.execPath, [resolve('bench/scripts/code-index.mjs'), ...args, '--dir', dir], { encoding: 'utf8' });
 
-describe('code-index', () => {
+describe.skipIf(!existsSync('bench/scripts/code-index.mjs'))('code-index', () => {   // the tool lives in the bench repository, which CI does not have
     it('functions: lengths come from the syntax tree (braces inside strings and comments do not matter; a nested function is its own row)', () => {
         const out = run('functions', '--top', '5').stdout.trim().split('\n');
         expect(out[0]).toMatch(/^\s*7\s+a\.ts:2\s+longOne$/);

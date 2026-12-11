@@ -50,6 +50,9 @@ describe('redactText: credential shapes', () => {
     });
     it('keeps "Basic" and redacts its credentials in an Authorization header, but not the word in prose', () => {
         expect(redactText('Authorization: Basic dXNlcjpwYXNzd29yZDEyMw==')).toBe(`Authorization: Basic ${REDACTED}`);
+        const json = JSON.stringify({ headers: { Authorization: 'Basic dXNlcjpwYXNzd29yZDEyMw==' } });   // a stringified payload: the key is quoted
+        expect(redactText(json)).not.toContain('dXNlcjpw');
+        expect(redactText(JSON.stringify(json))).not.toContain('dXNlcjpw');   // and escaped when the string is stringified again
         const t = 'Basic internationalization of the interface is on the list';
         expect(redactText(t)).toBe(t);
     });

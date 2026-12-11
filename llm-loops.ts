@@ -2669,7 +2669,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
         : 0; // 0 = off
     // Other hosted reasoning models follow the same setting; payload-builder owns which API fields they support.
     const hostedThinkBudget = !isCustom && !isGoogle && !isNvidia && modelSupportsThinking(provider, model)
-        ? (_workerBudgetSet ? getWorkerThinkingBudget() : thinkingLevelBudget(provider)) : (provider === 'vultr' ? -1 : 0);   // Vultr: a model the catalog does not mark as thinking gets no field (0 would send reasoning.enabled:false; review of 2e5f767)
+        ? (_workerBudgetSet ? getWorkerThinkingBudget() : thinkingLevelBudget(provider)) : 0;
     // The history is the event log's projection (deriveMessages). A fn-tag model gets the text-tag
     // shape of it (fnTagMessages). Workers are excluded: their localOH is the authoritative history
     // (it includes the task message which is never added to the worker's event session). On step 0

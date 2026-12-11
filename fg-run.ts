@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import { loadDotenv } from './dotenv.js';
 import { defaultLogPath } from './safe-log.js';
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
+import { parseLoopCommand, startLoop, nextLoopPrompt, describeLimits } from './loop.js';
 
 // ── .env loader ───────────────────────────────────────────────────────────────
 // Reads KEY=VALUE pairs from .env files and sets any key not already present
@@ -75,6 +76,7 @@ function _usage(code = 1) {
                                                   added to the request:  git diff | freegent -p "review this"
                                                   (-p alone reads the whole request from stdin; --no-tools = a plain
                                                   model call without tools; no metrics line, no progress banners)
+  freegent -p "/loop 5x [30m] [until 17:30] Do something"   Repeat the run (up to 5 times, for 30 minutes, until 17:30), until a limit or Ctrl+C
 
 Options:
   --llm <provider|model>    Combined LLM selector (e.g. google|gemini-2.5-flash,
@@ -192,6 +194,14 @@ if (!task && taskFile) {
 }
 if (!task && !promptText && !_flag('--print-model')) { console.error('Error: provide --prompt, --workflow, --task, or --task-file'); _usage(); }
 
+// `/loop [5x] [30m] [until 17:30] <request>` as the request: the agent run is repeated (loop.ts) until a limit is reached or the process is stopped.
+// Each run is a separate agent run in the same workspace, so what an earlier run wrote is there for the next.
+const loopCmd = task && /^\/loop(\s|$)/i.test(task) ? parseLoopCommand(task.slice(5)) : null;
+if (loopCmd?.op === 'error') _fail(loopCmd.message);
+if (loopCmd?.op === 'reset') _fail('/loop needs a request: freegent -p "/loop 5x do something".');
+if (loopCmd && promptText) _fail('/loop repeats an agent run; it does not work with --prompt or -p --no-tools.');
+if (loopCmd?.op === 'start') { task = loopCmd.prompt; startLoop(loopCmd, null); _note(`[fg-run] loop:      ${describeLimits(loopCmd)}`); }
+
 const workspaceRoot = resolve(workspacePath);
 const sharedOpts = { workspaceRoot, provider, model, apiKey, apiUrl, timeoutMs, logFile, sidecarDir, contextWindow, compactionLimit, disabledTools, fetchAllow, writeAllow, enableTools, browserUrl, replyChannelHint, mcpServers, mainRole, temperature, thinkingLevel, retryMode, retryFixedMs, maxRounds };
 
@@ -223,15 +233,24 @@ if (promptText) {
     // killed by the wall-clock limit still leaves its token counts. Consumers take the last line.
     const onMetrics = process.stdout.isTTY || printMode ? undefined
         : (m: unknown) => { process.stdout.write(`__FG_METRICS__:${JSON.stringify(m)}\n`); };
-    const { output, error, metrics, finish } = await run(task!, { ...sharedOpts, workflowMode: true, onMetrics });
-    if (error) await new Promise<void>(resolve => process.stderr.write(`[fg-run] Error: ${error}\n`, () => resolve()));
-    if (!printMode) process.stdout.write(`__FG_METRICS__:${JSON.stringify(metrics)}\n`);
-    await new Promise<void>(resolve => process.stdout.write(output + '\n', () => resolve()));
-    // How the run ended and which files it changed, from the tool log and the disk, not from the model's own account of it.
-    // On stderr, so what a pipeline or a benchmark reads from stdout is unchanged; a pipeline (-p) only hears about broken files.
-    if (finish) {
-        const summary = finishLines(finish, finish.changedFiles ?? []).filter(l => !printMode || l.includes('WARNING'));
-        if (summary.length) await new Promise<void>(resolve => process.stderr.write(summary.join('\n') + '\n', () => resolve()));
+    let lastError: unknown = null;
+    for (let n = 1; ; n++) {
+        if (loopCmd) _note(`[fg-run] loop run ${n}`);
+        const { output, error, metrics, finish } = await run(task!, { ...sharedOpts, workflowMode: true, onMetrics });
+        lastError = error;
+        if (error) await new Promise<void>(resolve => process.stderr.write(`[fg-run] Error: ${error}\n`, () => resolve()));
+        if (!printMode) process.stdout.write(`__FG_METRICS__:${JSON.stringify(metrics)}\n`);
+        await new Promise<void>(resolve => process.stdout.write(output + '\n', () => resolve()));
+        // How the run ended and which files it changed, from the tool log and the disk, not from the model's own account of it.
+        // On stderr, so what a pipeline or a benchmark reads from stdout is unchanged; a pipeline (-p) only hears about broken files.
+        if (finish) {
+            const summary = finishLines(finish, finish.changedFiles ?? []).filter(l => !printMode || l.includes('WARNING'));
+            if (summary.length) await new Promise<void>(resolve => process.stderr.write(summary.join('\n') + '\n', () => resolve()));
+        }
+        // A run that failed would fail again: the loop ends there, like a turn that errors in the TUI.
+        const again = loopCmd && !error ? nextLoopPrompt(null) : null;
+        if (!again) break;
+        task = again;
     }
-    process.exit(error ? 1 : 0);
+    process.exit(lastError ? 1 : 0);
 }

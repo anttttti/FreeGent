@@ -545,7 +545,7 @@ export function specToEndpoint(spec: string): any {
 // ── Selection ────────────────────────────────────────────────────────────────
 
 // A model the catalog says takes no tools is no rotation target: the loop's next request carries tools, and it would answer 400 or ignore them (ZE42 MR-1).
-function _takesTools(spec: string): boolean {
+export function _takesTools(spec: string): boolean {
     try { const i = spec.indexOf('|'); const m = (typeof getAllModels === 'function' ? getAllModels() : []).find((e: any) => e.provider === spec.slice(0, i) && e.model === spec.slice(i + 1)); return m?.tools !== false; }
     catch { return true; }
 }
@@ -568,7 +568,7 @@ export function _anyFreeSpec(currentKey: string): string | null {
 export function getRateLimitFallbackEndpoint(): any {
     const list = getActiveMainModelList();
     for (let i = 1; i < list.length; i++) {
-        if (getCooldownRemaining(list[i]) === 0) return specToEndpoint(list[i]);
+        if (_takesTools(list[i]) && getCooldownRemaining(list[i]) === 0) return specToEndpoint(list[i]);
     }
     return null;
 }
@@ -580,7 +580,7 @@ export function getRateLimitFallbackEndpoint(): any {
 export function _switchToFreeModel(): boolean {
     const list = getActiveMainModelList();
     if (!list.length) return false;
-    const key = list.find(k => getCooldownRemaining(k) === 0);
+    const key = list.find(k => _takesTools(k) && getCooldownRemaining(k) === 0);
     if (!key) return false;
     // Reorder the saved list, not the active subset: saving only `list` would silently drop
     // paused and keyless models from the user's priority list.
@@ -720,6 +720,6 @@ Object.assign(window, {
     knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, isCacheCapable,
     _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining,
     oaiEndpoint, specToEndpoint, _defaultEndpoint, firstFreeEndpoint, utilityEndpoint,
-    _anyFreeSpec, getRateLimitFallbackEndpoint, _switchToFreeModel, _nextRotationSpec,
+    _anyFreeSpec, _takesTools, getRateLimitFallbackEndpoint, _switchToFreeModel, _nextRotationSpec,
     modelFriendlyName, resolveWorkerModelSpec, withEndpointSlot, singleRequestPerEndpoint,
 });
