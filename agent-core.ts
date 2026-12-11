@@ -1639,7 +1639,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     const _failedHtml = _failedReadNotes.map(n => `<span class="chat-file-chip media-warn-chip">⚠ ${esc(n)}</span>`).join('');
     const _userMsgDiv = appendMessage('user', userBubbleHtml({ thumbsHtml: _thumbsHtml, chipsHtml: _fileChipsHtml + _failedHtml, text: rawText }), container);
     _userMsgDiv.dataset.checkpointId = ckptId;
-    // Add a dedicated ✎ edit button inside the bubble (appears on hover, same as ⎘ copy).
+    // Add a dedicated ✎ edit button inside the bubble (appears on hover, same as ❐ copy).
     // Using a button avoids the copy-vs-edit event-propagation clash that a whole-bubble
     // click listener caused: the copy button's stopPropagation raced with the closest()
     // guard in unpredictable ways.  A button is unambiguous.

@@ -714,7 +714,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!responseEl) return;
             copyChatText((window as any).plainTextOf(responseEl, 'button, [data-action], .artifact-run-btn, .agent-turn-diff-row')).then(() => {
                 (btn as HTMLElement).textContent = '✓';
-                setTimeout(() => { (btn as HTMLElement).textContent = '⎘'; }, 1500);
+                setTimeout(() => { (btn as HTMLElement).textContent = '❐'; }, 1500);
             }).catch(() => {});
             return;
         }
@@ -762,7 +762,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!bubble) return;
         copyChatText((window as any).plainTextOf(bubble)).then(() => {
             btn.textContent = '✓';
-            setTimeout(() => { btn.textContent = '⎘'; }, 1500);
+            setTimeout(() => { btn.textContent = '❐'; }, 1500);
         }).catch(() => {});
     });
 
@@ -787,10 +787,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!code) return;
         copyChatText(code.textContent ?? '').then(() => {
             btn.textContent = '✓ Copied';
-            setTimeout(() => { btn.textContent = '⎘ Copy'; }, 1500);
+            setTimeout(() => { btn.textContent = '❐ Copy'; }, 1500);
         }).catch(() => {
             btn.textContent = '✗ Failed';
-            setTimeout(() => { btn.textContent = '⎘ Copy'; }, 1500);
+            setTimeout(() => { btn.textContent = '❐ Copy'; }, 1500);
         });
     });
 

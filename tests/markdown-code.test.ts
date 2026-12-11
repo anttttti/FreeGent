@@ -81,7 +81,7 @@ describe('copied text (375/380)', () => {
         const bubble = document.createElement('div'); bubble.appendChild(el); bubble.appendChild(W.buildResponseActionRow(el));
         const copied = W.plainTextOf(el, 'button, [data-action], .artifact-run-btn, .agent-turn-diff-row');
         expect(copied).not.toContain('▶ Run');
-        expect(copied).not.toContain('⎘');
+        expect(copied).not.toContain('❐');
     });
 });
 

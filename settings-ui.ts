@@ -83,7 +83,7 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
   <span class="model-priority-actions">
     ${i > 0 ? `<button class="model-table-btn" title="Move to the top" onclick="_moveVoiceItem('${storageKey}',${i},-1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
     ${i < list.length - 1 ? `<button class="model-table-btn" title="Move to the bottom" onclick="_moveVoiceItem('${storageKey}',${i},1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    <button class="model-table-btn" onclick="_removeVoiceItem('${storageKey}',${i},'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">✕</button>
+    <button class="model-table-btn" title="Remove" aria-label="Remove" onclick="_removeVoiceItem('${storageKey}',${i},'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">✕</button>
   </span>
 </div>`;
     }
@@ -799,7 +799,7 @@ function renderModelCatalogTable() {
     for (const m of rows) {
         const key      = `${m.provider}|${m.model}`;
         const editBtn = `<button class="model-table-btn model-table-btn-edit" title="Edit model" onclick="openEditModelDialog(${jsArg(key)})">⚙</button>`;
-        const delBtn  = `<button class="model-table-btn" onclick="deleteModel(${jsArg(key)})">✕</button>`;
+        const delBtn  = `<button class="model-table-btn" title="Remove model" aria-label="Remove model" onclick="deleteModel(${jsArg(key)})">✕</button>`;
         const _pageUrl = _modelPageUrl(m.provider, m.model);
         const _idText  = m.model.length > 30 ? m.model.slice(0, 28) + '…' : m.model;
         const _lnk = (text: string, url: string, ttl = url) =>

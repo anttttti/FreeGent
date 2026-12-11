@@ -544,7 +544,7 @@ export function copyChatText(text: string): Promise<void> {
     } catch (error) { return Promise.reject(error); }
 }
 
-/** What the reader sees of a model reply, from its text: markdown, image slots, file links, ⎘/▶ buttons on code blocks. Live
+/** What the reader sees of a model reply, from its text: markdown, image slots, file links, ❐/▶ buttons on code blocks. Live
  *  replies (finalize) and replies rebuilt from saved history (renderTurn) both come from here, so they cannot drift apart. */
 export function buildResponseEl(text: string): HTMLElement {
     const responseEl = document.createElement('div');
@@ -571,15 +571,15 @@ export function buildResponseActionRow(responseEl: HTMLElement): HTMLElement {
     const copyResponseBtn = document.createElement('button');
     copyResponseBtn.className = 'agent-ckpt-btn';
     copyResponseBtn.dataset.action = 'copy-response';
-    copyResponseBtn.textContent = '⎘';
+    copyResponseBtn.textContent = '❐';
     copyResponseBtn.title = 'Copy this response to clipboard';
     copyResponseBtn.onclick = () => {
         copyChatText(plainTextOf(responseEl, _RESPONSE_CONTROLS)).then(() => {
             copyResponseBtn.textContent = '✓';
-            setTimeout(() => { copyResponseBtn.textContent = '⎘'; }, 1500);
+            setTimeout(() => { copyResponseBtn.textContent = '❐'; }, 1500);
         }).catch(() => {
             copyResponseBtn.textContent = '✗';
-            setTimeout(() => { copyResponseBtn.textContent = '⎘'; }, 1500);
+            setTimeout(() => { copyResponseBtn.textContent = '❐'; }, 1500);
         });
     };
     actionRow.appendChild(copyResponseBtn);
@@ -631,7 +631,7 @@ export function appendMessage(role: any, html: any, container: HTMLElement | nul
         const copyBtn = document.createElement('button');
         copyBtn.className = 'user-msg-copy-btn';
         copyBtn.dataset.action = 'copy-user-message';
-        copyBtn.textContent = '⎘';
+        copyBtn.textContent = '❐';
         copyBtn.title = 'Copy message';
         // stopPropagation prevents the outer .agent-msg-user click handler (which
         // opens the edit dialog) from firing when the copy button is clicked.
@@ -639,10 +639,10 @@ export function appendMessage(role: any, html: any, container: HTMLElement | nul
             e.stopPropagation();
             copyChatText(plainTextOf(bubble)).then(() => {
                 copyBtn.textContent = '✓';
-                setTimeout(() => { copyBtn.textContent = '⎘'; }, 1500);
+                setTimeout(() => { copyBtn.textContent = '❐'; }, 1500);
             }).catch(() => {
                 copyBtn.textContent = '✗';
-                setTimeout(() => { copyBtn.textContent = '⎘'; }, 1500);
+                setTimeout(() => { copyBtn.textContent = '❐'; }, 1500);
             });
         });
         bubble.appendChild(copyBtn);
@@ -695,7 +695,7 @@ function _removeStepTimer(entry: { start: number; el: HTMLElement }) {
 // ── Sequence graph / response placeholder ─────────────────────────────────
 
 /** Add ▶ Run button to every `pre > code` block inside a rendered response element.
- *  Copy is intentionally omitted here — the single turn-level ⎘ at the bottom of
+ *  Copy is intentionally omitted here — the single turn-level ❐ at the bottom of
  *  each AI response handles copying; per-block copy buttons were visually noisy. */
 function _addCodeBlockButtons(responseEl: HTMLElement): void {
     responseEl.querySelectorAll('pre > code').forEach(codeEl => {
