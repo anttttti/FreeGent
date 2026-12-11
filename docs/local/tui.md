@@ -28,7 +28,7 @@ asks the usual local addresses, all at once: vLLM on `localhost:8000`, Ollama on
 
 The model becomes `custom|<id>` with the server's own address, API format and context window, and goes first in [Model Priority](#screen); the rest of the list stays as the fallback when the local server fails or is busy. A server with several models gives its first one that is not an embedding or reranking model, or the one `--model` names (a name the server does not list is reported). If nothing answers, a notice says so and the run starts as it would without the flag.
 
-The model is the first one for this run only: it is taken out of the saved profile on exit, so a later start without the flag, or with the server stopped, does not begin with a model that is not there. What else you change in Model Priority during the run is kept. A model you added earlier with `--model` or in Settings stays where it was.
+A custom or vLLM model of your list that points at the same server (its own address, or the global one it falls back to) is set aside for this run, so the list does not call one server as two models; it comes back at its place on exit. The model is the first one for this run only: it is taken out of the saved profile on exit, so a later start without the flag, or with the server stopped, does not begin with a model that is not there. What else you change in Model Priority during the run is kept. A model you added earlier with `--model` or in Settings stays where it was.
 
 `--api-key` goes only to an address that `--api-url` names. A server found by probing is sent no key, and the `OPENAI_API_KEY` of your environment is not sent to it with the requests either. For a server that needs a key, name it: `--detect-local --api-url http://host:8000/v1 --api-key ...`. The option is for the terminal UI; `freegent -p` does not take it.
 
@@ -37,7 +37,7 @@ The model is the first one for this run only: it is taken out of the saved profi
 | Flag | Meaning |
 |---|---|
 | `--provider <id>` | Provider ID (default: detected, else `openai`) |
-| `--model <id>` | Model ID |
+| `--model <id>` | Model ID. A model this adds to the list (a `custom` entry marked `headless`) is for this run only and is not saved with the profile; add it in Settings to keep it |
 | `--api-key <key>` | API key |
 | `--api-url <url>` | Base URL of an OpenAI-compatible server |
 | `--detect-local` | Find the model server on this machine and make its model the first of this run (vLLM, Ollama, LM Studio, llama.cpp). See [Local model detection](#local-model-detection) |

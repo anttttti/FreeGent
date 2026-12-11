@@ -40,12 +40,23 @@ export interface ModelState {
 
 /** Registers the model as a custom one (its own address, API format and window, so the global OpenAI-compatible address stays as it was), puts it first and returns
  *  the function that takes it out again. The undo keeps what else changed in the session (other models moved, paused or added). */
-export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => void {
+export function useLocalModel(w: ModelState, l: LocalModel, key = ''): (() => void) & { setAside: string[] } {
     const ls = w.localStorage, id = l.model.id, spec = `custom|${id}`, tokens = l.model.contextTokens;
     const read = (k: string): any[] => { try { const a = JSON.parse(ls.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
     const isIt = (m: any) => m?.provider === 'custom' && m?.model === id;
     const before = { custom: read(KEYS.CUSTOM_MODELS).find(isIt), stored: ls.getItem(KEYS.MAIN_MODELS) !== null, context: ls.getItem(KEYS.OPENAI_CONTEXT),
         rank: w.getMainModelList().indexOf(spec), paused: w.getPausedMainModels().includes(spec) };
+    // Another custom or vLLM model of the list that points at this very server (its own address, or the global one it falls back to) is the same server under a second
+    // name (the ID the server reports can differ from the one configured by hand): it is set aside for this run, so the list does not call one server as two models.
+    const norm = (u: string) => u.trim().replace(/\/+$/, '').toLowerCase().replace(/\/\/(127\.0\.0\.1|\[::1\])(?=[:/]|$)/, '//localhost');
+    const mine = norm(l.baseUrl), globalUrl = ls.getItem(KEYS.OPENAI_URL) || 'http://localhost:8000/v1';   // the address _customEndpoint falls back to
+    const customs = read(KEYS.CUSTOM_MODELS);
+    const sameServer = (s: string) => {
+        if (s === spec) return false;
+        const e = customs.find((m: any) => (m?.provider === 'custom' || m?.provider === 'vllm') && `${m.provider}|${m.model}` === s);
+        return !!e && norm(e.url || globalUrl) === mine;
+    };
+    const setAside = w.getMainModelList().map((s, rank) => ({ spec: s, rank })).filter(x => sameServer(x.spec));
 
     ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify([
         { provider: 'custom', model: id, label: id, released: '', contextK: l.model.contextK ?? 128, params: 0, media: ['text'], tools: true, thinking: false,
@@ -54,14 +65,16 @@ export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => voi
         ...read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m))]));
     // The shared window is what the loop clamps to: the server's own number (the entry's K is rounded), left alone when the server did not say.
     if (tokens) ls.setItem(KEYS.OPENAI_CONTEXT, String(tokens));
-    w.saveMainModelList([spec, ...w.getMainModelList().filter(s => s !== spec)]);
+    w.saveMainModelList([spec, ...w.getMainModelList().filter(s => s !== spec && !setAside.some(x => x.spec === s))]);
     if (before.paused) w.savePausedMainModels(w.getPausedMainModels().filter(s => s !== spec));
 
-    return () => {
+    const undo = () => {
         const custom = read(KEYS.CUSTOM_MODELS).filter(m => !isIt(m));
         ls.setItem(KEYS.CUSTOM_MODELS, JSON.stringify(before.custom ? [...custom, before.custom] : custom));
         const rest = w.getMainModelList().filter(s => s !== spec);
-        if (before.rank >= 0) rest.splice(Math.min(before.rank, rest.length), 0, spec);
+        // The model and what was set aside go back to their old places (ranks of the list as it was, so in ascending order).
+        const back = [...setAside.filter(x => !rest.includes(x.spec)), ...(before.rank >= 0 ? [{ spec, rank: before.rank }] : [])].sort((a, b) => a.rank - b.rank);
+        for (const x of back) rest.splice(Math.min(x.rank, rest.length), 0, x.spec);
         // A ranking that was never stored stays unstored while it is still the default, so later changes of the defaults reach this profile.
         if (!before.stored && JSON.stringify(rest) === JSON.stringify(w.getDefaultMainModelList())) ls.removeItem(KEYS.MAIN_MODELS);
         else w.saveMainModelList(rest);
@@ -73,4 +86,5 @@ export function useLocalModel(w: ModelState, l: LocalModel, key = ''): () => voi
             if (before.context === null) ls.removeItem(KEYS.OPENAI_CONTEXT); else ls.setItem(KEYS.OPENAI_CONTEXT, before.context);
         }
     };
+    return Object.assign(undo, { setAside: setAside.map(x => x.spec) });
 }

@@ -172,4 +172,25 @@ describe('useLocalModel', () => {
         useLocalModel(w, { ...local, model: { id: 'x' } })();
         expect(store.get('fg_openai_context')).toBe('50000');
     });
+
+    it('sets aside another custom model of the list that points at the same server, for this run, and puts it back at its place', () => {
+        const same = { provider: 'custom', model: 'Qwen3-by-hand', label: 'x', note: 'headless' };                       // no address: the global one, here the default :8000
+        const sameUrl = { provider: 'custom', model: 'qwen3-alias', label: 'y', url: 'http://127.0.0.1:8000/v1/' };      // the same server by another spelling
+        const other = { provider: 'custom', model: 'elsewhere', label: 'z', url: 'http://gpu:8000/v1' };
+        const { w, store } = state({ fg_custom_models: JSON.stringify([same, sameUrl, other]),
+            fg_main_models: JSON.stringify([DEFAULTS[0], 'custom|Qwen3-by-hand', 'custom|elsewhere', 'custom|qwen3-alias', DEFAULTS[1]]) });
+        const undo = useLocalModel(w, local);
+        expect(w.getMainModelList()).toEqual(['custom|qwen3', DEFAULTS[0], 'custom|elsewhere', DEFAULTS[1]]);
+        expect(undo.setAside).toEqual(['custom|Qwen3-by-hand', 'custom|qwen3-alias']);
+        undo();
+        expect(w.getMainModelList()).toEqual([DEFAULTS[0], 'custom|Qwen3-by-hand', 'custom|elsewhere', 'custom|qwen3-alias', DEFAULTS[1]]);
+        expect(JSON.parse(store.get('fg_custom_models')!).map((m: any) => m.model)).toEqual(['Qwen3-by-hand', 'qwen3-alias', 'elsewhere']);
+    });
+    it('uses the configured global address when a model has none of its own', () => {
+        const byHand = { provider: 'custom', model: 'by-hand', label: 'x' };
+        const { w } = state({ fg_openai_url: 'http://gpu:9000/v1', fg_custom_models: JSON.stringify([byHand]), fg_main_models: JSON.stringify(['custom|by-hand']) });
+        expect(useLocalModel(w, local).setAside).toEqual([]);                                  // the global address is another server
+        const { w: w2 } = state({ fg_openai_url: 'http://localhost:8000/v1', fg_custom_models: JSON.stringify([byHand]), fg_main_models: JSON.stringify(['custom|by-hand']) });
+        expect(useLocalModel(w2, local).setAside).toEqual(['custom|by-hand']);
+    });
 });

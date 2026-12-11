@@ -222,6 +222,7 @@ function _configureHeadless(provider: any, model: any, apiKey: any, apiUrl: any,
         custom.push({ provider, model, label: model, released: '', contextK: 128,
                       params: 0, media: ['text'], tools: true, thinking: false, note: 'headless' });
         _ls.setItem('fg_custom_models', JSON.stringify(custom));
+        if (dom.window._fgTui) _runOnlySpecs.add(spec);   // the terminal UI saves its settings on exit: a model named on the command line is for this run, not a standing entry
     }
     // In the TUI, a startup model takes first place just like /model does. A scripted
     // run with an explicit model still uses that model alone.
@@ -237,6 +238,8 @@ export const PROFILE_PATH = join(__dir, 'fg-current-profile.json');
 // The compaction threshold the endpoint probe chose, as opposed to one the user or a profile set: never written to the profile, so a
 // later run against a different model works it out again.
 let _autoCompactTokens: string | null = null;
+// Models this run registered from --model / --llm (terminal UI only): left out of the saved profile, as --detect-local's model is.
+const _runOnlySpecs = new Set<string>();
 
 function loadProfile(): void {
     try {
@@ -275,6 +278,15 @@ export function saveProfile(): void {
         if (!k.startsWith('fg_') || isChatDataKey(k)) continue;   // a profile is settings; the chats are in the session store (resumeSession)
         if (k === 'fg_agent_compact_tokens' && _autoCompactTokens !== null && _ls.getItem(k) === _autoCompactTokens) continue;
         all[k] = _ls.getItem(k)!;
+    }
+    for (const spec of _runOnlySpecs) {
+        for (const k of [KEYS.CUSTOM_MODELS, KEYS.MAIN_MODELS, KEYS.PRIMARY_MODELS]) {
+            if (!(k in all)) continue;
+            try {
+                const list = JSON.parse(all[k]);
+                if (Array.isArray(list)) all[k] = JSON.stringify(list.filter((x: any) => (typeof x === 'string' ? x : `${x?.provider}|${x?.model}`) !== spec));
+            } catch {}
+        }
     }
     // The same sanitizer as the WebUI's profiles: no credential keys, no MCP auth headers, no custom-model keys, no URL with a password in it.
     const settings = credentialFreeSettings(all);

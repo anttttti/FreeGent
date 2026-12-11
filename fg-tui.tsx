@@ -597,7 +597,7 @@ async function main() {
         else {
             _undoLocal = useLocalModel({ localStorage: w.localStorage, getMainModelList: w.getMainModelList, saveMainModelList: w.saveMainModelList,
                 getPausedMainModels: w.getPausedMainModels, savePausedMainModels: w.savePausedMainModels, getDefaultMainModelList }, f, _localKey);
-            Store.addNotice(`_Local model: \`custom|${f.model.id}\` on ${f.server} at ${f.baseUrl}${f.model.contextK ? `, ${f.model.contextK}K context` : ''}. It is first in the priority list for this run only.${_local.also.length ? ` Also answering: ${_local.also.join(', ')}.` : ''}_`);
+            Store.addNotice(`_Local model: \`custom|${f.model.id}\` on ${f.server} at ${f.baseUrl}${f.model.contextK ? `, ${f.model.contextK}K context` : ''}. It is first in the priority list for this run only.${_local.also.length ? ` Also answering: ${_local.also.join(', ')}.` : ''}${_undoLocal?.setAside.length ? ` Set aside for this run, as the same server: ${_undoLocal.setAside.map(s => `\`${s}\``).join(', ')}.` : ''}_`);
         }
     }
     if ((dom.window as any)._fgYolo) Store.addNotice('_Permissions are skipped for this run (`--yolo`): no tool asks first. `/approval high` or `/approval all` makes them ask again._');
@@ -678,7 +678,7 @@ async function main() {
 
 // Save settings on exit, clear timers, and disable mouse protocol.
 let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose 'exit' event calls it again
-let _undoLocal: (() => void) | null = null;   // --detect-local: the model it put first is not part of the saved profile
+let _undoLocal: ((() => void) & { setAside: string[] }) | null = null;   // --detect-local: the model it put first is not part of the saved profile
 const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} try { saveProfile(); } catch {} /* a full disk must not leave the checkpoints behind */ _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
 // A signal ends the run: its commands are detached process groups that would outlive it (killRunningNative, as headless-runner's SIGTERM handler does), the buffered event log is
