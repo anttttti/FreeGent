@@ -56,6 +56,11 @@ describe('ladder-info', () => {
         expect(bestLadder(['a|m', 'b|m', 'nope|x'], table)).toBe(table['b|m']);   // 120/130 beats 170/195
         expect(bestLadder(['c|other'], table)).toBe(table['c|other']);
     });
+    it('bestLadder prefers a row with 40 or more graded tasks over a short one with a higher rate', () => {
+        const short = R(25, 25, [170], ['quota']), long = R(96, 104, [250, 250, 250], ['ceiling', 'ceiling', 'ceiling']);
+        expect(bestLadder(['s|m', 'l|m'], { 's|m': short, 'l|m': long })).toBe(long);
+        expect(bestLadder(['s|m'], { 's|m': short })).toBe(short);
+    });
 });
 
 describe('ranking prompt line', () => {

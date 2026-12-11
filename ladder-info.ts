@@ -5,12 +5,16 @@ import { MODEL_LADDER, MODEL_LADDER_DATE, type LadderResult } from './model-ladd
 const _acc = (r: LadderResult) => (r.attempted ? r.correct / r.attempted : 0);
 
 // Best result over the given "provider|model" specs (one model is often served by several providers):
-// highest share of microtasks solved, then the largest context held.
+// a row of MIN_TASKS or more graded tasks beats a shorter one (a 25 of 25 row that a quota stopped says less than 96 of 104),
+// then the highest share of microtasks solved, then the largest context held.
+const MIN_TASKS = 40;
 export function bestLadder(specs: string[], table: Record<string, LadderResult> = MODEL_LADDER): LadderResult | null {
     let best: LadderResult | null = null;
+    const full = (r: LadderResult) => r.attempted >= MIN_TASKS;
     for (const s of specs) {
         const r = table[s];
-        if (r && (!best || _acc(r) > _acc(best) || (_acc(r) === _acc(best) && Math.max(...r.capK, 0) > Math.max(...best.capK, 0)))) best = r;
+        if (!r) continue;
+        if (!best || full(r) !== full(best) ? !best || full(r) : _acc(r) > _acc(best) || (_acc(r) === _acc(best) && Math.max(...r.capK, 0) > Math.max(...best.capK, 0))) best = r;
     }
     return best;
 }
