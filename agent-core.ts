@@ -22,6 +22,9 @@ import { getActiveMainModelList, getMainModelList, specHasKey, specBlockedByPriv
 import { getPrivacyLevel } from './privacy.js';
 import { canOfferGuestQuota, offerGuestQuota } from './guest-quota.js';
 import { acquireChatLease, releaseChatLease, chatLeaseHolderAlive } from './chat-lease.js';
+import { resetAgentFiles } from './detectors.js';
+
+let _agentFilesChat: string | null = null;   // the chat whose agent-written module names detectors.ts holds
 import { getMessagesEl, appendMessage, renderMarkdown } from './chat-render.js';
 import { generateAndShowSuggestion } from './prompt-suggest.js';
 import { repairLedgerIfBroken, runPostTurnAgents } from './post-turn.js';
@@ -1615,6 +1618,8 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     setLastUserMessageText(rawText);
     setCurrentUserIntent(rawText); // used by intent validation in executeToolAsync
     (window as any).resetIntentTaint?.();   // a new request: nothing external has been read yet
+    // The names of the modules the agent wrote belong to this chat's project: another chat starts without them (R62-1: the set was never cleared and grew over the session).
+    if (_agentFilesChat !== activeChatId) { _agentFilesChat = activeChatId; resetAgentFiles(); }
     if (rawText.trim()) _userInputHistory.push(rawText);
     endPreparation(_prep);
     setAgentStreaming(true);

@@ -149,6 +149,22 @@ describe('browser chat flow on the Session-backed history', () => {
         } finally { listen.close(); reply.close(); localStorage.removeItem(`fg_lease_${chat}`); }
     });
 
+    it('the module names the agent wrote are forgotten when a message goes to another chat (they stayed for the whole session)', async () => {
+        const { noteAgentFiles, failStreakKind } = await import('../detectors.ts');
+        const RO = new Set(['read_file']);
+        const attr = "Traceback (most recent call last):\n  File \"/workspace/main.py\", line 3, in <module>\nAttributeError: module 'app' has no attribute 'serve'";
+        const kind = () => failStreakKind('execute_code', { exit_code: 1, stderr: attr }, RO);
+        W.fetch = makeReplayFetch([{ content: 'a1\nCOMPLETED' }]);
+        await say('first');                       // this chat: nothing known yet
+        noteAgentFiles(['app.py']);
+        expect(kind()).toBe('fail');              // the agent's own module
+        W.newChat?.();
+        await settle();
+        W.fetch = makeReplayFetch([{ content: 'a2\nCOMPLETED' }]);
+        await say('second chat');
+        expect(kind()).toBe('neutral');           // the other chat's names are gone
+    });
+
     it('rewinding to a checkpoint cuts the history back to before that message', async () => {
         W.fetch = makeReplayFetch([{ content: 'a1\nCOMPLETED' }, { content: 'a2\nCOMPLETED' }]);
         await say('q1');
