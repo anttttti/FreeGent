@@ -1,0 +1,6 @@
+# Test inputs, not shipped code. scripts/exec-diff/cases/py-16-syntax-error.py is broken on purpose (the harness checks the sandbox reports a syntax error as Python does),
+# and CodeQL reports "could not process some files due to syntax errors" for it. The other cases and the shell-diff fixtures are inputs for the same two harnesses.
+name: FreeGent CodeQL config
+paths-ignore:
+  - scripts/exec-diff/cases
+  - scripts/shell-diff/fixtures
