@@ -207,10 +207,23 @@ export class IDBSessionAdapter {
 
     // ── Turn log ───────────────────────────────────────────────────────────────
 
+    // As node-sqlite-adapter.ts: the system prompt and the last user message are kept as snippets, and rows older than 30 days go. The browser's turn log had neither
+    // and grew with every turn (R40b-2).
     async logTurn(record: any) {
         const tx = this._db.transaction('turn_log', 'readwrite');
-        tx.objectStore('turn_log').add({ ts: new Date().toISOString(), ...record });
+        tx.objectStore('turn_log').add({ ts: new Date().toISOString(), ...record, systemPrompt: _clip(record?.systemPrompt, 2_000), lastUserMessage: _clip(record?.lastUserMessage, 4_000) });
         await _commit(tx);
+    }
+
+    /** Deletes the turn-log rows older than `keepDays`; returns how many. */
+    async pruneOldTurnLog(keepDays = 30): Promise<number> {
+        const cutoff = new Date(Date.now() - keepDays * 86_400_000).toISOString();
+        const tx = this._db.transaction('turn_log', 'readwrite');
+        let n = 0;
+        const cur = tx.objectStore('turn_log').openCursor();
+        cur.onsuccess = () => { const c = cur.result; if (c) { if (String(c.value?.ts ?? '') < cutoff) { c.delete(); n++; } c.continue(); } };
+        await _commit(tx);
+        return n;
     }
 
     // The chat's most recent `limit` turns, oldest first.
@@ -268,6 +281,8 @@ export class IDBSessionAdapter {
     }
 }
 
+const _clip = (v: unknown, max: number): string | null | undefined => v == null ? (v as null | undefined) : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters]` : String(v);
+
 // ── Init ───────────────────────────────────────────────────────────────────────
 
 // Exported so tests can pass a fake-indexeddb IDBFactory and an isolated DB name.
@@ -299,7 +314,9 @@ export async function openIDBSession(idb: IDBFactory = indexedDB, dbName = _DB_N
         req.onsuccess = () => resolve(req.result);
         req.onerror   = () => reject(req.error);
     });
-    return new IDBSessionAdapter(await open(), open);
+    const adapter = new IDBSessionAdapter(await open(), open);
+    setTimeout(() => { void adapter.pruneOldTurnLog().catch(() => {}); }, 5_000);   // after the start-up work, as the SQLite adapter does
+    return adapter;
 }
 
 async function initIDBSession(): Promise<void> {
