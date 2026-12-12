@@ -45,7 +45,7 @@ const GOOGLE_MAX_THINKING_BUDGET = 24576;   // the most a Google Flash model tak
 // - MoonMath maps the shared budget to its documented reasoning_effort levels (low, high, max).
 // - Requesty takes reasoning_effort on every model; its 'none' disables or minimises reasoning, and it documents none, low, medium, high, xhigh and max
 //   (docs.requesty.ai/features/reasoning; not 'minimal', which is sent as low).
-// - Google's budget is cut at 24576, the most its Flash models take: XHigh and Max send what High sends.
+// - Google: the budget becomes reasoning_effort (Off is "none" on 2.5 models only); XHigh and Max send what High sends.
 // - Vultr: Off only (below).
 // - All other hosted providers → emit nothing (unknown fields risk strict-API 400s).
 function _thinkingFields(provider: string, isCustom: boolean, budget: number, preserveThinking: boolean, model: string): object {
@@ -63,8 +63,12 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
     // Other levels stay the model's own: Vultr takes effort names per model and answers a level a model does not take with a 400.
     // A model the catalog does not mark as thinking refuses the field, so Off sends it only to a thinking model (utility calls pass 0 for every model).
     if (provider === 'vultr') return budget === 0 && modelSupportsThinking('vultr', model) ? { reasoning: { enabled: false } } : {};
-    if (provider === 'google' && budget > 0)
-        return { thinking: { type: 'enabled', budget_tokens: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) } };
+    // Google's OpenAI-compatible endpoint takes `reasoning_effort` (ai.google.dev/gemini-api/docs/openai: minimal, low, medium = 8,192 tokens, high = 24,576) and ignores
+    // the Anthropic-shaped `thinking` field this used to send. "none" turns thinking off on 2.5 models; Gemini 3 and 4 cannot be turned off, so Off sends nothing there (R26c-1, R14a-2).
+    if (provider === 'google') {
+        if (budget <= 0) return /gemini-2\.5/.test(model) ? { reasoning_effort: 'none' } : {};
+        return { reasoning_effort: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) >= 24576 ? 'high' : budget >= 8192 ? 'medium' : budget >= 1024 ? 'low' : 'minimal' };
+    }
     if (provider === 'nvidia')
         return budget > 0 ? { reasoning_budget: budget, chat_template_kwargs: { enable_thinking: true } }
             : { chat_template_kwargs: { enable_thinking: false } };   // Off: omitting the field leaves thinking ON on a Qwen3 template (this module's own v0.10 lesson); a model that refuses it is resent without (hasThinkingFields; ZE38)
