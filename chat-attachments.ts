@@ -175,7 +175,13 @@ function _addFileChip(att: any): void {
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
+// Images go into the request as they are: the sum of what is waiting to be sent is bounded, or several large pictures made a request no provider takes (R55a-1).
+const _MAX_PENDING_IMAGE_CHARS = 40_000_000;   // base64 characters, about 30 MB of pictures
 function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): void {
+    if (_pendingImages.reduce((n, i) => n + i.base64.length, 0) + base64.length > _MAX_PENDING_IMAGE_CHARS) {
+        _showAttachmentWarning(`${extra.name ?? 'This picture'} was not attached: the pictures waiting to be sent are already about 30 MB. Send them first, or remove one.`);
+        return;
+    }
     const imgObj: _Img = { mimeType, base64, ...extra };
     _pendingImages.push(imgObj);
     const strip = document.getElementById('img-strip');

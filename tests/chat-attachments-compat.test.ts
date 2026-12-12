@@ -14,6 +14,15 @@ beforeEach(() => {
 afterEach(() => { W.clearImageAttachments(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('attachment delivery', () => {
+    it('does not attach pictures past about 30 MB in all (the request would be too large for any provider)', () => {
+        const big = 'A'.repeat(18_000_000);
+        W.addImageAttachment('image/png', big, { name: 'a.png' });
+        W.addImageAttachment('image/png', big, { name: 'b.png' });
+        W.addImageAttachment('image/png', big, { name: 'c.png' });   // 54 MB of base64 in all: refused
+        expect(W.getPendingAttachments().images.map((i: any) => i.name)).toEqual(['a.png', 'b.png']);
+        expect(document.getElementById('img-strip')!.textContent).toMatch(/c\.png was not attached/);
+    });
+
     it('reads text with FileReader when File.text is unavailable', async () => {
         const file = new File(['hello from iPad'], 'notes.txt', {type:'text/plain'});
         Object.defineProperty(file,'text',{value:undefined});
