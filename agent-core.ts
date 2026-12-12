@@ -1782,7 +1782,18 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     setTimeout(() => _processQueue(), 0);
 }
 
+// A retry is a turn like a send: one tab at a time runs a turn in a chat (chat-lease.ts), or the tab that finishes last overwrites the other's messages (R38c-F1).
 async function retryLastTurn(container: HTMLElement | null = null): Promise<void> {
+    if (aiBusy() || !lastUserMessageText) return;
+    const chat = activeChatId as string;
+    if (!acquireChatLease(chat) && (await chatLeaseHolderAlive(chat) || !acquireChatLease(chat))) {
+        appendMessage('model', '<em>This chat is running a turn in another browser tab. Wait for it to finish, then retry.</em>', container);
+        return;
+    }
+    try { await _retryLastTurnLeased(container); } finally { releaseChatLease(chat); }
+}
+
+async function _retryLastTurnLeased(container: HTMLElement | null = null): Promise<void> {
     if (aiBusy() || !lastUserMessageText) return;
 
     // Truncate to just after the last real user message
