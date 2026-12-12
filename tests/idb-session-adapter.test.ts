@@ -3,7 +3,7 @@
  * Uses fake-indexeddb so no browser environment is required.
  */
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { IDBSessionAdapter, openIDBSession } from '../idb-session-adapter.js';
+import { IDBSessionAdapter, openIDBSession, KEEP_SEALED } from '../idb-session-adapter.js';
 
 // fake-indexeddb provides IDBKeyRange but doesn't set it as a global — the adapter uses it as one.
 globalThis.IDBKeyRange = IDBKeyRange;
@@ -435,5 +435,16 @@ describe('IDBSessionAdapter — turn log bounds (R40b-2)', () => {
         expect(fresh.lastUserMessage.length).toBeLessThan(4100);
         expect(await a.pruneOldTurnLog()).toBe(1);
         expect((await getAll(a, 'turn_log')).map(r => r.response)).toEqual(['r']);
+    });
+});
+
+describe('IDBSessionAdapter — sealed generations are bounded (R40b-1)', () => {
+    it('keeps the newest KEEP_SEALED sealed generations and the live one, however often the chat is compacted', async () => {
+        const a = await makeAdapter();
+        for (let i = 0; i < KEEP_SEALED + 6; i++) await a.compactHistory('c1', [{ role: 'user', content: `pre${i}` }], [{ role: 'user', content: `post${i}` }]);
+        const gens = (await getAll(a, 'history')).filter(r => r.chatId === 'c1').map(r => r.generation).sort((x, y) => x - y);
+        expect(gens).toHaveLength(KEEP_SEALED + 1);
+        expect(gens[gens.length - 1]).toBe(KEEP_SEALED + 6);          // the live generation is the newest
+        expect((await a.loadHistory('c1'))?.[0].content).toBe(`post${KEEP_SEALED + 5}`);
     });
 });
