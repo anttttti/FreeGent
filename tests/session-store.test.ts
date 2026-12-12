@@ -244,6 +244,23 @@ describe('session-store wrappers with a NodeSqliteAdapter injected', () => {
         expect(() => window.sessionSyncChatList([])).not.toThrow();
     });
 
+    it('a save or a compaction the store cannot write is announced (fg-save-failed), not only logged (R52a-1, R52a-2)', async () => {
+        window.setSessionStore({
+            replaceMessages: async () => { throw new Error('QuotaExceededError'); },
+            compactHistory: async () => { throw new Error('QuotaExceededError'); },
+        });
+        const heard: any[] = [];
+        const on = (e: Event) => heard.push((e as CustomEvent).detail);
+        window.addEventListener('fg-save-failed', on);
+        try {
+            window.sessionSaveHistory?.('c9', [{ role: 'user', content: 'x' }]);
+            window.sessionCompactHistory('c9', [{ role: 'user', content: 'x' }], [{ role: 'user', content: 'y' }]);
+            await new Promise(r => setTimeout(r, 50));
+            expect(heard.map(d => d.chatId)).toContain('c9');
+            expect(heard.length).toBeGreaterThanOrEqual(1);
+        } finally { window.removeEventListener('fg-save-failed', on); }
+    });
+
     it('sessionSaveRawMessage also routes to the adapter when one is injected', async () => {
         const adapter = new NodeSqliteAdapter(':memory:');
         window.setSessionStore(adapter);
