@@ -101,6 +101,16 @@ describe('broken_syntax', () => {
         expect(asked).toEqual(['src/render.js']);   // scratch files are not checked
         expect(await runCompletionGates(c)).toBeNull();
     });
+    it('EXPERIMENT syntax_recheck: a file that still does not parse bounces the next COMPLETED too, three times in all', async () => {
+        process.env.FG_EXPERIMENTS = 'syntax_recheck';
+        try {
+            const c = ctx({ editsThisRun: true, editedPaths: new Set(['src/render.js']), brokenFiles: async () => [report] });
+            expect((await runCompletionGates(c))?.name).toBe('broken_syntax');
+            expect((await runCompletionGates(c))?.name).toBe('broken_syntax');
+            expect((await runCompletionGates(c))?.name).toBe('broken_syntax');
+            expect(await runCompletionGates(c)).toBeNull();   // the third bounce was the last
+        } finally { delete process.env.FG_EXPERIMENTS; }
+    });
     it('names undo_write only when the agent is offered it', async () => {
         const run = (hasTool: (t: string) => boolean) => runCompletionGates(ctx({ editsThisRun: true, editedPaths: new Set(['src/a.js']), brokenFiles: async () => [report], hasTool }));
         expect((await run(() => true))?.text).toMatch(/call undo_write/);

@@ -20,6 +20,7 @@ A behaviour change of the agent loop that has not been measured yet ships off, b
 | name | what it does when on |
 |---|---|
 | `verify_gate` | at COMPLETED, once per turn, a reply is bounced when the last test or check the agent ran on its change is still failing (`failed_verification`; never for unchecked changes) |
+| `syntax_recheck` | a file the run changed that still does not parse after the first COMPLETED bounce bounces the next COMPLETED too, up to 3 times (default: the second COMPLETED passes) |
 | `workers_deadline` | `run_workers` is stopped after 60 minutes: the turn's Stop is pulled and the call answers with an error naming the limit |
 
 Since 2026-12-12 a turn stops waiting after 2 hours of cloud rate-limit (429) waits without any switch (it was the `retry_budget` experiment); `FG_EXPERIMENTS=no_retry_budget` turns that off.
