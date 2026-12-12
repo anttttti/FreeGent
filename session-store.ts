@@ -128,7 +128,11 @@ async function _pumpChatOps(chatId: string, st: { active: boolean; queue: _ChatO
                 try {
                     const fn = (_store as any)?.[method];
                     if (typeof fn === 'function') await (op.kind === 'compact' ? fn.call(_store, chatId, op.pre, op.post) : fn.call(_store, chatId));
-                } catch (e: any) { console.warn(`[session-store] ${method} failed:`, e?.message); }
+                } catch (e: any) {
+                    console.warn(`[session-store] ${method} failed:`, e?.message);
+                    // A compaction whose seal could not be written is announced like a failed save (R52a-2); a failed delete is not the person's data at risk.
+                    if (op.kind === 'compact') try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('fg-save-failed', { detail: { chatId, error: String(e?.message ?? e).slice(0, 120) } })); } catch {}
+                }
             }
         }
     } finally { st.active = false; if (!st.queue.length) _chatOps.delete(chatId); }
