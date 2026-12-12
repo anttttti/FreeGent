@@ -100,6 +100,14 @@ describe('stash', () => {
         }
     });
 
+    it('a stash over about 21 MB is refused before anything is touched or saved', async () => {
+        const store = memKv(), { r, b } = await setup();
+        const w = fakeWs({ 'a.txt': 'x'.repeat(22 * 1048576), 'b.txt': 'B' });
+        await expect(stashSave(store, 'p', r.call, b, statusOf(b.files, await w.snap()), await w.snap(), w.ws)).rejects.toThrow(/a stash holds at most/);
+        expect(w.text('a.txt').length).toBe(22 * 1048576);   // the file is still there
+        expect(await stashList(store, 'p')).toEqual([]);
+    });
+
     it('a clean tree stashes nothing; popping onto edited or since-changed files is a conflict and writes nothing', async () => {
         const store = memKv(), { r, b } = await setup();
         const clean = fakeWs({ 'a.txt': 'A', 'b.txt': 'B' });
