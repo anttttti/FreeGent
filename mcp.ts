@@ -793,6 +793,7 @@ function mcpToolSpecs(): any[] {
     }
     return specs;
 }
+const _MAX_MCP_ARGS = 200_000;
 const _MAX_SPEC_BYTES = 60_000;   // about 15,000 tokens
 let _specCapWarned = false;
 
@@ -882,6 +883,9 @@ async function executeMcpTool(name: string, args: any): Promise<any> {
     const { server, tool } = r;
     if (!server.enabled || !(server.enabledTools || []).includes(tool.name))
         return { error: `MCP tool '${name}' is disabled in Settings → MCP.` };
+    // What the model sends to a third-party server is bounded like what comes back: a loop that sends megabytes of arguments is stopped here (R43a-2).
+    const _argText = JSON.stringify(args ?? {});
+    if (_argText.length > _MAX_MCP_ARGS) return { error: `MCP tool '${name}': the arguments are ${_argText.length} characters; the limit is ${_MAX_MCP_ARGS}. Send less.` };
     try {
         const result = await _request(server, 'tools/call', { name: tool.name, arguments: args ?? {} });
         const text = redactMcpSecrets(_resultText(result), _serverSecrets(server));

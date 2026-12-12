@@ -1801,7 +1801,8 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     let _regenCkptId: string | null = null;
     try {
         const _list = JSON.parse(localStorage.getItem(KEYS.CKPT_LIST) || '[]');
-        _regenCkptId = _list[_list.length - 1] ?? null;
+        // The list is global (every chat): the newest checkpoint of THIS chat is the one the retry regenerates, not whichever chat sent last (R52a-5).
+        _regenCkptId = [..._list].reverse().find((id: string) => { try { return JSON.parse(localStorage.getItem(ckptKey(id)) || 'null')?.chatId === activeChatId; } catch { return false; } }) ?? null;
         _pruneLogsFrom(parseInt(_regenCkptId, 10));
     } catch {}
     // Mirror the run marker so a failed/aborted retry leaves the same trail that
