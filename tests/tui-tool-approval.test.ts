@@ -27,6 +27,13 @@ describe('TUI tool approval', () => {
         expect(Store.getState().confirm?.text).not.toMatch(/[\x00-\x1f\x7f]/);
         press('n');
         expect(await p).toBe(false);
+        // the tool name sits in the label of the second choice
+        const q = Store.askToolApproval({ toolName: 'read_file\x1b[2J', summary: 'x' });
+        await tick();
+        for (const c of Store.getState().confirm!.choices) expect(c.label).not.toMatch(/[\x00-\x1f\x7f]/);
+        Store.getState().confirm!.onCancel!(); Store.askConfirm(null);
+        await q;
+        expect(await p).toBe(false);
     });
 
     it('a long command shows both its head and its tail in the question (the harmful part may be last)', async () => {

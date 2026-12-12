@@ -5,7 +5,7 @@
     <!-- Content-Security-Policy: plugin content and <base> hijacking are off. Scripts and
          connections are not allowlisted on purpose: preview iframes (srcdoc) inherit this
          policy, and the pages the agent builds load libraries from any CDN. Script injection is
-         handled by DOMPurify, SRI on third-party scripts, and the exec sandbox for agent code. -->
+         handled by DOMPurify, same-origin vendoring of every script the page itself loads (no CDN, so no SRI), and the exec sandbox for agent code. -->
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FreeGent</title>
@@ -986,7 +986,7 @@
 <script type="module" src="openrouter-oauth.ts"></script>
 <script type="module" src="help.ts"></script>
 <script type="module" src="init.ts"></script>
-<!-- Document readers (pdf.js, mammoth, SheetJS) are not listed here: workspace.ts _documentLibrary adds their <script> the first time a document needs one.
+<!-- Document readers (pdf.js, mammoth, SheetJS) are not listed here: workspace.ts _documentLibrary adds their script tags the first time a document needs one.
      pdfjs-dist@2 legacy build is used for older devices. -->
 <!-- HTML→Markdown conversion (used for contenteditable input and clipboard paste) -->
 <script async src="vendor/turndown.js"></script>

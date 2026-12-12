@@ -161,7 +161,7 @@ export async function generateAndShowSuggestion(): Promise<void> {
             // Pause (not remove) so the model remains visible in the table for user review.
             // 404 is not here: it can be the proxy's own (route missing, deployment misconfigured), and a suggestion is optional anyway,
             // so it only cools the model down like a transient failure.
-            const isGone   = /HTTP 401|HTTP 410/.test(msg);
+            const isGone   = /HTTP 401|HTTP 410/.test(msg) && !err?.proxyError;   // a 401 made by the proxy (a failed Turnstile session) is not this model's credential being refused
             // 5xx — transient server failure; treat like 429 (cooldown), not a permanent remove.
             const isServer = /HTTP 5\d\d|service unavailable|bad gateway/i.test(msg);
             // 429 — rate limited; apply cooldown rather than removing permanently

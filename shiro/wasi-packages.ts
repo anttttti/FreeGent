@@ -129,9 +129,9 @@ const PACKAGE_MANIFEST: WasmPackage[] = [
   {
     name: 'coreutils',
     description: 'Upstream uutils coreutils multicall (WASI)',
-    version: 'a6d1eb3835c0f808fa9678e4551df7377bcab8d3',
+    version: '89df539d022eece3faa82aacc2f9f09aa218d41a',
     url: 'https://uutils.org/wasm/uutils.wasm',
-    size: 12_964_555,
+    size: 13_395_292,
     category: 'coreutil',
     aliases: ['gls', 'gcat', 'ghead', 'gtail', 'gwc', 'gsort', 'guniq', 'gbase64', 'ghashsum'],
     format: 'wasm',

@@ -1,6 +1,6 @@
 // agent-core.js — FreeGent: checkpoints, input state, main send/abort/clear, textarea resize
 // Depends on: config.js, chat-render.js, chat-state.js, llm-loops.js, chat-attachments.js
-import { getChatHistory, chatHistoryLength, setChatHistory, appendChatMessage, dropTrailingUserMessage } from './chat-history.js';
+import { getChatHistory, chatHistoryLength, setChatHistory, appendChatMessage, dropTrailingUserMessage, takeDroppedUserMessage } from './chat-history.js';
 import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing, type Preparation } from './turn-owner.js';
 import { type AgentSession, defaultSession, workflowMode, activeChatId, mainAgentRole, softStopPending, _lastTurnDoneToken, _lastTurnBlockedToken, aiJob, setAiJob, aiBusy } from './state.js';
 import { syncGuidanceMemory, _skillUnavailable } from './skill-guidance.js';
@@ -1362,13 +1362,13 @@ export function attachmentTextBlocks(files: { name: string; content: string; wor
         let content = f.content;
         if (content.length > left) {
             if (f.workspacePath || left < 2000) {
-                return `<file name="${esc(f.name)}">${where}\n[Not included here: the attachments together are larger than this model's context allows${f.workspacePath ? '. Read the original file with the file tools' : ''}.]\n</file>`;
+                return `<file name="${escapeHtml(f.name)}">${where}\n[Not included here: the attachments together are larger than this model's context allows${f.workspacePath ? '. Read the original file with the file tools' : ''}.]\n</file>`;
             }
             const cut = content.charCodeAt(left - 1) >= 0xd800 && content.charCodeAt(left - 1) <= 0xdbff ? left - 1 : left;   // not between a surrogate pair
             content = content.slice(0, cut) + `\n…[cut: the attachments together are larger than this model's context allows]`;
         }
         left -= content.length;
-        return `<file name="${esc(f.name)}">${where}\n\`\`\`${lang}\n${content}\n\`\`\`\n</file>`;
+        return `<file name="${escapeHtml(f.name)}">${where}\n\`\`\`${lang}\n${content}\n\`\`\`\n</file>`;
     }).join('\n\n');
 }
 
@@ -1421,7 +1421,7 @@ async function agentSend(container: HTMLElement | null = null): Promise<void> {
         // Preparation failed after the working indicator was shown: take it away with the turn.
         if (_earlyPlaceholder) { try { (_earlyPlaceholder as any).div?.remove(); } catch {} _earlyPlaceholder = null; }
         if (agentStreaming) _tearDownTurn();
-        appendMessage('model', `<em>Message was not sent: ${esc(error.message || String(error))}</em>`, container);
+        appendMessage('model', `<em>Message was not sent: ${escapeHtml(error.message || String(error))}</em>`, container);
         // The composer was emptied before the long awaits: put the text back, unless something was typed meanwhile.
         if (_unsentText) { const box = document.getElementById('agent-input') as HTMLTextAreaElement | null; if (box && !(box.textContent || '').trim()) { box.textContent = _unsentText; try { autoResizeTextarea(box); } catch {} } }
         _unsentText = null;
@@ -1634,9 +1634,9 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');
     const _fileChipsHtml = sendFiles.map(f =>
-        `<span class="chat-file-chip">${_fileIcon(f.mimeType, f.name)} ${esc(f.name)}</span>`
+        `<span class="chat-file-chip">${_fileIcon(f.mimeType, f.name)} ${escapeHtml(f.name)}</span>`
     ).join('');
-    const _failedHtml = _failedReadNotes.map(n => `<span class="chat-file-chip media-warn-chip">⚠ ${esc(n)}</span>`).join('');
+    const _failedHtml = _failedReadNotes.map(n => `<span class="chat-file-chip media-warn-chip">⚠ ${escapeHtml(n)}</span>`).join('');
     const _userMsgDiv = appendMessage('user', userBubbleHtml({ thumbsHtml: _thumbsHtml, chipsHtml: _fileChipsHtml + _failedHtml, text: rawText }), container);
     _userMsgDiv.dataset.checkpointId = ckptId;
     // Add a dedicated ✎ edit button inside the bubble (appears on hover, same as ❐ copy).
@@ -1786,7 +1786,10 @@ async function retryLastTurn(container: HTMLElement | null = null): Promise<void
     if (aiBusy() || !lastUserMessageText) return;
 
     // Truncate to just after the last real user message
-    {
+    // A failed turn was rolled back and left no trace: the message to send again is the one it removed, not the previous turn's.
+    const _failed = takeDroppedUserMessage();
+    if (_failed) appendChatMessage(_failed);
+    else {
         const h = getChatHistory();
         let i: number = h.length - 1;
         while (i >= 0 && h[i].role !== 'user') i--;
@@ -1936,7 +1939,7 @@ function userSend(): void {
         if (typeof hasPendingAttachments === 'function' && hasPendingAttachments()) { warnAttachmentSendBusy(); return; }
         if (/^\/goal\b/i.test(text)) { if (inp) { inp.innerHTML = ''; autoResizeTextarea(inp as any); } void runGoalCommand(text.replace(/^\/goal\b/i, '').trim()); return; }
         if (inp) { inp.innerHTML = ''; autoResizeTextarea(inp as any); }
-        if (steerGoal(text)) appendMessage?.('model', `<em style="color:var(--muted)">Added to the goal's next turn: ${esc(text.slice(0, 200))}</em>`);
+        if (steerGoal(text)) appendMessage?.('model', `<em style="color:var(--muted)">Added to the goal's next turn: ${escapeHtml(text.slice(0, 200))}</em>`);
         else { if (inp) _setInputText(inp, text); appendMessage?.('model', `<em style="color:var(--muted)">The goal is finishing, so the note was not added. It is back in the input.</em>`); }
         return;
     }
@@ -2186,7 +2189,7 @@ function steerWithText(text: string): { did: 'composer' | 'goal' | 'none'; text:
 let _loopMsgId = '';
 function _loopNote(msg: string): void {
     const f = (window as any)._loopNotice;
-    if (typeof f === 'function') f(msg); else appendMessage?.('model', `<em style="color:var(--muted)">${esc(msg)}</em>`);
+    if (typeof f === 'function') f(msg); else appendMessage?.('model', `<em style="color:var(--muted)">${escapeHtml(msg)}</em>`);
 }
 onLoopChange((l, why) => {
     if (l) return;
@@ -2211,7 +2214,7 @@ function runLoopCommand(arg: string): void {
 // goal.ts owns the loop; this is the browser's end of it: a turn in the open chat, the record in the workspace, a line on the screen.
 const GOAL_WAIT_MS = 300_000;
 function _goalNote(msg: string): void {
-    appendMessage?.('model', `<em style="color:var(--muted)">${esc(msg).replace(/\n/g, '<br>')}</em>`);
+    appendMessage?.('model', `<em style="color:var(--muted)">${escapeHtml(msg).replace(/\n/g, '<br>')}</em>`);
 }
 function _setGoalStatus(rec: GoalRecord | null): void {
     let el = document.getElementById('goal-status');
@@ -2261,7 +2264,7 @@ function _webGoalHost(chat: string | null): GoalHost {
             // The goal belongs to the chat it started in. Turns sent to whatever chat the reader moved to would land in the wrong conversation.
             if (activeChatId !== chat) return { text: 'the chat was switched', finishSignal: 'stopped' };
             setSoftStopPending(false);
-            appendMessage('user', renderMarkdown ? renderMarkdown(visible) : esc(visible));
+            appendMessage('user', renderMarkdown ? renderMarkdown(visible) : escapeHtml(visible));
             const r: any = await runAgentTurn(prompt, null);
             // A steering message in the queue panel ends the turn early (soft stop); that is not the user stopping the goal.
             const steered = _goalTakeQueued();

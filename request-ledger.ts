@@ -34,5 +34,5 @@ export function appendLedger(path: string | undefined, record: any): void {
     if (!path) return;
     const line = ledgerLine(record);
     if (!line) return;
-    try { appendFileSync(path, JSON.stringify(line) + '\n'); } catch { /* the ledger must never break a run */ }
+    try { appendFileSync(path, JSON.stringify(line) + '\n', { mode: 0o600 }); } catch { /* the ledger must never break a run */ }
 }

@@ -458,13 +458,13 @@ export const ARTIFACT_PINS: Record<string,ArtifactPin> = {
     }
   },
   "coreutils": {
-    "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927",
-    "length": 12964555,
+    "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e",
+    "length": 13395292,
     "atoms": {
       "coreutils": {
         "offset": 0,
-        "length": 12964555,
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "length": 13395292,
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       }
     },
     "commands": {
@@ -473,9 +473,9 @@ export const ARTIFACT_PINS: Record<string,ArtifactPin> = {
     "resources": {},
     "upstream": {
       "name": "uutils/coreutils",
-      "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+      "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
       "repository": "https://github.com/uutils/coreutils",
-      "source": "https://github.com/uutils/coreutils/tree/a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+      "source": "https://github.com/uutils/coreutils/tree/89df539d022eece3faa82aacc2f9f09aa218d41a",
       "license": "MIT",
       "build_target": "wasm32-wasip1",
       "build_features": "feat_wasm",

@@ -19,6 +19,11 @@ beforeEach(() => {
 // ── estimateTokens ────────────────────────────────────────────────────────────
 
 describe('estimateTokens', () => {
+    it('counts CJK and emoji at about a token a character, not a quarter (tiktoken: 4x and 5x under with chars / 4)', () => {
+        expect(W.estimateTokens('漢'.repeat(400))).toBeGreaterThanOrEqual(400);
+        expect(W.estimateTokens('😀'.repeat(100))).toBeGreaterThanOrEqual(200);
+        expect(W.estimateTokens('a'.repeat(400))).toBeLessThan(110);
+    });
     it('is ceil(JSON.stringify.length / 4)', () => {
         const obj = { text: 'abcd' };
         const expected = Math.ceil(JSON.stringify(obj).length / 4);

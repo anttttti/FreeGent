@@ -775,11 +775,11 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1749,13 +1749,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "base64"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1778,13 +1778,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "cat"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1840,13 +1840,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "sha256sum"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1869,13 +1869,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "head"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1928,13 +1928,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "ls"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -1994,13 +1994,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "sort"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -2023,13 +2023,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "tail"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -2052,13 +2052,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "uniq"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -2100,13 +2100,13 @@
       "route": "wasm package",
       "packageRoute": {
         "package": "coreutils",
-        "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+        "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
         "atom": "coreutils",
         "argv0": "coreutils",
         "leadingArgs": [
           "wc"
         ],
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
       },
       "requirements": [
         "Worker",
@@ -8024,17 +8024,17 @@
     },
     {
       "name": "coreutils",
-      "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+      "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
       "url": "https://uutils.org/wasm/uutils.wasm",
       "format": "wasm",
       "pin": {
-        "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927",
-        "length": 12964555,
+        "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e",
+        "length": 13395292,
         "atoms": {
           "coreutils": {
             "offset": 0,
-            "length": 12964555,
-            "sha256": "c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927"
+            "length": 13395292,
+            "sha256": "e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e"
           }
         },
         "commands": {
@@ -8043,9 +8043,9 @@
         "resources": {},
         "upstream": {
           "name": "uutils/coreutils",
-          "version": "a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+          "version": "89df539d022eece3faa82aacc2f9f09aa218d41a",
           "repository": "https://github.com/uutils/coreutils",
-          "source": "https://github.com/uutils/coreutils/tree/a6d1eb3835c0f808fa9678e4551df7377bcab8d3",
+          "source": "https://github.com/uutils/coreutils/tree/89df539d022eece3faa82aacc2f9f09aa218d41a",
           "license": "MIT",
           "build_target": "wasm32-wasip1",
           "build_features": "feat_wasm",
@@ -10191,7 +10191,7 @@
     "exec-sandbox/bash-run.ts": "eeb71e95458338b585f1326b5ccc9e796fb2254911e4224558027072e201f9f2",
     "exec-sandbox/channel.ts": "fd995057ec544b68e1746d301d22e2c7798741c4373676abbae16631c0073638",
     "exec-sandbox/entry.ts": "14d3e258331784d488027eb28b55cf0a3be71898067c84cc4f7d75def51e7d2b",
-    "headless-runner.ts": "ed96ba3e53f41b124ff3cc9cee76a0d443028ffcf32b94506e0a315cd7d11253",
+    "headless-runner.ts": "2467ba4d6d270e60af114401184eb078f20c864acdd7d8f071690b86b316fd8b",
     "pyodide-run.ts": "e7b2f8cb38f6a7df50f526f6264f19777d8df1a505e9d9ba2f4cac646ecf4100",
     "shiro/commands/awk.ts": "8d7d56096bcc1274edbc67d577b2099b06a79624491bab07cf5299f8ad7d23fc",
     "shiro/commands/base32.ts": "23dd6ad17b2840f7f97830e988df278f0e227549de016f5b6a61f07d9967daf4",
@@ -10209,7 +10209,7 @@
     "shiro/commands/cksum.ts": "f3bf55122692033deea84124ba99cf3ea1ea66b5aff3be12424190fd637d7610",
     "shiro/commands/clear.ts": "a13ac03ea91eab75545fac58576d2a7c6b63a1394e92235412f5178858d9e5d9",
     "shiro/commands/codec-cli.ts": "a64816722814cf15e582da5be22f7bb3281708666c4d64effea46b84635c3b2e",
-    "shiro/commands/column.ts": "cf5bd70c0d756469c3e4f44789395c628b31b219d07b0434a437f50a1556a502",
+    "shiro/commands/column.ts": "ce9646886cae86e5436fc6a44ebd7960b098baa7edae01aa7f8081134d43dc33",
     "shiro/commands/comm.ts": "9fbb5ee207ba528181837519950a1fee96b68184848832e860a28ae0a84b154d",
     "shiro/commands/continue.ts": "23a69954445e00d4335ce64d0a9867eb48dca270df3cd9a9d22dfa9569477ea9",
     "shiro/commands/cp.ts": "79ae528aea4cbe9c47d523a87a6cb01e9e93cf9bf2a62b5138b159aa2b1a2223",
@@ -10236,7 +10236,7 @@
     "shiro/commands/find.ts": "b33dfa0f75d9f370d005519d62fe090fd9c95fac440f4cfa58581e9ac5dae068",
     "shiro/commands/flags.ts": "6ecda2a2ec8ed0d8212c98a05b9038bd2961f28008b410f22546615345301750",
     "shiro/commands/fmt.ts": "c8e7cfeeb12ada39d4844a84fea4a61b6e71f2f47e14320efa522dfc2ac19135",
-    "shiro/commands/fold.ts": "199ef7773207f5404ecee818e4b6d01c0eb4a5f6e26c6c7d372a22253a18dbc5",
+    "shiro/commands/fold.ts": "cbcbc5513a3b2708aa2f2f66dbc44d7d4fea8ff193a59b2e73c355e2e662b810",
     "shiro/commands/for.ts": "12d142c7b87d18579a6642fea546e2ac7f13e6a595ceed8a694bf3e7a419b69a",
     "shiro/commands/free.ts": "103de4c1ccf75f1da072db43d9e085107f56886add427e046ec3436cfa4ae2b1",
     "shiro/commands/function.ts": "75a8417b4159e8be91a26026ab3c2b79b55ff1b7bb485c67aa2f2b81c050a3a9",
@@ -10272,7 +10272,7 @@
     "shiro/commands/mv.ts": "ef94dbcc097982214adeb349f06d24c88bb80d6f5ea9fa3502346844007734a0",
     "shiro/commands/nl.ts": "74fcb997193b6932f9ffb8976923c65122db7e8966e211c00283f97c76c13b09",
     "shiro/commands/nohup.ts": "7942f26efc9b83ccfcd81b375f46e3d8a602aaa1ce0c58204c6bdce414fb02b9",
-    "shiro/commands/npm.ts": "b83bae4431612d65944acb261e945de23d10ef7e8f1b7597daf6de5d7e31696b",
+    "shiro/commands/npm.ts": "418ea1032f3e48ea56d3f0a706087ff49925d3e5f1a50fc9a9115b6d7a7d54aa",
     "shiro/commands/nproc.ts": "a62f3525ab213a707914ab24bd8b16780dea34a6869b0c41c9e78aa12895fd99",
     "shiro/commands/npx.ts": "289bbcdf5a83ecbc9f8053c149d33fb1a5ef7c730350cfc17c423e7d601d6f5f",
     "shiro/commands/numfmt.ts": "b70bc079f7d57aee0ac6cf2fa52d4cc01571d0087bc42dfddb02716bdf6bce12",
@@ -10305,7 +10305,7 @@
     "shiro/commands/sort.ts": "ca0c590e03ea106c22ef3275aaec7c9b5e1e3bf33651512b5a8498e8b6adf28c",
     "shiro/commands/split.ts": "c4d57d59c9f5f7b3c2969a447c1fb2d9fbc90962ef98ee87f07691d5c3b5e550",
     "shiro/commands/stat.ts": "191d8ec59ace05cee028b00563822a9563d3a81971bcd7c105af68a56daff47d",
-    "shiro/commands/strings.ts": "e1aa8f154b9429544dbf24ede8f7c95fc5608fcc06271b8ed985f3a6c07fbe78",
+    "shiro/commands/strings.ts": "f7719b955c5aa791a5ec76f76debc36d1957d4721130ae05edeb6f96de772e8f",
     "shiro/commands/sum.ts": "11428e6b19b066fc08e91758102645f6c9a3cde6f4f0cf0a2132f7b59c00ba4f",
     "shiro/commands/tail.ts": "fd08cf7c55cf92cd7fcf584a5dc56b02fdb21e4958f1e175e41109a7c6f4b74f",
     "shiro/commands/tar.ts": "4b09b1065434f6ae143ef9e5eed796c6bdc82549a253e7a02d3bf8220e29e96e",
@@ -10329,7 +10329,7 @@
     "shiro/commands/while.ts": "29a4c6d3473a8f6ab72c2ff7fde8931dd29ebde84799b8ceae45da0e8b759a11",
     "shiro/commands/whoami.ts": "079834a08c0d56bbabe4de1e57ae5829625a4af94e1be365b6abb3172362ccdd",
     "shiro/commands/xargs.ts": "5e593d813ffa227e4bdf4ee56bd3a17e49cbbef6bd8fa02a89f989a1e8afd5e8",
-    "shiro/commands/xxd.ts": "fa51547aed5337fb58016b20d4c16e1f36f0d7291ff75d9000b67c5b0751d383",
+    "shiro/commands/xxd.ts": "e5de73737b3abe45d757d79d887feb1fd811908e703b11617a74a00c1f6a1d57",
     "shiro/commands/xz.ts": "623e47ab116f0fab47e0e244c2ec4c7fcbca1f6c7642b11ebe5e48c1d8754f8a",
     "shiro/commands/yes.ts": "179e28866dc09ed97f09dee6aa26fcd12e779bfcd73a44603a0cb361169d10f2",
     "shiro/commands/zip.ts": "fb00c50c1c35f6a477a2dae928867c60ca5094f860ce0f8d0f9045bde7e4865f",
@@ -10380,9 +10380,9 @@
     "shiro/utils/semver-utils.ts": "d6f8dfcaa861dae309062591b3412396041f1147be599a16ed1e2d8a14e5a0f6",
     "shiro/utils/streams.ts": "50d82bfdb390a99eb12b4fbd2d68310f5d68c978f2306044b64ede40b363faa3",
     "shiro/utils/tar-utils.ts": "d698577090bc288f09fb772fa01b1417b43e3be4b8fa8d2d547879abe51c6414",
-    "shiro/wasi-artifact-pins.ts": "d126c8d0bd1792177072cde0373b2d4e4241402723c6e094248bf7b3502ff6a0",
+    "shiro/wasi-artifact-pins.ts": "da58a9d0ffbb4f2fdf4f77f0c9344fe534c61df46c61d88f228444153ee43f0b",
     "shiro/wasi-host.ts": "f16ef921bb0dcfecd44dbd47de53229bd99a1abc26525266e34ae8d8ff225d84",
-    "shiro/wasi-packages.ts": "cc9a347b84ac30bdeec2c17176a03d898fc5033538c2e3ab2ff3c5a9afa18778",
+    "shiro/wasi-packages.ts": "fd708e2baaf556ebf427fa781ebdca9d3a57e49948968ee769029f5898acd973",
     "shiro/wasi-runtime.ts": "14dd879e9aae62b1b1920e8c8da9b71740c9739751d4cfcf9275b8bb3531885e",
     "shiro/wasi-worker-core.ts": "ce6b106ca5b73f697143351960009f851d3e39b8b778723df04cff8db91837e7",
     "shiro/wasi-worker.ts": "631d06339ff766abf2596715746f62a3eededa59c2950e1dd2cbb15b4ca9c715",

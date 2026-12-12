@@ -6,7 +6,6 @@ import { decodeTextBytes } from './text-decode.js';
 // Depends on: nothing (pure DOM + state).
 
 // ── Pending attachment state ──────────────────────────────────────────────────
-let _attachmentGeneration = 0;
 const _attachmentReads = new Set<Promise<void>>();
 
 // Sending waits for file decoding/extraction rather than snapshotting an empty list.
@@ -221,7 +220,6 @@ async function readAttachmentsInto(sink: { images: _Img[]; files: any[] }, work:
 }
 
 function clearImageAttachments(): void {
-    _attachmentGeneration++;
     revokeLeases<_ReadMeta>('read', t => !t.meta.survives);
     _attachmentReads.clear();
     _pendingImages = [];

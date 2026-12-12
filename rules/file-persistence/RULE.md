@@ -2,7 +2,7 @@
 name: file-persistence
 description: Files modified locally must be persisted back to their source. Covers WebDAV/OwnCloud uploads and git push after committing changes to a cloned repository.
 trigger: download, upload, WebDAV, OwnCloud, git clone, git push, save file, modified file, PUT, commit changes
-roles: coder, researcher, director, agent
+roles: coder, researcher, director
 ---
 
 ## Files you download must be uploaded back after modification
@@ -25,21 +25,9 @@ Do this **before** declaring the task complete. A file that exists only in `/wor
 
 ### Git repositories
 
-When you clone a repository and make changes, commit and push them to the remote — local commits are invisible to the server:
+When you clone a repository and make changes, commit and push them to the remote — local commits are invisible to the server. Use `run_git` (see the git rule): `run_git(["add", "-A"])`, `run_git(["commit", "-m", "type: short summary"])`, `run_git(["push"])`.
 
-```bash
-cd /workspace/repo-name
-git add -A
-git commit -m "type: short summary"
-git push
-```
-
-If the remote requires credentials, set them via the clone URL:
-```bash
-git clone http://USER:PASSWORD@HOST/path/repo.git
-```
-
-Then push with the same URL already embedded in `origin`.
+Never put a password or token in a clone URL: it is stored in `.git/config`. If the remote needs credentials, ask the user to set up a credential helper or an SSH key.
 
 ### Rules
 

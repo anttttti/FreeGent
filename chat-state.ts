@@ -35,7 +35,8 @@ function fmtTime(ts) {
 function updateChatMetaLastAt(id) {
     const list  = getChatList();
     const entry = list.find(c => c.id === id);
-    if (entry) { entry.lastAt = Date.now(); saveChatList(list); }
+    // The time is for the list's order only: a full localStorage must not throw out of the end of a turn (R23c-13: it stalled the post-turn queue).
+    if (entry) { entry.lastAt = Date.now(); try { saveChatList(list); } catch (e: any) { console.warn('[chats] chat list not saved:', e?.message ?? e); } }
 }
 
 // ── Chat HTML persistence — IndexedDB > localStorage ─────────────
@@ -671,7 +672,7 @@ function _renderHistoryFallback() {
             } else if (cleaned.trim() || userThumbs) {
                 // The live bubble shows an attached file as a chip; its stored form is a note line ("[Attached file: name, size; ...]").
                 const ex = extractAttachmentNames?.(cleaned) ?? { text: cleaned, names: [] as string[] };
-                const chips: string[] = ex.names.map(name => `<span class="chat-file-chip">${(window as any)._fileIcon?.('', name) ?? '📝'} ${esc(name)}</span>`);
+                const chips: string[] = ex.names.map(name => `<span class="chat-file-chip">${(window as any)._fileIcon?.('', name) ?? '📝'} ${escapeHtml(name)}</span>`);
                 const text = ex.text;
                 appendMessage('user', userBubbleHtml({ thumbsHtml: userThumbs, chipsHtml: chips.join(''), text }));
             }
@@ -978,6 +979,9 @@ function toggleChatsDropdown() {
 // a tablet looked like the other chats were dead.
 function _chatSwitchRefused(why: string) {
     console.info('[chats] switch refused:', why);
+    _chatToast(why);
+}
+function _chatToast(why: string) {
     try {
         const el = document.getElementById('runner-status');
         if (el) el.textContent = why;
@@ -992,6 +996,14 @@ function _chatSwitchRefused(why: string) {
         setTimeout(() => t.remove(), 4000);
     } catch {}
 }
+
+// A chat the session store could not save (session-store.ts): said once a minute, with what to do about it.
+let _saveFailedAt = 0;
+if (typeof window !== 'undefined') window.addEventListener('fg-save-failed', () => {
+    if (Date.now() - _saveFailedAt < 60_000) return;
+    _saveFailedAt = Date.now();
+    _chatToast('This chat could not be saved in the browser (storage full or blocked). Export it (Chats → ⎘) before you close the tab.');
+});
 
 // Read-only view of another chat while a turn runs. The running chat keeps the live history, the
 // message list and the composer (all hidden meanwhile, still updating), so only that chat can start
