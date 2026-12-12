@@ -105,7 +105,7 @@ export function secretEgressReason(tool: string, outgoing: string, request: stri
     const text = String(outgoing ?? '');
     let decoded = text; try { decoded = decodeURIComponent(text.replace(/\+/g, ' ')); } catch { /* keep the raw text */ }
     for (const [v, files] of _seen) {
-        if (!(text.includes(v) || decoded.includes(v) || text.includes(encodeURIComponent(v)) || (v.length >= 8 && text.includes(_b64(v)))))
+        if (!(text.includes(v) || decoded.includes(v) || text.includes(encodeURIComponent(v)) || (v.length >= 8 && (text.includes(_b64(v)) || text.includes(_b64(v).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))))))   // base64 and base64url (JWT segments, many SDKs)
             continue;
         // Which file of a joint output the value came from is not known: every one must be named.
         const unnamed = files.filter(f => !_named(f, String(request ?? '')));

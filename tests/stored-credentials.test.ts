@@ -14,6 +14,7 @@ describe('credential list', () => {
     it('includes credential-named entries, MCP headers, custom-model keys and a proxy password; not a token budget', () => {
         localStorage.setItem('fg_moonmath_key', ODD);
         localStorage.setItem('fg_github_token', 'opaque-github-credential');
+        localStorage.setItem('fg_pass', 'opaque-legacy-pass');   // the old Worker password: the word list does not match its name
         localStorage.setItem('fg_mcp_servers', JSON.stringify([{ id: 'a', headers: { 'X-Api-Key': 'opaque-mcp-credential' } }]));
         localStorage.setItem('fg_custom_models', JSON.stringify([{ provider: 'custom', model: 'm', key: 'opaque-custom-credential' }]));
         localStorage.setItem('fg_search_proxy', 'https://user:opaque-proxy-pass@proxy.example/');
@@ -21,7 +22,7 @@ describe('credential list', () => {
         localStorage.setItem('fg_agent_compact_tokens', '10000000');
         localStorage.setItem('fg_groq_model', 'llama-3.3-70b-versatile');
         const vals = storedCredentialValues();
-        for (const v of [ODD, 'opaque-github-credential', 'opaque-mcp-credential', 'opaque-custom-credential', 'opaque-proxy-pass', 'opaque-query-credential']) expect(vals).toContain(v);
+        for (const v of [ODD, 'opaque-legacy-pass', 'opaque-github-credential', 'opaque-mcp-credential', 'opaque-custom-credential', 'opaque-proxy-pass', 'opaque-query-credential']) expect(vals).toContain(v);
         expect(vals).not.toContain('eu');
         expect(vals).not.toContain('10000000');
         expect(vals).not.toContain('llama-3.3-70b-versatile');
