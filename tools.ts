@@ -143,8 +143,14 @@ const _requireReadBack = new Set();
 
 function _pushCheckpoint(path: string, content: string, existed: boolean, after: string | null, epoch: number = workspaceEpoch()) {
     if (!_fileCheckpoints.has(path)) _fileCheckpoints.set(path, []);
-    _fileCheckpoints.get(path)!.push({ existed, content, after, epoch });
+    const stack = _fileCheckpoints.get(path)!;
+    stack.push({ existed, content, after, epoch });
+    // Bounded: every write kept the file's whole previous text for the life of the session (a long TUI run died out of memory at the 4 GB heap).
+    if (stack.length > _CHECKPOINTS_PER_PATH) stack.splice(0, stack.length - _CHECKPOINTS_PER_PATH);
+    if (_fileCheckpoints.size > _CHECKPOINT_PATHS) _fileCheckpoints.delete(_fileCheckpoints.keys().next().value!);
 }
+const _CHECKPOINTS_PER_PATH = 10;
+const _CHECKPOINT_PATHS = 200;
 
 // Normalize a path supplied to a file tool so that the model's use of the WASM bash
 // mount prefix (/workspace/) never breaks read_file / write_file / replace_in_file /
