@@ -137,7 +137,7 @@ export function providerBlockedByPrivacy(provider: string, level: PrivacyLevel, 
 // The runtimes the sandbox loads from the CDN: Pyodide, the 7-Zip WASM build and the pinned processing programs (exec-sandbox/tool-pins.ts: the directory of each file). Only these paths, not the whole host: with all of
 // cdn.jsdelivr.net allowed, code in the sandbox could send workspace data out in the path or query of any request there (codex R269).
 const _RUNTIME_CDN = ['https://cdn.jsdelivr.net/pyodide/', 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/', ...TOOL_CDN_DIRS];   // a CSP path source matches a directory only when it ends in `/`: the version directory of the pinned build (codex R100-06)
-const _LOCAL_HOSTS = 'http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*';
+const _LOCAL_HOSTS = 'http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* http://[::1]:* https://[::1]:*';
 export function sandboxCspMeta(level: PrivacyLevel = getPrivacyLevel(), pageOrigin: string = (() => { try { return location.origin; } catch { return ''; } })()): string {
     if (level !== 'local') return '';
     const page = pageOrigin && pageOrigin !== 'null' ? ` ${pageOrigin}` : '';

@@ -679,7 +679,7 @@ async function main() {
 // Save settings on exit, clear timers, and disable mouse protocol.
 let _cleaned = false;   // SIGINT/SIGTERM call it and then process.exit(), whose 'exit' event calls it again
 let _undoLocal: ((() => void) & { setAside: string[] }) | null = null;   // --detect-local: the model it put first is not part of the saved profile
-const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} try { saveProfile(); } catch {} /* a full disk must not leave the checkpoints behind */ _dropCheckpoints(); } catch {} };
+const _cleanup = () => { if (_cleaned) return; _cleaned = true; try { clearInterval(_heartbeatInterval); _stopLoopWatch?.(); process.stdout.write('\x1b[?1000l\x1b[?1049l\x1b[?25h'); try { process.stdin.setRawMode?.(false); } catch {} /* a crash before Ink unmounts leaves raw mode and a hidden cursor behind */ try { _undoLocal?.(); } catch {} try { saveProfile(); } catch {} /* a full disk must not leave the checkpoints behind */ _dropCheckpoints(); } catch {} };
 process.on('exit',    _cleanup);
 // A signal ends the run: its commands are detached process groups that would outlive it (killRunningNative, as headless-runner's SIGTERM handler does), the buffered event log is
 // written within 2 s (the sender follows SIGTERM with SIGKILL), and the log says which signal it was: a dying boot used to leave no trace (ZE13).

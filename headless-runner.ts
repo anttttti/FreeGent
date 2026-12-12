@@ -911,9 +911,18 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
     // Guard: setTimeout(fn, undefined) is equivalent to setTimeout(fn, 0) and fires
     // on the next tick, immediately setting softStopPending before any LLM call starts.
     let timedOut = false;
+    let _hardTimer: ReturnType<typeof setTimeout> | undefined;
+    const _HARD_GRACE_MS = 30_000;
     const _abortTimer = timeoutMs != null
         ? setTimeout(() => {
             timedOut = true;
+            // The abort below is soft: a tool that ignores the abort signal left a hung run with no exit code (R15c-1). A grace period later the run is ended for good.
+            _hardTimer = setTimeout(() => {
+                try { process.stderr.write(`[fg-run] the run did not stop ${_HARD_GRACE_MS / 1000} s after its time limit; ending it\n`); } catch {}
+                try { runtime.killNative(); } catch {}
+                process.exit(1);
+            }, _HARD_GRACE_MS);
+            _hardTimer.unref?.();
             // The Director continuation loop reads the isolated session's stop flag.
             // stopNow aborts the current request but clears the page's soft-stop flag.
             session.softStopPending = true;
@@ -996,6 +1005,7 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
     } finally {
         // The deadline ends with the agent: a slow persistence or flush after it finished must not mark a completed run as timed out (codex R980).
         if (_abortTimer != null) clearTimeout(_abortTimer);
+        if (_hardTimer) clearTimeout(_hardTimer);
         _metrics.elapsed_s = (Date.now() - _t0) / 1000;
         setMetricsWriter(null);
         process.off('SIGTERM', _sigtermHandler);

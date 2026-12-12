@@ -106,7 +106,7 @@ describe('sandboxCspMeta / parsePrivacyLevel', () => {
         const action = (origin: string) => /form-action ([^;"]*)/.exec(sandboxCspMeta('local', origin))![1];
         expect(action('https://freegent.ai')).not.toContain('freegent.ai');
         expect(action('http://192.168.1.5:5000')).toContain('192.168.1.5:5000');
-        expect(sandboxCspMeta('local', 'https://freegent.ai')).toContain('img-src data: blob: http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* https://freegent.ai');   // other kinds keep the page
+        expect(sandboxCspMeta('local', 'https://freegent.ai')).toContain('img-src data: blob: http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* http://[::1]:* https://[::1]:* https://freegent.ai');   // other kinds keep the page
     });
     it('only the local level adds a CSP', () => {
         expect(sandboxCspMeta('routed')).toBe('');
@@ -120,7 +120,7 @@ describe('sandboxCspMeta / parsePrivacyLevel', () => {
         for (const d of ['img-src', 'font-src', 'media-src', 'frame-src', 'script-src', 'form-action']) expect(csp).toMatch(new RegExp(`${d} [^;]*`));
         expect(csp).not.toMatch(/https:\/\/cdn\.jsdelivr\.net[ ;"]/);
         expect(csp).toMatch(/https:\/\/cdn\.jsdelivr\.net\/pyodide\//);
-        expect(csp.match(/img-src[^;]*/)![0]).not.toMatch(/jsdelivr|https:\/\/(?!localhost|127)/);
+        expect(csp.match(/img-src[^;]*/)![0]).not.toMatch(/jsdelivr|https:\/\/(?!localhost|127|\[::1\])/);
     });
     it('unknown values are no saved level; the old name "default" reads as routed', () => {
         expect(parsePrivacyLevel('provider')).toBe('provider');

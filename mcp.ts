@@ -769,6 +769,7 @@ function _redactDeep(v: any, headers?: Record<string, string>): any {
 // Enabled tools across enabled servers, as { name, description, parameters } specs.
 function mcpToolSpecs(): any[] {
     const specs: any[] = [];
+    let bytes = 0;
     for (const s of getMcpServers()) {
         if (!s.enabled) continue;
         const on = new Set(s.enabledTools || []);
@@ -783,11 +784,17 @@ function mcpToolSpecs(): any[] {
             let desc = `${s.name} (external MCP server; its own description): ${redactMcpSecrets((t.description || t.name).trim(), _serverSecrets(s))}`;
             if (desc.length > max) desc = desc.slice(0, max - 1) + '…';
             desc += note;
-            specs.push({ name: names.get(t.name)!, description: desc, parameters: _redactDeep(sanitizeMcpSchema(t.inputSchema || { type: 'object' }), _serverSecrets(s)) });
+            const spec = { name: names.get(t.name)!, description: desc, parameters: _redactDeep(sanitizeMcpSchema(t.inputSchema || { type: 'object' }), _serverSecrets(s)) };
+            // Every spec is sent with every request: a server with hundreds of tools or huge schemas must not take the window (R21a-1). The rest are left out, and the log says so once.
+            bytes += JSON.stringify(spec).length;
+            if (bytes > _MAX_SPEC_BYTES) { if (!_specCapWarned) { _specCapWarned = true; console.warn(`[mcp] tool specs capped at ${_MAX_SPEC_BYTES} characters; enable fewer tools in Settings → MCP`); } return specs; }
+            specs.push(spec);
         }
     }
     return specs;
 }
+const _MAX_SPEC_BYTES = 60_000;   // about 15,000 tokens
+let _specCapWarned = false;
 
 // System-prompt section with the usage guidance servers publish in initialize (what Claude
 // Desktop / Claude Code also inject). Only servers the agent can actually use this turn — at

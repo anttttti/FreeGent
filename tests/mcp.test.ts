@@ -187,6 +187,17 @@ describe('server registry', () => {
         expect(W.getMcpServers()).toEqual([]);
     });
 
+    it('offers at most 60,000 characters of tool specs, so a server with hundreds of tools cannot fill the window (R21a-1)', async () => {
+        const many = Array.from({ length: 300 }, (_, i) => ({ name: `t${i}`, description: 'd'.repeat(500), inputSchema: { type: 'object', properties: { a: { type: 'string', description: 'x'.repeat(300) } } } }));
+        mockServer((msg: any) => msg.method === 'tools/list' ? { result: { tools: many } } : standardHandler(msg));
+        const s = await W.addMcpServer({ name: 'big', url: 'https://big.example.com/mcp' });
+        for (const t of many) W.setMcpToolEnabled(s.id, t.name, true);
+        const specs = W.mcpToolSpecs();
+        expect(specs.length).toBeGreaterThan(20);
+        expect(specs.length).toBeLessThan(300);
+        expect(JSON.stringify(specs).length).toBeLessThan(65_000);
+    });
+
     it('rejects duplicates and non-http URLs', async () => {
         mockServer(standardHandler);
         await W.addMcpServer({ name: 'a', url: 'https://dup.example.com/mcp' });

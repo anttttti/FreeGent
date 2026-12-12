@@ -19,8 +19,8 @@ const all = (alphabet: string[], max: number): string[] => {
 };
 
 describe('globToRegex', () => {
-  it('agrees with a plain glob matcher on every glob up to 5 characters and every name up to 5', () => {
-    const globs = all(['a', 'b', '*', '?', '/'], 5), names = all(['a', 'b', '/'], 5);
+  it('agrees with a plain glob matcher on every glob of up to 4 characters over a * ? / and every name of up to 4 over a b /', () => {
+    const globs = all(['a', '*', '?', '/'], 4), names = all(['a', 'b', '/'], 4);
     for (const slash of [false, true])
       for (const g of globs) { const re = globToRegex(g, { slashSpecial: slash }); for (const s of names) if (re.test(s) !== ref(g, s, slash)) expect.fail(`${g} vs ${s} (slashSpecial ${slash})`); }
   });

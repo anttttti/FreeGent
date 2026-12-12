@@ -278,7 +278,7 @@ export function _checkTextResponse(textContent: string, step: number, maxSteps: 
         if (_nonWS.length > 80) {
             const _freq: Record<string, number> = {};
             for (const c of _nonWS) _freq[c] = (_freq[c] || 0) + 1;
-            const _topFreq = Math.max(...Object.values(_freq));
+            let _topFreq = 0; for (const n of Object.values(_freq)) if (n > _topFreq) _topFreq = n;   // not a spread: ~130,000 distinct characters overflow the argument limit
             const _distinct = Object.keys(_freq).length;
             if (_topFreq / _nonWS.length > 0.8 || _distinct <= 4) result = {
                 action:    'runaway',

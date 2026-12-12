@@ -103,7 +103,10 @@ const _SKILL_TRIGGER_RULES = [
         });
     } },
     { field: 'trigger_on_message_pattern', match: (s, i) => {
-        try { return new RegExp(s.trigger_on_message_pattern, 'i').test(i.rawText); } catch { return false; }
+        // A skill's pattern is text from a file (a workspace or an attached folder can carry a hostile one): short, no quantified group inside a quantified group, and a bounded message (R32a-1).
+        const pat = String(s.trigger_on_message_pattern ?? '');
+        if (pat.length > 200 || /\([^)]*[+*][^)]*\)\s*[+*{]/.test(pat)) return false;
+        try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 20_000)); } catch { return false; }
     } },
     { field: 'trigger_on_history_tool', match: (s, i) =>
         s.trigger_on_history_tool.split(',').some(t => i.histTools.has(t.trim())) },

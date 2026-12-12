@@ -19,5 +19,5 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: FG_NET_TESTS=1 npx vitest run tests/shiro-wasm-packages.test.ts
