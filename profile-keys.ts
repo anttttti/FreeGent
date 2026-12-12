@@ -2,7 +2,7 @@
 //
 // Credentials only. The old pattern /key|token|secret|password/ also caught fg_agent_compact_tokens, so a compaction threshold set with /set
 // vanished on exit (TUI report case 026); a token budget is a setting, a "…_token" is a credential.
-const CREDENTIAL = /key|secret|password|passphrase|(?:^|_)token(?:_|$)/i;
+const CREDENTIAL = /key|secret|password|passphrase|(?:^|_)token(?:_|$)|^fg_pass$/i;   // fg_pass: the old Worker password, in the vault's list (key-vault.ts isVaultName) but not matched by the words above (R9a-2)
 export const isCredentialKey = (k: string): boolean => CREDENTIAL.test(k);
 /** A URL query parameter that carries a credential: a setting-name match, or the names APIs use for one (`?authorization=Bearer …`, `?sig=…`). Not for setting names: `auth` or `session` there are ordinary settings. */
 export const isCredentialParam = (k: string): boolean => isCredentialKey(k) || /^(?:authorization|auth|credentials?|sig|signature|session|sessionid|cookie|bearer)$/i.test(k);
