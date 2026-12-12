@@ -4,7 +4,7 @@ import { pushCommit, listBranches, deleteBranch, type GhCall } from './git-remot
 import { loadBinding, saveBinding, bindBranch, snapshot, statusOf, pushChanges, advance, remoteState, workspaceBytes,
     type GitBinding, type GitStatus, type LocalFile, type RemoteState } from './git-project.js';
 import { checkout, branchFromHere, discard, stashSave, stashPop, stashList, stashDrop, fetchBlob, idbKv, workspaceWriter, isText, type Workspace, type KV, type StashEntry } from './git-sync.js';
-import { mergePull, mergeBranches, type Resolution, type MergePullResult, type MergeBranchesResult } from './git-merge.js';
+import { mergePull, mergeBranches, dec, type Resolution, type MergePullResult, type MergeBranchesResult } from './git-merge.js';
 import { commitIdentity, ghCallFromSettings, type GhAuth } from './git-transport.js';
 import { enablePages, pagesInfo, siteUrl, sitesSuffix, type PagesInfo } from './git-pages.js';
 import { createTwoFilesPatch } from 'diff';
@@ -17,7 +17,6 @@ export interface GitDeps {
 }
 export interface GitSummary { binding: GitBinding | null; auth: GhAuth['mode']; status: GitStatus | null; remote: RemoteState | null; remoteError?: string }
 export type CommitResult = { ok: true; sha: string; files: number } | { ok: false; reason: 'nothing' | 'moved' | 'missing-branch' | 'unlinked' | 'empty-workspace' };
-const dec = (b: Uint8Array) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b);   // keep a leading BOM: it is part of the file's bytes
 
 export class GitController {
     private d: GitDeps;

@@ -15,7 +15,7 @@ import { parseExpectations } from './page-expect.js';
 import { execTimeoutMs } from './exec-limits.js';
 import { decodeTextBytes } from './text-decode.js';
 import { runtime } from './runtime.js';
-import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, isFileWriteTool } from './tool-effects.js';
+import { MAY_WRITE_TOOLS, WORKSPACE_WRITE_TOOLS, isFileWriteTool } from './tool-effects.js';
 import { annotateUrl, blacklistAdd, blacklistRemove, stripUnavailable } from './fetch-blacklist.js';
 import { checkFetchAllowed, isFetchAllowActive } from './fetch-allow.js';
 import { checkWriteAllowed, isWriteAllowActive } from './write-allow.js';
@@ -1037,7 +1037,7 @@ async function _handleDeleteFile(args: any, context: any) {
 
 async function _handleAppendFile(args: any, context: any) {
     args = { ...args,
-        path:    await _rootRelativeToolPath(_normToolPath(args.path ?? args.filename ?? args.file ?? '')),
+        path:    await _rootRelativeToolPath(_normToolPath(args.path ?? args.filename ?? args.file ?? args.filepath ?? '')),
         content: args.content ?? args.text ?? args.body ?? args.data ?? '',
     };
     if (!args.path) return { error: 'append_file: "path" is required — the file to append to, e.g. {"path": "notes.md", "content": "…"}.' };
@@ -3415,7 +3415,7 @@ function _argStrings(v: any, out: string[] = [], depth = 0): string[] {
     return out;
 }
 
-const _EGRESS_CODE_RE = /\b(?:curl|wget|nc|ncat|ssh|scp|fetch|XMLHttpRequest|WebSocket|requests|urllib|http\.client|httpx|aiohttp|socket|net\.connect)\b|https?:\/\//i;
+const _EGRESS_CODE_RE = /\b(?:curl|wget|nc|ncat|ssh|scp|fetch|XMLHttpRequest|WebSocket|requests|urllib|http\.client|httpx|aiohttp|socket|net\.connect|smtplib|ftplib|telnetlib|poplib|imaplib|pycurl)\b|https?:\/\//i;
 export async function executeToolAsync(name, args, context = null, onProgress?: (message:string)=>void) {
     // A value read from a credential file does not leave through a tool that reaches outside unless the request names the file
     // (secret-egress.ts). The tools whose content intent validation treats as external send their arguments out too: fetch_url and the
@@ -3556,9 +3556,9 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
 
     // SWE-bench test-file gate (benchmark policy, see isTestEditProtected) — must precede write-tool dispatch.
     // The path under any name the writers accept (AG-C02: `filename` slipped past a gate that read only `path`).
+    // Checked on the normalized path (the writers unquote it: `"tests/helper.py"` passed the anchored test-path regex) and for every tool that changes a file (delete_file, undo_write too).
     const _gatePath = args.path ?? args.filename ?? args.file ?? args.filepath;
-    if (CONTENT_ARG_TOOLS.has(name) &&
-        isTestEditProtected(_gatePath))
+    if (WORKSPACE_WRITE_TOOLS.includes(name) && typeof _gatePath === 'string' && isTestEditProtected(_normToolPath(_gatePath)))
         return _testEditRefusal(_gatePath);
 
     // Experiment edit_assist: text the model wrote counts as text it has seen (A/B 2026-10-31: flask-5063, astropy-7746 missed a

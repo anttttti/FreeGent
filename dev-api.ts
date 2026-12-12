@@ -1294,7 +1294,7 @@ export async function buildExecSandbox(root: string): Promise<string> {
             }
         },
     });
-    const common = { bundle: true, format: 'iife' as const, platform: 'browser' as const, write: false, logLevel: 'silent' as const, supported: { 'regexp-lookbehind-assertions': false } };
+    const common = { bundle: true, minifyWhitespace: true, minifySyntax: true, format: 'iife' as const, platform: 'browser' as const, write: false, logLevel: 'silent' as const, supported: { 'regexp-lookbehind-assertions': false } };
     const workerBuild = await esbuild.build({ ...common, entryPoints: [join(root, 'pyodide-worker.ts')], target: 'es2019' });
     const wasiWorkerBuild = await esbuild.build({ ...common, entryPoints: [join(root, 'shiro', 'wasi-worker.ts')], target: 'es2019', supported: { 'bigint': true, 'regexp-lookbehind-assertions': false } });
     const bashBuild = await esbuild.build({ ...common, entryPoints: [join(root, 'exec-sandbox', 'bash-entry.ts')], target: 'es2019', supported: { 'bigint': true, 'regexp-lookbehind-assertions': false },

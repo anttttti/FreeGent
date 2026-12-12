@@ -2,7 +2,7 @@
 name: http
 description: Make authenticated HTTP requests — POST, PUT, PATCH, DELETE — against REST and GraphQL APIs. Covers GitHub, Linear, Notion, Slack, and any service that accepts Bearer tokens or API keys. Auto-injected for researcher and coder role workers and triggered by API/integration keywords.
 trigger: POST, REST, GraphQL, API key, Bearer, webhook, GitHub API, Linear, Notion, Slack, create issue, create PR, send message, HTTP request, authenticated, integration, endpoint
-roles: coder, researcher, director, agent
+roles: coder, researcher, director
 requires_tools: fetch_url
 ---
 

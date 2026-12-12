@@ -2,7 +2,7 @@ import { KEYS, voiceListOf } from './storage-keys.js';
 import { keyVaultNames } from './key-vault.js';
 import { escapeHtml, jsArg } from './html-escape.js';
 import { turnSoundEnabled } from './turn-sound.js';
-import { setPref, onPrefChange } from './prefs.js';
+import { setPref, patchPrefs, onPrefChange } from './prefs.js';
 import { getDevKey, DEV_KEY_LS } from './proxy.js';
 import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PRIVACY_HELP } from './privacy.js';
 import { rangeOf, THINKING_LEVELS, THINKING_LEVEL_LABELS } from './settings-defs.js';
@@ -132,11 +132,13 @@ function _moveVoiceItem(storageKey, idx, dir, containerId, type) {
 
 function saveVoiceSettings() {
     const get = id => (document.getElementById(id) as HTMLInputElement);
-    localStorage.setItem('fg_voice_stt_lang',  get('voice-stt-lang')?.value  || '');
-    localStorage.setItem('fg_voice_tts_auto',  get('voice-tts-auto')?.checked ? '1' : '0');
-    localStorage.setItem('fg_voice_tts_voice', get('voice-tts-voice')?.value  || '');
-    localStorage.setItem('fg_voice_tts_rate',  get('voice-tts-rate')?.value   || '1');
-    localStorage.setItem('fg_voice_tts_pitch', get('voice-tts-pitch')?.value  || '1');
+    patchPrefs({
+        fg_voice_stt_lang:  get('voice-stt-lang')?.value  || '',
+        fg_voice_tts_auto:  get('voice-tts-auto')?.checked ? '1' : '0',
+        fg_voice_tts_voice: get('voice-tts-voice')?.value  || '',
+        fg_voice_tts_rate:  get('voice-tts-rate')?.value   || '1',
+        fg_voice_tts_pitch: get('voice-tts-pitch')?.value  || '1',
+    });
 }
 
 function populateVoiceTab() {
@@ -244,15 +246,15 @@ function onPrivacyLevelChange(level: string) {
 
 function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
     if (which === 'geo') {
-        localStorage.setItem('fg_geo_lookup', checked ? '1' : '0');
+        setPref('fg_geo_lookup', checked ? '1' : '0');
         if (checked) prefetchGeoCache?.().catch(() => {});
     } else {
-        localStorage.setItem('fg_analytics', checked ? '1' : '0');
+        setPref('fg_analytics', checked ? '1' : '0');
     }
 }
 
 function onPyodideAutoloadChange(checked) {
-    localStorage.setItem('fg_pyodide_autoload', checked ? '1' : '0');
+    setPref('fg_pyodide_autoload', checked ? '1' : '0');
     if (checked && (typeof pyodideStatus === 'undefined' || pyodideStatus === 'idle' || pyodideStatus === 'error'))
         startPyodide?.();
 }

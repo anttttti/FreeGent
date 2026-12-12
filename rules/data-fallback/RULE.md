@@ -2,7 +2,6 @@
 name: data-fallback
 description: Fallback strategy when web fetches keep failing — switch from direct downloads to Python data libraries and known-good sources instead of retrying dead URLs. Auto-injected after repeated HTTP errors.
 trigger: download data, dataset, historical data, csv download, fetch the data, time series, stock prices, market data
-trigger_on_filetype: .csv, .tsv, .xlsx, .xls, .parquet
 trigger_on_failure: http_error x3
 requires_tools: fetch_url
 ---

@@ -55,12 +55,14 @@ async function _saveLogAndCreateReviewTask() {
     // an id scan that never saw the real tasks, so the review task was always 001.
     const tasksDir = 'fg-tasks';
     let nextId = '001';
-    const [, filesResult] = await Promise.allSettled([
+    const [logResult, filesResult] = await Promise.allSettled([
         // The log is read back by an agent and often lives in a git repository: keys pasted into the chat or
         // echoed by a tool must not be persisted verbatim (review 2026-10-14, opencode M1).
         agentWriteFile(logPath, redactSecrets(lines.join('\n'), storedSecretValues())),
         agentListFiles(),
     ]);
+    // A task that sends the review agent to a log that is not there fails its first step.
+    if (logResult.status !== 'fulfilled') { console.warn('[post-turn] review task not created: the session log could not be written'); return; }
     // Without the listing there is no way to know which ids are taken: 001 may be a task that exists, and writing it replaces it (night exploration D038).
     if (filesResult.status !== 'fulfilled') { console.warn('[post-turn] review task not created: the task files could not be listed'); return; }
     {

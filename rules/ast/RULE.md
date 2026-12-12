@@ -3,7 +3,7 @@ name: ast
 description: Query code structure with exact line numbers using ast_query. Find function definitions, call sites, references, imports, and classes without reading whole files. Auto-injected for coder role workers and triggered by structural navigation keywords.
 trigger: symbol, definition, references, ast, where is, calls to, defined in, rename, function at, imports in, what calls
 trigger_on_filetype: .py:msg, .js:msg, .ts:msg, .jsx:msg, .tsx:msg, .java:msg, .go:msg, .rs:msg, .cpp:msg, .c:msg
-roles: coder, director
+roles: coder, researcher, director
 requires_tools: ast_query
 ---
 

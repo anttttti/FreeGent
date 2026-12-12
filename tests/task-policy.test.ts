@@ -57,6 +57,11 @@ describe('task policy', () => {
             const r = await (window as any).executeToolAsync('write_file', { [key]: 'tests/test_x.py', content: 'x' }, null);
             expect(r.error, key).toMatch(/Editing test files is not reflected in the grade/);
         }
+        // a quoted path is the same file, and deleting or restoring it changes it too
+        for (const [tool, args] of [['write_file', { path: '"tests/helper.py"', content: 'x' }], ['delete_file', { path: 'tests/helper.py' }], ['undo_write', { path: 'tests/helper.py' }]] as const) {
+            const r = await (window as any).executeToolAsync(tool, args, {});   // a worker call: no role filter in front of the gate
+            expect(r.error, tool).toMatch(/Editing test files is not reflected in the grade/);
+        }
     });
 
     it('uninstalling restores the product state', () => {

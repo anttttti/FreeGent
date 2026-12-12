@@ -21,6 +21,7 @@ export const fold: Command = {
       else if (a === '--bytes') bytes = true;
       else files.push(a);
     }
+    if (!Number.isInteger(width) || width < 1) { ctx.stderr += `fold: invalid number of columns: ${width}\n`; return 1; }   // NaN made every comparison false and the input passed through unwrapped with exit 0
     const adv = (col: number, c: string) => bytes ? col + 1 : c === '\t' ? col + 8 - (col % 8) : c === '\b' ? Math.max(0, col - 1) : c === '\r' ? 0 : col + 1;
     const inputs = await readOperands(ctx, 'fold', files);
     for (const { text } of inputs) {

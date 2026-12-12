@@ -117,7 +117,11 @@ async function _pumpChatOps(chatId: string, st: { active: boolean; queue: _ChatO
             if (op.kind === 'save') {
                 let ok = false;
                 try { await _store!.replaceMessages(chatId, op.history); ok = true; }
-                catch (e: any) { console.warn('[session-store] replaceMessages failed:', e?.message); }
+                catch (e: any) {
+                    console.warn('[session-store] replaceMessages failed:', e?.message);
+                    // The chat is not saved in the session store (a full IndexedDB, a blocked one): the person hears of it, once (R52a-1: it was a console line only).
+                    try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('fg-save-failed', { detail: { chatId, error: String(e?.message ?? e).slice(0, 120) } })); } catch {}
+                }
                 for (const w of op.waiters) w(ok);
             } else {
                 const method = op.kind === 'compact' ? 'compactHistory' : 'deleteChat';

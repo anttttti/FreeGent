@@ -752,7 +752,7 @@ function _parseStepRole(label: string): { role: string; jobName: string } {
     let role: string = 'System', jobName: string = friendly;
     if (label.startsWith('worker:')) {
         const parts = label.slice(7).split(':');
-        role    = parts[1].replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        role    = (parts[1] ?? parts[0]).replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     } else if (/^Thinking/i.test(label)) {
         const ci = label.indexOf(':');
         role    = ci >= 0 ? label.slice(ci + 1).replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Director';

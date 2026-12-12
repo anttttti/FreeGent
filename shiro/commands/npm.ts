@@ -334,7 +334,8 @@ const MAX_TARBALL_BYTES = 64 * 1024 * 1024;
  *  Skipped where there is no SubtleCrypto (a page on plain http); the code is extracted and run, so a replaced archive is code the user did not ask for. */
 async function verifyTarball(pkg: ResolvedPackage, data: Uint8Array): Promise<void> {
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return;
+  // No SubtleCrypto (a page served over plain http): the archive cannot be checked, so it is not unpacked and run unchecked.
+  if (!subtle) throw new Error(`${pkg.name}@${pkg.version}: the archive cannot be verified here (no SubtleCrypto: open FreeGent over https or on localhost), so it was not extracted`);
   const sri = (pkg.integrity ?? '').split(/\s+/).find(h => h.startsWith('sha512-'));
   let ok = true;
   if (sri) ok = btoa(String.fromCharCode(...new Uint8Array(await subtle.digest('SHA-512', data as BufferSource)))) === sri.slice(7);

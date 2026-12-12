@@ -3,14 +3,13 @@
 // the merge flow (or the user: commit, stash, discard) takes it from there. Remote blobs are fetched before the first file is written, so a
 // network failure leaves the workspace as it was.
 import { workspaceEpoch } from './exec-limits.js';
-import { need, createBranch, type GhCall } from './git-remote.js';
+import { need, createBranch, b64, type GhCall } from './git-remote.js';
 import { remoteFiles, remoteState, branchHead, statusOf, isClean, tracked, gitBlobSha, type GitBinding, type GitStatus, type LocalFile } from './git-project.js';
 
 export interface Workspace { write(path: string, bytes: Uint8Array): Promise<void>; remove(path: string): Promise<void> }
 type Files = Record<string, string>;
 
 const b64decode = (s: string) => { try { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); } catch { throw new Error('a file from the remote is not valid base64'); } };
-function b64encode(bytes: Uint8Array): string { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
 export async function fetchBlob(call: GhCall, repo: string, sha: string): Promise<Uint8Array> {
     const j = await need(call, 'GET', `/repos/${repo}/git/blobs/${sha}`);
     if (j.encoding !== 'base64') throw new Error(`GitHub sent blob ${sha.slice(0, 7)} as ${j.encoding}`);
@@ -25,7 +24,7 @@ export async function workspaceWriter(): Promise<Workspace> {
     // (the same guard the agent's tools have; harness review of 613053c).
     const epoch = workspaceEpoch();
     return {
-        write: (p, bytes) => isText(bytes) ? ws.agentWriteFile(p, new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), null, { epoch }) : ws.agentWriteFile(p, b64encode(bytes), 'base64', { epoch }),
+        write: (p, bytes) => isText(bytes) ? ws.agentWriteFile(p, new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), null, { epoch }) : ws.agentWriteFile(p, b64(bytes), 'base64', { epoch }),
         remove: p => ws.agentDeleteFile(p, { epoch }),
     };
 }
@@ -118,7 +117,7 @@ export async function stashList(store: KV, projectId: string): Promise<StashEntr
 export async function stashSave(store: KV, projectId: string, call: GhCall, b: GitBinding, status: GitStatus, local: Record<string, LocalFile>, ws: Workspace, message = ''): Promise<StashEntry | null> {
     if (isClean(status)) return null;
     const changes: StashEntry['changes'] = {}, baseShas: StashEntry['baseShas'] = {};
-    for (const p of [...status.added, ...status.modified]) { changes[p] = b64encode(local[p].bytes); baseShas[p] = b.files[p] ?? null; }
+    for (const p of [...status.added, ...status.modified]) { changes[p] = b64(local[p].bytes); baseShas[p] = b.files[p] ?? null; }
     for (const p of status.deleted) { changes[p] = null; baseShas[p] = b.files[p]; }
     const entry: StashEntry = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, created: Date.now(), branch: b.branch, base: b.base, message, changes, baseShas };
     await store.set(`stash/${projectId}/${entry.id}`, entry);   // saved before anything is touched

@@ -3,6 +3,7 @@ import { SETTINGS, rangeOf } from '../settings-defs.ts';
 import { KEYS, SESSION_KEYS } from '../storage-keys.ts';
 import { SETTINGS_DEF, keyedFields } from '../panel-defs.ts';
 import { samplingRangeError } from '../config.ts';
+import { isCredentialKey } from '../profile-keys.ts';
 import { readFileSync } from 'node:fs';
 
 // A setting's label, section and range are written once (settings-defs.ts); the other places read them.
@@ -10,6 +11,9 @@ describe('settings table', () => {
     it('every setting is also in the storage-key registry', () => {
         const registered = new Set(Object.values(KEYS));
         expect(Object.keys(SETTINGS).filter(k => !registered.has(k))).toEqual([]);
+    });
+    it('no setting is a credential: profiles capture every key of this table and are exported', () => {
+        expect(Object.keys(SETTINGS).filter(isCredentialKey)).toEqual([]);
     });
     it('the TUI panel takes its ranges from the table (fg_top_k used to have three)', () => {
         for (const f of keyedFields(SETTINGS_DEF)) {

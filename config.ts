@@ -1291,7 +1291,12 @@ export function estimateTokens(obj) {
         // a data: URI, or an audio part's raw base64 (`input_audio: { data, format }`)
         return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && typeof this?.format === 'string' && /^[A-Za-z0-9+/]{64}/.test(v)) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
     });
-    return Math.ceil((json ?? '').length / 4);   // undefined has no JSON text
+    // About 4 characters a token for Latin text; CJK, other scripts and emoji are about one token per UTF-16 unit (measured with tiktoken in the R41c wave: 4x and 5x under with a flat chars / 4,
+    // so compaction came that much late and the output clamp overshot the window).
+    const text = json ?? '';   // undefined has no JSON text
+    let wide = 0;
+    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 0x24f) wide++;
+    return Math.ceil((text.length - wide) / 4) + wide;
 }
 
 export function getContextThreshold() {
