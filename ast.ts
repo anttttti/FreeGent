@@ -303,7 +303,15 @@ const _AST_LANG_DISPATCH: Record<string, (ctx: AstCtx) => void> = {
 function _astQueryContent(content, lang, query) {
     if (!content || !lang) return [];
 
-    const lineOf = (idx: number) => _astLineOf(content, idx);
+    // The newline offsets once, then a binary search per match: counting from the start of the file for every match took 4.6 s on 20,000 functions (R33b).
+    const nl: number[] = [];
+    for (let i = content.indexOf('\n'); i >= 0; i = content.indexOf('\n', i + 1)) nl.push(i);
+    const lineOf = (idx: number) => {
+        while (idx < content.length && /\s/.test(content[idx])) idx++;   // as _astLineOf: from the symbol itself, not the newline before it
+        let lo = 0, hi = nl.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (nl[mid] < idx) lo = mid + 1; else hi = mid; }
+        return lo + 1;
+    };
     const results: Array<{ name: string; type: string; line: number }> = [];
 
     const wantFn  = query === 'functions' || query === 'symbols';

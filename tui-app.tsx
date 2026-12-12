@@ -1669,7 +1669,7 @@ async function restoreSession(session: { id: string; name: string }): Promise<vo
     // Messages queued behind a finished turn were written for the conversation that is being replaced.
     try { (dom.window.msgQueue as any)?.clear?.(); } catch {}
     const ok = await resumeSession(session.id);
-    if (ok) showRestoredConversation();   // the screen and /export now show the conversation the model has
+    if (ok) { _histories.delete(String(activeChatId ?? '')); showRestoredConversation(); }   // the screen and /export now show the conversation the model has; ↑ recalls what that conversation was asked, not a list cached earlier
     Store.addNotice(ok
         ? `Resumed session: **${session.name}**`
         : `_Could not restore session (no messages saved)._`);

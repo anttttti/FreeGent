@@ -107,6 +107,15 @@ describe('evaluateSkillTriggers — seed + per-type matching', () => {
         expect(() => W.evaluateSkillTriggers(bad, new Set(), baseInputs({ rawText: 'anything' }))).not.toThrow();
     });
 
+    it('a hostile message pattern is refused, not run: a quantified group inside a quantified group, or a very long pattern (R32a-1)', () => {
+        const t0 = Date.now();
+        const nested = reg({ name: 'redos', trigger_on_message_pattern: '^(a+)+$' });
+        expect(W.evaluateSkillTriggers(nested, new Set(), baseInputs({ rawText: 'a'.repeat(40) + '!' })).has('redos')).toBe(false);   // unguarded this runs for minutes
+        const long = reg({ name: 'long', trigger_on_message_pattern: 'x'.repeat(300) });
+        expect(W.evaluateSkillTriggers(long, new Set(), baseInputs({ rawText: 'x'.repeat(300) })).has('long')).toBe(false);
+        expect(Date.now() - t0).toBeLessThan(1000);
+    });
+
     it('history-tool trigger fires when a tool name appeared in history', () => {
         const r = reg({ name: 'wk', trigger_on_history_tool: 'run_workers' });
         expect(W.evaluateSkillTriggers(r, new Set(), baseInputs({ histTools: new Set(['run_workers']) })).has('wk')).toBe(true);
