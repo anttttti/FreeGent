@@ -298,7 +298,8 @@ async function _buildChatPayload(id) {
 async function exportChat(id) {
     if (!id) { alert('No chat to export.'); return; }
     _downloadBlob(
-        new Blob([JSON.stringify(await _buildChatPayload(id), null, 2)], { type: 'application/json' }),
+        // The file is the person's own, but it is made to be shared onward: stored keys and key-shaped text are removed, as sendChatLog does (R9a-1).
+        new Blob([redactSecrets(JSON.stringify(await _buildChatPayload(id), null, 2), storedSecretValues())], { type: 'application/json' }),
         `fg-chat-${_slugDate()}.json`
     );
 }
@@ -378,7 +379,7 @@ async function exportChatMarkdown(id) {
         // role='tool' results are omitted — they are verbose and not human-readable
     }
     _downloadBlob(
-        new Blob([lines.join('\n')], { type: 'text/markdown' }),
+        new Blob([redactSecrets(lines.join('\n'), storedSecretValues())], { type: 'text/markdown' }),
         `fg-chat-${_slugDate()}.md`
     );
 }

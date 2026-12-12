@@ -268,6 +268,20 @@ describe('browser chat flow on the Session-backed history', () => {
         expect(payload.openaiHistory.map((m: any) => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
     });
 
+    it('the downloaded JSON and Markdown exports have a stored key taken out, as the log sent to the developer does (R9a-1)', async () => {
+        const KEY = ['sk', 'exportprobe1234567890abcdefghij'].join('-');   // built at runtime: no secret-shaped literal in the repo
+        localStorage.setItem('fg_groq_key', KEY);
+        W.fetch = makeReplayFetch([{ content: `your key is ${KEY}\nCOMPLETED` }]);
+        await say(`my key is ${KEY}`);
+        const blobs: Blob[] = [];
+        (URL as any).createObjectURL = (b: Blob) => { blobs.push(b); return 'blob:x'; };
+        (HTMLAnchorElement.prototype as any).click = () => {};
+        await W.exportChat(W.activeChatId);
+        await W.exportChatMarkdown(W.activeChatId);
+        expect(blobs).toHaveLength(2);
+        for (const b of blobs) { const text = await new Promise<string>(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsText(b); }); expect(text).not.toContain(KEY); expect(text).toContain('my key is'); }
+    });
+
     it('importing an exported file (and an old one with system-role nudges) rebuilds the history in a new chat', async () => {
         const exported = {
             name: 'Imported', openaiHistory: [
