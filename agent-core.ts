@@ -580,6 +580,10 @@ async function rewindWithConfirm(ckptId: string, checkpointRow: HTMLElement): Pr
 
 async function rerunCheckpoint(ckptId: string, checkpointRow: HTMLElement): Promise<void> {
     if (aiBusy()) { console.warn('[rerun] blocked — an AI task is running'); return; }
+    await _withChatLease(null, () => _rerunCheckpointLeased(ckptId, checkpointRow));
+}
+async function _rerunCheckpointLeased(ckptId: string, checkpointRow: HTMLElement): Promise<void> {
+    if (aiBusy()) return;
     const raw = localStorage.getItem(ckptKey(ckptId));
     if (!raw) {
         console.warn('[checkpoint] not found in localStorage:', ckptId);
@@ -674,6 +678,10 @@ function _turnCheckpointId(el: Element): string | null {
 }
 
 async function rerunFromStep(btn: HTMLElement): Promise<void> {
+    if (aiBusy()) return;
+    await _withChatLease(null, () => _rerunFromStepLeased(btn));
+}
+async function _rerunFromStepLeased(btn: HTMLElement): Promise<void> {
     if (aiBusy()) { alert('An AI task is running — stop it before rerunning.'); return; }
     const histLen = Number(btn.dataset.histLen);
     const hist = getChatHistory();
@@ -1782,15 +1790,19 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     setTimeout(() => _processQueue(), 0);
 }
 
-// A retry is a turn like a send: one tab at a time runs a turn in a chat (chat-lease.ts), or the tab that finishes last overwrites the other's messages (R38c-F1).
-async function retryLastTurn(container: HTMLElement | null = null): Promise<void> {
-    if (aiBusy() || !lastUserMessageText) return;
+// A retry, a rerun and a rerun from a step are turns like a send: one tab at a time runs a turn in a chat (chat-lease.ts), or the tab that finishes last overwrites
+// the other's messages (R38c-F1). The lease is taken before the history is cut or the workspace restored.
+async function _withChatLease(container: HTMLElement | null, run: () => Promise<void>): Promise<void> {
     const chat = activeChatId as string;
     if (!acquireChatLease(chat) && (await chatLeaseHolderAlive(chat) || !acquireChatLease(chat))) {
-        appendMessage('model', '<em>This chat is running a turn in another browser tab. Wait for it to finish, then retry.</em>', container);
+        appendMessage('model', '<em>This chat is running a turn in another browser tab. Wait for it to finish, then try again.</em>', container);
         return;
     }
-    try { await _retryLastTurnLeased(container); } finally { releaseChatLease(chat); }
+    try { await run(); } finally { releaseChatLease(chat); }
+}
+async function retryLastTurn(container: HTMLElement | null = null): Promise<void> {
+    if (aiBusy() || !lastUserMessageText) return;
+    await _withChatLease(container, () => _retryLastTurnLeased(container));
 }
 
 async function _retryLastTurnLeased(container: HTMLElement | null = null): Promise<void> {

@@ -131,6 +131,24 @@ describe('browser chat flow on the Session-backed history', () => {
         } finally { listen.close(); reply.close(); localStorage.removeItem(`fg_lease_${chat}`); }
     });
 
+    it('rerun of a message does not cut or run a chat another tab is running a turn in', async () => {
+        W.fetch = makeReplayFetch([{ content: 'first answer\nCOMPLETED' }]);
+        await say('question');
+        const chat = W.activeChatId;
+        const ckpt: string = JSON.parse(localStorage.getItem(KEYS.CKPT_LIST) || '[]')[0];
+        localStorage.setItem(`fg_lease_${chat}`, JSON.stringify({ tab: 'another-tab', token: 't', at: Date.now() }));
+        const listen = new BroadcastChannel('fg-chat-lease'), reply = new BroadcastChannel('fg-chat-lease');
+        listen.onmessage = (ev: MessageEvent) => { if (ev.data?.type === 'ping' && ev.data.chatId === chat) reply.postMessage({ type: 'pong', chatId: chat, nonce: ev.data.nonce }); };
+        vi.spyOn(W, 'restoreCheckpointWorkspace').mockResolvedValue({ localFiles: [], found: true });   // as in the rewind test: no IndexedDB here
+        W.fetch = vi.fn(async () => new Response('{}', { status: 500 }));
+        try {
+            await W.rerunCheckpoint(ckpt, document.createElement('div'));
+            await settle();
+            expect(W.fetch).not.toHaveBeenCalled();
+            expect(roles()).toEqual(['user', 'assistant']);
+        } finally { listen.close(); reply.close(); localStorage.removeItem(`fg_lease_${chat}`); }
+    });
+
     it('rewinding to a checkpoint cuts the history back to before that message', async () => {
         W.fetch = makeReplayFetch([{ content: 'a1\nCOMPLETED' }, { content: 'a2\nCOMPLETED' }]);
         await say('q1');
