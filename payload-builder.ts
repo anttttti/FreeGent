@@ -273,6 +273,8 @@ export function withObjectArgs(messages: any[]): any[] {
         : { ...m, tool_calls: m.tool_calls.map((tc: any) => _isObjectJson(tc?.function?.arguments) ? tc : { ...tc, function: { ...tc?.function, arguments: '{}' } }) });
 }
 
+const _isOpenAIHost = (ep: any): boolean => { try { return new URL(String(ep?.url ?? '')).hostname === 'api.openai.com'; } catch { return false; } };
+
 export function buildChatPayload(ep: any, {
     messages,               // full messages array including system prompt — caller-sanitized
     tools = null,           // tool schema array, or null/[] for no tools
@@ -340,7 +342,9 @@ export function buildChatPayload(ep: any, {
         // user tag" otherwise — e.g. step-3.7-flash, solar-pro4, 2026-09-27). Undocumented; the
         // value after "user=" is free-form.
         ...(provider === 'nous' && { tags: ['user=freegent'] }),
-        max_tokens: maxTokens,
+        // api.openai.com's reasoning models (o-series, gpt-5) refuse `max_tokens` ("use max_completion_tokens") and its other chat models take the new name too; other servers keep the old one,
+        // which most OpenAI-compatible servers do not know the new name of (R20a-4).
+        ...(_isOpenAIHost(ep) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
         stream,
         ...(stream && { stream_options: { include_usage: true } }),
         ...(sampling ?? {}),
