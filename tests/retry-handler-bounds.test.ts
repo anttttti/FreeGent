@@ -277,3 +277,16 @@ describe('modelFailureRun', () => {
         await withRetry(async () => { if (++seen <= 1) throw new DOMException('timed out', 'AbortError'); return 'ok'; }, () => { expect(modelFailureRun().n).toBe(1); return 0; }, 5);
     });
 });
+
+describe('a cloud endpoint rate-limited for hours (ZE45)', () => {
+    it('is given up on after 2 hours of 429 waits in one turn, without any experiment switched on', () => {
+        const { h, notes } = handler({ provider: 'groq', model: 'm-429-budget', url: 'https://api.groq.com/openai/v1/chat/completions', key: 'k' });
+        const e429 = () => Object.assign(new Error('HTTP 429: daily limit'), { status: 429, retryAfterMs: 3_000_000 });   // 50 minutes
+        let waited = 0, out: any = 0, n = 0;
+        for (; n < 20; n++) { out = h(n, e429(), 5000); if (out === false) break; waited += out; }
+        expect(out).toBe(false);
+        expect(waited).toBeLessThanOrEqual(2 * 3_600_000);
+        expect(waited).toBeGreaterThan(3_600_000);
+        expect(notes.at(-1)).toMatch(/giving up: \d+ min of waiting on rate limits/);
+    });
+});

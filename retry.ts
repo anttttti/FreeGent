@@ -398,7 +398,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
     const _boundedWait = (ms: number, ep: any, e: any, is429: boolean, isCustom: boolean): number | false => {
         if (is429 && !isCustom) {
             // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). EXPERIMENT `retry_budget`.
-            if (!runtime.experiment('retry_budget')) return ms;
+            if (runtime.experiment('no_retry_budget')) return ms;   // on by default since 2026-12-12 (it was the `retry_budget` experiment); this switch is the way back
             _cloud429WaitedMs += ms;
             if (_cloud429WaitedMs <= CLOUD_429_WAIT_LIMIT_MS) return ms;
             onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(_cloud429WaitedMs / 60_000)} min of waiting on rate limits in this turn]`);
@@ -572,7 +572,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
                     const nextEp = specToEndpoint(soon.spec);
                     setEp(nextEp); setFallback?.(nextEp); onModelChange?.(soon.spec);
                     onNote(`[${curKey}][${is429 ? 'rate limited' : 'server error'}: all models cooling, switching to ${soon.spec}${soon.ms > 0 ? `, waiting ${fmtDelay(soon.ms)}` : ''}]`);
-                    return soon.ms;
+                    return _boundedWait(soon.ms, ep, e, is429, isCustom);   // the wait for the soonest model counts against the same budgets as every other wait (R11-R2)
                 }
             }
             // No rotation target — retry same endpoint after cooldown.
