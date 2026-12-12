@@ -184,6 +184,8 @@ export class IDBSessionAdapter {
         _latestGeneration(tx.objectStore('history'), chatId, gen => {
             tx.objectStore('history').put({ chatId, generation: gen,     history: preHistory  });
             tx.objectStore('history').put({ chatId, generation: gen + 1, history: postHistory });
+            // Each sealed generation is a full copy of the chat; the newest KEEP_SEALED stay queryable, older ones go (R40b-1: they grew with every compaction for ever).
+            if (gen - KEEP_SEALED >= 0) tx.objectStore('history').delete(IDBKeyRange.bound([chatId, 0], [chatId, gen - KEEP_SEALED]));
         });
         await done;
     }
@@ -281,6 +283,8 @@ export class IDBSessionAdapter {
     }
 }
 
+/** How many sealed (pre-compaction) generations of a chat are kept beside the live one. */
+export const KEEP_SEALED = 20;
 const _clip = (v: unknown, max: number): string | null | undefined => v == null ? (v as null | undefined) : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters]` : String(v);
 
 // ── Init ───────────────────────────────────────────────────────────────────────
