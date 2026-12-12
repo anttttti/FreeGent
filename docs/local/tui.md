@@ -61,9 +61,9 @@ The same setting as the WebUI's toolbar (**Thinking**), stored as `fg_thinking_l
 |---|---|
 | `default` | No thinking setting: the endpoint's own behaviour (the start state) |
 | `off` | Thinking turned off where the endpoint allows it |
-| `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | An effort level, mapped to each provider's own setting: a token budget for Google, NVIDIA and local servers (vLLM's `thinking_token_budget`, `enable_thinking` on other local servers), `reasoning_effort` for MoonMath (`low`, `high`, `max`) and Requesty (`low` to `max`; `minimal` is sent as `low`) |
+| `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | An effort level, mapped to each provider's own setting: `reasoning_effort` for Google, a token budget for NVIDIA and local servers (vLLM's `thinking_token_budget`, `enable_thinking` on other local servers), `reasoning_effort` for MoonMath (`low`, `high`, `max`) and Requesty (`low` to `max`; `minimal` is sent as `low`) |
 
-Google takes at most 24K thinking tokens, so `xhigh` and `max` send what `high` sends there. Vultr gets `reasoning.enabled: false` for `off` and nothing for the other levels, and other hosted providers get no thinking setting, whatever the level; see [Thinking level](../models/rotation.md#thinking-level) for the budget of each step and the Worker thinking budget.
+Google's effort levels stop at `high` (24K thinking tokens), so `xhigh` and `max` send what `high` sends there; `off` is `none` on Gemini 2.5 models and nothing on Gemini 3 and 4, which cannot be turned off. Vultr gets `reasoning.enabled: false` for `off` and nothing for the other levels, and other hosted providers get no thinking setting, whatever the level; see [Thinking level](../models/rotation.md#thinking-level) for the budget of each step and the Worker thinking budget.
 
 Set it at the start with `--thinking-level high`, in the UI with `/thinking high` (alone it shows the current level), or in the Settings panel (`/set fg_thinking_level high`). The status bar shows `think <level>` while it is not `default`. Workers have their own budget: `/set fg_worker_thinking_budget <tokens>` (`-1` follows the main level, `0` is off).
 
