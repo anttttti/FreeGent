@@ -198,6 +198,16 @@ describe('server registry', () => {
         expect(JSON.stringify(specs).length).toBeLessThan(65_000);
     });
 
+    it('does not send more than 200,000 characters of arguments to a server', async () => {
+        const calls = mockServer(standardHandler);
+        const s = await W.addMcpServer({ name: 'maps2', url: 'https://m2.example.com/mcp' });
+        W.setMcpToolEnabled(s.id, 'search_places', true);
+        const before = calls.length;
+        const r = await W.executeMcpTool('mcp__maps2__search_places', { query: 'x'.repeat(300_000) });
+        expect(r.error).toMatch(/limit is 200000/);
+        expect(calls.length).toBe(before);   // nothing was sent
+    });
+
     it('rejects duplicates and non-http URLs', async () => {
         mockServer(standardHandler);
         await W.addMcpServer({ name: 'a', url: 'https://dup.example.com/mcp' });

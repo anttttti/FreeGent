@@ -20,7 +20,7 @@ import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
 import { sandboxCspMeta } from './privacy.js';
 import { readBytesCapped } from './read-capped.js';
-import { workspaceEpoch } from './exec-limits.js';
+import { workspaceEpoch, EXEC_TIMEOUT_MAX_MS } from './exec-limits.js';
 import { bytesToText, base64ToBytes } from './shiro/utils/bytes.js';
 import { isCredentialPath } from './secret-egress.js';
 
@@ -309,9 +309,9 @@ export async function sandboxCall(kind: string, payload: Record<string, any> = {
     const id = ++seq;
     const epoch = workspaceEpoch();   // the project this call was started in: its writes are refused once the project is cleared or replaced
     return new Promise((resolve, reject) => {
-        const timer = timeoutMs > 0
-            ? setTimeout(() => _detach(id, new Error(`timed out after ${Math.round(timeoutMs / 1000)} s — the code sandbox was restarted`)), timeoutMs)
-            : null;
+        // A call with no limit of its own still ends: the longest limit any caller may ask for, and a minute over, so one stuck call cannot hold a turn for ever (R42c-6).
+        const limitMs = timeoutMs > 0 ? timeoutMs : EXEC_TIMEOUT_MAX_MS + 60_000;
+        const timer = setTimeout(() => _detach(id, new Error(`timed out after ${Math.round(limitMs / 1000)} s — the code sandbox was restarted`)), limitMs);
         const abort = () => _detach(id, cancelled());
         const cleanup = () => signal?.removeEventListener('abort', abort);
         pending.set(id, { resolve, reject, timer, cleanup, onProgress, kind, epoch });
