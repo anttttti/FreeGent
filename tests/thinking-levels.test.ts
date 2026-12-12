@@ -52,10 +52,13 @@ describe('thinking levels', () => {
         expect(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map(effort)).toEqual(['none', 'low', 'low', 'high', 'max', 'max', 'max']);
     });
 
-    it('Google is never asked for more than its 24576-token limit', () => {
-        for (const l of ['high', 'xhigh', 'max']) expect(payload('google', budget('google', l)).thinking).toEqual({ type: 'enabled', budget_tokens: 24576 });
-        expect(payload('google', 512).thinking.budget_tokens).toBe(512);
-        expect(payload('google', 49152).thinking.budget_tokens).toBe(24576);   // a worker budget goes through the same cut
+    it('Google gets reasoning_effort, the field its OpenAI-compatible endpoint documents (the Anthropic-shaped thinking field was ignored); Off is "none" on 2.5 only', () => {
+        const eff = (b: number, model = 'gemini-3.5-flash-lite') => payload('google', b, model).reasoning_effort;
+        expect(['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map(l => eff(budget('google', l)))).toEqual(['minimal', 'low', 'medium', 'high', 'high', 'high']);
+        expect(payload('google', 49152).thinking).toBeUndefined();
+        expect(eff(0, 'gemini-2.5-flash-lite')).toBe('none');
+        expect(eff(0, 'gemini-3.5-flash-lite')).toBeUndefined();   // Gemini 3 and 4 cannot be turned off
+        expect(eff(-1)).toBeUndefined();                            // default: nothing is sent
     });
 
     it('the WebUI toolbar offers all of them, in order, with the saved one selected', () => {
