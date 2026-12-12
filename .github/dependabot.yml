@@ -1,17 +1,25 @@
-# Dependabot proposes updates only for versions at least 7 days old (cooldown), grouped weekly.
+# Dependabot: one grouped PR per ecosystem per month, versions at least 7 days old (cooldown).
+# Security advisories still open their own PRs immediately (security updates ignore these limits).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    groups:
+      npm-root: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /cf-worker
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 1
+    groups:
+      npm-worker: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    open-pull-requests-limit: 1
+    groups:
+      actions: { patterns: ["*"] }
