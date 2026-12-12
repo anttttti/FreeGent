@@ -83,6 +83,13 @@ describe('NodeSqliteAdapter', () => {
     });
 
     describe('compactHistory — generation lineage', () => {
+        it('keeps the newest 20 sealed generations and the live one, however often the chat is compacted (R40b-1)', async () => {
+            const adapter = new NodeSqliteAdapter(':memory:');
+            for (let i = 0; i < 26; i++) await adapter.compactHistory('c1', [{ role: 'user', content: `pre${i}` }], [{ role: 'user', content: `post${i}` }]);
+            const gens = (adapter as any)._db.prepare('SELECT DISTINCT generation FROM messages WHERE chat_id = ? AND raw = 0 ORDER BY generation').all('c1').map((r: any) => r.generation);
+            expect(gens).toHaveLength(21);
+            expect(gens[gens.length - 1]).toBe(26);
+        });
         it('seals the current generation with the full pre-compaction history and opens a new one', async () => {
             const adapter = new NodeSqliteAdapter(':memory:');
             await adapter.replaceMessages('c1', [{ role: 'user', content: 'q1' }, { role: 'assistant', content: 'a1' }]);
