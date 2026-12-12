@@ -423,3 +423,17 @@ describe('IDBSessionAdapter — a newer build upgraded the database (G02)', () =
         expect((adapter as any)._db).toBe(db);   // not replaced by a failing reopen at version 3
     });
 });
+
+describe('IDBSessionAdapter — turn log bounds (R40b-2)', () => {
+    it('keeps the system prompt and the last user message as snippets, and prunes rows older than 30 days', async () => {
+        const a = await makeAdapter();
+        await a.logTurn({ chatId: 'c1', systemPrompt: 'S'.repeat(5000), lastUserMessage: 'U'.repeat(9000), response: 'r' });
+        await a.logTurn({ chatId: 'c1', ts: new Date(Date.now() - 40 * 86_400_000).toISOString(), response: 'old' });
+        const rows = await getAll(a, 'turn_log');
+        const fresh = rows.find(r => r.response === 'r');
+        expect(fresh.systemPrompt.length).toBeLessThan(2100);
+        expect(fresh.lastUserMessage.length).toBeLessThan(4100);
+        expect(await a.pruneOldTurnLog()).toBe(1);
+        expect((await getAll(a, 'turn_log')).map(r => r.response)).toEqual(['r']);
+    });
+});
