@@ -54,10 +54,11 @@ export function completionDeclared(c: GateContext): boolean {
 const brokenSyntax: CompletionGate = {
     name: 'broken_syntax',
     async run(c) {
-        if (!completionDeclared(c) || c.ps.syntaxCheck || !c.editedPaths.size) return null;
+        // Once by default: a second COMPLETED passes. EXPERIMENT `syntax_recheck`: a file that still does not parse bounces the reply again, up to 3 times (L11-1).
+        if (!completionDeclared(c) || (c.ps.syntaxCheck && !(runtime.experiment('syntax_recheck') && c.ps.syntaxCheck < 3)) || !c.editedPaths.size) return null;
         const broken = await c.brokenFiles([...c.editedPaths].filter(p => !c.isScratchPath(p)));
         if (!broken.length) return null;
-        c.ps.syntaxCheck = 1;
+        c.ps.syntaxCheck = (c.ps.syntaxCheck ?? 0) + 1;
         const one = broken.length === 1;
         return { name: 'broken_syntax', force: true,
             text: `You declared COMPLETED, but ${one ? 'a file' : `${broken.length} files`} you changed in this run no longer parse${one ? 's' : ''}:\n${broken.slice(0, 3).join('\n')}${broken.length > 3 ? `\n(and ${broken.length - 3} more)` : ''}\n` +
