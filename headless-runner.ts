@@ -268,7 +268,7 @@ function loadProfile(): void {
                 _ls.setItem(KEYS.MAIN_MODELS, JSON.stringify([spec, ...ranking.filter(item => item !== spec)]));
             }
         }
-    } catch { /* file absent or malformed — silent */ }
+    } catch (e: any) { if (e?.code !== 'ENOENT') console.error(`[profile] ${PROFILE_PATH} could not be read (${String(e?.message ?? e).slice(0, 120)}); this run uses the defaults.`); }   // no file is normal; a truncated one is not
 }
 
 export function saveProfile(): void {
@@ -879,7 +879,7 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
                 const key = String(record.error).replace(/\d+/g, '#').slice(0, 160);
                 const n = (_failSeen.get(key) ?? 0) + 1; _failSeen.set(key, n);
                 if (n <= 20 || n % 50 === 0)
-                    try { logAppend(_runLog, JSON.stringify({ ts: new Date().toISOString(), type: 'request_failed', error: record.error, attempt: record.attempt, ...(record.preFlight ? { preFlight: true } : {}), count: n }) + '\n', 'utf8'); } catch {}
+                    try { logAppend(_runLog, redactSecrets(JSON.stringify({ ts: new Date().toISOString(), type: 'request_failed', error: record.error, attempt: record.attempt, ...(record.preFlight ? { preFlight: true } : {}), count: n }), storedSecretValues()) + '\n', 'utf8'); } catch {}
             }
             return;
         }
@@ -958,7 +958,8 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
         const _t = setTimeout(_exit, 2000);
         Promise.all([registry.flush().catch(() => {}), _persisting]).then(() => { clearTimeout(_t); _exit(); });   // the SQLite history too, within the 2 s (codex R518)
     };
-    process.once('SIGTERM', _sigtermHandler);
+    // Ctrl-C in a terminal or tmux gets the same flush and kill of the command groups as SIGTERM: the default disposition skipped both.
+    process.once('SIGTERM', _sigtermHandler); process.once('SIGINT', _sigtermHandler);
 
     let output = '';
     let error: Error | null = null;
@@ -998,6 +999,7 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
         _metrics.elapsed_s = (Date.now() - _t0) / 1000;
         setMetricsWriter(null);
         process.off('SIGTERM', _sigtermHandler);
+        process.off('SIGINT', _sigtermHandler);
         _flushFinalHistory();
         await _persisting;
         // flush any buffered event-log writes before the task result is returned.

@@ -13,7 +13,7 @@ type Bytes = Uint8Array | null;
 type FileMerge = { kind: 'ours' } | { kind: 'theirs' } | { kind: 'same' } | { kind: 'merged'; text: string } | { kind: 'conflict'; info: Omit<ConflictInfo, 'path'> };
 
 const same = (a: Bytes, b: Bytes) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
-const dec = (b: Bytes) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b ?? new Uint8Array());
+export const dec = (b: Bytes) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b ?? new Uint8Array());
 export const enc = (s: string) => new TextEncoder().encode(s);
 
 // What to do with one file that both sides touched. `ours`/`theirs` null = the file is deleted there; `base` null = it did not exist.

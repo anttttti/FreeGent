@@ -7,7 +7,8 @@ import { makeReplayFetch } from './replay-harness.ts';
 import '../chat-attachments.ts';
 import * as postTurn from '../post-turn.ts';
 import { KEYS, chatKey } from '../storage-keys.ts';
-import { getChatHistory, setChatHistory, chatSession } from '../chat-history.ts';
+import { getChatHistory, setChatHistory, chatSession, appendChatMessage, dropTrailingUserMessage } from '../chat-history.ts';
+import { setLastUserMessageText } from '../state.ts';
 
 const W: any = window;
 
@@ -95,6 +96,22 @@ describe('browser chat flow on the Session-backed history', () => {
         expect(roles()).toEqual(['user', 'assistant']);
         expect(texts()[1]).toContain('second answer');
         expect(texts()[1]).not.toContain('first answer');
+    });
+
+    it('retry after a FAILED turn sends the failed message again, not the one before it', async () => {
+        W.fetch = makeReplayFetch([{ content: 'first answer\nCOMPLETED' }]);
+        await say('question one');
+        // What agentSend's catch does when a turn throws: the user message is rolled back and the text is kept for the retry button.
+        appendChatMessage({ role: 'user', content: 'question two' });
+        expect(dropTrailingUserMessage()).toBe(true);
+        setLastUserMessageText('question two');
+        expect(roles()).toEqual(['user', 'assistant']);
+        W.fetch = makeReplayFetch([{ content: 'answer two\nCOMPLETED' }]);
+        await W.retryLastTurn();
+        await settle();
+        expect(roles()).toEqual(['user', 'assistant', 'user', 'assistant']);
+        expect(texts()[2]).toContain('question two');
+        expect(texts()[3]).toContain('answer two');
     });
 
     it('rewinding to a checkpoint cuts the history back to before that message', async () => {

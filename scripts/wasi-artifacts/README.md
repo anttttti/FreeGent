@@ -30,9 +30,9 @@ need a source/license audit before new distribution or migration acceptance.
 
 The explicit coreutils package uses the raw multicall artifact published at
 `https://uutils.org/wasm/uutils.wasm`. Its URL is mutable, so the manifest version
-is the audited source commit `a6d1eb3835c0f808fa9678e4551df7377bcab8d3` and the
-runtime rejects any different binary. The recorded artifact is 12,964,555 bytes,
-SHA-256 `c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927`.
+is the source commit published with it (`version.js`; re-pinned 2026-12-12 after upstream rebuilt the file on 2026-12-11, the change from `a6d1eb3835c0` to this commit was not audited) `89df539d022eece3faa82aacc2f9f09aa218d41a` and the
+runtime rejects any different binary. The recorded artifact is 13,395,292 bytes,
+SHA-256 `e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e`.
 The pin records the MIT source/license, `wasm32-wasip1` target and `feat_wasm`
 build feature from the upstream publication metadata. This is an audited
 download, not a claim that FreeGent has reproduced that build locally.

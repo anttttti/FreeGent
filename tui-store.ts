@@ -199,6 +199,7 @@ export function dismissToolApproval(): void { if (_state.confirm?.onCancel) askC
 /** The tool-approval question: Allow once (y), Allow for the session (s), Deny (n, Esc or Ctrl+C). The summary is one line: the prompt has one row. */
 export function askToolApproval(req: { toolName: string; summary: string }): Promise<'once' | 'session' | 'deny'> {
     const one = req.summary.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();   // model-written paths and code must not repaint the line the person answers (an ESC sequence, a carriage return)
+    const tool = req.toolName.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();   // the same for the name: it sits in the label of the prompt
     return new Promise(resolve => {
         const answer = (a: 'once' | 'session' | 'deny') => () => resolve(a);
         askConfirm({
@@ -206,7 +207,7 @@ export function askToolApproval(req: { toolName: string; summary: string }): Pro
             text: `Allow ${one.length > 160 ? `${one.slice(0, 90)} … ${one.slice(-66)}` : one}?`,
             choices: [
                 { key: 'y', label: 'Allow once', run: answer('once') },
-                { key: 's', label: `Allow ${req.toolName} for this session`, run: answer('session') },
+                { key: 's', label: `Allow ${tool} for this session`, run: answer('session') },
                 { key: 'n', label: 'Deny', run: answer('deny') },
             ],
             onCancel: answer('deny'),

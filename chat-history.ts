@@ -69,6 +69,7 @@ export function chatHistoryLength(): number {
 
 /** Replace the chat's history with `messages` (a new Session, so the old log is dropped). */
 export function setChatHistory(messages: readonly any[] | null | undefined): void {
+    _dropped = null;
     const old = _chat;
     const wasActive = !!old && registry.active() === old;
     _chat = _open(activeChatId ?? old?.chatId ?? 'anon', Array.isArray(messages) ? messages : []);
@@ -85,6 +86,7 @@ export function appendChatMessage(m: { role: string; content: any; [k: string]: 
     if (m.role === 'system') {
         sess.append('user/message', { role: 'user', content: `<nudge>${m.content ?? ''}</nudge>` }, { surfaceOp: 'append' } as any);
     } else {
+        if (m.role === 'user') _dropped = null;   // a new request: nothing failed before it is retried
         sess.append('user/message', clone(m) as any, { surfaceOp: 'append' } as any);
     }
 }
@@ -93,10 +95,15 @@ export function appendChatMessage(m: { role: string; content: any; [k: string]: 
  * Roll back a failed turn: if the newest surface event of `sess` is a user message, tombstone it
  * (an empty replacement the projection skips) so a retry does not see two user turns in a row.
  */
+let _dropped: any = null;   // the user message the last rollback removed, for a retry of that turn
+/** The user message a failed turn's rollback removed, once: a retry sends it again. null when the last turn did not fail. */
+export function takeDroppedUserMessage(): any { const m = _dropped; _dropped = null; return m; }
+
 export function dropTrailingUserMessage(sess: Session = chatSession()): boolean {
     const seq = sess.surface[sess.surface.length - 1];
     // appendChatMessage records an assistant line (the soft-stop closing note) under the same event type: the role says which it is (deep review 32).
     if (seq === undefined || sess.events[seq]?.type !== 'user/message' || eventMessage(sess.events[seq])?.role !== 'user') return false;
+    _dropped = clone(eventMessage(sess.events[seq]));
     sess.append('user/message', { role: 'user', content: null } as any,
         { surfaceOp: { op: 'replace', start: seq, end: seq } } as any);
     return true;

@@ -9,6 +9,7 @@ export const strings: Command = {
     const { values, positional, flags } = parseArgs(args, ["n", "bytes"]);
 
     const minLength = parseInt(values.n || values.bytes || "4", 10);
+    if (!Number.isInteger(minLength) || minLength < 1) { ctx.stderr += `strings: invalid minimum string length: ${values.n || values.bytes}\n`; return 1; }   // NaN printed nothing, exit 0
     const printFilename = flags.f;
     try {
       const files = positional.length > 0 ? positional : ["-"];

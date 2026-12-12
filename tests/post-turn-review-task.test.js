@@ -48,6 +48,12 @@ describe('session-log review task', () => {
         expect(files['fg-tasks/001-existing.md']).toBe('precious');
         expect(Object.keys(files).some(k => /review-session-log/.test(k))).toBe(false);
     });
+    it('creates no task for a log that could not be written', async () => {
+        const write = W.agentWriteFile;
+        W.agentWriteFile = async (p, c) => { if (p.startsWith('logs/')) throw new Error('quota'); return write(p, c); };
+        await post.runPostTurnAgents();
+        expect(Object.keys(files).some(k => /review-session-log/.test(k))).toBe(false);
+    });
     it('does not replace a ledger it could not read, and adds no row for a task it could not write', async () => {
         files = { 'fg-tasks/ledger.md': '| ID | Status |\n| 001 | done |\n\n## Archive\n| 000 | old |\n' };
         W.agentReadFile = async (p) => { if (p === 'fg-tasks/ledger.md') throw new Error('UnknownError: IDB'); throw new Error('File not found'); };

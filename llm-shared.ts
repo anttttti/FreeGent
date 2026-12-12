@@ -1,7 +1,7 @@
 import { workflowMode, activeChatId, activeAbortController, setPendingAgentsContextInject, type AgentSession, defaultSession } from './state.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse } from './retry.js';
-import { getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
+import { knownLimitWaitMs, recordRequest, getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
          firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload, buildRequestMessages, isCustomEndpoint, fnTagMessages, modelRefusesImages, stripImageParts } from './payload-builder.js';

@@ -18,6 +18,7 @@ export const xxdCmd: Command = {
       const limit = values.l ? parseInt(values.l, 10) : -1;
       const cols = values.c ? parseInt(values.c, 10) : (plain ? 30 : 16);
       const seekOffset = values.s ? parseInt(values.s, 10) : 0;
+      if (!Number.isInteger(cols) || cols < 1) throw new Error(`invalid number of columns: ${values.c}`);   // the dump advances by `cols`: 0 or a negative number never ended
       const group = Math.max(1,Math.min(cols,values.g ? parseInt(values.g,10) : 2));
 
       const inputs = await readOperands(ctx, 'xxd', positional);

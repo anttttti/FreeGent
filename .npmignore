@@ -1,0 +1,55 @@
+.env
+.env~
+node_modules/
+.idea/
+/work/
+/fg-tasks/
+/planning_notes*.md
+/project_idea.md
+/notes/
+/tmp/
+/tmp_dev/
+/logs/
+*.log
+/handover.md
+/results/
+/commit-reviews/
+/memory/
+/research/
+/dist/
+
+# Development notes and chat exports
+fg-chat-*.json
+*.deb
+notes.txt
+code_review.md
+20[0-9][0-9]_*.md
+chat-export-*.md
+006-*.md
+fg-tasks/0*.md
+
+# Claude Code internal files
+.claude/
+
+# Cloudflare Wrangler local cache
+cf-worker/.wrangler/
+
+# Emacs lock files
+\#.env#
+.#.env
+
+__pycache__/
+
+# VitePress
+docs/.vitepress/cache/
+fg-current-profile.json
+/.freegent/
+
+# Not part of the package (npm uses this file instead of .gitignore, so that one is repeated above)
+bench/
+tests/
+notes/
+commit-reviews/
+fg-tasks/
+.vitepress/
+.github/

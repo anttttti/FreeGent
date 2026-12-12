@@ -45,7 +45,7 @@ The matrix includes the generator hash and separately versioned coverage snapsho
 | `compopt` | shell parser; shiro/shell.ts | bash |  | 1 |
 | `continue` | shell parser; shiro/shell.ts | bash |  | 1 |
 | `coproc` | shell grammar; shiro/shell.ts | bash |  | 1 |
-| `coreutils` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils"] | 1 |
+| `coreutils` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils"] | 1 |
 | `cowsay` | wasm package; shiro/wasi-packages.ts | bash | cowsay@0.3.0-fg1: cowsay; argv ["cowsay"] | 1 |
 | `cp` | typescript; shiro/commands/cp.ts | bash |  | 4 |
 | `csplit` | typescript; shiro/commands/csplit.ts | bash |  | 3 |
@@ -95,21 +95,21 @@ The matrix includes the generator hash and separately versioned coverage snapsho
 | `fortune` | wasm package; shiro/wasi-packages.ts | bash | fortune@0.2.0: fortune; argv ["fortune"] | 1 |
 | `free` | typescript; shiro/commands/free.ts | bash |  | 2 |
 | `function` | shell grammar; shiro/shell.ts | bash |  | 1 |
-| `gbase64` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","base64"] | 2 |
-| `gcat` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","cat"] | 2 |
+| `gbase64` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","base64"] | 2 |
+| `gcat` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","cat"] | 2 |
 | `getconf` | typescript; shiro/commands/getconf.ts | bash |  | 2 |
 | `getopts` | shell parser; shiro/shell.ts | bash |  | 2 |
-| `ghashsum` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","sha256sum"] | 2 |
-| `ghead` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","head"] | 2 |
+| `ghashsum` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","sha256sum"] | 2 |
+| `ghead` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","head"] | 2 |
 | `git` | shell parser; shiro/shell.ts | bash |  | 0 |
 | `glob` | typescript; shiro/commands/glob.ts | bash |  | 2 |
-| `gls` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","ls"] | 2 |
+| `gls` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","ls"] | 2 |
 | `grep` | typescript; shiro/commands/grep.ts | bash | grep@3.12.0: grep; argv ["grep"] | 12 |
-| `gsort` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","sort"] | 2 |
-| `gtail` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","tail"] | 2 |
-| `guniq` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","uniq"] | 2 |
+| `gsort` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","sort"] | 2 |
+| `gtail` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","tail"] | 2 |
+| `guniq` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","uniq"] | 2 |
 | `gunzip` | typescript; shiro/commands/gzip.ts | bash |  | 2 |
-| `gwc` | wasm package; shiro/wasi-packages.ts | bash | coreutils@a6d1eb3835c0f808fa9678e4551df7377bcab8d3: coreutils; argv ["coreutils","wc"] | 2 |
+| `gwc` | wasm package; shiro/wasi-packages.ts | bash | coreutils@89df539d022eece3faa82aacc2f9f09aa218d41a: coreutils; argv ["coreutils","wc"] | 2 |
 | `gzip` | typescript; shiro/commands/gzip.ts | bash |  | 4 |
 | `hash` | shell parser; shiro/shell.ts | bash |  | 22 |
 | `head` | typescript; shiro/commands/head.ts | bash |  | 4 |
@@ -281,7 +281,7 @@ These files require checking other entrypoints and dynamic consumers before dele
 | fortune | 0.2.0 | 2416516 | 59c02fd68e98da2c445ee8e97098aff1038ef7aa237601b2a099e734a99ef49d | fortune | 1 |
 | lolcat | 0.2.0 | 2131185 | b867558fee3734d9c77a9bdc38abcfc0793bfbad0e901639a192641d5a34bdb7 | lolcat | 1 |
 | figlet | 0.0.1 | 769349 | 9fc959de4ce58c6c2bc11b8cbaa0a1a471bcde84a0fe341cffc25a42251d91c9 | chkfont, figlet | 58 |
-| coreutils | a6d1eb3835c0f808fa9678e4551df7377bcab8d3 | 12964555 | c53b61ad7d6f3b1231b8c38d8d9566ec649b0ba0b8da9d7952d1825886efc927 | coreutils | 0 |
+| coreutils | 89df539d022eece3faa82aacc2f9f09aa218d41a | 13395292 | e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e | coreutils | 0 |
 | grep | 3.12.0 | 364536 | 42a2dd5452990c94a51036cfb5eb9574899beccb5ce8f83f75995f7ac5e0e1ca | grep | 0 |
 | sed | 4.9.0 | 262523 | 3fc12256be87f6b8b7810d68d642359a6220f63b39a2ea6ef7a2bb6d79ec1393 | sed | 0 |
 | jq | 1.8.2 | 1535250 | 162db948e4432c35849670c36ab09127880d2b808c63fd796207d0e25b11d552 | jq | 0 |

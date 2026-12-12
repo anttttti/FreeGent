@@ -142,7 +142,7 @@ async function _updateLedgerRow(taskPath, newStatus) {
         // engine and again by update_task_status, and the second call used to read as "no row".
         const row = rowRe.exec(mainPart);
         if (row) {
-            const current = new RegExp(`^\\|\\s*${idPat}\\s*\\|\\s*([^|]*?)\\s*\\|`, 'm').exec(mainPart)?.[1];
+            const current = new RegExp(`^\\|\\s*${idPat}\\s*\\|([^|]*)\\|`, 'm').exec(mainPart)?.[1]?.trim();   // not `\\s*([^|]*?)\\s*\\|`: on a row with a long run of spaces and no closing bar that took seconds (R39b)
             if (current === newStatus) return;
             const updated = mainPart.replace(rowRe, (_, pre, post) => `${pre}${newStatus.padEnd(12)}${post}`);
             if (updated !== mainPart) await agentWriteFile(ledgerPath, updated + archivePart);

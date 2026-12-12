@@ -91,7 +91,7 @@ describe('reviewed local artifacts', () => {
     });
     it('restricts asset RPC to reviewed local package identities', async () => {
         await expect(handlePackageCacheRequest({op:'load',store:'packages',key:'arbitrary-path'})).rejects.toThrow('key not allowed');
-        const coreKey = `wasm:coreutils@${ARTIFACT_PINS.coreutils.upstream.source_commit ?? 'a6d1eb3835c0f808fa9678e4551df7377bcab8d3'}:${ARTIFACT_PINS.coreutils.sha256}`;
+        const coreKey = `wasm:coreutils@${ARTIFACT_PINS.coreutils.upstream.version}:${ARTIFACT_PINS.coreutils.sha256}`;
         await expect(handlePackageCacheRequest({op:'load',store:'packages',key:coreKey})).rejects.toThrow('Only reviewed local');
     });
 });

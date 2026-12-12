@@ -58,7 +58,7 @@ export const column: Command = {
     // Fill mode
     const items = lines;
     if (!items.length) return 0;
-    const maxLen = Math.max(...items.map(s => [...s].length));
+    const maxLen = items.reduce((m, s) => Math.max(m, [...s].length), 0)   // not a spread: 125,000 items overflow the argument limit;
     const colWidth = (maxLen + 8) & ~7;
     const numCols = Math.max(1, Math.floor(width / colWidth));
     if (numCols <= 1) { ctx.stdout += items.map(s => s + '\n').join(''); return 0; }

@@ -66,6 +66,16 @@ describe('npm install', () => {
         const r = await run('npm install sum-good-pm183');
         expect(r.err).toBe(''); expect(r.code).toBe(0); expect(installed('sum-good-pm183')).toBe(true);
     });
+    it('without SubtleCrypto the archive cannot be checked, so it is not extracted', async () => {
+        await Promise.resolve(pkgMeta('no-subtle-pm183', { '1.0.0': {} }));
+        const subtle = Object.getOwnPropertyDescriptor(globalThis.crypto, 'subtle');
+        Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true });
+        try {
+            const r = await run('npm install no-subtle-pm183');
+            expect(r.code).toBe(1); expect(r.err).toMatch(/cannot be verified/);
+            expect([...files.keys()].some(k => k.startsWith('node_modules/no-subtle-pm183'))).toBe(false);
+        } finally { if (subtle) Object.defineProperty(globalThis.crypto, 'subtle', subtle); else delete (globalThis.crypto as any).subtle; }
+    });
     it('two versions of one package are refused, nothing installed (R275)', async () => {
         pkgMeta('c-r275', { '1.0.0': {}, '2.0.0': {} });
         pkgMeta('a-r275', { '1.0.0': { deps: { 'c-r275': '1.0.0' } } });

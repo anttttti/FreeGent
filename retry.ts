@@ -140,7 +140,7 @@ export function isReasoningEchoDemand(message: unknown): boolean {
     return /\bHTTP 400\b/.test(m) && /reasoning_content/.test(m) && /missing|required|send back|passed back/i.test(m);
 }
 
-const _OVERFLOW_PROSE_RE = /context[_ ]length[_ ]exceeded|prompt is too long|input (?:is )?too long|input token count.*exceeds the maximum|too large for model with \d+ maximum context length|exceeds? (?:the )?(?:model'?s? )?(?:maximum )?context (?:window|length|limit)|context window (?:is )?(?:exceeded|full)/i;
+const _OVERFLOW_PROSE_RE = /maximum context length|context[_ ]length[_ ]exceeded|prompt is too long|input (?:is )?too long|input token count.*exceeds the maximum|too large for model with \d+ maximum context length|exceeds? (?:the )?(?:model'?s? )?(?:maximum )?context (?:window|length|limit)|context window (?:is )?(?:exceeded|full)/i;
 export function parseContextOverflow(e, min = MIN_USEFUL_OUTPUT) {
     const msg = e.message || '';
     // vLLM (current): "you requested M output tokens and your prompt contains at least N input
@@ -661,6 +661,7 @@ export async function _httpErrorFromResponse(resp, prefix = '') {
     const e: any = new Error(prefix ? `${prefix} ${msg}` : msg);
     if (retryAfterMs !== null) e.retryAfterMs = retryAfterMs;
     e.status = resp.status;
+    if (resp.headers.get('X-FG-Proxy-Error')) e.proxyError = true;   // the proxy answered, not the provider: a failed Turnstile session also comes as a 401
     return e;
 }
 

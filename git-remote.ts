@@ -23,7 +23,7 @@ export async function need(call: GhCall, method: string, path: string, body?: un
 export const trailers = (people: Person[] = []) => people.map(p => `Co-authored-by: ${p.name} <${p.email}>`).join('\n');
 export const withTrailers = (message: string, people?: Person[]) => (people?.length ? `${message.trimEnd()}\n\n${trailers(people)}` : message);
 
-function b64(bytes: Uint8Array): string {
+export function b64(bytes: Uint8Array): string {
     let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return btoa(s);
 }

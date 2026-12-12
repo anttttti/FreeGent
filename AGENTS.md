@@ -219,7 +219,7 @@ Role injection (`workers.ts` → `_roleSkillBodies(roleName)`): skills with a ma
 - `mcp.ts` — MCP client (Streamable HTTP) + server registry (`fg_mcp_servers`): discovery, `mcp__<server>__<tool>` specs appended in `activeTools()`, dispatch via `executeMcpTool`, standard library (`MCP_LIBRARY`). Servers' `instructions` go into the system prompt (up to 12,000 characters in all, shared smallest-first) ("## MCP servers", only for servers with an enabled tool the role can call). Settings → MCP tab lives in `settings-ui.ts`
 - `chat-render.ts` — `createTask()` stepbox rendering; `step-label.ts` — `friendlyLabel()` label → display name
 - `settings-ui.ts` — settings form, `updateActiveModelDisplay()`, `applyHdrReasoning()`
-- `profiles.ts` — `PROFILE_KEYS`, `profileApply()` — **credentials must never be in `PROFILE_KEYS`**
+- `profiles.ts` — `PROFILE_KEYS` (the keys of `SETTINGS`), `profileApply()` — **credentials must never be in `PROFILE_KEYS`** (tests/settings-defs.test.ts checks it)
 - `dev-api.ts` — the dev/preview server's `/api/*` (token check, `/api/proxy` with server-key
   substitution and the self-target guard, `/api/execute`, `/api/git`) and the page script that
   wraps `fetch`. **Credential values never go to the browser**: the page holds placeholders
@@ -252,7 +252,8 @@ FreeGent runs in three distinct execution environments. The system prompt is bui
 
 | Environment | `nativeExec` | `fgTargetContainer` | execute_code languages |
 |---|---|---|---|
-| Browser (no Pyodide) | absent | — | JavaScript only |
+| Browser (no Pyodide, no bash sandbox) | absent | — | JavaScript only |
+| Browser (WASM bash, no Pyodide) | absent | — | bash + JavaScript |
 | Browser (Pyodide) | absent | — | Python (Pyodide) + JavaScript |
 | Native headless | present | falsy | Python, bash, Node.js |
 | Docker task container | present | non-empty string | Python, bash, Node.js |
@@ -287,7 +288,7 @@ All three are on the window bridge and declared in `globals.d.ts`:
 **Add a setting:**
 1. Add getter in `config.ts` (`function getFoo() { return ls('fg_foo', 'default'); }`)
 2. Add HTML control in `index.html`; add population in `settings-ui.ts`
-3. Non-credential settings: add to `PROFILE_KEYS` + `PROFILE_KEY_META` in `profiles.ts`
+3. Non-credential settings: add a row to `SETTINGS` in `settings-defs.ts` (`profiles.ts` derives `PROFILE_KEYS` and `PROFILE_KEY_META` from it); a credential is never a row there
 
 **Add a background LLM call:**
 1. Call `callLLMComplete(prompt, { ..., label: 'worker:role:role' }, handle)` — never raw fetch

@@ -30,9 +30,6 @@ describe('chat lease (codex campaign 5, R5-01)', () => {
         releaseChatLease('c1');
         expect(localStorage.getItem('fg_lease_c1')).toBeTruthy();
     });
-    it('the lease key is outside the project-scoped chat keys', () => {
-        expect('fg_lease_c1'.startsWith('fg_chat_')).toBe(false);
-    });
 });
 
 describe('opencode §7: a resumed tab does not take back a lease another tab acquired', () => {

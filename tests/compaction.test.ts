@@ -196,6 +196,9 @@ describe('parseContextOverflow — vLLM lower-bound wording', () => {
         const e = new Error("maximum context length is 60000 tokens. However, you requested 16000 output tokens and your prompt contains at least 44001 input tokens, for a total of at least 60001 tokens.");
         expect(parseContextOverflow(e)).toBe(8000);
     });
+    it('a "maximum context length" 400 without usable numbers still means compact, not a permanent rejection', () => {
+        expect(parseContextOverflow(new Error('HTTP 400: maximum context length for this model is 4096 tokens, however you requested 5000 tokens (4000 in your prompt)'))).toBe(-1);
+    });
     it('reports no headroom once the halved budget is tiny', () => {
         const e = new Error("maximum context length is 60000 tokens. However, you requested 300 output tokens and your prompt contains at least 59701 input tokens, for a total of at least 60001 tokens.");
         expect(parseContextOverflow(e)).toBe(0);

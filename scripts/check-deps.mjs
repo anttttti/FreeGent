@@ -38,6 +38,10 @@ for (const sec of ['dependencies', 'devDependencies', 'optionalDependencies'])
 for (const [k, v] of Object.entries(lock.packages || {}))
   if (k && !v.link && v.resolved?.startsWith('http') && !v.integrity) problems.push(`lockfile entry ${k} has no integrity hash`);
 
+// (4b) source: the age and audit gates know the npm registry only; a git, tarball or file dependency would pass both unseen
+for (const [k, v] of Object.entries(lock.packages || {}))
+  if (k && !v.link && v.resolved && !v.resolved.startsWith('https://registry.npmjs.org/') && !allowed('source', k)) problems.push(`lockfile entry ${k} is resolved from ${v.resolved.slice(0, 80)}, not the npm registry`);
+
 // (1) audit
 const aud = spawnSync('npm', ['audit', '--json'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
 try {

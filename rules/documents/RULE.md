@@ -3,7 +3,7 @@ name: documents
 description: Working with PDFs, Office documents, and forms. Covers text extraction, form field reading, and table/figure extraction. Auto-injected when PDF or document files are involved.
 trigger: pdf, PDF, .pdf, read pdf, extract text, form field, radio button, checkbox, xlsx, docx, pptx, odt, survey form, quiz, exam, spreadsheet
 trigger_on_filetype: .pdf, .xlsx, .xls, .docx, .pptx, .odt, .ods
-roles: coder, researcher, director, agent
+roles: coder, researcher, director
 ---
 
 ## PDFs — never use read_file directly
