@@ -1,7 +1,7 @@
 // Tests for the table-driven skill-trigger evaluator (evaluateSkillTriggers) and the shared
 // role-exclusion predicate (_skillExcludedForRole) — both in skill-guidance.js (eval'd in setup.js).
 // This is the hot path that decides which skills fire each turn; previously untestable inside agentSend.
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 
 const W = window;
 
@@ -104,7 +104,11 @@ describe('evaluateSkillTriggers — seed + per-type matching', () => {
         const good = reg({ name: 'trace', trigger_on_message_pattern: 'Traceback|Error:' });
         expect(W.evaluateSkillTriggers(good, new Set(), baseInputs({ rawText: 'TypeError: x' })).has('trace')).toBe(true);
         const bad = reg({ name: 'oops', trigger_on_message_pattern: '(' }); // invalid regex
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         expect(() => W.evaluateSkillTriggers(bad, new Set(), baseInputs({ rawText: 'anything' }))).not.toThrow();
+        W.evaluateSkillTriggers(bad, new Set(), baseInputs({ rawText: 'again' }));
+        expect(warn.mock.calls.filter(c => /oops.*not a valid regular expression/.test(String(c[0])))).toHaveLength(1);   // said once, not every turn
+        warn.mockRestore();
     });
 
     it('a hostile message pattern is refused, not run: a quantified group inside a quantified group, or a very long pattern (R32a-1)', () => {
