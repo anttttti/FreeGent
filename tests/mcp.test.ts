@@ -198,6 +198,20 @@ describe('server registry', () => {
         expect(JSON.stringify(specs).length).toBeLessThan(65_000);
     });
 
+    it('does not ask a server again for a minute after it did not answer (each call waited out 30 s)', async () => {
+        mockServer(standardHandler);
+        const s = await W.addMcpServer({ name: 'flaky', url: 'https://flaky.example.com/mcp' });
+        W.setMcpToolEnabled(s.id, 'search_places', true);
+        W.fetch.mockReset();
+        W.fetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+        const first = await W.executeMcpTool('mcp__flaky__search_places', { query: 'a' });
+        expect(first.error).toMatch(/connection to flaky\.example\.com failed/);
+        const n = W.fetch.mock.calls.length;
+        const second = await W.executeMcpTool('mcp__flaky__search_places', { query: 'b' });
+        expect(second.error).toMatch(/did not answer a moment ago/);
+        expect(W.fetch.mock.calls.length).toBe(n);   // nothing was sent
+    });
+
     it('does not send more than 200,000 characters of arguments to a server', async () => {
         const calls = mockServer(standardHandler);
         const s = await W.addMcpServer({ name: 'maps2', url: 'https://m2.example.com/mcp' });
