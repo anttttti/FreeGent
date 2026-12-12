@@ -566,6 +566,7 @@ const _adding = new Set<string>();
 async function addMcpServer(opts: { name: string; url: string; headers?: Record<string, string>; id?: string;
                                     enabledTools?: string[]; toolNote?: string; libraryId?: string; readOnly?: boolean;
                                     trustAnnotations?: boolean }): Promise<McpServer> {
+    _serverDownUntil.clear();   // a server the person has just added or re-added is asked again
     const url = String(opts.url || '').trim();
     let u: URL;
     try { u = new URL(url); } catch { throw new Error('Not a valid URL'); }
@@ -619,6 +620,7 @@ async function addMcpLibraryServer(libraryId: string, key = ''): Promise<McpServ
 }
 
 function removeMcpServer(id: string): void {
+    _serverDownUntil.delete(id);
     const list = getMcpServers();
     const s = list.find(x => x.id === id);
     if (s) _conns.delete(_connKey(s));
@@ -627,6 +629,7 @@ function removeMcpServer(id: string): void {
 }
 
 function setMcpServerEnabled(id: string, on: boolean): void {
+    _serverDownUntil.delete(id);
     const list = getMcpServers();
     const s = list.find(x => x.id === id);
     if (!s) return;
@@ -794,6 +797,8 @@ function mcpToolSpecs(): any[] {
     return specs;
 }
 const _MAX_MCP_ARGS = 200_000;
+const _DOWN_MS = 60_000;
+const _serverDownUntil = new Map<string, number>();
 const _MAX_SPEC_BYTES = 60_000;   // about 15,000 tokens
 let _specCapWarned = false;
 
@@ -886,12 +891,18 @@ async function executeMcpTool(name: string, args: any): Promise<any> {
     // What the model sends to a third-party server is bounded like what comes back: a loop that sends megabytes of arguments is stopped here (R43a-2).
     const _argText = JSON.stringify(args ?? {});
     if (_argText.length > _MAX_MCP_ARGS) return { error: `MCP tool '${name}': the arguments are ${_argText.length} characters; the limit is ${_MAX_MCP_ARGS}. Send less.` };
+    // A server that did not answer is not asked again for a minute: each call used to wait out the full 30 s, and a model that retries stalled the turn (R21a-5).
+    const downUntil = _serverDownUntil.get(server.id) ?? 0;
+    if (Date.now() < downUntil) return { error: `${server.name}/${tool.name}: the server did not answer a moment ago; not asked again for ${Math.ceil((downUntil - Date.now()) / 1000)} s. Use another approach.` };
     try {
         const result = await _request(server, 'tools/call', { name: tool.name, arguments: args ?? {} });
+        _serverDownUntil.delete(server.id);
         const text = redactMcpSecrets(_resultText(result), _serverSecrets(server));
         if (result?.isError) return { error: `${server.name}/${tool.name}: ${text || 'tool error'}` };
         return { content: text || '(empty result)' };
     } catch (e) {
+        // Not for a Stop by the person: only a server that did not answer in time or could not be reached.
+        if (!activeAbortController?.signal?.aborted && /timed out|timeout|the connection to .* failed|Failed to fetch|NetworkError|fetch failed|ECONNREFUSED/i.test(String(e?.message ?? e))) _serverDownUntil.set(server.id, Date.now() + _DOWN_MS);
         return { error: `${server.name}/${tool.name}: ${redactMcpSecrets(e.message, _serverSecrets(server))}` };
     }
 }

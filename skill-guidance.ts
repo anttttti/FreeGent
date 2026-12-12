@@ -60,6 +60,14 @@ export function _skillUnavailable(skill) { return _skillRequiresUnmet(skill) || 
 // The terms of a comma list, lower-cased, empty ones dropped: `release,` had an empty second term that matched every message or path (codex A35).
 const _terms = (list: string): string[] => list.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
 
+const _warnedPatterns = new Set<string>();
+function _warnPatternOnce(skill: any, why: string): void {
+    const k = `${skill?.name}|${skill?.trigger_on_message_pattern}`;
+    if (_warnedPatterns.has(k)) return;
+    _warnedPatterns.add(k);
+    try { console.warn(`[skills] ${skill?.name}: trigger_on_message_pattern ${why}; the skill does not fire on messages`); } catch {}
+}
+
 // R3 — table-driven skill trigger evaluation.
 // inputs is precomputed by the caller; this stays pure + testable.
 const _SKILL_TRIGGER_RULES = [
@@ -105,8 +113,8 @@ const _SKILL_TRIGGER_RULES = [
     { field: 'trigger_on_message_pattern', match: (s, i) => {
         // A skill's pattern is text from a file (a workspace or an attached folder can carry a hostile one): short, no quantified group inside a quantified group, and a bounded message (R32a-1).
         const pat = String(s.trigger_on_message_pattern ?? '');
-        if (pat.length > 200 || /\([^)]*[+*][^)]*\)\s*[+*{]/.test(pat)) return false;
-        try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 20_000)); } catch { return false; }
+        if (pat.length > 200 || /\([^)]*[+*][^)]*\)\s*[+*{]/.test(pat)) { _warnPatternOnce(s, 'is longer than 200 characters or nests quantifiers'); return false; }
+        try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 20_000)); } catch { _warnPatternOnce(s, 'is not a valid regular expression'); return false; }   // said once: a mistyped pattern used to drop the skill every turn with no sign (R17a-2)
     } },
     { field: 'trigger_on_history_tool', match: (s, i) =>
         s.trigger_on_history_tool.split(',').some(t => i.histTools.has(t.trim())) },
