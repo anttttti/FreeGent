@@ -58,7 +58,7 @@ describe('thinking levels', () => {
         expect(payload('google', 49152).thinking).toBeUndefined();
         expect(eff(0, 'gemini-2.5-flash-lite')).toBe('none');
         expect(eff(0, 'gemini-3.5-flash-lite')).toBeUndefined();   // Gemini 3 and 4 cannot be turned off
-        expect(eff(-1)).toBeUndefined();                            // default: nothing is sent
+        expect(eff(-1, 'gemini-2.5-flash-lite')).toBeUndefined();                            // default: nothing is sent
     });
 
     it('the WebUI toolbar offers all of them, in order, with the saved one selected', () => {

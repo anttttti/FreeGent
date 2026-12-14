@@ -218,11 +218,14 @@ function _configureHeadless(provider: any, model: any, apiKey: any, apiUrl: any,
     const spec   = `${provider}|${model}`;
     let   custom = [];
     try   { custom = JSON.parse(_ls.getItem('fg_custom_models') || '[]'); } catch {}
-    if (!custom.find((m: any) => `${m.provider}|${m.model}` === spec)) {
+    if (!custom.find((m: any) => `${m.provider}|${m.model}` === spec) && !dom.window.getAllModels().some((m: any) => `${m.provider}|${m.model}` === spec)) {   // a catalog model needs no entry, and is not dropped from the ranking at exit
         custom.push({ provider, model, label: model, released: '', contextK: 128,
                       params: 0, media: ['text'], tools: true, thinking: false, note: 'headless' });
         _ls.setItem('fg_custom_models', JSON.stringify(custom));
-        if (dom.window._fgTui) _runOnlySpecs.add(spec);   // the terminal UI saves its settings on exit: a model named on the command line is for this run, not a standing entry
+        if (dom.window._fgTui) {   // the terminal UI saves its settings on exit: a model named on the command line is for this run, not a standing entry
+            _runOnlySpecs.add(spec);
+            _rankingUnstored ||= _ls.getItem(KEYS.MAIN_MODELS) === null;
+        }
     }
     // In the TUI, a startup model takes first place just like /model does. A scripted
     // run with an explicit model still uses that model alone.
@@ -240,6 +243,7 @@ export const PROFILE_PATH = join(__dir, 'fg-current-profile.json');
 let _autoCompactTokens: string | null = null;
 // Models this run registered from --model / --llm (terminal UI only): left out of the saved profile, as --detect-local's model is.
 const _runOnlySpecs = new Set<string>();
+let _rankingUnstored = false;
 
 function loadProfile(): void {
     try {
@@ -288,6 +292,8 @@ export function saveProfile(): void {
             } catch {}
         }
     }
+    // A ranking the profile never stored stays unstored while it is still the default, so later changes of the defaults reach it.
+    if (_rankingUnstored && all[KEYS.MAIN_MODELS] === JSON.stringify(getDefaultMainModelList())) delete all[KEYS.MAIN_MODELS];
     // The same sanitizer as the WebUI's profiles: no credential keys, no MCP auth headers, no custom-model keys, no URL with a password in it.
     const settings = credentialFreeSettings(all);
     // Written beside the profile and renamed over it: a write that fails half way (a full disk) used to leave the old profile truncated, and the next run read

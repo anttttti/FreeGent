@@ -255,8 +255,10 @@ export class NodeFsAdapter implements WorkspaceAdapter {
     }
 
     async agentListFilesInDir(dir: string): Promise<Array<{name: string}>> {
-        const norm = dir.replace(/^\/+|\/+$/g, '');
-        if (!this._sidecarRoot) return _walkFiles(this._resolve(dir || '.'), { skipNoise: false });   // the same path rules as a read: an absolute path outside the workspace is refused, `local/` is the workspace itself
+        const abs = this._resolve(dir || '.');   // the same path rules as a read: a path outside the workspace is refused, `local/` is the workspace itself
+        if (!this._sidecarRoot) return _walkFiles(abs, { skipNoise: false });
+        const base = abs === this._sidecarRoot || abs.startsWith(this._sidecarRoot + '/') ? this._sidecarRoot : this._root;
+        const norm = abs.slice(base.length).replace(/^\/+|\/+$/g, '');
         // A directory that is a sidecar prefix, or inside one, is the sidecar's own.
         if (this._sidecarPrefixes.some(p => `${norm}/`.startsWith(p))) return _walkFiles(join(this._sidecarRoot, norm), { skipNoise: false });
         // Elsewhere: the project's files, with the sidecar's files in place of anything it shadows.
@@ -308,7 +310,7 @@ export class NodeFsAdapter implements WorkspaceAdapter {
             await unlink(await this._resolveForChange(path, true));
         } catch (e: any) {
             // A refusal that says why (outside the workspace, a link out of it) is kept; any other failure is the plain one.
-            throw new Error(/escapes|absolute container path/.test(String(e?.message)) ? e.message : `Cannot delete: ${path}`);
+            throw new Error(/escapes|absolute container path|symbolic link/.test(String(e?.message)) ? e.message : `Cannot delete: ${path}`);
         }
     }
 

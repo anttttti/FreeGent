@@ -48,7 +48,7 @@ try {
     process.stderr.write(`${pkg.name}: ${Object.keys(data.atoms).length} atoms, ${Object.keys(resources).length} resources\n`);
   }
   // Preserve the type declarations; regenerate only the data, in manifest order.
-  const source = await readFile('shiro/wasi-artifact-pins.ts','utf8');
+  const source = await readFile(join(ROOT,'shiro/wasi-artifact-pins.ts'),'utf8');
   const prefix = source.slice(0,source.indexOf(' = {') + 3);
   const runtimeAssets = source.indexOf('\n// Emscripten loader code');
   const suffix = runtimeAssets < 0 ? '' : source.slice(runtimeAssets);

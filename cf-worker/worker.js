@@ -593,7 +593,7 @@ export default {
                 catch { return _err(400, 'Invalid JSON body'); }
                 if (body === undefined) return _err(413, `Request body larger than ${JSON_BODY_MAX >> 20} MB`);
 
-                const { url: target, method: rawMethod = 'POST', headers = {}, body: reqBody } = body;
+                const { url: target, method: rawMethod = 'POST', headers = {}, body: reqBody } = body ?? {};
                 if (!target) return _err(400, 'Missing url field in body');
                 // Provider APIs are called with POST (completions) and GET (model lists). Another method with
                 // a Worker key injected would be a way to delete or modify the operator's provider resources.

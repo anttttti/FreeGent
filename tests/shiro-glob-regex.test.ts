@@ -26,6 +26,7 @@ describe('globToRegex', () => {
   });
   it('does not blow up on several stars against a long name that cannot match (one regex took 25 s for four)', () => {
     const t = Date.now();
+    expect([globToRegex('a*b*').test('aab'), globToRegex('a*b*').test('axb'), globToRegex('a*b*').test('axc'), globToRegex('*a*b').test('xaxxb'), globToRegex('*a*b').test('ba')]).toEqual([true, true, false, true, false]);   // two different literals between stars
     expect(globToRegex('*a*a*a*a*a*az').test('a'.repeat(2000))).toBe(false);
     expect(globToRegex('*a*a*a*a*a*a').test('a'.repeat(2000))).toBe(true);
     expect(Date.now() - t).toBeLessThan(1000);

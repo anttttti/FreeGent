@@ -289,11 +289,12 @@ describe('browser chat flow on the Session-backed history', () => {
         localStorage.setItem('fg_groq_key', KEY);
         W.fetch = makeReplayFetch([{ content: `your key is ${KEY}\nCOMPLETED` }]);
         await say(`my key is ${KEY}`);
-        const blobs: Blob[] = [];
+        const blobs: Blob[] = [], saved = [URL.createObjectURL, HTMLAnchorElement.prototype.click] as const;
         (URL as any).createObjectURL = (b: Blob) => { blobs.push(b); return 'blob:x'; };
         (HTMLAnchorElement.prototype as any).click = () => {};
         await W.exportChat(W.activeChatId);
         await W.exportChatMarkdown(W.activeChatId);
+        [URL.createObjectURL, HTMLAnchorElement.prototype.click] = saved;
         expect(blobs).toHaveLength(2);
         for (const b of blobs) { const text = await new Promise<string>(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsText(b); }); expect(text).not.toContain(KEY); expect(text).toContain('my key is'); }
     });

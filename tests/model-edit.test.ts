@@ -92,6 +92,16 @@ describe('detection results (EV031, EV032)', () => {
     const addForm = () => {
         document.body.insertAdjacentHTML('beforeend', '<div id="add-custom-model-form"><input id="new-model-url"><input id="new-model-key"><input id="new-model-api"><input id="new-model-id"><input id="new-model-label"><input id="new-model-ctx"><input id="new-model-note"><span id="new-model-detect-status"></span></div>');
     };
+    it('Detect local fills the address of an Ollama server, so Add saves it', async () => {
+        addForm();
+        document.getElementById('add-custom-model-form')!.insertAdjacentHTML('beforeend', '<input id="new-model-provider" value="custom">');
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const body = url === 'http://localhost:11434/v1/models' ? { data: [{ id: 'qwen' }] } : url === 'http://localhost:11434/api/tags' || url === 'http://localhost:11434/api/version' ? { version: '1', models: [] } : null;
+            return { ok: !!body, status: body ? 200 : 404, json: async () => body ?? {} };
+        }));
+        await W.detectLocalModels();
+        expect((document.getElementById('new-model-url') as HTMLInputElement).value).toBe('http://localhost:11434/v1');
+    });
     it('a late answer for another address does not fill the form, and a detected address is saved as the one probed', async () => {
         addForm();
         let release!: () => void;

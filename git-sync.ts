@@ -104,12 +104,12 @@ export async function stashSave(store: KV, projectId: string, call: GhCall, b: G
     const changes: StashEntry['changes'] = {}, baseShas: StashEntry['baseShas'] = {};
     // The size is judged from the bytes, before any is encoded: a guard that runs after the encoding has already built the strings it exists to prevent.
     const _estimate = [...status.added, ...status.modified].reduce((n, p) => n + Math.ceil(local[p].bytes.length * 4 / 3), 0);
-    if (_estimate > STASH_MAX_CHARS) throw new Error(`The changes are about ${Math.round(_estimate * 0.75 / 1048576)} MB; a stash holds at most ${Math.round(STASH_MAX_CHARS * 0.75 / 1048576)} MB. Commit them instead, or discard some.`);
+    if (_estimate > STASH_MAX_CHARS) throw new Error(`The changes are about ${Math.ceil(_estimate * 0.75 / 1048576)} MB; a stash holds at most ${Math.floor(STASH_MAX_CHARS * 0.75 / 1048576)} MB. Commit them instead, or discard some.`);
     for (const p of [...status.added, ...status.modified]) { changes[p] = b64(local[p].bytes); baseShas[p] = b.files[p] ?? null; }
     for (const p of status.deleted) { changes[p] = null; baseShas[p] = b.files[p]; }
     // A stash lives in IndexedDB as base64, with no expiry: a very large one is refused before anything is touched (R13-G3); the changes stay where they are.
     const _stashChars = Object.values(changes).reduce((n, v) => n + (v?.length ?? 0), 0);
-    if (_stashChars > STASH_MAX_CHARS) throw new Error(`The changes are about ${Math.round(_stashChars * 0.75 / 1048576)} MB; a stash holds at most ${Math.round(STASH_MAX_CHARS * 0.75 / 1048576)} MB. Commit them to a branch instead.`);
+    if (_stashChars > STASH_MAX_CHARS) throw new Error(`The changes are about ${Math.ceil(_stashChars * 0.75 / 1048576)} MB; a stash holds at most ${Math.floor(STASH_MAX_CHARS * 0.75 / 1048576)} MB. Commit them to a branch instead.`);
     const entry: StashEntry = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, created: Date.now(), branch: b.branch, base: b.base, message, changes, baseShas };
     await store.set(`stash/${projectId}/${entry.id}`, entry);   // saved before anything is touched
     await discard(call, b, status, ws);

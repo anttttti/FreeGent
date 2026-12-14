@@ -988,6 +988,7 @@ async function _handleUndoWrite(args: any, context: any = null) {
     const stack = _fileCheckpoints.get(args.path);
     // Checkpoints from another project (Clear, Load, import) are not this project's history.
     if (stack) { const keep = stack.filter(c => c.epoch === workspaceEpoch()); stack.length = 0; stack.push(...keep); }
+    if (stack && !stack.length) _fileCheckpoints.delete(args.path);   // an empty stack would hold one of the capped places
     if (!stack || !stack.length) return { error: `undo_write: no checkpoint for "${args.path}" in this session.` };
     // The checkpoint is consumed only once the restore has worked: a failed restore must stay retryable.
     const previous = stack[stack.length - 1];
@@ -1007,11 +1008,11 @@ async function _handleUndoWrite(args: any, context: any = null) {
         }
         if (!previous.existed) {
             await agentDeleteFile(args.path, { epoch: previous.epoch });
-            stack.pop(); _noteSyntax(args.path, null);   // syntax_watch: the error of the edit that was undone is gone with it
+            stack.pop(); if (!stack.length) _fileCheckpoints.delete(args.path); _noteSyntax(args.path, null);   // syntax_watch: the error of the edit that was undone is gone with it
             return { success: true, path: args.path, note: 'File deleted (it did not exist before the write).' };
         }
         await agentWriteFile(args.path, previous.content, null, { epoch: previous.epoch });
-        stack.pop(); if (runtime.experiment('syntax_watch')) _noteSyntax(args.path, await _syntaxCheck(args.path).catch(() => null));
+        stack.pop(); if (!stack.length) _fileCheckpoints.delete(args.path); if (runtime.experiment('syntax_watch')) _noteSyntax(args.path, await _syntaxCheck(args.path).catch(() => null));
         return { success: true, path: args.path, bytes: _byteLen(previous.content), note: 'Restored previous content.' };
     } catch (e) { return { error: `undo_write: ${e.message}` }; }
 }

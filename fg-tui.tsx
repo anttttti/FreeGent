@@ -677,7 +677,8 @@ async function main() {
         try {
             const limit = getHeapStatistics().heap_size_limit, used = process.memoryUsage();
             const events = chatSession().events.length, entries = Store.getState().entries.length;
-            appendFileSync(opts.logFile, JSON.stringify({ heap: { usedMB: Math.round(used.heapUsed / 1048576), rssMB: Math.round(used.rss / 1048576), limitMB: Math.round(limit / 1048576), events, entries } }) + '\n', 'utf8');
+            try { appendFileSync(opts.logFile, JSON.stringify({ heap: { usedMB: Math.round(used.heapUsed / 1048576), rssMB: Math.round(used.rss / 1048576), limitMB: Math.round(limit / 1048576), events, entries } }) + '\n', 'utf8'); } catch {}   // an unwritable log must not cost the notice
+            if (used.heapUsed < limit * 0.5) _heapWarned = false;   // freed again (/clear): warn the next time too
             if (!_heapWarned && used.heapUsed > limit * 0.7) {
                 _heapWarned = true;
                 Store.addNotice(`_Memory is at ${Math.round(used.heapUsed / 1048576)} MB of ${Math.round(limit / 1048576)} MB (${events} session events). Save the work and restart soon (\`freegent --resume\`), or run with NODE_OPTIONS=--max-old-space-size=8192._`);

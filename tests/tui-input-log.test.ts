@@ -23,9 +23,17 @@ describe('input log', () => {
         expect(loadInputLog(b)).toEqual([]);
         expect(statSync(a).mode & 0o077).toBe(0);
     });
-    it('ignores blank lines and a damaged file', () => {
+    it('does not keep a credential typed into /set', () => {
+        const p = inputLogPath('/work/a', dir);
+        for (const t of ['/set fg_openai_key sk-abc123', '/set fg_mcp_servers [{}]', '/set fg_openai_url http://u:pw@host/v1', '/set fg_thinking_level low']) appendInputLog(p, t);
+        expect(loadInputLog(p)).toEqual(['/set fg_thinking_level low']);
+    });
+    it('ignores blank lines, an over-long entry and a damaged file', () => {
         const p = inputLogPath('/work/a', dir);
         appendInputLog(p, '   ');
+        expect(loadInputLog(p)).toEqual([]);
+        writeFileSync(p, JSON.stringify('x'.repeat(20_001)) + '\n');
+        expect(loadInputLog(p)).toEqual([]);
         writeFileSync(p, '"ok"\nnot json\n\n42\n"also"\n');
         expect(loadInputLog(p)).toEqual(['ok', 'also']);
         expect(loadInputLog(join(dir, 'missing.jsonl'))).toEqual([]);

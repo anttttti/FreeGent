@@ -7,7 +7,7 @@ import { ledgerLine, appendLedger } from '../request-ledger.ts';
 const t = () => '2026-10-14T00:00:00.000Z';
 describe('ledgerLine', () => {
     it('keeps the label of an auxiliary call', () => {
-        expect(ledgerLine({ name: 'qa:acceptance', promptTokens: 10, responseTokens: 2 }, () => 1)).toMatchObject({ name: 'qa:acceptance' });
+        expect(ledgerLine({ name: 'qa:acceptance', promptTokens: 10, responseTokens: 2 }, t)).toMatchObject({ name: 'qa:acceptance' });
     });
     it('labels main steps, workers, validation, compaction, discarded and failed requests', () => {
         expect(ledgerLine({ step: 3, promptTokens: 900, responseTokens: 40, cachedTokens: 700 }, t)).toEqual({ ts: t(), purpose: 'main', kept: true, promptTokens: 900, responseTokens: 40, cachedTokens: 700, step: 3 });

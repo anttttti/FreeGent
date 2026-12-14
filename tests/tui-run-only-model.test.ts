@@ -39,6 +39,12 @@ describe('a startup model is not saved with the profile', () => {
                     assert(!(saved.fg_custom_models ?? '').includes('fixture-model'), 'entry saved: ' + saved.fg_custom_models);
                     assert(!(saved.fg_main_models ?? '').includes('fixture-model'), 'ranking saved: ' + saved.fg_main_models);
 
+                    // A catalog model needs no entry of its own and keeps its place in the saved ranking.
+                    const shipped = dom.window.getMainModelList()[1];
+                    getHeadlessPrimaryModel({ provider: shipped.split('|')[0], model: shipped.split('|')[1] });
+                    saveProfile();
+                    assert((written.settings.fg_main_models ?? JSON.stringify((await import('./config.ts')).getDefaultMainModelList())).includes(shipped), 'catalog model dropped');
+
                     console.log('OK'); process.exit(0);
                 `,
             });

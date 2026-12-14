@@ -93,7 +93,7 @@ export async function braveSearch(query: any): Promise<any> {
             // It expects ?q=query and optionally X-Brave-Key header.
             const headers: Record<string, string> = {};
             if (localKey) headers['X-Brave-Key'] = localKey;
-            resp = await fetch(`${manualProxy.replace(/#.*$/, '')}${manualProxy.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}`, {
+            resp = await fetch(`${manualProxy.replace(/#.*$/, '')}${manualProxy.replace(/#.*$/, '').includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}`, {
                 headers,
                 signal: _searchSignal(),
             });

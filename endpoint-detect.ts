@@ -1,5 +1,6 @@
 // Detects what an OpenAI-compatible model server is: its models, its API flavour and the context window, so that the
-// Settings → Models forms need not be filled in by hand. One address and key go in; nothing is scanned (the terminal UI's --detect-local, tui-local-model.ts, asks the usual local addresses).
+// Settings → Models forms need not be filled in by hand. One address and key go in; nothing is scanned: the usual local addresses are asked only by the terminal UI's --detect-local
+// (tui-local-model.ts) and the Add model form's Detect local button.
 
 /** contextK is the window in K (1024 tokens, rounded) for the forms; contextTokens is what the server reported, for a limit that must not be exceeded. */
 export interface DetectedModel { id: string; contextK?: number; contextTokens?: number }
@@ -20,6 +21,15 @@ export const LOCAL_ENDPOINT_PRESETS = [
     // Strata (github.com/niko1221/strata) also serves OpenAI-compatible on :8080 and makes an API key by default: a 401 here asks for the key in the form.
     { label: 'llama.cpp / Strata', url: 'http://localhost:8080/v1' },
 ];
+
+/** Each address is asked at once, with one deadline for all: an Ollama that lists a hundred models is asked for each one's context size, and one slow server
+ *  must not discard or hold back the answer of one that is up. */
+export async function detectAll(urls: string[], key: string, { deadlineMs = 10_000, ...opts }: Parameters<typeof detectEndpoint>[2] & { deadlineMs?: number } = {}): Promise<DetectResult[]> {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<DetectResult>(res => { t = setTimeout(() => res({ ok: false, error: `no answer within ${deadlineMs / 1000} s` } as DetectResult), deadlineMs); (t as any).unref?.(); });
+    try { return await Promise.all(urls.map(u => Promise.race([detectEndpoint(u, key, opts), late]))); }
+    finally { clearTimeout(t); }
+}
 
 const ctxOf = (tokens: any): Pick<DetectedModel, 'contextK' | 'contextTokens'> => {
     const n = Number(tokens);

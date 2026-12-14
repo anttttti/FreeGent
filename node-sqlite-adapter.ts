@@ -9,7 +9,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { SESSION_SCHEMA_SQL } from './session-schema.js';
+import { SESSION_SCHEMA_SQL, KEEP_SEALED } from './session-schema.js';
 import type { SessionStoreAdapter } from './session-store.js';
 
 // process.getBuiltinModule (Node 22.3+) rather than a static `import 'node:sqlite'` —
@@ -27,7 +27,6 @@ const _sameRow = (a: _Row, b: _Row): boolean => a.every((v, i) => v === b[i]);
 const TURN_LOG_SNIPPET_CHARS = 2_000;
 const TURN_LOG_USER_CHARS = 4_000;
 const _clip = (v: unknown, max: number): string | null => v == null ? null : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters, see the chat]` : String(v);
-const KEEP_SEALED = 20;   // sealed (pre-compaction) generations kept beside the live one
 const TURN_LOG_KEEP_DAYS = 30;   // as the event logs (session-persistence.ts)
 
 export class NodeSqliteAdapter implements SessionStoreAdapter {
@@ -182,7 +181,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
     // save hasn't run recently — this must not depend on save timing) and opens a new
     // generation with the post-compaction history. Same chat_id throughout — the chats
     // table/chat list is untouched, so the user never sees this as a separate session.
-    // The newest 20 sealed generations stay fully queryable (older ones are removed, KEEP_SEALED): SELECT * FROM messages WHERE chat_id=?
+    // The newest KEEP_SEALED sealed generations stay fully queryable (older ones are removed, KEEP_SEALED): SELECT * FROM messages WHERE chat_id=?
     // AND generation=? AND raw=0 ORDER BY seq.
     async compactHistory(chatId: any, preHistory: any, postHistory: any) {
         const db = await this._ensure();

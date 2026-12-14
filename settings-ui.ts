@@ -12,7 +12,7 @@ import { clearAllCooldowns } from './model-router.js';
 import { fmtDelay } from './retry.js';
 import { bestLadder, formatLadder, MODEL_LADDER_DATE } from './ladder-info.js';
 import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
-import { detectEndpoint, LOCAL_ENDPOINT_PRESETS, type DetectResult } from './endpoint-detect.js';
+import { detectEndpoint, detectAll, LOCAL_ENDPOINT_PRESETS, type DetectResult } from './endpoint-detect.js';
 import { FG_VERSION, FG_VERSION_URL } from './build-info.js';
 // settings-ui.js — FreeGent: settings modal, populateSettingsForm, header model displays
 // Depends on: config.js, llm-loops.js
@@ -916,7 +916,7 @@ function _fillNewModel(r: DetectResult, also = '') {
     if (dl) dl.innerHTML = r.models.map(m => `<option value="${escapeHtml(m.id)}"></option>`).join('');
     const set = (id: string, v: string) => { const el = document.getElementById(id) as HTMLInputElement | null; if (el) el.value = v; };
     set('new-model-api', r.apiFormat);
-    if (r.baseUrl && r.apiFormat !== 'ollama') set('new-model-url', r.baseUrl);   // the address the list came from is the one routed to
+    if (r.baseUrl) set('new-model-url', r.baseUrl);   // the address the list came from is the one routed to (routing drops /v1 for Ollama)
     set('new-model-id', r.models[0].id);
     _onNewModelIdChange();
     if (!val('new-model-note')) set('new-model-note', r.server);
@@ -927,13 +927,14 @@ function _fillNewModel(r: DetectResult, also = '') {
 async function detectLocalModels() {
     _setDetectStatus('new-model-detect-status', 'Looking for a model server on this machine…');
     const seq = ++_detectSeq, form = document.getElementById('add-custom-model-form');
-    const rs = await Promise.all(LOCAL_ENDPOINT_PRESETS.map(p => detectEndpoint(p.url, '', { timeoutMs: 1500, pageProtocol: location.protocol })));
-    if (seq !== _detectSeq || document.getElementById('add-custom-model-form') !== form || form?.style.display === 'none') return;
+    const field = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim(), asked = field('new-model-url');
+    const rs = await detectAll(LOCAL_ENDPOINT_PRESETS.map(p => p.url), '', { timeoutMs: 1500, pageProtocol: location.protocol });
+    if (seq !== _detectSeq || field('new-model-url') !== asked || field('new-model-provider') !== 'custom' || document.getElementById('add-custom-model-form') !== form || form?.style.display === 'none') return;
     const up = rs.filter(r => r.ok);
     if (!up.length) {
         const locked = LOCAL_ENDPOINT_PRESETS.filter((_, i) => /HTTP 40[13]|API key/.test(rs[i].error || ''));
         _setDetectStatus('new-model-detect-status', locked.length
-            ? `${locked.map(p => p.label).join(', ')} answered but needs an API key: enter the address and key above, then Detect.`
+            ? `${locked.map(p => p.label).join(', ')} answered but an API key is needed: enter the address above and the key below, then Detect.`
             : `No model server answered at ${LOCAL_ENDPOINT_PRESETS.map(p => p.url.replace(/^http:\/\/localhost/, '').replace('/v1', '')).join(', ')}. Start one, or enter its address above (a browser may also need the server to allow this page's origin: Ollama OLLAMA_ORIGINS).`, true);
         return;
     }
@@ -1793,7 +1794,7 @@ async function autoPopulateModelPriority() {
             : '';
 
         const userMsg =
-`Rank these AI models by overall capability for general-purpose agent work (coding, reasoning, instruction following, tool use). Weigh the Artificial Analysis indices most where shown (intelligence, then coding and agentic); otherwise use total/active parameter counts, recency, context length, and tool/reasoning support. Also weigh proven reliability: "successful requests here" counts completed agent requests this app has made to that model — a model with many is known to work here; one with none is untried. "long chats: …" is a measurement from FreeGent's own long-context test (run ${MODEL_LADDER_DATE}): up to three conversations per model, started from 10K, 20K and 50K tokens of context, in which agentic coding, real-world knowledge and reasoning tasks alternate while the context grows to 250K tokens or the model's free-tier limit; "solved" counts graded tasks, "held" is the largest context it kept working at in each conversation, and tok/s is its output speed. A model that solved few tasks, or whose free tier stopped a conversation early, is less reliable than its size suggests, and one that solved most is proven to work; models without this line are untested. The line is the best result over the providers serving the model; the same model can score 10 or more points lower on another provider. A line with under 40 solved tasks shows where a quota stopped the test, not how well the model scores: do not rank on its percentage. Speed breaks ties only (under about 30 tok/s is slow, but a fast model is not thereby accurate). Small \"lightning\" or \"mini\" variants have scored low, and stealth or preview models have been withdrawn without notice, so place them below an equal stable model. A model without tool support is unsuitable for agent work — rank it last. The models are listed newest release first, so the latest ones come first; concentrate on those, and favour a recent model over an older one of similar capability.
+`Rank these AI models by overall capability for general-purpose agent work (coding, reasoning, instruction following, tool use). Weigh the Artificial Analysis indices most where shown (intelligence, then coding and agentic); otherwise use total/active parameter counts, recency, context length, and tool/reasoning support. Also weigh proven reliability: "successful requests here" counts completed agent requests this app has made to that model — a model with many is known to work here; one with none is untried. "long chats: …" is a measurement from FreeGent's own long-context test (run ${MODEL_LADDER_DATE}): up to three conversations per model, started from 10K, 20K and 50K tokens of context, in which agentic coding, real-world knowledge and reasoning tasks alternate while the context grows to 250K tokens or the model's free-tier limit; "solved" counts graded tasks, "held" is the largest context it kept working at in each conversation, and tok/s is its output speed. A model that solved few tasks, or whose free tier stopped a conversation early, is less reliable than its size suggests, and one that solved most is proven to work; models without this line are untested. The line is the best result over the providers serving the model; the same model can score 10 or more points lower on another provider. A line with under 40 graded tasks (the second number) shows where a quota stopped the test, not how well the model scores: do not rank on its percentage. Speed breaks ties only (under about 30 tok/s is slow, but a fast model is not thereby accurate). Small \"lightning\" or \"mini\" variants have scored low, and stealth or preview models have been withdrawn without notice, so place them below an equal stable model. A model without tool support is unsuitable for agent work — rank it last. The models are listed newest release first, so the latest ones come first; concentrate on those, and favour a recent model over an older one of similar capability.
 ${refSection}
 ${modelLines}
 

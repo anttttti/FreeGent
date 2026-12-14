@@ -66,7 +66,7 @@ function _thinkingFields(provider: string, isCustom: boolean, budget: number, pr
     // Google's OpenAI-compatible endpoint takes `reasoning_effort` (ai.google.dev/gemini-api/docs/openai: minimal, low, medium = 8,192 tokens, high = 24,576) and ignores
     // the Anthropic-shaped `thinking` field this used to send. "none" turns thinking off on 2.5 models; Gemini 3 and 4 cannot be turned off, so Off sends nothing there (R26c-1, R14a-2).
     if (provider === 'google') {
-        if (budget <= 0) return /gemini-2\.5/.test(model) ? { reasoning_effort: 'none' } : {};
+        if (budget <= 0) return /gemini-2\.5-(?!pro)/.test(model) ? { reasoning_effort: 'none' } : {};
         return { reasoning_effort: Math.min(budget, GOOGLE_MAX_THINKING_BUDGET) >= 24576 ? 'high' : budget >= 8192 ? 'medium' : budget >= 1024 ? 'low' : 'minimal' };
     }
     if (provider === 'nvidia')

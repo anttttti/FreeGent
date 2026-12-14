@@ -35,7 +35,7 @@ Open the file for the built-in player, or ask the agent for a page with an `<aud
 ## Attaching media to a chat
 
 Images go to the model as pixels; PNG, JPEG, GIF and WebP are sent as they are, and other formats (BMP, AVIF, ICO, HEIC, TIFF) are converted to PNG first. A format the browser cannot decode is attached as a file with its project path. Audio and video are sent natively to models that accept them and otherwise noted with their project path. PDF, Word, Excel, PowerPoint and OpenDocument files are read as text. Every attachment is also kept in the project under `attachments/`.
-An attachment that is not text can be at most 25 MB; text longer than 50,000 characters is cut at that length and says so.
+An attachment that is not text can be at most 25 MB, and the pictures waiting to be sent about 30 MB in all; text longer than 50,000 characters is cut at that length and says so.
 
 ## Images the agent creates
 

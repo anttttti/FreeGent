@@ -541,8 +541,9 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         else if (effectiveErr && !isStreamTimeout) _markFlatCooldown(ep);
         // Stream timeout on custom endpoint: the model was just slow. Retry locally, no fallback.
         if (isStreamTimeout && isCustom) {
-            onNote(`[${ep.provider}|${ep.model}][retry ${n + 1}: ${e.message}, waiting 5s]`);
-            return _boundedWait(5_000, ep, e, false, true);   // counts toward the same-endpoint limit: a slow but live model was retried every 5 s for ever
+            const wait = _boundedWait(5_000, ep, e, false, true);   // counts toward the same-endpoint limit: a slow but live model was retried every 5 s for ever
+            if (wait !== false) onNote(`[${ep.provider}|${ep.model}][retry ${n + 1}: ${e.message}, waiting 5s]`);
+            return wait;
         }
         if ((is429 || effectiveErr) && !forWorker) {
             const fb = getRateLimitFallbackEndpoint();

@@ -180,15 +180,15 @@ const _attachmentWorkspacePath = (basename: string): string => `attachments/${Da
 
 // Images go into the request as they are: the sum of what is waiting to be sent is bounded, or several large pictures made a request no provider takes (R55a-1).
 const _MAX_PENDING_IMAGE_CHARS = 40_000_000;   // base64 characters, about 30 MB of pictures
-function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): void {
+function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): boolean {   // false: refused
     if (_pendingImages.reduce((n, i) => n + i.base64.length, 0) + base64.length > _MAX_PENDING_IMAGE_CHARS) {
         _showAttachmentWarning(`${extra.name ?? 'This picture'} was not attached: ${_pendingImages.length ? 'the pictures waiting to be sent are already about 30 MB. Send them first, or remove one.' : `it is about ${Math.round(base64.length * 0.75 / 1048576)} MB and the limit is about 30 MB.`}`);
-        return;
+        return false;
     }
     const imgObj: _Img = { mimeType, base64, ...extra };
     _pendingImages.push(imgObj);
     const strip = document.getElementById('img-strip');
-    if (!strip) return;
+    if (!strip) return true;
     const wrap = document.createElement('div');
     wrap.className = 'img-thumb-wrap';
     const img = document.createElement('img');
@@ -205,6 +205,7 @@ function addImageAttachment(mimeType: string, base64: string, extra: { name?: st
     wrap.append(img, removeBtn);
     strip.appendChild(wrap);
     strip.style.display = 'flex';
+    return true;
 }
 
 // A read that is still running belongs to the chat it was started in. Leaving the chat parks its attachments
@@ -370,7 +371,7 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
         const extra = { name, ...(workspacePath ? { workspacePath } : {}) };
         if (token.chat !== _readerChat()) _parkFor(token.chat!).images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });   // finished in another chat
         else if (token.meta.sink) token.meta.sink.images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });
-        else addImageAttachment(sendImage.mimeType, sendImage.base64, extra);
+        else if (!addImageAttachment(sendImage.mimeType, sendImage.base64, extra) && !existingPath && workspacePath) await agentDeleteFile?.(workspacePath).catch(() => {});   // refused: its workspace copy goes too
         return;
     }
 

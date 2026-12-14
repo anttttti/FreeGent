@@ -69,6 +69,6 @@ export function stallAnnouncer(say: (text: string) => void, opts: { minMs?: numb
         const cause = recent.some(r => r.s.busy)
             ? (ops.length ? `busy with ${ops.slice(0, 3).join(', ')}` : 'busy with synchronous work')
             : 'the machine was not scheduling the program (load or suspend)';
-        say(`The interface was held up ${recent.length} times in the last ${windowMs >= 120_000 ? `${Math.round(windowMs / 60_000)} minutes` : windowMs >= 60_000 ? 'minute' : `${Math.round(windowMs / 1000)} seconds`} (${(total / 1000).toFixed(1)} s in all); ${cause}.${opts.where ? ` Details in ${opts.where}.` : ''}`);
+        say(`The interface was held up ${recent.length} times in the last ${windowMs === 60_000 ? 'minute' : windowMs % 60_000 === 0 ? `${windowMs / 60_000} minutes` : `${Math.round(windowMs / 1000)} seconds`} (${(total / 1000).toFixed(1)} s in all); ${cause}.${opts.where ? ` Details in ${opts.where}.` : ''}`);
     };
 }

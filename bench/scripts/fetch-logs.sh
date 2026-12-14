@@ -23,7 +23,7 @@ umask 077   # users' chats: new files 0600, new directories 0700
 mkdir -p "$DIR" "$(dirname "$REVIEWED")"; touch "$REVIEWED"
 chmod -R go-rwx "$DIR" 2>/dev/null || true   # files that arrived before the umask line, or by other means, are private too
 
-is_reviewed() { grep -qxF "$1" "$REVIEWED"; }
+is_reviewed() { grep -qxF -- "$1" "$REVIEWED"; }
 downloaded()  { for f in "$DIR"/*.json; do [ -e "$f" ] && basename "$f" .json; done; true; }   # true: with no file the glob stays literal and the loop ends with status 1, which set -e turned into a silent exit
 
 cmd="${1:-fetch}"

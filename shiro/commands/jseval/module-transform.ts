@@ -174,7 +174,7 @@ export function transformTS(src: string): string {
   // (an import/export specifier list keeps its `a as b`: the `}` that ends it looks like the end of a cast)
   s = s.replace(/\bas\s+(?:const|[\w$<>\[\]|&?.]+)(?=\s*[;,)\]\}=])/g, (m, off: number, str: string) => {
     const open = str.lastIndexOf('{', off);
-    return open > str.lastIndexOf('}', off) && /\b(?:import|export)\s*(?:type\s+)?$/.test(str.slice(0, open)) ? m : '';
+    return open > str.lastIndexOf('}', off) && /\b(?:import(?:\s+[\w$]+\s*,)?|export)\s*(?:type\s+)?$/.test(str.slice(0, open)) ? m : '';
   });
 
   // Strip non-null assertions: expr!. → expr. and expr!) → expr)

@@ -25,6 +25,8 @@ import { acquireChatLease, releaseChatLease, chatLeaseHolderAlive } from './chat
 import { resetAgentFiles } from './detectors.js';
 
 let _agentFilesChat: string | null = null;   // the chat whose agent-written module names detectors.ts holds
+// The names of the modules the agent wrote belong to this chat's project: another chat starts without them (R62-1: the set was never cleared and grew over the session).
+function _forgetOtherChatFiles(): void { if (_agentFilesChat !== activeChatId) { _agentFilesChat = activeChatId; resetAgentFiles(); } }
 import { getMessagesEl, appendMessage, renderMarkdown } from './chat-render.js';
 import { generateAndShowSuggestion } from './prompt-suggest.js';
 import { repairLedgerIfBroken, runPostTurnAgents } from './post-turn.js';
@@ -612,7 +614,7 @@ async function _rerunCheckpointLeased(ckptId: string, checkpointRow: HTMLElement
     await _restoreCheckpointFiles(files);
     const input = document.getElementById('agent-input') as HTMLTextAreaElement | null;
     if (input) { _setInputText(input, userText || ''); autoResizeTextarea(input); }
-    agentSend();
+    await agentSend();   // the chat lease is held until the turn has taken it over
 }
 
 function clearCheckpoints(): void {
@@ -681,7 +683,7 @@ function _turnCheckpointId(el: Element): string | null {
 }
 
 async function rerunFromStep(btn: HTMLElement): Promise<void> {
-    if (aiBusy()) return;
+    if (aiBusy()) { alert('An AI task is running — stop it before rerunning.'); return; }   // here too: the lease below must not be taken and released under a running turn
     await _withChatLease(null, () => _rerunFromStepLeased(btn));
 }
 async function _rerunFromStepLeased(btn: HTMLElement): Promise<void> {
@@ -1618,8 +1620,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     setLastUserMessageText(rawText);
     setCurrentUserIntent(rawText); // used by intent validation in executeToolAsync
     (window as any).resetIntentTaint?.();   // a new request: nothing external has been read yet
-    // The names of the modules the agent wrote belong to this chat's project: another chat starts without them (R62-1: the set was never cleared and grew over the session).
-    if (_agentFilesChat !== activeChatId) { _agentFilesChat = activeChatId; resetAgentFiles(); }
+    _forgetOtherChatFiles();
     if (rawText.trim()) _userInputHistory.push(rawText);
     endPreparation(_prep);
     setAgentStreaming(true);
@@ -2072,6 +2073,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
     const _evtSess = _s._session;
     const _histBefore = _evtSess.deriveMessages();
 
+    _forgetOtherChatFiles();   // a queued, /loop or /goal turn passes here, not through agentSend
     // Reset reactive-trigger bookkeeping — see agentSend for rationale.
     _resetPerTurnState(_histBefore);
     const _isFirstTurn = _histBefore.length === 0;

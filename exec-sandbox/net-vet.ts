@@ -19,6 +19,8 @@ async function bodyText(body: any): Promise<string> {
     if (typeof Blob === 'function' && body instanceof Blob) { if (body.size > BODY_CHECK_MAX_BYTES) throw _tooBig(); return await body.text(); }
     if (typeof FormData === 'function' && body instanceof FormData) {
         const parts: string[] = [];
+        let size = 0;
+        for (const [, v] of body.entries()) if ((size += typeof v === 'string' ? v.length : v.size) > BODY_CHECK_MAX_BYTES) throw _tooBig();
         for (const [k, v] of body.entries()) parts.push(k, typeof v === 'string' ? v : await v.text());
         return parts.join('\n');
     }
@@ -32,6 +34,6 @@ export async function summarizeRequest(input: any, init: any = {}): Promise<Requ
     const method = String(init.method ?? (isReq ? input.method : 'GET')).toUpperCase();
     const headers: Record<string, string> = {};
     new Headers(init.headers ?? (isReq ? input.headers : undefined)).forEach((v, k) => { headers[k] = v; });
-    const body = init.body != null ? await bodyText(init.body) : isReq && input.body ? await input.clone().text() : '';
+    const body = init.body != null ? await bodyText(init.body) : isReq && input.body ? await bodyText(await input.clone().blob()) : '';   // as a Blob: the size cap holds here too
     return { url, method, headers, body };
 }

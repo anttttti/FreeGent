@@ -38,7 +38,8 @@ Do not run `git push` directly. Use `./deploy.sh`, which runs the safety, bug an
 ./deploy.sh --check-only     # checks and build, no deploy
 ./deploy.sh --git-only       # push to GitHub (Pages deploys from main)
 ./deploy.sh --worker-only    # deploy the Cloudflare Worker
-./deploy.sh                  # both
+./deploy.sh                  # git, and the Worker if cf-worker/ changed since its last deploy
+./deploy.sh --all            # both
 ```
 
 The Cloudflare token is read from `CLOUDFLARE_API_TOKEN` or `~/.config/freegent/credentials`, never from the repository.

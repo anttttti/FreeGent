@@ -13,6 +13,7 @@ describe('parseLoopCommand', () => {
         for (const a of ['5x go', 'x5 go', '5 times go']) expect(start(a)).toMatchObject({ prompt: 'go', maxRuns: 5 });
     });
     it('a bare number or a number in the prompt is not a count', () => {
+        expect(start('3x fix this:\n  a\n  b')).toMatchObject({ prompt: 'fix this:\n  a\n  b', maxRuns: 3 });   // the request keeps its lines
         expect(start('5 ways to sort')).toMatchObject({ prompt: '5 ways to sort', maxRuns: null });
         expect(start('fix it 3x')).toMatchObject({ prompt: 'fix it 3x', maxRuns: null });   // only the first words are limits
     });

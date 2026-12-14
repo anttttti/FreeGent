@@ -566,7 +566,6 @@ const _adding = new Set<string>();
 async function addMcpServer(opts: { name: string; url: string; headers?: Record<string, string>; id?: string;
                                     enabledTools?: string[]; toolNote?: string; libraryId?: string; readOnly?: boolean;
                                     trustAnnotations?: boolean }): Promise<McpServer> {
-    _serverDownUntil.clear();   // a server the person has just added or re-added is asked again
     const url = String(opts.url || '').trim();
     let u: URL;
     try { u = new URL(url); } catch { throw new Error('Not a valid URL'); }
@@ -600,6 +599,7 @@ async function addMcpServer(opts: { name: string; url: string; headers?: Record<
     if (instructions) entry.instructions = instructions;
     entry.notesChecked = true;
     if (opts.libraryId) entry.libraryId = opts.libraryId;
+    _serverDownUntil.delete(entry.id);   // a server the person has just added or re-added is asked again
     list.push(entry);
     saveMcpServers(list);
     (window as any).revokeToolApprovals?.(`mcp__${entry.id}__`);   // grants given in this tab to an earlier server with this id do not carry over

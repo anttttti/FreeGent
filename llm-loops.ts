@@ -2630,8 +2630,9 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     // isCustom triggers per-step token clamping below; definition shared with the payload builder.
     const isCustom    = isCustomEndpoint(ep);
     const isGoogle    = provider === 'google';
-    const googleThinkBudget = isGoogle && modelSupportsThinking(provider, model)
-        ? (forWorker ? getWorkerThinkingBudget() : thinkingLevelBudget('google')) : 0;
+    let googleThinkBudget = isGoogle ? (forWorker ? getWorkerThinkingBudget() : thinkingLevelBudget('google')) : 0;
+    // A model not marked as thinking is sent no level; only an explicit Off (0) still goes out. -1: no field.
+    if (isGoogle && googleThinkBudget !== 0 && !modelSupportsThinking(provider, model)) googleThinkBudget = -1;
     const defaultMaxTokens = isNvidia ? 65536
         : (isGoogle && googleThinkBudget > 0 ? 65536
         : (isCustom ? getOAIContextTokens() : 32768));

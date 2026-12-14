@@ -4,6 +4,9 @@
 // session database is portable between the two, not just an assertion.
 // Browser-safe: no Node or WASM imports.
 
+/** Sealed (pre-compaction) generations kept beside the live one, in both stores. */
+export const KEEP_SEALED = 20;
+
 export const SESSION_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_meta (
   key   TEXT PRIMARY KEY,
@@ -29,7 +32,7 @@ CREATE TABLE IF NOT EXISTS chats (
 -- the new current one — same idea as Hermes Agent's session lineage, except the lineage
 -- lives inside ONE chat_id/one chats row instead of spinning off a new visible session, so
 -- the chat list UI sees nothing different. Only the latest generation is "the chat" for
--- normal reads; every prior generation stays fully queryable for recovery/debugging.
+-- normal reads; the newest KEEP_SEALED earlier generations stay queryable for recovery/debugging, older ones are removed.
 -- raw=1 rows are append-only captures of content that would otherwise be silently lost
 -- (fn-tag tool-call text before parseFnTagCalls strips it, tool results before
 -- truncateResultForHistory shortens them, failed requests) — NOT tied to seq/replace

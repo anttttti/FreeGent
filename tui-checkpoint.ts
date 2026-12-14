@@ -141,7 +141,7 @@ export async function restoreSnapshot(root: string, snap: Snapshot): Promise<Res
         if (same) continue;
         // Folders are made only where they would be inside the workspace: a linked parent sent `mkdir -p` outside it (review of a15a727).
         if (await ancestorOutside(to)) { (result.skippedOutside ??= []).push(rel); continue; }
-        await mkdir(dirname(to), { recursive: true });
+        try { await mkdir(dirname(to), { recursive: true }); } catch { (result.failed ??= []).push(rel); continue; }   // a file now stands where the folder was
         // The copy goes into the workspace, not through a link the turn put in its place: a symlink or hard link at the path would send the write to a file
         // outside it, and so would a linked parent directory (overnight exploration E037, E039).
         try {

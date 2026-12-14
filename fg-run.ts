@@ -199,7 +199,7 @@ if (!task && !promptText && !_flag('--print-model')) { console.error('Error: pro
 const loopCmd = task && /^\/loop(\s|$)/i.test(task) ? parseLoopCommand(task.slice(5)) : null;
 if (loopCmd?.op === 'error') _fail(loopCmd.message);
 if (loopCmd?.op === 'reset') _fail('/loop needs a request: freegent -p "/loop 5x do something".');
-if (loopCmd && promptText) _fail('/loop repeats an agent run; it does not work with --prompt or -p --no-tools.');
+if (promptText && /^\/loop(\s|$)/i.test(promptText)) _fail('/loop repeats an agent run; it does not work with --prompt or -p --no-tools.');
 if (loopCmd?.op === 'start') { task = loopCmd.prompt; startLoop(loopCmd, null); _note(`[fg-run] loop:      ${describeLimits(loopCmd)}`); }
 
 const workspaceRoot = resolve(workspacePath);

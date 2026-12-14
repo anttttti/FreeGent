@@ -3,6 +3,9 @@
 // Replaces browser-sqlite-adapter.ts for deployments without cross-origin isolation.
 // Registered as the session store via setSessionStore() on initIDBSession().
 
+import { KEEP_SEALED } from './session-schema.js';
+export { KEEP_SEALED };
+
 const _DB_NAME    = 'fg-session';
 // v2: chatId index on turn_log, checkpoint_attachments store.
 const _DB_VERSION = 3;
@@ -223,7 +226,7 @@ export class IDBSessionAdapter {
         const tx = this._db.transaction('turn_log', 'readwrite');
         let n = 0;
         const cur = tx.objectStore('turn_log').openCursor();
-        cur.onsuccess = () => { const c = cur.result; if (c) { if (String(c.value?.ts ?? '') < cutoff) { c.delete(); n++; } c.continue(); } };
+        cur.onsuccess = () => { const c = cur.result; if (c) { if (c.value?.ts && String(c.value.ts) < cutoff) { c.delete(); n++; } c.continue(); } };
         await _commit(tx);
         return n;
     }
@@ -284,8 +287,7 @@ export class IDBSessionAdapter {
 }
 
 /** How many sealed (pre-compaction) generations of a chat are kept beside the live one. */
-export const KEEP_SEALED = 20;
-const _clip = (v: unknown, max: number): string | null | undefined => v == null ? (v as null | undefined) : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters]` : String(v);
+const _clip = (v: unknown, max: number): string | null | undefined => v == null ? (v as null | undefined) : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters, see the chat]` : String(v);
 
 // ── Init ───────────────────────────────────────────────────────────────────────
 

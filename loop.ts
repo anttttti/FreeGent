@@ -67,7 +67,7 @@ export function parseLoopCommand(arg: string, now: Date = new Date()): LoopComma
         if (lw === 'for' && next && (parseDuration(next) !== null || /^\d+x$/.test(next) || /^\d+$/.test(next) && /^times?$/.test(words[i + 2]?.toLowerCase() ?? ''))) continue;   // "for 30m", "for 3 times"
         break;
     }
-    const prompt = words.slice(i).join(' ');
+    const prompt = i < words.length ? arg.trim().replace(new RegExp(`^(?:\\S+\\s+){${i}}`), '') : '';   // the request keeps its own line breaks
     if (!prompt) return { op: 'error', message: `The loop has no prompt. ${LOOP_USAGE}` };
     return { op: 'start', prompt, maxRuns, deadline };
 }

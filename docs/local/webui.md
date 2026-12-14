@@ -79,7 +79,7 @@ npx wrangler secret put FG_DEV_KEY         # the Developer key
 Then paste the Developer key into Settings → Credentials → Developer key. Without a Developer key the Worker never injects its keys. Use is limited by a per-IP rate limit (`ratelimits` in `wrangler.toml`), and the Worker returns only `true`/`false` per provider from `/keys`, never the key values.
 
 After adding provider support, deploy both the Worker and the WebUI (`./deploy.sh`
-from the repository root). A Worker-only deployment or a secret upload does not
+from the repository root: it deploys the Worker when `cf-worker/` changed). A Worker-only deployment or a secret upload does not
 publish the WebUI's Settings fields or model catalog. Use `./deploy.sh --git-only`
 if the Worker is already up to date and only the frontend needs publishing.
 

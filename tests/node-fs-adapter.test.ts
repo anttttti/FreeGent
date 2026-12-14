@@ -54,6 +54,14 @@ describe('NodeFsAdapter agentReadFile', () => {
     });
 });
 
+describe('NodeFsAdapter listing with a sidecar', () => {
+    it('refuses a directory outside the workspace, as without one', async () => {
+        const a = new NodeFsAdapter(mkdtempSync(join(tmpdir(), 'fg-ws-')), { sidecarRoot: mkdtempSync(join(tmpdir(), 'fg-side-')), sidecarPrefixes: ['memory/'] });
+        await expect(a.agentListFilesInDir('../..')).rejects.toThrow(/escapes/);
+        await expect(a.agentListFilesInDir('/etc')).rejects.toThrow(/absolute/);
+    });
+});
+
 describe('NodeFsAdapter and symbolic links that leave the workspace (security review 2026-12-05 H-3)', () => {
     it('writes and deletes through such a link are refused, links inside the workspace still work, reads follow', async () => {
         const outside = mkdtempSync(join(tmpdir(), 'fg-out-')); writeFileSync(join(outside, 'secret.txt'), 'S');
@@ -62,7 +70,7 @@ describe('NodeFsAdapter and symbolic links that leave the workspace (security re
         const a = new NodeFsAdapter(root);
         await expect(a.agentWriteFile('out/new.txt', 'x')).rejects.toThrow(/symbolic link/);
         await expect(a.agentWriteFile('f.txt', 'x')).rejects.toThrow(/symbolic link/);
-        await expect(a.agentDeleteFile('out/secret.txt')).rejects.toThrow();
+        await expect(a.agentDeleteFile('out/secret.txt')).rejects.toThrow(/symbolic link/);
         expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('S');
         expect(existsSync(join(outside, 'new.txt'))).toBe(false);
         await a.agentWriteFile('alias/ok.txt', 'ok'); expect(readFileSync(join(root, 'real/ok.txt'), 'utf8')).toBe('ok');

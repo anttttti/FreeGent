@@ -6,6 +6,7 @@ import { appendFileSync, readFileSync, writeFileSync, renameSync, mkdirSync, exi
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { credentialFreeSettings } from './profile-keys.js';
 
 const KEEP = 500;          // lines kept on disk, and offered
 const MAX_LINE = 20_000;   // a pasted file is not history
@@ -31,6 +32,8 @@ export function loadInputLog(path: string): string[] {
 export function appendInputLog(path: string, text: string): void {
     const t = text.trim();
     if (!t || t.length > MAX_LINE) return;
+    const set = /^\/set\s+(\S+)\s+([\s\S]+)$/.exec(t);
+    if (set && !(set[1] in credentialFreeSettings({ [set[1]]: set[2] }))) return;   // a key typed into /set stays off the disk, as it stays out of the profile
     try {
         mkdirSync(join(path, '..'), { recursive: true, mode: 0o700 });
         appendFileSync(path, JSON.stringify(t) + '\n', { mode: 0o600 });
