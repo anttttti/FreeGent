@@ -29,6 +29,12 @@ describe('1.11 test fixtures the run removed again are not left', () => {
         expect(testFixtures(task, ['useradd testuser', mk, 'userdel -r testuser', 'rm -f /etc/sudoers.d/90-test'])).toEqual([]);
         expect(testFixtures(task, ['useradd testuser'])).toEqual(['user testuser']);
     });
+    it('a long run of flags is read in linear time, and a flag with a value still is', () => {
+        const t0 = Date.now();
+        expect(testFixtures(task, ['useradd ' + '-a '.repeat(40) + '!'])).toEqual([]);
+        expect(Date.now() - t0).toBeLessThan(500);   // 40 flags took about a second before: 2^n readings
+        expect(testFixtures(task, ['useradd -m -s /bin/bash testuser'])).toEqual(['user testuser']);
+    });
     it('only the paths an rm names are removed from the report (a grep for the word rm is not an rm)', () => {
         const base = ['useradd testuser', mk, 'echo "testuser ALL=(ALL) ALL" > /etc/sudoers.d/91-more', 'userdel testuser'];
         expect(testFixtures(task, [...base, 'rm /etc/sudoers.d/90-test'])).toEqual(['/etc/sudoers.d/91-more']);

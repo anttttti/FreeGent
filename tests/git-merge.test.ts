@@ -97,6 +97,14 @@ describe('mergeBranches', () => {
         expect(merged).toEqual({ 'doc.txt': L('a', 'B-main', 'c', 'd', 'e', 'F-feat', 'g'), 'x.txt': 'X-feat', 'new.txt': 'N' });   // gone.txt deleted by feat
     });
 
+    it('says so, and does not crash, when the branches share no history (GitHub sends no merge base)', async () => {
+        const r = await fakeRepo();
+        await r.commit('rootA', { 'a.txt': 'A' }, null);
+        await r.commit('rootB', { 'b.txt': 'B' }, null);
+        r.branches.main = 'rootA'; r.branches.feat = 'rootB';
+        await expect(mergeBranches(r.call, 'o/r', 'main', 'feat')).rejects.toThrow(/share no history/);
+    });
+
     it('returns conflicts first, changing nothing, and finishes with a resolution', async () => {
         const r = await branches();
         await r.commit('main2', { 'doc.txt': doc.replace('f', 'F-main'), 'x.txt': 'X', 'gone.txt': 'G' }, 'main1'); r.branches.main = 'main2';

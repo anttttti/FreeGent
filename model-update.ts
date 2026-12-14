@@ -119,7 +119,6 @@ function _createdReader(all: any[]): (m: any) => number | undefined {
     return (m: any) => {
         const c = m?.created;
         if (typeof c !== 'number' || c < _MIN_REAL_CREATED) return undefined;
-        if (all.length >= 3 && counts.get(c)! > all.length / 2) return undefined;
         return counts.get(c)! >= 3 ? undefined : c;   // 3+ models on one timestamp = placeholder, not a release date
     };
 }

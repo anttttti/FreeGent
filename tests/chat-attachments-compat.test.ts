@@ -108,7 +108,7 @@ describe('attachment delivery', () => {
         vi.spyOn(postTurn,'repairLedgerIfBroken').mockResolvedValue(undefined);
         vi.spyOn(postTurn,'runPostTurnAgents').mockResolvedValue(undefined);
         W.addVoiceButtons=()=>{};W.saveHistory=()=>{};W.updateChatMetaLastAt=()=>{};
-        W._updateLogBadge=()=>{};W.generateAndShowSuggestion=()=>{};
+        W.generateAndShowSuggestion=()=>{};
         setRoleObject(null);setChatHistory([]);
         localStorage.setItem('fg_main_models',JSON.stringify(['kilo|nvidia/nemotron-3.5-lightning:free']));localStorage.setItem('fg_kilo_key','sk-test');
         let captured:any;

@@ -376,7 +376,7 @@ export function testFixtures(task: string, commands: string[]): string[] {
     // A heredoc body is part of the command that opens it: `cat > /etc/sudoers.d/90-test <<EOF` and the rule on the next line are one write (review of 808820d).
     const joined = (cmd: string) => String(cmd).replace(/(<<-?\s*['"]?(\w+)['"]?)[ \t]*\n([\s\S]*?)\n[ \t]*\2\b/g, (_m, open, _t, body) => `${open} ${String(body).replace(/\n/g, ' ')}`);
     for (const cmd of commands) for (const line of joined(cmd).split(/\n|&&|;/)) {
-        const u = /\b(useradd|adduser|groupadd)\s+(?:-\S+\s+(?:\S+\s+)?)*([A-Za-z_][\w.-]*)\s*$/.exec(line);
+        const u = /\b(useradd|adduser|groupadd)\s+(?:-\S+\s+(?:(?!-)\S+\s+)?)*([A-Za-z_][\w.-]*)\s*$/.exec(line);   // a flag's value does not start with `-`: a run of flags had 2^n ways to be read
         if (u) { made.set(u[2], u[1] === 'groupadd' ? 'group' : 'user'); if (u[1] !== 'groupadd') created.add(u[2]); }   // a group is reported as a group (review of 808820d)
         // Cleaned up again: a fixture the run removed (userdel, groupdel, rm of its sudoers file) is not left (harness review 1.11).
         const gone = /\b(?:userdel|deluser|groupdel|delgroup)\s+(?:-\S+\s+)*([A-Za-z_][\w.-]*)(?:\s*(?:\d?>>?\s*\S+|\|\|.*|&&.*|;.*))*\s*$/.exec(line);   // a redirect or `|| true` after the name is still the userdel

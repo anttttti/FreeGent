@@ -1141,7 +1141,7 @@ async function _processQueue(): Promise<void> {
     if (_dq && typeof (_dq as Promise<void>).then === 'function') {
         const _dqPrep = beginPreparation('turn', { chat: activeChatId as string | null });
         try { await _dq; } finally { endPreparation(_dqPrep); }
-        if (_dqPrep && !_dqPrep.lease.valid()) { releaseChatLease(leaseChat); return; }   // Stop or a new chat meanwhile
+        if (_dqPrep && !_dqPrep.lease.valid()) { releaseChatLease(leaseChat); setTimeout(() => _processQueue(), 0); return; }   // Stop or a new chat meanwhile: the messages still queued go on, as after a cancelled preparation
     }
     try {
         const r = await runAgentTurn(msg.text, null);

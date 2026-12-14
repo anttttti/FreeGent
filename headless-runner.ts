@@ -92,7 +92,7 @@ const _noop = () => {};
 for (const fn of ['showSettings', 'renderModelCatalogTable',
                    'refreshTasks', 'notifyLocalFileChanged', 'scheduleArtifactRefresh',
                    'maybeRunInitAgent', 'openArtifactTab',
-                   'renderSkillsList', 'renderSkillsChecklist', 'addVoiceButtons']) {
+                   'renderSkillsChecklist', 'addVoiceButtons']) {
     // Assign through globalThis (not dom.window directly) so ES-module code that
     // resolves these as bare free variables (via the windowProxy mirror) sees the stub too —
     // writing straight to dom.window bypasses the proxy's mirroring set trap.

@@ -45,7 +45,3 @@ export function cancelPreparation(): boolean {
     p.wake();
     return true;
 }
-export type TurnPhase = 'idle' | 'preparing' | 'streaming' | 'job';
-export function turnPhase(streaming: boolean, job: string): TurnPhase {
-    return job ? 'job' : _cur ? 'preparing' : streaming ? 'streaming' : 'idle';
-}

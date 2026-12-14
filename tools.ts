@@ -785,7 +785,7 @@ async function _disambiguatePatchHunk(filePath, hunk, candidateLines, fileLines)
     const prompt = `A patch for "${filePath}" removes:\n\`\`\`\n${removed}\n\`\`\`\nand adds:\n\`\`\`\n${added}\n\`\`\`\n\nThis content was found at multiple places. Reply with only the candidate number (1, 2, …) that is the correct edit target.\n\n${candidateBlocks}`;
     try {
         const text = await callLLMComplete(prompt, { temperature: 0, maxTokens: 8, label: 'worker:locate:locate', allowPartial: true });
-        const n = parseInt(text.trim());
+        const n = /^\d+$/.test(text.trim()) ? parseInt(text.trim(), 10) : NaN;
         return (!isNaN(n) && n >= 1 && n <= candidateLines.length) ? candidateLines[n - 1] : null;
     } catch { return null; }
 }
@@ -2573,7 +2573,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
     // are skipped while the allowlist is active, and redirects are not followed.
     const _sandboxed = isFetchAllowActive();
     const _denied = checkFetchAllowed(args.url);
-    if (_denied) return { error: _denied };
+    if (_denied) return { error: `fetch_url: ${_denied}` };
     // GitHub HTML pages are blocked for bots. Rewrite blob URLs to raw content
     // deterministically; capture repo-root URLs for a README fallback on failure.
     const _ghBlobMatch = _sandboxed ? null : /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+)\/blob\/([^/?#]+)\/(.+?)(?:\?.*)?$/.exec(args.url);

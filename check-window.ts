@@ -59,7 +59,7 @@ async function _ping(ms: number): Promise<boolean> {
 
 let _declinedAt = 0;
 let _openedSilently = false;   // FreeGent opened the window itself (no click): it closes it again when the check is done
-const SILENT_BLOCKED = 'fg_check_silent_blocked';   // the browser refused a window opened without a click: the bar asks from now on (this tab session)
+const SILENT_BLOCKED = 'fg_check_silent_blocked';   // when a window opened without a click got no answer: the bar asks for the next five minutes (a slow open is not a refusal, R97-2)
 
 const _openWindow = (): void => {
     try { window.open(checkWindowUrl(), '_blank', 'noopener,popup,width=520,height=420'); } catch {}
@@ -97,11 +97,11 @@ export async function ensureCheckWindow(askUser = true): Promise<boolean> {
     if (await _ping(1000)) return true;
     // First just open it: with a recent click, or where the browser lets this site open windows, nobody is asked anything, and the window is closed after the check.
     // A browser that refuses (no click, pop-ups blocked) is remembered for the tab session, and the bar asks instead.
-    let blocked = false; try { blocked = sessionStorage.getItem(SILENT_BLOCKED) === '1'; } catch {}
+    let blocked = false; try { blocked = Date.now() - Number(sessionStorage.getItem(SILENT_BLOCKED)) < 5 * 60_000; } catch {}
     if (!blocked) {
         _openWindow();
         if (await _ping(2500)) { _openedSilently = true; return true; }
-        try { sessionStorage.setItem(SILENT_BLOCKED, '1'); } catch {}
+        try { sessionStorage.setItem(SILENT_BLOCKED, String(Date.now())); } catch {}
     }
     if (!askUser || Date.now() - _declinedAt < 10 * 60_000) return false;   // a gate must not wait for a click; asked recently and refused or ignored
     const asked = await _askToOpen();
@@ -132,6 +132,7 @@ export function loadInCheckWindow(path: string, content: string, onFrame: (d: an
 export function releaseCheckWindow(): void {
     if (!_openedSilently) return;
     _openedSilently = false;
+    _onFrame = null;
     _ch?.postMessage({ kind: 'close' });
     _lastBeat = 0;
 }

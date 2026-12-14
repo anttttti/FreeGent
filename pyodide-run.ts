@@ -263,18 +263,25 @@ os.chdir(${JSON.stringify(workDir)})
 
             // Try micropip only for top-level imports that aren't already importable
             // AND don't correspond to a local .py file or package in the workspace.
-            const imports = Array.from(new Set(
-                code.match(/^(?:import|from)\s+(\w+)/gm)?.map(m => m.replace(/^(?:import|from)\s+/, '').split(/\s/)[0]) || []
-            ));
-            if (imports.length > 0) {
+            // The names come from the parsed source, not a regex: a docstring or comment line ("from the docs ...") must not turn a word into a micropip install,
+            // which persists in the environment (R97-1).
+            {
                 const missing = await py.runPythonAsync(`
-import importlib.util, os
+import ast, importlib.util, os
+def _imports(src):
+    try: tree = ast.parse(src)
+    except SyntaxError: return []
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import): out += [a.name.split('.')[0] for a in n.names]
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module: out.append(n.module.split('.')[0])
+    return list(dict.fromkeys(out))
 def _is_local(name):
     for base in ['/workspace', ${JSON.stringify(workDir)}]:
         if os.path.exists(f'{base}/{name}.py') or os.path.isdir(f'{base}/{name}'):
             return True
     return False
-[m for m in ${JSON.stringify(imports)} if importlib.util.find_spec(m) is None and not _is_local(m)]
+[m for m in _imports(${JSON.stringify(code)}) if importlib.util.find_spec(m) is None and not _is_local(m)]
 `);
                 const plan = micropipPlan(missing?.toJs ? missing.toJs() : []);
                 missing?.destroy?.();

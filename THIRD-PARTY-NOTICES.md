@@ -8,7 +8,7 @@ The in-browser bash-compatible shell (`shiro/`) is based on [Shiro](https://gith
 
 ## Libraries the web app ships or loads from a CDN
 
-Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF.js, Turndown, SheetJS, jsdiff and GoatCounter's counter script are copied unmodified into `public/vendor/` and served from the app's own origin, so opening the page contacts no third-party host for styles or scripts. CodeMirror is bundled into the build. Acorn, 7-Zip and Pyodide still load at pinned versions from jsDelivr or esm.sh when used.
+Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF.js, Turndown, SheetJS, jsdiff and GoatCounter's counter script are copied into `public/vendor/` (source-map comments and fallback font URLs stripped from a few files, nothing else changed) and served from the app's own origin, so opening the page contacts no third-party host for styles or scripts. CodeMirror is bundled into the build. Acorn, 7-Zip and Pyodide still load at pinned versions from jsDelivr or esm.sh when used.
 
 | Library | Version | License |
 |---|---|---|
@@ -25,7 +25,7 @@ Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF
 | [CodeMirror 6](https://codemirror.net/) (`codemirror` and the language packs, bundled by Vite) | see `package.json` | MIT |
 | [GoatCounter](https://www.goatcounter.com/) (`count.js`, `public/vendor/goatcounter-count.js`) | as of 2026-12-05 | ISC |
 | [diff](https://www.npmjs.com/package/diff) (jsdiff, `public/vendor/diff.min.js`) | 9 | BSD-3-Clause |
-| [acorn](https://github.com/acornjs/acorn) (JavaScript parser for the post-edit parse check, via esm.sh) | 8.15.0 | MIT |
+| [acorn](https://github.com/acornjs/acorn) (JavaScript parser for the post-edit parse check, via esm.sh) | 8.19.0 | MIT |
 | [7-Zip](https://www.7-zip.org/) through [7z-wasm](https://www.npmjs.com/package/7z-wasm) | 1.2.0 | LGPL-2.1-or-later, with the unRAR restriction described in 7-Zip's license |
 | [Pyodide](https://pyodide.org/) (CPython for WebAssembly) | 0.28.3 | MPL-2.0. CPython is under the PSF license; Python packages loaded with `micropip` keep their own licenses. |
 

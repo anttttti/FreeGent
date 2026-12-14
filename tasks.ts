@@ -90,6 +90,7 @@ async function previewTask(path) {
         const err = document.createElement('div');
         err.className = 'workspace-empty';
         err.textContent = `Error loading preview: ${e.message}`;
+        taskPreviewEditor?.destroy?.(); taskPreviewEditor = null;   // its DOM was wiped above: the instance must not outlive it
         body.textContent = '';
         body.appendChild(err);
     }
@@ -242,15 +243,17 @@ async function openEditTaskDialog(path: string) {
 }
 
 // Split a task file into the parts the dialog edits and the rest, which is written back untouched.
-function parseTaskForEdit(content: string) {
+export function parseTaskForEdit(content: string) {
     const norm = content.replace(/\r\n/g, '\n');
     const split = splitFrontmatter(norm);
     const fmLines = split ? split.lines : [];
     const body = split ? split.body : norm;
     const fm: Record<string, string> = parseFmLines(fmLines);
     const critIdx = body.search(/^## Acceptance Criteria[ \t]*$/im);
-    const head = critIdx === -1 ? body : body.slice(0, critIdx);
-    let rest = '', critBlock = '';
+    // Without a criteria heading the description ends where the first other section starts (## Log, ## Attachments): those stay as they are, instead of becoming the description.
+    const firstSection = critIdx === -1 ? body.search(/^## /m) : -1;
+    const head = critIdx !== -1 ? body.slice(0, critIdx) : firstSection === -1 ? body : body.slice(0, firstSection);
+    let rest = critIdx === -1 && firstSection !== -1 ? body.slice(firstSection) : '', critBlock = '';
     const criteria: { text: string; checked: boolean }[] = [];
     if (critIdx !== -1) {
         const after = body.slice(critIdx).replace(/^.*\n?/, '');
@@ -457,7 +460,7 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
         $('atd-close').setAttribute('disabled', '');
         try {
             if (parsed && opts.path) {
-                const stripBullet = (l: string) => l.trim().replace(/^[-*]\s*(\[[ x]\]\s*)?/, '');
+                const stripBullet = (l: string) => l.trim().replace(/^[-*]\s*(\[[ xX]\]\s*)?/, '');
                 // The file may have changed since the dialog opened (another tab, the agent: status, ticked criteria, log lines). The
                 // dialog only replaces what the user edited in it; everything else comes from the file as it is now.
                 let latest = parsed;

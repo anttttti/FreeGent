@@ -19,6 +19,11 @@ describe('extractAttachmentNames', () => {
         expect(r.names).toEqual(['totals, Q4 & [x].csv', 'r.txt']);
         expect(r.text).toBe('caption');
     });
+    it('a workspace-path image note, which the writer emits, is read back like the others', () => {
+        const r = extractAttachmentNames('look\n[Attached image: shot, 1.png, 2.5 KB; original available at shot, 1.png]');
+        expect(r.names).toEqual(['shot, 1.png']);
+        expect(r.text).toBe('look');
+    });
     it('user text that merely looks like a note is kept', () => {
         expect(extractAttachmentNames('[Attached file: nothing]').text).toBe('[Attached file: nothing]');
     });

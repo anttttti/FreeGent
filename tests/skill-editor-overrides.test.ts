@@ -69,7 +69,7 @@ describe('deleting a custom rule (259)', () => {
 
 describe('an open editor survives a redraw of the list (342/344)', () => {
     it('keeps its open state, unsaved text and focus when an unrelated rule is toggled', () => {
-        document.body.innerHTML = '<div id="settings-skills-list"></div><div id="skills-list"></div>';
+        document.body.innerHTML = '<div id="settings-skills-list"></div>';
         W.skillsRegistry.clear();
         W.skillsRegistry.set('mine', { name: 'mine', type: 'rule', path: 'rules/mine/RULE.md', description: '', trigger: 'kw', body: 'original body' });
         W.renderSkillsChecklist();

@@ -15,8 +15,10 @@ export async function pagesInfo(call: GhCall, repo: string): Promise<PagesInfo> 
 }
 
 // Turn Pages on for `branch` (or point it there), then report the state. A private repository on a plan without Pages answers 422/403: shown as is.
-export async function enablePages(call: GhCall, repo: string, branch: string, path = '/'): Promise<PagesInfo> {
+export async function enablePages(call: GhCall, repo: string, branch: string, wantPath?: string): Promise<PagesInfo> {
     const cur = await pagesInfo(call, repo);
+    // A site already served from a folder (/docs) keeps it unless the caller names another: publishing must not move it to the root.
+    const path = wantPath ?? (cur.enabled && cur.path ? cur.path : '/');
     if (!cur.enabled) await need(call, 'POST', `/repos/${repo}/pages`, { source: { branch, path } });
     else if (cur.branch !== branch || cur.path !== path) await need(call, 'PUT', `/repos/${repo}/pages`, { source: { branch, path } });
     return pagesInfo(call, repo);
@@ -36,7 +38,7 @@ export function siteUrl(repo: string, suffix: string | null | undefined): { url:
 // Where the Worker says sites live (GET /keys → sitesSuffix); null when it has none or cannot be asked (offline, privacy level).
 export async function sitesSuffix(worker: string): Promise<string | null> {
     try {
-        const r = await fetch(`${worker.replace(/\/$/, '')}/keys`);
+        const r = await fetch(`${worker.replace(/\/$/, '')}/keys`, { signal: AbortSignal.timeout(15_000) });   // a Worker that never answers must not leave the git panel busy
         const s = (await r.json())?.sitesSuffix;
         return typeof s === 'string' && /^\.[a-z0-9]+(?:[.-][a-z0-9]+)*$/i.test(s) ? s : null;
     } catch { return null; }

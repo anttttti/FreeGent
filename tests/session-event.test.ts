@@ -359,6 +359,27 @@ describe('SessionRegistry', () => {
             expect(msgs.some(m => m.role === 'user' && (m.content as string)?.includes('persist me'))).toBe(true);
             expect(msgs.some(m => m.role === 'assistant')).toBe(true);
 
+            await reg2.flush();   // the end-seed marker is written on resume
+            await fs.rm(dir, { recursive: true, force: true });
+        });
+
+        it('an event appended after a resume survives the next resume (the end-seed marker is persisted)', async () => {
+            const dir = `/tmp/fg-test-session-gap-${Date.now()}`;
+            const { default: fs } = await import('node:fs/promises');
+            await fs.mkdir(`${dir}/events`, { recursive: true });
+            reg.setPersistence(initPersistence(dir, 0));
+            const s1 = reg.create({ id: 'gap1', chatId: 'c' });
+            s1.append('user/message', { role: 'user', content: 'first' }, { surfaceOp: 'append' });
+            s1.append('turn/start', { turn: 0, chatId: 'c' });
+            await reg.flush();
+            const regB = new SessionRegistry(); regB.setPersistence(initPersistence(dir, 0));
+            const s2 = await regB.resume('gap1');
+            s2.append('user/message', { role: 'user', content: 'after resume' }, { surfaceOp: 'append' });
+            await regB.flush();
+            const regC = new SessionRegistry(); regC.setPersistence(initPersistence(dir, 0));
+            const s3 = await regC.resume('gap1');
+            expect(s3.deriveMessages().map((m: any) => m.content)).toContain('after resume');
+            await regC.flush();
             await fs.rm(dir, { recursive: true, force: true });
         });
 
@@ -378,6 +399,7 @@ describe('SessionRegistry', () => {
             const back = await reg2.resume(child.id);
             const texts = back.deriveMessages().map(m => String(m.content));
             expect(texts).toEqual(expect.arrayContaining(['shared start', 'child only']));
+            await reg2.flush();
             await fs.rm(dir, { recursive: true, force: true });
         });
 
@@ -399,6 +421,7 @@ describe('SessionRegistry', () => {
             reg3.setPersistence(initPersistence(dir, 0));
             const again = await reg3.resume(child.id);
             expect(again.deriveMessages().map(m => String(m.content))).toEqual(expect.arrayContaining(['shared start', 'after resume']));
+            await reg3.flush();   // the end-seed marker written on resume
             await fs.rm(dir, { recursive: true, force: true });
         });
     });

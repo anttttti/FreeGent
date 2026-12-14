@@ -7,13 +7,16 @@ export interface RequestSummary { url: string; method: string; headers: Record<s
 const UNCHECKED = /^(?:data|blob):/i;   // no network
 export const needsVetting = (url: string): boolean => !UNCHECKED.test(url);
 
+// Decoding a body is a copy of it as text (two bytes a character), and the page makes another to check it: past this size it is refused like a stream, not copied.
+const BODY_CHECK_MAX_BYTES = 16 * 1024 * 1024;
+const _tooBig = () => new TypeError('this request body is over 16 MB and cannot be checked before it is sent');
 async function bodyText(body: any): Promise<string> {
     if (body == null) return '';
     if (typeof body === 'string') return body;
     if (body instanceof URLSearchParams) return body.toString();
-    if (body instanceof ArrayBuffer) return new TextDecoder().decode(body);
-    if (ArrayBuffer.isView(body)) return new TextDecoder().decode(body);
-    if (typeof Blob === 'function' && body instanceof Blob) return await body.text();
+    if (body instanceof ArrayBuffer) { if (body.byteLength > BODY_CHECK_MAX_BYTES) throw _tooBig(); return new TextDecoder().decode(body); }
+    if (ArrayBuffer.isView(body)) { if (body.byteLength > BODY_CHECK_MAX_BYTES) throw _tooBig(); return new TextDecoder().decode(body); }
+    if (typeof Blob === 'function' && body instanceof Blob) { if (body.size > BODY_CHECK_MAX_BYTES) throw _tooBig(); return await body.text(); }
     if (typeof FormData === 'function' && body instanceof FormData) {
         const parts: string[] = [];
         for (const [k, v] of body.entries()) parts.push(k, typeof v === 'string' ? v : await v.text());

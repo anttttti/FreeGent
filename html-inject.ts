@@ -6,7 +6,7 @@
 // What the HTML parser would see as a tag: a comment, a raw-text or template element (its content is not markup: a `<head>` there is text or inert),
 // or a tag whose quoted attribute values may hold `>` and `<head>`. The first real <head> open tag is the insertion point (explorations O019, X008).
 const _ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`;
-const _TOKEN = new RegExp(`<!--[\\s\\S]*?-->|<(script|style|textarea|title|template|xmp|noembed|noframes|iframe)(?=[\\s/>])${_ATTRS}>[\\s\\S]*?(?:<\\/\\1\\s*>|$)|<(\\/?)([a-zA-Z][^\\s/>]*)${_ATTRS}>`, 'gi');
+const _TOKEN = new RegExp(`<!--[\\s\\S]*?-->|<(script|style|textarea|title|template|xmp|noembed|noframes|noscript|iframe)(?=[\\s/>])${_ATTRS}>[\\s\\S]*?(?:<\\/\\1\\s*>|$)|<(\\/?)([a-zA-Z][^\\s/>]*)${_ATTRS}>`, 'gi');
 function headOpenEnd(html: string): number {
     _TOKEN.lastIndex = 0;
     for (let m; (m = _TOKEN.exec(html)); ) {

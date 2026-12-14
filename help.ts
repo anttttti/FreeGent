@@ -132,6 +132,7 @@ interface Step {
 
 let steps: Step[] = [];
 let idx = -1;
+let entered = -1;   // the step whose `enter` has run: a resize redraws the card, and must not send the person back to the step's Settings tab
 let tourView = '';        // the view the tour was started in: it ends when another one is shown (explorations V003)
 let prevFocus: HTMLElement | null = null;
 const TOUR = 'fg-tour';
@@ -243,7 +244,7 @@ function renderTour() {
     const el = tourEl();
     if (!el) return;
     const s = steps[idx];
-    s.enter?.();
+    if (entered !== idx) { entered = idx; s.enter?.(); }
     for (const sel of s.sel) { const el = q(sel); if (visible(el)) { el!.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' as ScrollBehavior }); break; } }   // a row that scrolls (Settings tabs on a phone)
     if (!stepRect(s)) {   // a resize or a layout change took the target off the screen: go on with the next step that is there, or end the tour
         const next = steps.findIndex((x, k) => k > idx && usable(x));
@@ -297,7 +298,7 @@ export function closeTour(): void {
     tourEl()!.remove();
     document.removeEventListener('keydown', onTourKey, true);
     window.removeEventListener('resize', onResize);
-    idx = -1;
+    idx = -1; entered = -1;
     prevFocus?.focus?.();
 }
 

@@ -14,7 +14,7 @@ const num = (v: string | null) => (v === null || v === '' || !Number.isFinite(Nu
 
 // Own token wins; else the shared one when a Developer key and a Worker exist. The local dev server's /api/proxy is not a Worker (it holds no
 // shared GitHub token); a key it holds is a placeholder in the settings (__fgsk__…), which only that proxy can swap for the real one: send through it.
-export const isWorkerProxy = (proxy?: string) => !!proxy && !/\/api\/proxy\/?$/.test(proxy);
+const isWorkerProxy = (proxy?: string) => !!proxy && !/\/api\/proxy\/?$/.test(proxy);
 export function chooseGhAuth(s: { token?: string; devKey?: string; proxy?: string }): GhAuth {
     // A placeholder is only meaningful to the local dev proxy, which swaps it for the server's key: a Worker (or any other host) must never be sent one
     // (the dev server refuses to forward a server key to a non-local host), so with a Worker as the proxy it falls through to the shared token or none.

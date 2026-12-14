@@ -1,7 +1,7 @@
 // git-controller.ts — what the Git panel and the agent's git tools do, as functions of injected dependencies (no DOM here).
 // A controller is for one project: it holds the GitHub `call`, the workspace, the stash store, and the project's binding.
 import { pushCommit, listBranches, deleteBranch, type GhCall } from './git-remote.js';
-import { loadBinding, saveBinding, bindBranch, snapshot, statusOf, pushChanges, advance, remoteState, workspaceBytes,
+import { loadBinding, saveBinding, validRepo, bindBranch, snapshot, statusOf, pushChanges, advance, remoteState, workspaceBytes,
     type GitBinding, type GitStatus, type LocalFile, type RemoteState } from './git-project.js';
 import { checkout, branchFromHere, discard, stashSave, stashPop, stashList, stashDrop, fetchBlob, idbKv, workspaceWriter, isText, type Workspace, type KV, type StashEntry } from './git-sync.js';
 import { mergePull, mergeBranches, dec, type Resolution, type MergePullResult, type MergeBranchesResult } from './git-merge.js';
@@ -27,7 +27,7 @@ export class GitController {
     private local(): Promise<Record<string, LocalFile>> { return this.d.readFiles().then(snapshot); }
 
     async link(repo: string, branch = 'main'): Promise<GitBinding> {
-        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || repo.split('/').some(s => /^\.+$/.test(s))) throw new Error('Repository must be written owner/name');
+        if (!validRepo(repo)) throw new Error('Repository must be written owner/name');
         return this.save(await bindBranch(this.d.call, repo, branch.trim() || 'main', this.d.auth.mode === 'none' ? undefined : this.d.auth.mode));
     }
     unlink() { saveBinding(this.d.projectId, null); }
@@ -69,7 +69,11 @@ export class GitController {
 
     async branches() { const b = this.need(); return (await listBranches(this.d.call, b.repo)).map(x => ({ ...x, current: x.name === b.branch })); }
     async switchTo(name: string) { const b = this.need(), r = await checkout(this.d.call, b, await this.local(), name, this.d.ws); if (r.ok) this.save(r.binding); return r; }
-    async newBranch(name: string) { return this.save(await branchFromHere(this.d.call, this.need(), name)); }
+    async newBranch(name: string) {
+        name = name.trim();
+        if (!name || /^refs\//.test(name) || /[\s\x00-\x1f]/.test(name)) throw new Error('A branch name has no spaces and does not start with refs/.');
+        return this.save(await branchFromHere(this.d.call, this.need(), name));
+    }
     async deleteBranch(name: string) { const b = this.need(); if (name === b.branch) throw new Error('This is the branch the project is on'); await deleteBranch(this.d.call, b.repo, name); }
 
     async discard(paths?: string[]) { const b = this.need(); return discard(this.d.call, b, statusOf(b.files, await this.local()), this.d.ws, paths); }

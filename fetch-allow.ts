@@ -12,6 +12,8 @@
 // No allowlist (the default) → fetch_url behaves exactly as before.
 
 let _allowed: Set<string> | null = null;
+// `https://example.com.` is the same host as `https://example.com`: both sides are compared without the root dot, or an entry or a request written with one never matched.
+const _bare = (origin: string): string => origin.replace(/\.(?=(?::\d+)?$)/, '');
 
 // Parse a comma-separated list of origins. Throws on any malformed entry.
 export function parseFetchAllow(spec: string): string[] {
@@ -24,7 +26,7 @@ export function parseFetchAllow(spec: string): string[] {
             throw new Error(`--fetch-allow: only http(s) origins are allowed: ${raw}`);
         if (u.username || u.password || (u.pathname !== '/' && u.pathname !== '') || u.search || u.hash)
             throw new Error(`--fetch-allow: entry must be a bare origin (scheme://host[:port]): ${raw}`);
-        origins.push(u.origin);
+        origins.push(_bare(u.origin));
     }
     if (!origins.length) throw new Error('--fetch-allow: no origins given');
     return origins;
@@ -42,8 +44,8 @@ export function isFetchAllowActive(): boolean {
 export function checkFetchAllowed(url: string): string | null {
     if (!_allowed) return null;
     let origin: string;
-    try { origin = new URL(url).origin; }
-    catch { return `fetch_url: invalid URL: ${url}`; }
+    try { origin = _bare(new URL(url).origin); }
+    catch { return `invalid URL: ${url}`; }
     if (_allowed.has(origin)) return null;
-    return `fetch_url: ${origin} is outside this sandbox. Only ${[..._allowed].join(', ')} can be reached.`;
+    return `${origin} is outside this sandbox. Only ${[..._allowed].join(', ')} can be reached.`;   // the callers (fetch_url, the sandbox, relays, MCP) say which request it was
 }

@@ -21,7 +21,7 @@ const UNAVAILABLE_SUFFIX = ' [UNAVAILABLE]';
 
 function _hostname(url: string): string {
     try {
-        return new URL(url).hostname.toLowerCase();
+        return new URL(url).hostname.toLowerCase().replace(/\.$/, '');   // `example.com.` is `example.com`
     } catch {
         return '';
     }
@@ -110,8 +110,9 @@ export function annotateUrl(url: string): string {
  * Strip the [UNAVAILABLE] suffix to recover the raw URL before fetching.
  */
 export function stripUnavailable(url: string): string {
-    return url.endsWith(UNAVAILABLE_SUFFIX)
-        ? url.slice(0, -UNAVAILABLE_SUFFIX.length).trim()
+    const u = url.trimEnd();   // a stray newline or space after the suffix does not hide it
+    return u.endsWith(UNAVAILABLE_SUFFIX.trim())
+        ? u.slice(0, -UNAVAILABLE_SUFFIX.trim().length).trim()
         : url;
 }
 

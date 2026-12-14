@@ -77,7 +77,7 @@ export function adaptUuidArgs(args: string[]): string[] {
 }
 
 // ── Package manifest ─────────────────────────────────────────────────
-// URLs point to cdn.wasmer.io webc containers. WASM is extracted at download time.
+// Remote entries point to cdn.wasmer.io webc containers (or uutils.org); WASM is extracted at download time. Local entries are bundled under /shiro/wasm/.
 // Verified working as of 2025-06.
 
 const PACKAGE_MANIFEST: WasmPackage[] = [

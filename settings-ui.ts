@@ -1301,7 +1301,7 @@ function _handleDrop(event, containerId, targetIdx) {
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
     const list = getMainModelList();
     const sourceIdx = parseInt(event.dataTransfer.getData('text/plain'), 10);
-    if (sourceIdx < 0 || sourceIdx >= list.length || targetIdx < 0 || targetIdx >= list.length) return;
+    if (!Number.isInteger(sourceIdx) || sourceIdx < 0 || sourceIdx >= list.length || targetIdx < 0 || targetIdx >= list.length) return;
 
     if (_prioritySelected.size > 1 && _prioritySelected.has(list[sourceIdx])) {
         // Multi-drag: move all selected items to the drop position.

@@ -41,6 +41,7 @@ describe('computeStorageUsage', () => {
         expect(fmtStorageSize(512)).toBe('512 B');
         expect(fmtStorageSize(2_500)).toBe('2.5 KB');
         expect(fmtStorageSize(1_234_567)).toBe('1.23 MB');
+        expect(fmtStorageSize(999_999)).toBe('1.00 MB');   // not "1000 KB"
     });
 });
 

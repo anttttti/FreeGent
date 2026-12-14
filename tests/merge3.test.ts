@@ -4,6 +4,13 @@ const L = (...l: string[]) => l.map(x => x + '\n').join('');
 const base = L('a', 'b', 'c', 'd', 'e', 'f', 'g');
 
 describe('mergeText', () => {
+    it('merges a very long added span (push(...) of it would throw RangeError)', () => {
+        const big = Array.from({ length: 200_000 }, (_, i) => `l${i}\n`).join('');
+        const added = Array.from({ length: 140_000 }, (_, i) => `n${i}\n`).join('');
+        const r = mergeText(big, 'first\n' + big.slice(big.indexOf('\n') + 1), big + added);
+        expect(r.clean).toBe(true);
+        expect(r.segments.join('')).toBe('first\n' + big.slice(big.indexOf('\n') + 1) + added);
+    });
     it('takes a one-sided change, and the same change on both sides', () => {
         expect(mergeText(base, base, L('a', 'B', 'c', 'd', 'e', 'f', 'g'))).toEqual({ segments: [L('a', 'B', 'c', 'd', 'e', 'f', 'g')], clean: true });
         const same = L('a', 'X', 'c', 'd', 'e', 'f', 'g');

@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
     localStorage.clear();
-    document.body.innerHTML = '<div id="img-strip"></div><div id="agent-input" contenteditable></div><div id="agent-messages"></div><div id="convo-log-count"></div>';
+    document.body.innerHTML = '<div id="img-strip"></div><div id="agent-input" contenteditable></div><div id="agent-messages"></div>';
     W.clearImageAttachments(); W.setAgentStreaming(false); W.setAiJob('');
     W._resetModelWarmup = () => {}; W.clearSuggestion = () => {};
     vi.spyOn(W, 'isTaskCompletionRequest').mockResolvedValue(false);

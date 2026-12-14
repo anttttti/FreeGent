@@ -106,6 +106,10 @@ describe('checkSyntax — HTML', () => {
     it('checks any +json script type as JSON', async () => {
         expect(await checkSyntax('p.html', '<script type="application/manifest+json">{"name":}</script>')).toMatch(/SyntaxError/);
     });
+    it('an inline script with a data-src attribute is still checked', async () => {
+        expect(await checkSyntax('p.html', '<script data-src="x.js">const x = ;</script>')).toMatch(/SyntaxError/);
+        expect(await checkSyntax('p.html', '<script src="x.js">const x = ;</script>')).toBeNull();
+    });
     it('skips other types (text/babel, templates)', async () => {
         expect(await checkSyntax('p.html', '<script type="text/babel">const x = ;</script>')).toBeNull();
     });

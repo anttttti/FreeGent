@@ -79,6 +79,8 @@ export interface RestoreResult {
     ignoreRulesChanged?: boolean;
     /** Files whose path now sits behind a link that leaves the workspace: not written, not removed (a copy would overwrite a file outside it, a removal delete one). */
     skippedOutside?: string[];
+    /** Files that could not be put back (the path is now a folder, or the reverse). */
+    failed?: string[];
 }
 
 /** Put the workspace back as it was when `snap` was taken. Throws if the snapshot is not usable. */
@@ -147,7 +149,8 @@ export async function restoreSnapshot(root: string, snap: Snapshot): Promise<Res
             const lt = await lstat(to).catch(() => null);
             if (lt && (lt.isSymbolicLink() || (lt.isFile() && lt.nlink > 1))) await rm(to);   // replace the link itself, never write through it
         } catch { (result.skippedOutside ??= []).push(rel); continue; }
-        await copyFile(from, to);
+        // A path whose type changed (a file the turn made a folder) cannot take the copy: that one is reported, the restore goes on with the rest.
+        try { await copyFile(from, to); } catch { (result.failed ??= []).push(rel); continue; }
         result.restored.push(rel);
     }
     return result;

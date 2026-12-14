@@ -39,9 +39,10 @@ const LOCK_NAME = 'fg-key-vault';
 const HKDF_INFO = 'freegent key vault v2';
 
 /** localStorage names whose values the lock encrypts. */
+/** Settings that hold a credential inside a larger value (a model's key, a proxy or endpoint URL with user:password@, MCP headers): vaulted, and read apart by stored-credentials.ts. */
+export const STRUCTURED_CRED_NAMES = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
 export function isVaultName(name: string): boolean {
-    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_server_token' || name === 'fg_pass' || name === 'fg_mcp_servers'
-        || name === 'fg_custom_models' || name === 'fg_search_proxy' || name === 'fg_openai_url';   // the structured ones stored-credentials.ts lists: a model's key, a proxy or endpoint URL with user:password@
+    return /^fg_[a-z0-9]+_key$/.test(name) || name === 'fg_github_token' || name === 'fg_server_token' || name === 'fg_pass' || STRUCTURED_CRED_NAMES.includes(name);
 }
 
 interface VaultBlob { v: number; kind: 'passkey'; cred: string; prf: string; salt: string; iv: string; ct: string }
@@ -74,7 +75,7 @@ function _subtle(): SubtleCrypto | null {
 function _webauthn(): CredentialsContainer | null {
     if (typeof navigator === 'undefined' || typeof (globalThis as any).PublicKeyCredential === 'undefined') return null;
     if ((globalThis as any).isSecureContext === false) return null;
-    return navigator.credentials?.create && navigator.credentials?.get ? navigator.credentials : null;
+    return navigator.credentials ?? null;
 }
 /** A bare IPv4 or IPv6 address. A passkey belongs to a domain name (its relying party ID), so browsers
  *  refuse WebAuthn on an IP address even over HTTPS — e.g. `npm run dev:lan` opened as https://192.168.x.x. */
@@ -392,8 +393,7 @@ export function keyVaultNames(): string[] { return [..._mem.keys()]; }
     if (s && proto?.getItem && !(proto as any).__fgVault) {
         _origGet = proto.getItem; _origSet = proto.setItem; _origRemove = proto.removeItem;
         const origClear = proto.clear;
-        const STRUCTURED = ['fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
-        const touches = (name: string) => isVaultName(name) || isCredentialKey(name) || STRUCTURED.includes(name);
+        const touches = (name: string) => isVaultName(name) || isCredentialKey(name);
         proto.getItem = function (k: string) {
             if (_enabled && this === _ls() && isVaultName(String(k))) return _mem.get(String(k)) ?? null;
             return _origGet!.call(this, k);

@@ -41,6 +41,8 @@ describe('shellWrites', () => {
         expect(shellWrites('git apply /tmp/fix.patch').patched).toBe(true);
         expect(shellWrites('cd repo && patch -p1 < /tmp/fix.diff').patched).toBe(true);
         expect(shellWrites('git apply --check /tmp/fix.patch').patched).toBe(false);
+        expect(shellWrites('git -C sub apply fix.patch').patched).toBe(true);
+        expect(shellWrites('git -C sub apply --check fix.patch').patched).toBe(false);
         expect(shellWrites('patch --dry-run -p1 < x.diff').patched).toBe(false);
         expect(shellWrites('git diff HEAD --stat').patched).toBe(false);
     });
@@ -79,6 +81,14 @@ describe('shellWrites: wrappers, dd, install and input redirects', () => {
     it.each([
         ['cat l | xargs tee out.txt', ['out.txt']],
         ['cat l | xargs -n 1 tee out.txt', ['out.txt']],
+        ['nohup tee /tmp/f', ['/tmp/f']],
+        ['env -i FOO=bar tee out.txt', ['out.txt']],
+        ['env -u HOME tee out.txt', ['out.txt']],
+        ['sed -i --expression=s/a/b/ f1 f2', ['f1', 'f2']],
+        ['sed -i --file=scr.sed f1', ['f1']],
+        ['timeout 5 cp a b', ['b']],
+        ['timeout -k 2 10 sed -i s/a/b/ f.txt', ['f.txt']],
+        ['nice -n 5 mv a b', ['b']],
         ['dd if=a of=big.bin bs=1M', ['big.bin']],
         ['sudo -u root tee /f', ['/f']],
         ['install -m 644 src dst', ['dst']],

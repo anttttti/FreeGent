@@ -19,7 +19,7 @@ const _listeners = new Set<() => void>();
 let   _nextId = 0;
 
 function _notify(): void {
-    for (const fn of _listeners) fn();
+    for (const fn of _listeners) { try { fn(); } catch (e: any) { console.warn('[msg-queue] a listener failed:', e?.message); } }   // one failing subscriber must not skip the others or fail the mutation that already happened
 }
 
 // ── Mutations ──────────────────────────────────────────────────────────────────

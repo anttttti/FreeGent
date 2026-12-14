@@ -86,7 +86,23 @@ function decodeXml(s: string): string {
 const utf8 = (b: Uint8Array) => new TextDecoder().decode(b);
 /** The part's XML with comments dropped and CDATA turned into escaped text, so the tag-shaped scans below see only markup and the words
  *  (a commented-out paragraph used to be extracted, and `<![CDATA[x]]>` came out with its delimiters: explorations Y007). */
-const plainXml = (xml: string) => xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, text) => text === undefined ? '' : escapeHtml(text));
+// One pass with indexOf: a regex with a lazy body tried every unterminated `<!--` against the whole rest of the part (48 s for 640 KB of them).
+function plainXml(xml: string): string {
+    let out = '', i = 0;
+    for (;;) {
+        const c = xml.indexOf('<!--', i), d = xml.indexOf('<![CDATA[', i);
+        if (c < 0 && d < 0) return out + xml.slice(i);
+        if (d < 0 || (c >= 0 && c < d)) {
+            const end = xml.indexOf('-->', c + 4);
+            if (end < 0) return out + xml.slice(i);   // an unterminated comment: nothing after it can end one either
+            out += xml.slice(i, c); i = end + 3;
+        } else {
+            const end = xml.indexOf(']]>', d + 9);
+            if (end < 0) { out += xml.slice(i, d + 9); i = d + 9; continue; }   // an unterminated CDATA stays as text; a comment after it still counts
+            out += xml.slice(i, d) + escapeHtml(xml.slice(d + 9, end)); i = end + 3;
+        }
+    }
+}
 
 /** Rewrites a part's namespace prefixes to the ones the readers below match on. The same document can bind WordprocessingML,
  *  PresentationML, DrawingML or the relationships namespace to another prefix; the readers look for `w:`/`p:`/`a:`/`r:` literally,

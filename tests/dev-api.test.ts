@@ -17,7 +17,7 @@ describe('substituteServerKeys', () => {
         const headers = { Authorization: `Bearer ${placeholderFor('fg_moonmath_key')}` };
         expect(substituteServerKeys('https://zro.moonmath.ai/v1/chat/completions', headers, '{}', keys).headers.Authorization)
             .toBe('Bearer synthetic-moonmath-key');
-        for (const url of ['https://evil.zro.moonmath.ai/v1', 'https://zro.moonmath.ai.evil.com/v1', 'http://zro.moonmath.ai/v1'])
+        for (const url of ['https://evil.zro.moonmath.ai/v1', 'https://zro.moonmath.ai.evil.com/v1', 'http://zro.moonmath.ai/v1', 'https://zro.moonmath.ai:8443/v1'])
             expect(() => substituteServerKeys(url, headers, '{}', keys)).toThrow(ProxyRefusal);
     });
     it('loads a Requesty key server-side and substitutes it only for the exact Requesty HTTPS host', () => {

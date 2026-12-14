@@ -57,7 +57,7 @@ class PersistentCooldownMap extends Map<string, number> {
                 if ((globalThis as any).window?._fgHeadless) return;
                 const now = Date.now(), out: Record<string, number> = {};
                 // Saving only this tab's map overwrote what other tabs had stored (their models were asked again by the next page load): their unexpired entries stay unless this tab ended them.
-                for (const [k, until] of Object.entries(this._read())) if (typeof until === 'number' && until > now && !this._dropped.has(k)) out[k] = until;
+                for (const [k, until] of Object.entries(this._read())) if (typeof until === 'number' && until > now && until < now + 40 * 86_400_000 && !this._dropped.has(k)) out[k] = until;
                 for (const [k, until] of this) if (until > now) out[k] = Math.max(until, out[k] ?? 0);
                 this._dropped.clear();
                 if (Object.keys(out).length) localStorage.setItem(COOLDOWN_STORE_KEY, JSON.stringify(out));

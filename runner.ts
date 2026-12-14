@@ -211,8 +211,10 @@ function runnerRestart() {
     const all = _runnerAll;
     if (_runnerRunning) {
         runnerStop();
+        let waited = 0;
         const poll = setInterval(() => {
             if (!_runnerRunning) { clearInterval(poll); _startRunner(all); }
+            else if ((waited += 100) > 30_000) clearInterval(poll);   // a runner that never stops is not waited for for ever
         }, 100);
     } else {
         _startRunner(all);

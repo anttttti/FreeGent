@@ -21,7 +21,7 @@ export function stripInjected(s: any): any { return (s || '').replace(_HU_INJECT
 // free text: a ']' or ',' in one must not end it early (codex report 8, cases 469-471), so a note is matched from its end,
 // where the size (and the optional mime type or workspace path) are fixed in form.
 const _HU_SIZE = String.raw`\d+(?:\.\d+)? (?:B|KB|MB)`;
-const _HU_NOTE_RE = new RegExp(String.raw`^\[(?:Attached (?:file|audio|video)|PDF attached|Binary file attached|(?:Audio|Video) attached): (.+?)(?:, [\w.+-]+\/[\w.+-]+)?, ${_HU_SIZE}(?:(?:; original available at |[ ]— ).*)?\]\s*$`, 'gm');
+const _HU_NOTE_RE = new RegExp(String.raw`^\[(?:Attached (?:file|image|audio|video)|PDF attached|Binary file attached|(?:Audio|Video) attached): (.+?)(?:, [\w.+-]+\/[\w.+-]+)?, ${_HU_SIZE}(?:(?:; original available at |[ ]— ).*)?\]\s*$`, 'gm');
 const _HU_FILE_RE = /<file name="([^\n]*?)">(?:\nOriginal file: [^\n]*)?\n```[^\n]*\n[\s\S]*?\n```\n<\/file>\n*/g;
 const _HU_UNESC: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
 export function extractAttachmentNames(s: string): { text: string; names: string[] } {

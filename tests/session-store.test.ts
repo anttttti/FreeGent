@@ -125,6 +125,15 @@ describe('NodeSqliteAdapter', () => {
             expect(gen1.map(r => r.content)).toEqual(['summary', 'a2']);
         });
 
+        it('an empty save after a compaction does not let the next save land in the sealed generation (R96f D-1)', async () => {
+            const adapter = new NodeSqliteAdapter(':memory:');
+            await adapter.compactHistory('c1', [{ role: 'user', content: 'old' }], [{ role: 'user', content: 'summary' }]);
+            await adapter.replaceMessages('c1', []);
+            await adapter.replaceMessages('c1', [{ role: 'user', content: 'new' }]);
+            const rows = (adapter as any)._db.prepare('SELECT generation, content FROM messages WHERE chat_id = ? AND raw = 0 ORDER BY generation').all('c1');
+            expect(rows).toEqual([{ generation: 0, content: 'old' }, { generation: 1, content: 'new' }]);
+        });
+
         it('supports multiple compactions — every generation stays independently recoverable', async () => {
             const adapter = new NodeSqliteAdapter(':memory:');
             await adapter.replaceMessages('c1', [{ role: 'user', content: 'gen0' }]);
@@ -276,6 +285,13 @@ describe('session-store wrappers with a NodeSqliteAdapter injected', () => {
             expect(await window.sessionSaveHistory('c8', [{ role: 'user', content: 'x' }])).toBe(false);
             expect(heard.map(d => d.chatId)).toEqual(['c8']);
         } finally { window.removeEventListener('fg-save-failed', on); }
+    });
+
+    it('a damaged localStorage raw capture is started over, not kept blocking every later capture (R128c1-1)', () => {
+        window.setSessionStore(null);
+        localStorage.setItem('fg_chat_cRaw_raw', '{not json');
+        window.sessionSaveRawMessage('cRaw', { role: 'assistant', content: 'after' });
+        expect(JSON.parse(localStorage.getItem('fg_chat_cRaw_raw')!)).toMatchObject([{ content: 'after' }]);
     });
 
     it('sessionSaveRawMessage also routes to the adapter when one is injected', async () => {

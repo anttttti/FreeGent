@@ -13,7 +13,7 @@ function hunks(base: string[], other: string[]): Hunk[] {
     for (const part of diffArrays(base, other)) {
         const n = part.value.length;
         if (part.removed) { cur ??= { start: bi, end: bi, lines: [] }; cur.end = bi + n; bi += n; }
-        else if (part.added) { cur ??= { start: bi, end: bi, lines: [] }; cur.lines.push(...part.value); }
+        else if (part.added) { cur ??= { start: bi, end: bi, lines: [] }; for (const l of part.value) cur.lines.push(l); }   // not push(...): a long added span is more arguments than a call takes
         else { if (cur) { out.push(cur); cur = null; } bi += n; }
     }
     if (cur) out.push(cur);
@@ -25,7 +25,7 @@ export function mergeText(base: string, ours: string, theirs: string): Merge3 {
     if (base === ours) return { segments: [theirs], clean: true };
     if (base === theirs) return { segments: [ours], clean: true };
     const bl = lines(base), A = hunks(bl, lines(ours)), B = hunks(bl, lines(theirs));
-    const apply = (hs: Hunk[], from: number, to: number) => { const out: string[] = []; let p = from; for (const h of hs) { out.push(...bl.slice(p, h.start), ...h.lines); p = h.end; } out.push(...bl.slice(p, to)); return out.join(''); };
+    const apply = (hs: Hunk[], from: number, to: number) => { let out = ''; let p = from; for (const h of hs) { out += bl.slice(p, h.start).join('') + h.lines.join(''); p = h.end; } return out + bl.slice(p, to).join(''); };
     const segments: Segment[] = []; let buf = '', pos = 0, i = 0, j = 0, clean = true;
     while (i < A.length || j < B.length) {
         const cs = Math.min(A[i]?.start ?? Infinity, B[j]?.start ?? Infinity);

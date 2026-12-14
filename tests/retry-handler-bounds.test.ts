@@ -15,6 +15,12 @@ function handler(ep: any, extra: any = {}) {
 const err = (m: string) => Object.assign(new Error(m), {});
 
 describe('local endpoint with nothing to rotate to', () => {
+    it('stops retrying a stream that keeps timing out, too (R96b-1)', () => {
+        const { h } = handler({ provider: 'vllm', model: 'm-stream-to', url: 'http://x/v1' });
+        let out: any = 0, n = 0;
+        for (; n < 1000; n++) { out = h(n, err('stream timed out'), 5000); if (out === false) break; }
+        expect(out).toBe(false);
+    });
     it('stops retrying after the wait limit', () => {
         const { h, notes } = handler({ provider: 'vllm', model: 'm-bounds', url: 'http://x/v1' });
         let waited = 0, n = 0, out: any = 0;
@@ -279,6 +285,15 @@ describe('modelFailureRun', () => {
 });
 
 describe('a cloud endpoint rate-limited for hours (ZE45)', () => {
+    it('the budget is the turn\'s: a second handler (the next step) shares what the first waited (R96f F1)', () => {
+        const wait429 = { ms: 0 };
+        const mk = () => handler({ provider: 'groq', model: 'm-429-turn', url: 'https://api.groq.com/openai/v1/chat/completions', key: 'k' }, { wait429 });
+        const e429 = () => Object.assign(new Error('HTTP 429: daily limit'), { status: 429, retryAfterMs: 3_000_000 });
+        const first = mk().h;
+        for (let n = 0; n < 20 && first(n, e429(), 5000) !== false; n++);   // the first step's handler uses the budget up
+        expect(wait429.ms).toBeGreaterThan(3_600_000);
+        expect(mk().h(0, e429(), 5000)).toBe(false);
+    });
     it('is given up on after 2 hours of 429 waits in one turn, without any experiment switched on', () => {
         const { h, notes } = handler({ provider: 'groq', model: 'm-429-budget', url: 'https://api.groq.com/openai/v1/chat/completions', key: 'k' });
         const e429 = () => Object.assign(new Error('HTTP 429: daily limit'), { status: 429, retryAfterMs: 3_000_000 });   // 50 minutes

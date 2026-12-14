@@ -11,6 +11,16 @@ const tmp = (p: string) => { const d = mkdtempSync(join(tmpdir(), p)); dirs.push
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 describe('TUI checkpoints', () => {
+    it('a path the turn turned into a folder is reported and the rest is still restored', async () => {
+        const root = tmp('fg-ws-'), store = tmp('fg-ck-');
+        writeFileSync(join(root, 'a.txt'), 'ORIGINAL-A'); writeFileSync(join(root, 'z.txt'), 'ORIGINAL-Z');
+        const snap = await takeSnapshot(root, store, '1'); await turnStarts();
+        rmSync(join(root, 'a.txt')); mkdirSync(join(root, 'a.txt')); writeFileSync(join(root, 'a.txt', 'big'), Buffer.alloc(MAX_FILE_BYTES + 1));   // the file became a folder that keeps a file rewind leaves alone
+        writeFileSync(join(root, 'z.txt'), 'CHANGED');
+        const r = await restoreSnapshot(root, snap);
+        expect(r.failed).toEqual(['a.txt']);
+        expect(readFileSync(join(root, 'z.txt'), 'utf8')).toBe('ORIGINAL-Z');
+    });
     it('restores changed files, removes created ones and brings back deleted ones (case 022)', async () => {
         const root = tmp('fg-ws-'), store = tmp('fg-ck-');
         writeFileSync(join(root, 'note.txt'), 'ORIGINAL');

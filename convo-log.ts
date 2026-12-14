@@ -79,7 +79,7 @@ function _persistLogRecord(record: ConvoLogEntry): void {
     if (record.chatId && !(typeof sessionHas === 'function' && sessionHas('loadTurnLog'))) {
         try {
             const key = chatKey.log(record.chatId);
-            const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+            let parsed: any = []; try { parsed = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}   // unreadable text starts the log over too (R128c1-2)
             const list = Array.isArray(parsed) ? parsed : [];   // a stored value of another shape reads as empty: start the log over instead of losing every later turn (review of de28506)
             list.push(record);
             if (list.length > _LOG_CAP) list.splice(0, list.length - _LOG_CAP);
@@ -150,7 +150,6 @@ async function loadChatLog(chatId: string | null): Promise<void> {
             ...entries,
         ];
         window.conversationLog = conversationLog;
-        _updateLogBadge();
     } catch {}
 }
 
@@ -179,7 +178,6 @@ function pruneConvoLogFrom(chatId: string, sinceMs: number): void {
     if (conversationLog.length !== before) {
         window.conversationLog = conversationLog; // Object.assign below only copied the reference once
         try { sessionStorage.setItem(SESSION_KEYS.CONVO_LOG, JSON.stringify(conversationLog)); } catch {}
-        _updateLogBadge();
     }
     // Also prune the per-chat localStorage so restored sessions don't replay pruned entries.
     try {
@@ -228,13 +226,6 @@ export function chooseHistory(cached: any[] | null, stored: any[] | null, stamp:
 export function fullerHistory(cached: any[] | null, stored: any[] | null): any[] | null {
     if (cached && stored) return stored.length >= cached.length ? stored : cached;
     return stored ?? cached;
-}
-
-// ── Badge helper ──────────────────────────────────────────────────────────
-
-export function _updateLogBadge() {
-    const el = document.getElementById('convo-log-count');
-    if (el) el.textContent = conversationLog.length ? ` (${conversationLog.length})` : '';
 }
 
 // ── Download helpers ───────────────────────────────────────────────────────
@@ -297,6 +288,7 @@ async function _buildChatPayload(id) {
 
 async function exportChat(id) {
     if (!id) { alert('No chat to export.'); return; }
+    try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }   // with the key lock closed the saved values cannot be removed from the file
     _downloadBlob(
         // The file is the person's own, but it is made to be shared onward: stored keys and key-shaped text are removed, as sendChatLog does (R9a-1).
         new Blob([redactSecrets(JSON.stringify(await _buildChatPayload(id), null, 2), storedSecretValues())], { type: 'application/json' }),
@@ -347,6 +339,7 @@ async function sendChatLog(id) {
 
 async function exportChatMarkdown(id) {
     if (!id) { alert('No chat to export.'); return; }
+    try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }
     const list = getChatList();
     const meta = list.find(c => c.id === id);
     const history: any[] = (await _chatHistoryFor(id)) ?? [];
@@ -430,8 +423,7 @@ async function importChat() {
             // Persisted like any logged turn (original timestamps kept): in memory alone the imported rows were gone after
             // a reload and the chat's model statistics started empty (codex report 8, cases 304-306).
             for (const t of data.sessionLogTurns) commitLogRecord({ ...t, chatId: id });
-            _updateLogBadge();
-        }
+            }
 
         saveHistory?.();
         updateChatNameBar?.();
@@ -443,4 +435,4 @@ async function importChat() {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { metricsNote, getChatStats, conversationLog, convoLogTurn, loadChatLog, _updateLogBadge, exportChat, sendChatLog, exportChatMarkdown, importChat, esc: escapeHtml, pruneConvoLogFrom });
+Object.assign(window, { metricsNote, getChatStats, conversationLog, convoLogTurn, loadChatLog, exportChat, sendChatLog, exportChatMarkdown, importChat, esc: escapeHtml, pruneConvoLogFrom });

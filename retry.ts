@@ -232,6 +232,7 @@ async function _waitUntilReachable(turnSignal?: AbortSignal): Promise<void> {
         const done = () => {
             document.removeEventListener('visibilitychange', check);
             window.removeEventListener('online', check);
+            signal?.removeEventListener('abort', done);
             clearTimeout(timer); resolve();
         };
         const check = () => { if (ready() || signal?.aborted) { setTimeout(done, ready() ? 1_500 : 0); } };
@@ -337,7 +338,7 @@ export const EMPTY_REPLY_ATTEMPTS = 4;
 // onNote(msg): UI notification.
 // onContextOverflow(maxTokens): called on context-length errors to reduce max_tokens.
 // onContextTruncate(): called for workers when prompt itself exceeds limit; should trim localHistory.
-export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote, onModelChange = null, forWorker = false, onContextOverflow = null, onContextTruncate = null }) {
+export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote, onModelChange = null, forWorker = false, onContextOverflow = null, onContextTruncate = null, wait429 = { ms: 0 } }) {
     // Lock the tool-call format to the session-start model so rotation never switches
     // from native OAI tool calls to fn-tag (or vice-versa) mid-conversation. The history
     // already contains tool messages in the opening format; mixing formats produces
@@ -393,15 +394,15 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
     // limit by the main loop, and every branch below returns a positive delay, so a local server that stays
     // down (OOM, crash, wrong port) was retried every 5-60 s until the task's wall clock ended (review
     // 2026-10-14, opencode H3). Past this much waiting the error is reported and the loop's own recovery
-    // runs. A cloud 429 is not bounded: its cooldown is a quota window, and waiting it out is the point.
-    let _sameEpWaitedMs = 0, _cloud429WaitedMs = 0;
+    // runs. A cloud 429 is bounded separately (CLOUD_429_WAIT_LIMIT_MS, 2 hours of waiting in a turn).
+    let _sameEpWaitedMs = 0;
     const _boundedWait = (ms: number, ep: any, e: any, is429: boolean, isCustom: boolean): number | false => {
         if (is429 && !isCustom) {
-            // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). EXPERIMENT `retry_budget`.
+            // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). The experiment `no_retry_budget` turns the cap off.
             if (runtime.experiment('no_retry_budget')) return ms;   // on by default since 2026-12-12 (it was the `retry_budget` experiment); this switch is the way back
-            _cloud429WaitedMs += ms;
-            if (_cloud429WaitedMs <= CLOUD_429_WAIT_LIMIT_MS) return ms;
-            onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(_cloud429WaitedMs / 60_000)} min of waiting on rate limits in this turn]`);
+            wait429.ms += ms;
+            if (wait429.ms <= CLOUD_429_WAIT_LIMIT_MS) return ms;
+            onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(wait429.ms / 60_000)} min of waiting on rate limits in this turn]`);
             return false;
         }
         _sameEpWaitedMs += ms;
@@ -541,7 +542,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         // Stream timeout on custom endpoint: the model was just slow. Retry locally, no fallback.
         if (isStreamTimeout && isCustom) {
             onNote(`[${ep.provider}|${ep.model}][retry ${n + 1}: ${e.message}, waiting 5s]`);
-            return 5_000;
+            return _boundedWait(5_000, ep, e, false, true);   // counts toward the same-endpoint limit: a slow but live model was retried every 5 s for ever
         }
         if ((is429 || effectiveErr) && !forWorker) {
             const fb = getRateLimitFallbackEndpoint();

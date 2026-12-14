@@ -8,7 +8,7 @@
 
 // Browser: the CDN, as for the diff library in apply_patch (a bare-specifier import makes Vite inject its client into the importer);
 // Node (headless, TUI): the npm package, named through a variable so Vite leaves it alone. Offline the check is unavailable.
-const ACORN_CDN = 'https://esm.sh/acorn@8.15.0';
+const ACORN_CDN = 'https://esm.sh/acorn@8.19.0';
 let _acorn: Promise<any> | null = null;
 function loadAcorn(): Promise<any> {
     if (!_acorn) {
@@ -100,7 +100,7 @@ async function checkHtml(path: string, text: string): Promise<string | null> {
     let acorn: any;
     for (const m of text.matchAll(_SCRIPT_RE)) {
         const attrs = m[1], body = m[2];
-        if (/\bsrc\s*=/i.test(attrs) || !body.trim()) continue;
+        if (/(?:^|[^\w:-])src\s*=/i.test(attrs) || !body.trim()) continue;   // not data-src=
         const type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1] ?? '').toLowerCase();
         const start = (m.index ?? 0) + m[0].length - body.length - m[3].length;
         const at = _locOfOffset(text, start);

@@ -121,6 +121,8 @@ export function _repairToolCallArgs(calls: any[], repairFn: (s: string) => strin
         const tc = calls[i];
         if (!tc.function || typeof tc.function !== 'object') tc.function = { name: typeof tc.name === 'string' ? tc.name : '', arguments: typeof tc.arguments === 'string' ? tc.arguments : '{}' };
         const s = tc.function.arguments;
+        // Arguments that arrived as an object (a provider that parsed them) are the call's arguments: left alone they were read as "[object Object]" and the call ran with none.
+        if (s && typeof s === 'object' && !Array.isArray(s)) { tc.function.arguments = JSON.stringify(s); continue; }
         if (typeof s !== 'string') continue;
         // The history must hold a JSON object for each call: Nous refuses the next request otherwise (HTTP 400 "messages[20].tool_calls[5].function.arguments
         // must be a JSON object encoded as a string", Ornith 1.5). No arguments are {}; a JSON string holding an object is unwrapped; any other value is bad.
@@ -522,9 +524,10 @@ export function _repairPathArg(normCalls: any[]): void {
             const k = _PATH_ALIASES.find(k => typeof a[k] === 'string');
             if (k) { a.path = a[k]; delete a[k]; }
         }
-        const m = nc.name === 'read_file' && a.start_line == null && a.end_line == null && typeof a.path === 'string' ? _PATH_RANGE.exec(a.path) : null;
+        // A path carrying a line range is short; the patterns scan a long one with a lazy `.+?` (quadratic on a long run of blanks), so only up to 4 KB is looked at.
+        const m = nc.name === 'read_file' && a.start_line == null && a.end_line == null && typeof a.path === 'string' && a.path.length <= 4096 ? _PATH_RANGE.exec(a.path) : null;
         if (m) { a.path = m[1]; a.start_line = Number(m[2]); if (m[3]) a.end_line = Number(m[3]); }
-        else if (nc.name === 'read_file' && a.start_line == null && a.end_line == null && typeof a.path === 'string') {
+        else if (nc.name === 'read_file' && a.start_line == null && a.end_line == null && typeof a.path === 'string' && a.path.length <= 4096) {
             const e = _PATH_END_ONLY.exec(a.path);
             if (e) { a.path = e[1]; a.end_line = Number(e[2]); }
         }

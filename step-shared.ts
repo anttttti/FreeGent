@@ -1,5 +1,5 @@
-// step-shared.ts — FreeGent: helpers both agent loops (llm-loops.ts main loop, workers.ts worker
-// loop) use after a model step. Native OpenAI-format histories only.
+// step-shared.ts — FreeGent: helpers used after a model step. Today only collectRanAsBash is shared by both agent loops
+// (llm-loops.ts main loop, workers.ts worker loop); the main loop records a shell-run-as-Python through its own path. Native OpenAI-format histories only.
 //
 // What the two loops share (already extracted elsewhere): tool-call repair (tool-call-repair.ts),
 // _runToolCalls, the repeat guard, stuck/env-failure detectors, _checkTextResponse, withRetry and
@@ -53,5 +53,5 @@ export function summarizeRecentToolCalls(history: any[], n = 4): string {
         else if (m.role === 'tool') results.set(m.tool_call_id, String(m.content ?? ''));
     }
     flush();
-    return lines.slice(-n).join('\n');
+    return n > 0 ? lines.slice(-n).join('\n') : '';   // slice(-0) is the whole array
 }

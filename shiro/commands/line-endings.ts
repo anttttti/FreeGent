@@ -18,7 +18,8 @@ export const dos2unixCmd: Command = {
         const outPath = ctx.fs.resolvePath(positional[1], ctx.cwd);
         const content = await ctx.fs.readFile(inPath, 'utf8') as string;
         if (content.includes('\0')) {
-          ctx.stderr += `dos2unix: binary file ${positional[0]} detected\n`;
+          ctx.stderr += `dos2unix: Skipping binary file ${positional[0]}\n`;   // converting it would corrupt it, as GNU declines to
+          return 0;
         }
         await ctx.fs.writeFile(outPath, content.replace(/\r\n/g, '\n'));
         return 0;
@@ -30,7 +31,8 @@ export const dos2unixCmd: Command = {
           const path = ctx.fs.resolvePath(file, ctx.cwd);
           const content = await ctx.fs.readFile(path, 'utf8') as string;
           if (content.includes('\0')) {
-            ctx.stderr += `dos2unix: binary file ${file} detected\n`;
+            ctx.stderr += `dos2unix: Skipping binary file ${file}\n`;
+            continue;
           }
           await ctx.fs.writeFile(path, content.replace(/\r\n/g, '\n'));
         }
@@ -62,7 +64,8 @@ export const unix2dosCmd: Command = {
         const outPath = ctx.fs.resolvePath(positional[1], ctx.cwd);
         const content = await ctx.fs.readFile(inPath, 'utf8') as string;
         if (content.includes('\0')) {
-          ctx.stderr += `unix2dos: binary file ${positional[0]} detected\n`;
+          ctx.stderr += `unix2dos: Skipping binary file ${positional[0]}\n`;   // converting it would corrupt it, as GNU declines to
+          return 0;
         }
         await ctx.fs.writeFile(outPath, convert(content));
         return 0;
@@ -73,7 +76,8 @@ export const unix2dosCmd: Command = {
           const path = ctx.fs.resolvePath(file, ctx.cwd);
           const content = await ctx.fs.readFile(path, 'utf8') as string;
           if (content.includes('\0')) {
-            ctx.stderr += `unix2dos: binary file ${file} detected\n`;
+            ctx.stderr += `unix2dos: Skipping binary file ${file}\n`;
+            continue;
           }
           await ctx.fs.writeFile(path, convert(content));
         }

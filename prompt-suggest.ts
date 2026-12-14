@@ -76,7 +76,16 @@ async function _buildContext(): Promise<string> {
     return parts.join('\n');
 }
 
-const _META = /^(the (user|context|assistant|conversation|exchange|following)|this (is|seems|looks|session)|based on|since (there|the)|it (looks|seems|appears)|i (see|notice|would|think|can)|looking at|given the|from the|here'?s?|next message|we (need|have|should|can)|you (need|want|should)|to (predict|generate|output|complete|determine))/i;
+const _META = /^(the (user|context|assistant|conversation|exchange|following)|this (is|seems|looks|session)|based on|since (there|the)|it (looks|seems|appears)|i (see|notice|would|think|can)|looking at|given the|from the|here(?:'s|\s+(?:is|are))\b|(?:sure|certainly|of course|absolutely)\s*[,!.]|next message|we (need|have|should|can)|you (need|want|should)|to (predict|generate|output|complete|determine))/i;
+
+/** The suggestion a model's reply holds, or null: its first line without a stray "User:" prefix, quotes or final punctuation, short, and not the model talking about the task. */
+function _cleanSuggestion(raw: string): string | null {
+    const s = raw.replace(/^\s*(?:User|Assistant)\s*:\s*/i, '').trim().split('\n')[0].trim()
+        .replace(/^["'`]|["'`]$/g, '')
+        .replace(/[.!?]$/, '')
+        .trim();
+    return s && s.split(/\s+/).length <= 10 && !_META.test(s) ? s : null;
+}
 
 const MAX_SUGGEST_TRIES = 3;
 
@@ -119,14 +128,8 @@ export async function generateAndShowSuggestion(): Promise<void> {
             if (!_utilityFailed400) {
                 if (seq !== _seq) return;
                 if (raw?.trim()) {
-                    const afterUser = raw.replace(/^\s*(?:User|Assistant)\s*:\s*/i, '');
-                    const s = afterUser.trim().split('\n')[0].trim()
-                        .replace(/^["'`]|["'`]$/g, '')
-                        .replace(/[.!?]$/, '')
-                        .trim();
-                    if (s && s.split(/\s+/).length <= 10 && !_META.test(s)) {
-                        _show(s);
-                    }
+                    const s = _cleanSuggestion(raw);
+                    if (s) _show(s);
                 }
                 return; // utility model was used — don't walk priority list even if nothing usable
             }
@@ -134,7 +137,7 @@ export async function generateAndShowSuggestion(): Promise<void> {
         }
     }
 
-    const list: string[] = getActiveMainModelList?.() ?? [];
+    const list: string[] = typeof getActiveMainModelList === 'function' ? getActiveMainModelList() ?? [] : [];
     if (!list.length) return;
 
     // Walk the model list ourselves so content-validation failures fall through to the
@@ -143,9 +146,9 @@ export async function generateAndShowSuggestion(): Promise<void> {
     let tries = 0;
     for (const spec of list) {
         if (seq !== _seq) return;
-        const remaining = getCooldownRemaining?.(spec) ?? 0;
+        const remaining = typeof getCooldownRemaining === 'function' ? getCooldownRemaining(spec) ?? 0 : 0;
         if (remaining > 0) continue;
-        const ep = specToEndpoint?.(spec);
+        const ep = typeof specToEndpoint === 'function' ? specToEndpoint(spec) : null;
         if (!ep) continue;
         if (++tries > MAX_SUGGEST_TRIES) return;   // a cosmetic follow-up is not worth a billable request on every model of a long list (ZE33 PS1)
         let raw = '';
@@ -190,15 +193,8 @@ export async function generateAndShowSuggestion(): Promise<void> {
         }
         if (seq !== _seq) return;
         if (!raw?.trim()) continue;
-        // Strip stray "User:" / "User: " prefix that some models add despite the instruction.
-        const afterUser = raw.replace(/^\s*(?:User|Assistant)\s*:\s*/i, '');
-        let s = afterUser.trim().split('\n')[0].trim()
-            .replace(/^["'`]|["'`]$/g, '')
-            .replace(/[.!?]$/, '')
-            .trim();
+        const s = _cleanSuggestion(raw);
         if (!s) continue;
-        if (s.split(/\s+/).length > 10) continue;
-        if (_META.test(s)) continue;
         _show(s);
         return;
     }

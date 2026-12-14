@@ -235,10 +235,24 @@ export function sameCallCrashed(sig: string, ws: number, scripts: string[] = [])
 /** The script files a shell command runs (`node a.mjs`, `python3 -u b.py`, `bash c.sh`), in order, without repeats. A script is named with the folder a preceding `cd` moved to
  *  (`cd app-a && node test.mjs` is app-a/test.mjs), text only printed (`echo "node a.mjs"`) is not run, and a run under a `timeout` wrapper is a different command: the refusal
  *  itself recommends it (review of fee2a3c). */
+// The parts of a command line between `&&`, `||`, `;`, `|` and line breaks that are outside quotes: `echo "run node a.mjs && node b.mjs"` is one echo, not two commands.
+function _commandSegments(code: string): string[] {
+    const out: string[] = []; let cur = '', q = '';
+    for (let i = 0; i < code.length; i++) {
+        const c = code[i];
+        if (q) { cur += c; if (c === q) q = ''; continue; }
+        if (c === "'" || c === '"') { q = c; cur += c; continue; }
+        if (c === ';' || c === '\n' || c === '|') { out.push(cur); cur = ''; if (c === '|' && code[i + 1] === '|') i++; continue; }
+        if (c === '&' && code[i + 1] === '&') { out.push(cur); cur = ''; i++; continue; }
+        cur += c;
+    }
+    out.push(cur);
+    return out;
+}
 export function commandScripts(code: unknown): string[] {
     const out = new Set<string>();
     let dir = '';
-    for (const seg of String(code ?? '').split(/&&|\|\||;|\n|\|/)) {
+    for (const seg of _commandSegments(String(code ?? ''))) {
         const t = seg.trim();
         const cd = /^cd\s+(?:(['"])(.+?)\1|([^\s'"]+))\s*$/.exec(t);   // a quoted folder may hold spaces
         if (cd) { dir = (cd[2] ?? cd[3]).replace(/^\/workspace(?:\/|$)/, '').replace(/^\.\//, '').replace(/\/+$/, ''); continue; }   // /workspace is the workspace root

@@ -146,6 +146,6 @@ export async function pool<T>(items: T[], limit: number, fn: (item: T, i: number
             try { await fn(items[i], i); } catch (e) { failed = e; }
         }
     };
-    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));   // a limit of 0 would start no worker and report the empty run as done
     if (failed) throw failed;
 }

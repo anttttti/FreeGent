@@ -83,7 +83,8 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
     const [ours, theirs] = [await branchHead(call, repo, into), await branchHead(call, repo, from)];
     if (!ours || !theirs) return { ok: false, reason: 'missing-branch' };
     const cmp = await need(call, 'GET', `/repos/${repo}/compare/${ours}...${theirs}`);
-    const baseCommit: string = cmp.merge_base_commit.sha;
+    const baseCommit: string | undefined = cmp.merge_base_commit?.sha;
+    if (!baseCommit) throw new Error(`${from} and ${into} share no history, so GitHub cannot say what changed on each side. Merge them on GitHub, or rebase one onto the other.`);   // the compare answer has no merge base for unrelated histories
     const [bf, of, tf] = [await remoteFiles(call, repo, baseCommit), await remoteFiles(call, repo, ours), await remoteFiles(call, repo, theirs)];
     const blob = (sha: string | undefined) => sha ? fetchBlob(call, repo, sha) : Promise.resolve(null);
     const entries: { path: string; mode: string; type: 'blob'; sha: string | null }[] = [], conflicts: ConflictInfo[] = [], pending: { path: string; text: string }[] = [];

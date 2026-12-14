@@ -20,7 +20,7 @@ export async function need(call: GhCall, method: string, path: string, body?: un
     if (!ok(r)) throw new Error(`GitHub ${method} ${path.replace(/^\/repos\/[^/]+\/[^/]+/, '')} failed (${r.status}): ${String(r.json?.message ?? '').slice(0, 200)}`);
     return r.json;
 }
-export const trailers = (people: Person[] = []) => people.map(p => `Co-authored-by: ${p.name} <${p.email}>`).join('\n');
+const trailers = (people: Person[] = []) => people.map(p => `Co-authored-by: ${p.name} <${p.email}>`).join('\n');
 export const withTrailers = (message: string, people?: Person[]) => (people?.length ? `${message.trimEnd()}\n\n${trailers(people)}` : message);
 
 export function b64(bytes: Uint8Array): string {
@@ -50,7 +50,11 @@ export async function pushCommit(a: PushArgs): Promise<PushResult> {
         ...(a.author ? { author: a.author } : {}), ...(a.committer ? { committer: a.committer } : {}),
     });
     const upd = await call('PATCH', `/repos/${repo}/git/refs/heads/${refPath(branch)}`, { sha: commit.sha, force: false });
-    if (upd.status === 422) return { ok: false, reason: 'moved', head: (await call('GET', `/repos/${repo}/git/ref/heads/${refPath(branch)}`)).json?.object?.sha };
+    if (upd.status === 422) {
+        const now = await call('GET', `/repos/${repo}/git/ref/heads/${refPath(branch)}`);
+        if (now.status === 404) return { ok: false, reason: 'missing-branch' };   // deleted meanwhile: not "moved, pull first"
+        return { ok: false, reason: 'moved', head: now.json?.object?.sha };
+    }
     if (!ok(upd)) throw new Error(`GitHub refused the branch update (${upd.status}): ${String(upd.json?.message ?? '').slice(0, 200)}`);
     return { ok: true, sha: commit.sha, previous: parent };
 }

@@ -19,3 +19,12 @@ describe('callLLMComplete logging', () => {
         expect(rec.response).toBe('NO');
     });
 });
+
+describe('callLLMComplete with the turn it belongs to', () => {
+    it('is cut by that turn\'s signal, not the live one', async () => {
+        const inner = makeReplayFetch([{ content: 'late' }]);
+        W.fetch = (u: any, init: any) => init?.signal?.aborted ? Promise.reject(new DOMException('aborted', 'AbortError')) : inner(u, init);   // like a real fetch
+        const stopped = new AbortController(); stopped.abort();
+        await expect(W.callLLMComplete('Check.', { maxTokens: 20, maxAttempts: 1, endpoint: FAKE_EP, label: 'qa:signal', signal: stopped.signal }, NULL_TASK_HANDLE)).rejects.toThrow();
+    });
+});

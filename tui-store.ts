@@ -232,7 +232,8 @@ export function dropFromLastUser(): void {
 
 /** Replace everything shown (a session was resumed, or cleared). */
 export function replaceEntries(entries: Entry[]): void {
-    _state.entries.splice(0, _state.entries.length, ...entries);
+    _state.entries.length = 0;
+    for (const e of entries) _state.entries.push(e);   // not splice(0, n, ...entries): that many arguments is a RangeError for a very long resumed conversation
     _state.scrollOffset = 0;
     _notify();
 }

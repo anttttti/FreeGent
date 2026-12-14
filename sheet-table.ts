@@ -24,7 +24,7 @@ export function buildSheetTable(doc: Document, rows: unknown[][]): HTMLTableElem
         body.appendChild(tr);
     }
     table.appendChild(body);
-    const cut = rows.length - shown.length, wide = shown.some(r => Array.isArray(r) && r.length > SHEET_PREVIEW_MAX_COLS);
+    const cut = rows.length - shown.length, wide = rows.some(r => Array.isArray(r) && r.length > SHEET_PREVIEW_MAX_COLS);
     if (cut > 0 || wide) {
         const tr = doc.createElement('tr');
         const td = doc.createElement('td');

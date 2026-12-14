@@ -159,12 +159,13 @@ export function substituteServerKeys(
     keys: Record<string, string>,
 ): { url: string; headers: Record<string, string>; body: string | undefined; used: boolean } {
     let used = false;
-    let host = '', protocol = '', origin = '';
-    try { ({ hostname: host, protocol, origin } = new URL(url)); } catch { /* checked below if needed */ }
+    let host = '', protocol = '', origin = '', port = '';
+    try { ({ hostname: host, protocol, origin, port } = new URL(url)); } catch { /* checked below if needed */ }
     const sub = (s: string): string => s.replace(_PLACEHOLDER_RE, (_m, fgKey: string) => {
         const val = keys[fgKey];
         if (!val) throw new ProxyRefusal(`no server key for ${fgKey}`);
-        if (protocol !== 'https:' || !_hostAllowed(host, KEY_HOSTS[fgKey] ?? []))
+        // A key goes to the provider's own port only (R96c-3).
+        if (protocol !== 'https:' || port || !_hostAllowed(host, KEY_HOSTS[fgKey] ?? []))
             throw new ProxyRefusal(`server key ${fgKey} can't be sent to ${host || url}`);
         used = true;
         return val;
@@ -996,9 +997,11 @@ export function createDevApi(opts: DevApiOptions) {
                 res.setHeader(k, v as any);
             }
             res.setHeader('Content-Type', (up.headers['content-type'] as string) ?? 'text/plain');
-            res.setHeader('Content-Length', up.body.length);
+            // An upstream that echoes the request headers or query in its answer must not hand the real key to the page (R96c-1).
+            const out = s.used && !up.headers['content-encoding'] && /text|json|xml/i.test(String(up.headers['content-type'] ?? 'text/plain')) ? Buffer.from(redactServerKeys(up.body.toString('utf8'), keys)) : up.body;
+            res.setHeader('Content-Length', out.length);
             res.writeHead(up.status);
-            res.end(up.body);
+            res.end(out);
         } catch (err: any) {
             if (err instanceof ProxyRefusal) proxyErr(res, 403, err.message);
             else proxyErr(res, 502, redactServerKeys(`Proxy error: ${err?.message ?? err}`, keys));
@@ -1012,7 +1015,8 @@ export function createDevApi(opts: DevApiOptions) {
             catch (e) { proxyErr(res, e instanceof BodyTooLarge ? 413 : 400, e instanceof BodyTooLarge ? 'request body too large' : 'invalid JSON body'); return; }
             const target: string = body.url ?? '';
             if (!target) { proxyErr(res, 400, 'Missing url field in body'); return; }
-            const method: string = (body.method ?? 'POST').toUpperCase();
+            const method: string = String(body.method ?? 'POST').toUpperCase();
+            if (!/^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(method)) { proxyErr(res, 400, 'unsupported method'); return; }
             const rawHeaders: Record<string, string> = body.headers ?? {};
             // bodyB64: binary bodies (e.g. multipart audio uploads) relayed by the page's fetch wrapper.
             const strBody: string | undefined = body.body != null
@@ -1237,7 +1241,7 @@ window.fetch=function(input,init){
 // Insert the page script right after <head> (used by the preview server, where Vite's
 // transformIndexHtml doesn't run).
 export function injectClientScript(html: string, script: string): string {
-    return injectIntoHead(html, `<script>${script}</script>`);
+    return injectIntoHead(html, `<script>${script.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`);   // a closing tag or comment opener inside the code must not end the element
 }
 
 // URLs to open from other devices when the server is LAN-bound.

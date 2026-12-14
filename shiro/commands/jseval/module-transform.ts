@@ -157,7 +157,7 @@ export function transformTS(src: string): string {
   // Strip parameter type annotations: (x: number, y: string) → (x, y)
   // Also handles destructured params: ({ a, b }: Props) → ({ a, b })
   // Must not strip ternary colons or object literal colons
-  s = s.replace(/(\((?:[^()]*|\([^()]*\))*\))\s*:\s*[\w$<>\[\]|&?.\s]+(?=\s*[{=>,)])/g, (_match, params) => {
+  s = s.replace(/(\((?:[^()]*|\([^()]*\))*\))\s*:\s*[\w$<>\[\]|&?.\s]+(?=\s*[{=>])/g, (_match, params) => {   // a `,` or `)` after the type is a ternary `c ? (x) : y,` or a call argument, not a return type
     // Strip annotations from inside the param list
     return stripParamAnnotations(params);
   });
@@ -863,15 +863,15 @@ export function transformESModules(src: string): string {
   src = src.replace(/import\.meta/g, '__import_meta');
 
   // import Default, { named } from 'y' → combined default + named import
-  src = src.replace(/import\s+(\w+)\s*,\s*\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]\s*;?/g,
+  src = src.replace(/import\s+([\w$]+)\s*,\s*\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]\s*;?/g,
     (_, defaultName, namedImports, mod) => {
       const cleanImports = namedImports.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-      const fixed = cleanImports.replace(/(\w+)\s+as\s+(\w+)/g, '$1: $2');
+      const fixed = cleanImports.replace(/([\w$]+)\s+as\s+([\w$]+)/g, '$1: $2');
       return `const ${defaultName} = require("${mod}"); const {${fixed}} = require("${mod}");`;
     });
 
   // import x from 'y' → const x = require('y')
-  src = src.replace(/import\s+(\w+)\s+from\s+['"]([^'"]+)['"]\s*;?/g,
+  src = src.replace(/import\s+([\w$]+)\s+from\s+['"]([^'"]+)['"]\s*;?/g,
     'const $1 = require("$2");');
 
   // import { a, b } from 'y' → const { a, b } = require('y')
@@ -880,12 +880,12 @@ export function transformESModules(src: string): string {
     (_, imports, mod) => {
       // Strip comments and fix 'as' syntax
       const cleanImports = imports.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-      const fixed = cleanImports.replace(/(\w+)\s+as\s+(\w+)/g, '$1: $2');
+      const fixed = cleanImports.replace(/([\w$]+)\s+as\s+([\w$]+)/g, '$1: $2');
       return `const {${fixed}} = require("${mod}");`;
     });
 
   // import * as x from 'y' → const x = require('y')
-  src = src.replace(/import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]\s*;?/g,
+  src = src.replace(/import\s+\*\s+as\s+([\w$]+)\s+from\s+['"]([^'"]+)['"]\s*;?/g,
     'const $1 = require("$2");');
 
   // import 'y' → require('y')

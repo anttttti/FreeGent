@@ -53,6 +53,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             if (!db.prepare('PRAGMA table_info(turn_log)').all().some((c: any) => c.name === 'meta')) db.exec('ALTER TABLE turn_log ADD COLUMN meta TEXT');
             // The model's reasoning of an assistant message: models that need it sent back (reasoning echo, preserve_thinking) lost it when a chat was resumed from the store.
             if (!db.prepare('PRAGMA table_info(messages)').all().some((c: any) => c.name === 'reasoning_content')) db.exec('ALTER TABLE messages ADD COLUMN reasoning_content TEXT');
+            if (!db.prepare('PRAGMA table_info(chats)').all().some((c: any) => c.name === 'generation')) db.exec('ALTER TABLE chats ADD COLUMN generation INTEGER NOT NULL DEFAULT 0');
         } catch (e) { try { db.close(); } catch {} throw e; }   // a handle whose setup failed is not a usable store (codex R882)
         this._db = db;
         setTimeout(() => { void this.pruneOldTurnLog(); }, 5_000).unref?.();   // after the start-up work
@@ -109,7 +110,8 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
     }
 
     _currentGeneration(db: any, chatId: any) {
-        const row = db.prepare('SELECT COALESCE(MAX(generation), 0) AS gen FROM messages WHERE chat_id = ? AND raw = 0').get(chatId);
+        // The chat's own counter as well as the rows: save([]) deletes every row of the live generation, and the next save must not land in the sealed one below it (R96f D-1).
+        const row = db.prepare('SELECT MAX(COALESCE((SELECT MAX(generation) FROM messages WHERE chat_id = ? AND raw = 0), 0), COALESCE((SELECT generation FROM chats WHERE id = ?), 0)) AS gen').get(chatId, chatId);
         return row?.gen ?? 0;
     }
 
@@ -194,6 +196,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             db.prepare('DELETE FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0').run(chatId, gen);
             this._insertGeneration(db, chatId, gen, preHistory);
             this._insertGeneration(db, chatId, gen + 1, postHistory);
+            db.prepare('UPDATE chats SET generation = ? WHERE id = ?').run(gen + 1, chatId);
             // Each sealed generation is a full copy of the chat; the newest KEEP_SEALED stay queryable, older ones go (R40b-1).
             db.prepare('DELETE FROM messages WHERE chat_id = ? AND generation <= ? AND raw = 0').run(chatId, gen - KEEP_SEALED);
             db.exec('COMMIT');

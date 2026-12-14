@@ -126,6 +126,8 @@ export class SessionRegistry {
         const s = new Session({ id: sessionId, chatId, seed });
         const p = this._persistence;
         s.onAppend = (ev) => p.enqueue(sessionId, ev);
+        // The constructor added its end-seed marker before persistence was wired: write it, or the next live event takes the slot after the marker and the file has a gap that load() reads as out of sequence.
+        for (const ev of s.events.slice(seed.length)) p.enqueue(sessionId, ev);
         this._sessions.set(sessionId, s);
         return s;
     }

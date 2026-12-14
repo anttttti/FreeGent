@@ -30,6 +30,9 @@ describe('ran-as-bash bookkeeping (main and worker loops)', () => {
 });
 
 describe('summarizeRecentToolCalls', () => {
+    it('asks for no calls, and gets none', () => {
+        expect(summarizeRecentToolCalls([{ role: 'assistant', tool_calls: [{ id: 'a', function: { name: 'read_file', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'a', content: 'x' }] as any, 0)).toBe('');
+    });
     it('lists the last n calls with their results', () => {
         const hist: any[] = [];
         for (let i = 1; i <= 6; i++) {

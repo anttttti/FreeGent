@@ -10,9 +10,7 @@
 // The redaction itself (known values plus well-known key shapes) is secrets.ts.
 
 import { isCredentialKey, isCredentialParam } from './profile-keys.js';
-import { keyVaultNames, KEY_VAULT_LS } from './key-vault.js';
-
-const STRUCTURED = ['fg_mcp_servers', 'fg_custom_models', 'fg_search_proxy', 'fg_openai_url'];
+import { keyVaultNames, KEY_VAULT_LS, STRUCTURED_CRED_NAMES as STRUCTURED } from './key-vault.js';
 
 /** Credential values held inside one structured setting. */
 /** What a saved URL carries that must not be echoed: the password, user:password, a token alone in the user part (https://TOKEN@host), and a key in the

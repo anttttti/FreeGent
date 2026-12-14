@@ -256,7 +256,7 @@ export class NodeFsAdapter implements WorkspaceAdapter {
 
     async agentListFilesInDir(dir: string): Promise<Array<{name: string}>> {
         const norm = dir.replace(/^\/+|\/+$/g, '');
-        if (!this._sidecarRoot) return _walkFiles(join(this._root, dir), { skipNoise: false });
+        if (!this._sidecarRoot) return _walkFiles(this._resolve(dir || '.'), { skipNoise: false });   // the same path rules as a read: an absolute path outside the workspace is refused, `local/` is the workspace itself
         // A directory that is a sidecar prefix, or inside one, is the sidecar's own.
         if (this._sidecarPrefixes.some(p => `${norm}/`.startsWith(p))) return _walkFiles(join(this._sidecarRoot, norm), { skipNoise: false });
         // Elsewhere: the project's files, with the sidecar's files in place of anything it shadows.
@@ -306,8 +306,9 @@ export class NodeFsAdapter implements WorkspaceAdapter {
     async agentDeleteFile(path: any) {
         try {
             await unlink(await this._resolveForChange(path, true));
-        } catch (e) {
-            throw new Error(`Cannot delete: ${path}`);
+        } catch (e: any) {
+            // A refusal that says why (outside the workspace, a link out of it) is kept; any other failure is the plain one.
+            throw new Error(/escapes|absolute container path/.test(String(e?.message)) ? e.message : `Cannot delete: ${path}`);
         }
     }
 
@@ -331,7 +332,7 @@ export class DockerFsAdapter implements WorkspaceAdapter {
         const esc = path.replace(/'/g, "'\\''");
         if (_OFFICE_RE.test(path)) {
             const text = await new Promise<string>((res) => {
-                execFile('docker', ['exec', this._ctr, 'python3', '-c', _officeExtractPy(JSON.stringify(path))],
+                execFile('docker', ['exec', this._ctr, 'python3', '-I', '-c', _officeExtractPy(JSON.stringify(path))],
                     { maxBuffer: 10_000_000, timeout: 60_000 },
                     (err, stdout) => res(err ? '' : stdout));
             });

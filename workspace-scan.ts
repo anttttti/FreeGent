@@ -16,6 +16,7 @@ import { readdir, lstat } from 'node:fs/promises';
 import { readFileSync, statSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { trackOp } from './loop-watch.js';
+import { SKIP_DIRS } from './skip-dirs.js';
 
 export const SCAN_MAX_ENTRIES = 20_000;
 export const SCAN_DEADLINE_MS = 400;
@@ -174,7 +175,7 @@ export function snapshotMarks(root: string): Promise<Marks | null> {
             }));
             return marks;
         }
-        const w = await _walk(root, { maxEntries: SCAN_MAX_ENTRIES, deadlineMs: SCAN_DEADLINE_MS, withStat: true });
+        const w = await _walk(root, { skipDirs: SKIP_DIRS, maxEntries: SCAN_MAX_ENTRIES, deadlineMs: SCAN_DEADLINE_MS, withStat: true });   // like every other walk: dependency and cache trees are not the project
         return w.complete ? w.files : null;
     }));
 }

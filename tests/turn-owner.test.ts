@@ -1,21 +1,19 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing, turnPhase } from '../turn-owner.ts';
+import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing } from '../turn-owner.ts';
 import { aiBusy } from '../state.ts';
 import { workspaceEpoch, bumpWorkspaceEpoch, snapshotWorkspace, snapshotEpoch } from '../exec-limits.ts';
 
 afterEach(() => { endPreparation(currentPreparation()); });
 
 describe('turn-owner: one preparation slot', () => {
-    it('a second claim is refused while one is held; busy and phase follow the slot', () => {
-        expect(preparing()).toBe(false); expect(aiBusy()).toBe(false); expect(turnPhase(false, '')).toBe('idle');
+    it('a second claim is refused while one is held; busy follows the slot', () => {
+        expect(preparing()).toBe(false); expect(aiBusy()).toBe(false);
         const p = beginPreparation('send', { chat: 'A' })!;
         expect(p).toBeTruthy();
         expect(beginPreparation('turn', { chat: 'A' })).toBeNull();
-        expect(aiBusy()).toBe(true); expect(turnPhase(false, '')).toBe('preparing');
-        expect(turnPhase(true, '')).toBe('preparing');       // a preparation precedes streaming
-        expect(turnPhase(false, 'runner')).toBe('job');
+        expect(aiBusy()).toBe(true);
         endPreparation(p);
-        expect(aiBusy()).toBe(false); expect(turnPhase(true, '')).toBe('streaming');
+        expect(aiBusy()).toBe(false);
     });
     it('cancel revokes the lease and wakes the waiter; ending twice is harmless', () => {
         const p = beginPreparation('send', { chat: 'A' })!;

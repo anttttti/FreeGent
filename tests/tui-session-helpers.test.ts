@@ -48,6 +48,12 @@ describe('entriesFromHistory (resume shows the conversation, cases 007, 021)', (
             expect(Store.localDateTime(ts).slice(11)).toBe(Store.clockTime(ts));
         } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
     });
+    it('replaceEntries takes a very long list (splice(...list) of it would throw RangeError)', () => {
+        const many = Array.from({ length: 300_000 }, () => ({ type: 'notice' } as any));
+        Store.replaceEntries(many);
+        expect(Store.getState().entries).toHaveLength(300_000);
+        Store.replaceEntries([]);
+    });
     it('an empty history is an empty screen', () => expect(Store.entriesFromHistory([], clean)).toEqual([]));
     it('local notices are marked and replaceEntries swaps the screen', () => {
         Store.replaceEntries([]);

@@ -86,8 +86,8 @@ export function buildWorkspaceIndex(paths: string[]): {
 }
 
 // Workspace paths for trigger matching.
-// Prefers agentListFilesInDir('') over agentListFiles() — the former skips stat()
-// calls on each file (halves I/O on slow/mounted filesystems).
+// Uses agentListFilesNoStat(): it walks the whole workspace without stat() calls (halves I/O on
+// slow/mounted filesystems), where agentListFilesInDir('') has no exclusion list and would walk node_modules.
 // Result is cached for 30 s: skill-trigger matching only needs file extensions and
 // names, so a brief stale view is fine and avoids repeating the walk every turn.
 let _pathCache: { paths: string[]; at: number } | null = null;

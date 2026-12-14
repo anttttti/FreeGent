@@ -4,7 +4,7 @@
 // plant a symlink there first (the transcript was then appended to any file the victim could write: ~/.bashrc, authorized_keys), and the file
 // was created with the umask, readable by every local user (hermes C10). Now: a per-user directory, a refusal to follow a symlink at the end of
 // the path, and mode 0600.
-import { openSync, writeSync, closeSync, constants, mkdirSync, lstatSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
+import { openSync, writeSync, closeSync, constants, mkdirSync, lstatSync, chmodSync, renameSync, readdirSync, unlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 
@@ -31,7 +31,9 @@ export function rotateLog(path: string, keep = 5): void {
 function ownedDir(dir: string): boolean {
     try {
         mkdirSync(dir, { recursive: true, mode: 0o700 });
-        const st = lstatSync(dir);
+        let st = lstatSync(dir);
+        // A directory that already existed keeps the mode it had: private it, when it is ours (the files in it are 0600 either way).
+        if (st.isDirectory() && !st.isSymbolicLink() && (st.mode & 0o077) && (typeof process.getuid !== 'function' || st.uid === process.getuid())) { try { chmodSync(dir, 0o700); st = lstatSync(dir); } catch {} }
         // Our own directory, not a link to somewhere else and not another user's.
         return st.isDirectory() && !st.isSymbolicLink() && (typeof process.getuid !== 'function' || st.uid === process.getuid());
     } catch { return false; }
@@ -46,4 +48,3 @@ export function defaultLogPath(name: string): string {
     if (ownedDir(tmp)) return join(tmp, name);
     return join(tmp, name);   // unusable directory: opening it fails, and the log is simply not written
 }
-export const logDir = (path: string): string => dirname(path);

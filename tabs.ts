@@ -801,7 +801,7 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
     // 3. CORS proxy — relays cross-origin GET requests to this page (_relayPreviewFetch), which
     //    fetches them through the FG proxy, so agent-written HTML apps can fetch external APIs
     //    without CORS errors and without hardcoding 3rd-party proxies.
-    const mapJson = JSON.stringify(Object.fromEntries(Object.keys(assetMap).sort().map(k => [k, assetMap[k]])));   // reads finish in any order; the page text, and so its crash fingerprint, must not depend on it (review of 51c9010)
+    const mapJson = JSON.stringify(Object.fromEntries(Object.keys(assetMap).sort().map(k => [k, assetMap[k]]))).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');   // a file name with </script> must not end the shim's script block (R129a-1); reads finish in any order; the page text, and so its crash fingerprint, must not depend on it (review of 51c9010)
     const _proxyUrl = typeof getEffectiveProxy === 'function' ? getEffectiveProxy() : '';
     const shimTag = `<script>
 (function(){

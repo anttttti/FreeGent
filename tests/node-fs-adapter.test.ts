@@ -36,6 +36,14 @@ describe('NodeFsAdapter listing (shared walker)', () => {
     });
 });
 
+describe('NodeFsAdapter agentListFilesInDir paths', () => {
+    it('refuses an absolute path outside the workspace and reads local/ as the workspace', async () => {
+        const fs = fixture();
+        await expect(fs.agentListFilesInDir('/etc')).rejects.toThrow(/absolute container path/);
+        expect(names(await fs.agentListFilesInDir('local/node_modules'))).toEqual(['pkg/i.js']);
+    });
+});
+
 describe('NodeFsAdapter agentReadFile', () => {
     it('reads text, and gives a typed hint for binary files', async () => {
         const fs = fixture();

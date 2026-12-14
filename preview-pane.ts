@@ -86,7 +86,6 @@ export async function updateRailPreview(): Promise<void> {
     hdr.textContent = 'Preview';
     const row = document.createElement('div');
     row.className = 'workspace-file-row rail-preview-row';
-    row.dataset.filename = choice;
     row.onclick = e => {
         if ((e.target as HTMLElement).closest('.workspace-file-actions')) return;
         (window as any).openFileTab?.(choice);

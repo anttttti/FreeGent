@@ -190,7 +190,7 @@ export function sessionSaveRawMessage(chatId, entry) {
     if (sessionHas('loadRawMessages')) return;
     try {
         const key = chatKey.raw(chatId);
-        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        let list: any[] = []; try { const v = JSON.parse(localStorage.getItem(key) || '[]'); if (Array.isArray(v)) list = v; } catch {}   // a damaged blob starts over: it blocked every later capture (R128c1-1)
         list.push({ ts: Date.now(), ...entry });
         if (list.length > _RAW_CAP) list.splice(0, list.length - _RAW_CAP);
         localStorage.setItem(key, JSON.stringify(list));

@@ -211,8 +211,8 @@ async function gate_dependency_check(taskPath, content) {
         const found: any[] = dependencyTasks(dep, { path: taskPath }, allTasks);
         if (!found.length) { blocking.push(`#${dep} (not found)`); continue; }
         for (const dt of found) {
-            const s = (dt.fm.status || 'todo').toLowerCase();
-            if (s !== 'done' && s !== 'completed')
+            const s = canonTaskStatus(dt.fm.status);
+            if (s !== 'done')
                 blocking.push(`#${dep} (${s}): ${dt.fm.title || dep}`);
         }
     }
@@ -227,7 +227,7 @@ async function gate_dependency_check(taskPath, content) {
 const _withoutQuotedBlocks = (md: string): string => md.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^[ ]{0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ ]{0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gm, '');
 async function gate_completeness_check(taskPath, content) {
-    const unchecked = [...(_withoutQuotedBlocks(content)).matchAll(/^-\s+\[ \][ \t]*(.*)$/gm)];
+    const unchecked = [...(_withoutQuotedBlocks(content)).matchAll(/^[-*+]\s+\[ \][ \t]*(.*)$/gm)];
     if (unchecked.length) {
         // Name them: the bare count was answered by trying `done` again (uploaded chat logs of
         // 2026-10-08: five tries in a row with 3 boxes never ticked).
@@ -325,7 +325,7 @@ async function gate_task_enrichment(taskPath, content) {
     const body = content.replace(/^---[\s\S]*?---\n/, '').slice(0, _QA_TEXT_MAX);
     const prompt =
         `Given this task, write 4–7 concrete, verifiable acceptance criteria as a markdown list ` +
-        `under the heading "## Acceptance". Output ONLY that section.\n\nTask: ${fm.title || taskPath}\n\n${body}`;
+        `under the heading "## Acceptance Criteria". Output ONLY that section.\n\nTask: ${fm.title || taskPath}\n\n${body}`;
     try {
         const criteria = await callLLMComplete(prompt, { maxTokens: 1024 });
         if (criteria?.trim()) await appendGateNote(taskPath, criteria.trim());

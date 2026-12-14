@@ -205,10 +205,12 @@ function _modelLabel(): string {
 async function _takeCheckpoint(text?: string): Promise<void> {
     const historyLen = getChatHistory().length;   // before the awaits: the history as the message found it
     const id = ++_ckptSeq;
-    let snap: Snapshot | null = null;
-    try { snap = await takeSnapshot(opts.workspaceRoot, _ckptStore, String(id)); } catch { /* no workspace copy: the conversation can still be taken back */ }
-    _ckpts.push({ id, snap, historyLen });
+    // Entered in id order before the copy is made: two overlapping checkpoints must not swap places, or the oldest one kept is the wrong one.
+    const ck: Ckpt = { id, snap: null, historyLen };
+    _ckpts.push(ck);
     while (_ckpts.length > _CKPT_KEEP) { const old = _ckpts.shift()!; if (old.snap) void dropSnapshot(old.snap); }
+    try { ck.snap = await takeSnapshot(opts.workspaceRoot, _ckptStore, String(id)); } catch { /* no workspace copy: the conversation can still be taken back */ }
+    if (!_ckpts.includes(ck) && ck.snap) void dropSnapshot(ck.snap);   // evicted while its copy was being made
     // A turn the person did not start (a /goal turn) has a copy of the files but no message to rewind to or rerun.
     if (text !== undefined) Store.setNextTurnOrigin({ text, historyLen, ckptId: id, model: _modelLabel() });
 }
@@ -255,6 +257,7 @@ async function _restoreTurnWorkspace(o: Store.TurnOrigin): Promise<string> {
             + (r.kept ? `; ${r.kept} file${r.kept === 1 ? '' : 's'} that are not in the copy were not removed (they are older than it)` : '')
             + (r.ignoreRulesChanged ? '; the ignore rules changed meanwhile, so files they now hide could not be found' : '')
             + (r.skippedOutside?.length ? `; ${r.skippedOutside.length} file${r.skippedOutside.length === 1 ? '' : 's'} behind a link that leaves the workspace were not touched` : '')
+            + (r.failed?.length ? `; ${r.failed.length} file${r.failed.length === 1 ? '' : 's'} could not be put back because the path changed kind (${r.failed.slice(0, 3).join(', ')})` : '')
             + (r.skippedLarge.length ? `; ${r.skippedLarge.length} large file${r.skippedLarge.length === 1 ? '' : 's'} left as they are` : '');
     } catch (e: any) { return `files NOT restored: ${e?.message ?? e}`; }
 }

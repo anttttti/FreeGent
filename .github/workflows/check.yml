@@ -39,4 +39,6 @@ jobs:
       - run: npm run build
       - run: npm run docs:build
       - run: node scripts/gen-role-docs.mjs --check
+      - run: node scripts/nudge-index.mjs --check
+      - run: npx tsx scripts/shiro-inventory.mjs --check
       - run: npm run probe:headless

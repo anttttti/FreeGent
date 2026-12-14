@@ -18,6 +18,10 @@ def _fg_install_inline_threads(force=False):
     import concurrent.futures as _cf
     import concurrent.futures.thread as _cft
 
+    _orig_current = threading.current_thread
+    _running = []   # the shim threads whose run() is on the stack, innermost last
+    def _current_thread():
+        return _running[-1] if _running else _orig_current()
     class Thread:
         _n = 0
         def __init__(self, group=None, target=None, name=None, args=(), kwargs=None, *, daemon=None):
@@ -28,19 +32,24 @@ def _fg_install_inline_threads(force=False):
             self._started = False
             self.ident = None
             self.native_id = None
+            self._alive = False
         def start(self):
             if self._started:
                 raise RuntimeError("threads can only be started once")
             self._started = True
             self.ident = Thread._n
-            cur = threading.current_thread
+            self._alive = True
+            _running.append(self)   # inside the work, current_thread() is this thread, as in the real one
             try:
                 self.run()
             except SystemExit:
-                pass
+                pass   # as in CPython: sys.exit() in a thread ends that thread, quietly
             except BaseException:
                 print("Exception in thread %s:" % self.name, file=sys.stderr)
                 traceback.print_exc()
+            finally:
+                _running.pop()
+                self._alive = False
         def run(self):
             if self._target is not None:
                 self._target(*self._args, **self._kwargs)
@@ -48,7 +57,7 @@ def _fg_install_inline_threads(force=False):
             if not self._started:
                 raise RuntimeError("cannot join thread before it is started")
         def is_alive(self):
-            return False
+            return self._alive
         isAlive = is_alive
         def getName(self): return self.name
         def setName(self, n): self.name = n
@@ -89,8 +98,10 @@ def _fg_install_inline_threads(force=False):
 
     threading.Thread = Thread
     threading.Timer = Timer
+    threading.current_thread = threading.currentThread = _current_thread
     _cf.ThreadPoolExecutor = ThreadPoolExecutor
     _cft.ThreadPoolExecutor = ThreadPoolExecutor
+    _cf.ProcessPoolExecutor = ThreadPoolExecutor   # Pyodide has no processes either: the same inline run
 
     class _AsyncResult:
         def __init__(self, fn, args, kwds, callback=None, error_callback=None):
@@ -111,7 +122,7 @@ def _fg_install_inline_threads(force=False):
             if initializer: initializer(*initargs)
         def map(self, fn, it, chunksize=None): return [fn(x) for x in it]
         def starmap(self, fn, it, chunksize=None): return [fn(*x) for x in it]
-        def imap(self, fn, it, chunksize=1): return iter([fn(x) for x in it])
+        def imap(self, fn, it, chunksize=1): return (fn(x) for x in it)   # lazy, so a program that prints as results arrive prints as they are computed
         imap_unordered = imap
         def apply(self, fn, args=(), kwds={}): return fn(*args, **kwds)
         def apply_async(self, fn, args=(), kwds={}, callback=None, error_callback=None): return _AsyncResult(fn, args, kwds, callback, error_callback)
@@ -126,6 +137,7 @@ def _fg_install_inline_threads(force=False):
     try:
         import multiprocessing.dummy as _mpd
         _mpd.Pool = Pool
+        _mpd.Process = Thread
     except Exception:
         pass
     return True

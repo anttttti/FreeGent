@@ -402,3 +402,25 @@ describe('repairToolCallIds', () => {
         expect(ids.every(i => typeof i === 'string' && i.length > 0)).toBe(true);
     });
 });
+
+describe('arguments that arrive as an object', () => {
+    it('are the call\'s arguments, not "[object Object]"', () => {
+        const raw = [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: { path: 'a.txt' } } }];
+        const r = repairAllToolCalls(raw);
+        expect(r.norm[0].args).toEqual({ path: 'a.txt' });
+        expect(typeof raw[0].function.arguments).toBe('string');   // the history holds a JSON string
+    });
+});
+
+describe('_repairPathArg on a long path', () => {
+    it('is not scanned past 4 KB (a lazy pattern is quadratic on a long run of blanks), and a short range is still split', () => {
+        const long = [{ name: 'read_file', args: { path: 'a' + ' '.repeat(60000) + 'x' } }];
+        const t0 = Date.now();
+        _repairPathArg(long);
+        expect(Date.now() - t0).toBeLessThan(500);
+        expect(long[0].args.path.length).toBe(60002);
+        const short = [{ name: 'read_file', args: { path: 'src/a.js, start_line=3, end_line=9' } }];
+        _repairPathArg(short);
+        expect(short[0].args).toMatchObject({ path: 'src/a.js', start_line: 3, end_line: 9 });
+    });
+});

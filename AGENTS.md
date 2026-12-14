@@ -44,6 +44,7 @@ after touching bridges or load order.
   deploy workflow), so code must also survive bundling. Docker/headless runs source
   `.ts` via Node `--experimental-strip-types` — no TypeScript-only runtime syntax (e.g.
   constructor parameter properties) in files on that path.
+- **Never `git push` directly** — deploy with `./deploy.sh` (see `CLAUDE.md`, Deployment); a `pre-push` hook rejects a bare push.
 - **No raw `fetch(...)` to LLM completion endpoints** — use `callLLMComplete` or the streaming loops (see below). Model catalogs and OAuth key exchanges are not completions.
 - **`buildSystemPrompt()` runs on every LLM request** — keep it cheap; don't cache its output.
 - **All history uses OAI format.** The chat's history is a Session event log (`chat-history.ts`); `getChatHistory()` projects it to `{role: 'user'|'assistant'|'tool', content}` messages, and that plain array is also the persisted and exported format (the export key is still `openaiHistory`). Gemini requests are converted from OAI format at call time; fn-tag models get a text-tag projection per request (`fnTagMessages`). Workers get their own local history (`localOH`); they never touch the chat's.

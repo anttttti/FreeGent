@@ -1017,6 +1017,7 @@ export function guestQuotaPausedUntil(): number {
 }
 export function pauseGuestQuota(until: number): void { try { localStorage.setItem(KEYS.GUEST_PAUSED_UNTIL, String(until)); } catch {} }
 let _cfKeysLoadedAt = 0;
+let _cfKeysAttemptedAt = 0;
 // Whose answer _cfWorkerKeys holds (the Worker and the Developer key it was asked with), and the newest lookup: a reply is installed only
 // while it is still the current question, and another Worker's or a local proxy's settings never keep one's access (codex DR-12).
 let _cfKeysFor = '', _cfKeysGen = 0;
@@ -1027,6 +1028,8 @@ function _cfKeysRerender(): void {
 }
 /** When the last /keys lookup finished (ms), for refreshing it now and then: the guest quota can be switched at any time. */
 export function cfWorkerKeysLoadedAt(): number { return _cfKeysLoadedAt; }
+/** When the last lookup ended, whether it worked or not: the throttle of the guest-quota refresh reads this. */
+export function cfWorkerKeysAttemptedAt(): number { return Math.max(_cfKeysAttemptedAt, _cfKeysLoadedAt); }
 
 let _cfKeysLatest: Promise<void> = Promise.resolve();
 /** The newest /keys lookup, however many started meanwhile: an older one that was superseded returns early with nothing known (review of 9431df2). */
@@ -1069,7 +1072,7 @@ async function _loadCfWorkerKeys(): Promise<void> {
             }
         }
     } catch (e: any) { if (gen === _cfKeysGen) _cfKeysDiag.error = String(e?.message || e); }
-    finally { if (gen === _cfKeysGen) _cfKeysRerender(); }   // update the status even when the lookup failed
+    finally { if (gen === _cfKeysGen) { _cfKeysAttemptedAt = Date.now(); _cfKeysRerender(); } }   // update the status even when the lookup failed; the attempt is stamped too, so a failing Worker is not asked again at every refusal
 }
 
 // True while the Worker's guest quota is on for this visitor (cf-worker/worker.js "Guest quota"); the guest-provider
@@ -1519,6 +1522,8 @@ async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_
         signal?.addEventListener('abort', onAbort, { once: true });
         const settle = pyodideCallbacks[id];
         pyodideCallbacks[id] = data => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); return settle(data); };
+        // The worker can be gone since the awaits above (a privacy change reset the sandbox): say so, not "Cannot read properties of null".
+        if (!pyodideWorker) { delete pyodideCallbacks[id]; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); resolve({ stdout: '', stderr: 'The Python worker was restarted before this run started: run it again', exit_code: 1 }); return; }
         pyodideWorker.postMessage({ type: 'run', id, code, files, filepath });
     });
 }

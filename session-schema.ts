@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS chats (
   created_at  INTEGER NOT NULL,
   last_at     INTEGER NOT NULL,
   main_role   TEXT,
-  archived    INTEGER NOT NULL DEFAULT 0
+  archived    INTEGER NOT NULL DEFAULT 0,
+  generation  INTEGER NOT NULL DEFAULT 0   -- the live generation: not derived from the rows, which an empty save deletes
 );
 
 -- raw=0 rows are the live, pruned history for the chat's CURRENT generation —

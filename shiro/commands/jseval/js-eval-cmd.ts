@@ -28,14 +28,10 @@ export const jsEvalCmd: Command = {
 
       // Use AsyncFunction to support await in top-level expressions
       const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-      const fn = new AsyncFunction('shiro', `
-        const result = await (async () => { return (${code}); })().catch(async () => {
-          // If expression eval fails, try as statements
-          await (async () => { ${code} })();
-          return undefined;
-        });
-        return result;
-      `);
+      // Decided by parsing, not by running: an expression that fails while it runs must not run again as statements (its side effects would land twice and its error be swallowed).
+      let fn: any;
+      try { fn = new AsyncFunction('shiro', `return (${code});`); }
+      catch { fn = new AsyncFunction('shiro', code); }
 
       const result = await fn(shiroCtx);
 

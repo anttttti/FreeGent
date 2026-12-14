@@ -6,7 +6,7 @@
 // not report is absent, not zero.
 import { appendFileSync } from 'node:fs';
 
-interface LedgerLine { ts: string; purpose: string; attempt?: number; promptTokens?: number; responseTokens?: number; cachedTokens?: number; kept: boolean; step?: number; preFlight?: true }
+interface LedgerLine { ts: string; purpose: string; attempt?: number; promptTokens?: number; responseTokens?: number; cachedTokens?: number; kept: boolean; step?: number; preFlight?: true; name?: string }
 
 const PURPOSE: Record<string, string> = {
     worker_step: 'worker', validation: 'validation', compaction: 'compaction', cut_off: 'discarded', request_failed: 'failed',
@@ -27,6 +27,7 @@ export function ledgerLine(record: any, now: () => string = () => new Date().toI
     if (typeof record.attempt === 'number') line.attempt = record.attempt;   // which retry this request was
     // A request the client refused before sending it (a known rate limit, an over-full window) is not one the provider saw: a quota count over the ledger must be able to tell (codex N02).
     if (purpose === 'failed' && record.preFlight === true) line.preFlight = true;
+    if (record.name) line.name = String(record.name).slice(0, 80);   // which auxiliary call it was (qa:acceptance, ...): spend per label
     return line;
 }
 

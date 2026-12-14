@@ -12,6 +12,13 @@ describe('parseFetchAllow', () => {
             .toEqual(['http://fg-gw:41234', 'http://localhost:8000', 'https://api.example.com']);
     });
 
+    it('a root dot on the host is the same host, in the list and in a request', () => {
+        expect(parseFetchAllow('https://api.example.com.')).toEqual(['https://api.example.com']);
+        setFetchAllow(['https://api.example.com']);
+        expect(checkFetchAllowed('https://api.example.com./v1')).toBeNull();
+        setFetchAllow(null);
+    });
+
     it('rejects non-http schemes, paths, credentials and empty lists', () => {
         expect(() => parseFetchAllow('file:///etc/passwd')).toThrow(/only http/);
         expect(() => parseFetchAllow('http://localhost:41000/api')).toThrow(/bare origin/);

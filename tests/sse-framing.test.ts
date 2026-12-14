@@ -125,3 +125,14 @@ describe('nonStreamOAICompat with a body that stalls', () => {
         } finally { vi.useRealTimers(); }
     });
 });
+
+describe('nonStreamOAICompat body failures', () => {
+    it('tags a body that died as a transport fault, and leaves a body that is not JSON alone', async () => {
+        const { isTransient } = await import('../retry.ts');
+        const died = new Error('weird body failure xyz');
+        const e1: any = await nonStreamOAICompat({ json: () => Promise.reject(died) }, () => {}).catch((e: any) => e);
+        expect(isTransient(e1)).toBe(true);
+        const e2: any = await nonStreamOAICompat({ json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')) }, () => {}).catch((e: any) => e);
+        expect(isTransient(e2)).toBe(false);
+    });
+});

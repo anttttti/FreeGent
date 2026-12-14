@@ -38,7 +38,7 @@ export async function fakeRepo(opts: { serverMerge?: 'conflict' | 'clean' } = {}
         if (method === 'GET' && (m = path.match(/\/git\/blobs\/(\w+)$/))) { log.push('blob'); const b = blobs.get(m[1]); return b ? { status: 200, json: { encoding: 'base64', content: btoa(String.fromCharCode(...b)) } } : { status: 404, json: {} }; }
         if (method === 'GET' && (m = path.match(/\/compare\/(\w+)\.\.\.(\w+)$/))) {
             const a = anc(m[1]), h = anc(m[2]), mb = [...h].find(x => a.has(x) && ![...h].some(y => y !== x && anc(y).has(x) && a.has(y)));
-            return { status: 200, json: { ahead_by: [...h].filter(x => !a.has(x)).length, behind_by: [...a].filter(x => !h.has(x)).length, merge_base_commit: { sha: mb }, files: [] } };
+            return { status: 200, json: { ahead_by: [...h].filter(x => !a.has(x)).length, behind_by: [...a].filter(x => !h.has(x)).length, ...(mb ? { merge_base_commit: { sha: mb } } : {}), files: [] } };
         }
         if (method === 'POST' && path.endsWith('/git/refs')) { branches[body.ref.replace('refs/heads/', '')] = body.sha; return { status: 201, json: {} }; }
         if (method === 'POST' && path.endsWith('/git/blobs')) { const bytes = enc(body.content); const sha = await gitBlobSha(bytes); blobs.set(sha, bytes); posted.push({ blob: body.content }); return { status: 201, json: { sha } }; }

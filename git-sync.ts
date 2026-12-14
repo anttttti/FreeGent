@@ -4,7 +4,7 @@
 // network failure leaves the workspace as it was.
 import { workspaceEpoch } from './exec-limits.js';
 import { need, createBranch, b64, type GhCall } from './git-remote.js';
-import { remoteFiles, remoteState, branchHead, statusOf, isClean, tracked, gitBlobSha, type GitBinding, type GitStatus, type LocalFile } from './git-project.js';
+import { remoteFiles, branchHead, statusOf, isClean, tracked, gitBlobSha, type GitBinding, type GitStatus, type LocalFile } from './git-project.js';
 
 export interface Workspace { write(path: string, bytes: Uint8Array): Promise<void>; remove(path: string): Promise<void> }
 type Files = Record<string, string>;
@@ -42,22 +42,6 @@ async function materialise(call: GhCall, repo: string, to: Files, put: string[],
     for (const p of need_) blobs.set(p, await fetchBlob(call, repo, to[p]));
     for (const [p, bytes] of blobs) await ws.write(p, bytes);
     for (const p of del) if (p in local) await ws.remove(p);
-}
-
-export type PullResult =
-    | { ok: true; binding: GitBinding; upToDate: boolean; changed: string[] }
-    | { ok: false; reason: 'diverged' | 'remote-behind' | 'conflicts'; conflicts?: string[] };
-
-// Fast-forward the project to the remote head. Local edits to other files stay (they remain changes against the new base).
-export async function pull(call: GhCall, b: GitBinding, local: Record<string, LocalFile>, ws: Workspace): Promise<PullResult> {
-    const st = await remoteState(call, b);
-    if (st.relation === 'same') return { ok: true, binding: b, upToDate: true, changed: [] };
-    if (st.relation !== 'remote-ahead') return { ok: false, reason: st.relation };
-    const to = await remoteFiles(call, b.repo, st.head), { put, del } = delta(b.files, to);
-    const conflicts = [...put, ...del].filter(p => { const l = local[p]?.sha; return l !== b.files[p] && l !== to[p]; }).sort();
-    if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
-    await materialise(call, b.repo, to, put, del, local, ws);
-    return { ok: true, binding: { ...b, base: st.head, files: to }, upToDate: false, changed: [...put, ...del].sort() };
 }
 
 export type CheckoutResult = { ok: true; binding: GitBinding } | { ok: false; reason: 'dirty'; status: GitStatus } | { ok: false; reason: 'missing' };
@@ -118,6 +102,9 @@ const STASH_MAX_CHARS = 28_000_000;   // base64 characters, about 21 MB of files
 export async function stashSave(store: KV, projectId: string, call: GhCall, b: GitBinding, status: GitStatus, local: Record<string, LocalFile>, ws: Workspace, message = ''): Promise<StashEntry | null> {
     if (isClean(status)) return null;
     const changes: StashEntry['changes'] = {}, baseShas: StashEntry['baseShas'] = {};
+    // The size is judged from the bytes, before any is encoded: a guard that runs after the encoding has already built the strings it exists to prevent.
+    const _estimate = [...status.added, ...status.modified].reduce((n, p) => n + Math.ceil(local[p].bytes.length * 4 / 3), 0);
+    if (_estimate > STASH_MAX_CHARS) throw new Error(`The changes are about ${Math.round(_estimate * 0.75 / 1048576)} MB; a stash holds at most ${Math.round(STASH_MAX_CHARS * 0.75 / 1048576)} MB. Commit them instead, or discard some.`);
     for (const p of [...status.added, ...status.modified]) { changes[p] = b64(local[p].bytes); baseShas[p] = b.files[p] ?? null; }
     for (const p of status.deleted) { changes[p] = null; baseShas[p] = b.files[p]; }
     // A stash lives in IndexedDB as base64, with no expiry: a very large one is refused before anything is touched (R13-G3); the changes stay where they are.

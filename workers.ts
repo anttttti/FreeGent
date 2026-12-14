@@ -1249,7 +1249,7 @@ async function runWorkerTurn(task: string, context: any, taskHandle: any, worker
 // system prompt at position 0). Used by history-aware judges (completion verify): the
 // judge sees the full conversation — tool calls AND results — and the request shares the
 // main loop's prefix in the server's KV cache, so the marginal cost is ~the output tokens.
-async function callLLMComplete(prompt: string, { temperature = getTemperature(), maxTokens = 1024, endpoint = null as any, label = 'worker:llm:text', history = null as any[] | null, maxAttempts = 12 as number, allowPartial = false, allowTokenCap = false } = {}, handle: any = null): Promise<string> {
+async function callLLMComplete(prompt: string, { temperature = getTemperature(), maxTokens = 1024, endpoint = null as any, label = 'worker:llm:text', history = null as any[] | null, maxAttempts = 12 as number, allowPartial = false, allowTokenCap = false, signal = undefined as AbortSignal | undefined } = {}, handle: any = null): Promise<string> {
     const _own = !handle;
     if (!handle) {
         handle = activePlaceholder?.addToolStep([label])?.[0] ?? NULL_TASK_HANDLE;
@@ -1316,7 +1316,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                     else if (kind === 'thinking' && chunk) { _sawThinking = true; _thinkChars += chunk.length; }
                 };
                 const _data = await callLLM(ep, payload, _onChunk, {
-                    onRequest: p => handle.setRequest(JSON.stringify(p, null, 2)),
+                    onRequest: p => handle.setRequest(JSON.stringify(p, null, 2)), signal,
                 });
                 if (!_streaming.trim() && _sawThinking && _pass === 0) {
                     // The first request was paid for and its reasoning is thrown away: it is a ledger row of its own, discarded (codex M03).
@@ -1783,7 +1783,7 @@ async function executeWorkers(args: any): Promise<any> {
                 // let the band check judge (fail-open: LLM unavailable keeps old behavior).
                 if (!footer && !isFailed && output?.trim()
                     && typeof validateOutput === 'function') {
-                    const _vc = await validateOutput(output, _WORKER_STATUS_CHECKS, { llm: callLLMComplete });
+                    const _vc = await validateOutput(output, _WORKER_STATUS_CHECKS, { llm: (p: string, o: any) => callLLMComplete(p, { ...o, signal: _turnSignal }) });
                     if (_vc) { status = 'partial'; note = note || 'no STATUS footer; output does not confirm completion'; }
                 }
                 handle.setOutput(output || '(done)');

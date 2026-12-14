@@ -58,11 +58,9 @@ describe('readTextCapped', () => {
         const r2 = resp({}, null, { text: async () => 'hello!!' });
         await expect(readTextCapped(r2 as any, 3, tooBig)).rejects.toThrow('too large');
     });
-    it('the no-reader fallback caps by CHARACTERS while the stream path caps by BYTES (inconsistency pinned)', async () => {
-        // 'ééé' is 3 chars but 6 UTF-8 bytes; max=4 passes the fallback (3 > 4 is false)
-        // although the same text over a stream would throw (6 > 4). Documented, not fixed.
-        const r = resp({}, null, { text: async () => 'ééé' });
-        expect(await readTextCapped(r as any, 4, tooBig)).toBe('ééé');
+    it('the no-reader fallback caps by BYTES like the stream path', async () => {
+        const r = resp({}, null, { text: async () => 'ééé' });   // 3 characters, 6 bytes
+        await expect(readTextCapped(r as any, 4, tooBig)).rejects.toThrow('too large');
     });
 });
 

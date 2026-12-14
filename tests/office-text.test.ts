@@ -41,6 +41,16 @@ describe('office-text', () => {
         const pptx = await zipFiles([{ name: 'ppt/slides/slide1.xml', data: enc(slide('<![CDATA[T & U]]>')) }]);
         expect(pptxSlides(pptx)).toEqual(['T & U']);
     });
+    it('a part full of unterminated comment openers is read in linear time, and a comment after an unterminated CDATA is still dropped', async () => {
+        const w = (inner: string) => `<w:document><w:body>${inner}</w:body></w:document>`;
+        const para = '<w:p><w:r><w:t>Keep</w:t></w:r></w:p>';
+        const t0 = Date.now();
+        const slow = await zipFiles([{ name: 'word/document.xml', data: enc(w(para + '<!--'.repeat(120000))) }]);
+        expect(docxText(slow)).toBe('Keep');
+        expect(Date.now() - t0).toBeLessThan(3000);
+        const cd = await zipFiles([{ name: 'word/document.xml', data: enc(w('<![CDATA[ not closed ' + para + '<!-- <w:p><w:r><w:t>GONE</w:t></w:r></w:p> -->')) }]);
+        expect(docxText(cd)).not.toContain('GONE');
+    });
     it('a huge text:c space count does not allocate that many spaces', async () => {
         const zip = await zipFiles([{ name: 'content.xml', data: enc('<office:text><text:p>a<text:s text:c="999999999"/>b</text:p></office:text>') }]);
         expect(odfText(zip).length).toBeLessThan(2000);

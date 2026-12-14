@@ -319,7 +319,7 @@ export async function openIDBSession(idb: IDBFactory = indexedDB, dbName = _DB_N
         req.onerror   = () => reject(req.error);
     });
     const adapter = new IDBSessionAdapter(await open(), open);
-    setTimeout(() => { void adapter.pruneOldTurnLog().catch(() => {}); }, 5_000);   // after the start-up work, as the SQLite adapter does
+    (setTimeout(() => { void adapter.pruneOldTurnLog().catch(() => {}); }, 5_000) as any)?.unref?.();   // after the start-up work, as the SQLite adapter does
     return adapter;
 }
 

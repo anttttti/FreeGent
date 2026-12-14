@@ -46,7 +46,7 @@ const DOC_KIND_BY_MIME: Record<string, string> = {
 /** Lower-case extension of a file name or path, with the leading dot ('' if none). */
 export function extOf(name: string): string {
     const i = name.lastIndexOf('.');
-    return i >= 0 && !name.slice(i).includes('/') ? name.slice(i).toLowerCase() : '';   // a dot in a folder name (archive.d/file) is not an extension
+    return i >= 0 && !/[\/\\]/.test(name.slice(i)) ? name.slice(i).toLowerCase() : '';   // a dot in a folder name (archive.d/file) is not an extension
 }
 const bare = (ext: string): string => ext.replace(/^\./, '').toLowerCase();
 

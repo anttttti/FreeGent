@@ -88,6 +88,15 @@ function _tokens(src: string): Tok[] {
 }
 
 const _ENV_ASSIGN = /^[A-Za-z_]\w*=/;
+// Words that run the next command: its write is the write (`nohup tee f`, `timeout 5 cp a b`).
+const _WRAPPERS = new Set(['sudo', 'env', 'command', 'xargs', 'nohup', 'nice', 'time', 'timeout']);
+
+// The git subcommand after its global options (`git -C sub -c k=v apply`).
+function _gitSub(args: string[]): string | undefined {
+    let k = 0;
+    while (k < args.length && args[k].startsWith('-')) k += /^-[Cc]$/.test(args[k]) ? 2 : 1;
+    return args[k];
+}
 
 export function shellWrites(code: string): ShellWrites {
     const out: ShellWrites = { paths: [], patched: false };
@@ -97,11 +106,13 @@ export function shellWrites(code: string): ShellWrites {
         const words = cmd.filter(w => w !== '\u0000');
         cmd = [];
         let i = 0;
-        while (i < words.length && (_ENV_ASSIGN.test(words[i]) || words[i] === 'sudo' || words[i] === 'env' || words[i] === 'command' || words[i] === 'xargs')) {
+        while (i < words.length && (_ENV_ASSIGN.test(words[i]) || _WRAPPERS.has(words[i]))) {
             const w = words[i++];
             // options of the wrapper: sudo -u USER, xargs -n N (the value is not the command)
-            const valued = w === 'sudo' ? /^-[ugCDhpRrTU]$/ : w === 'xargs' ? /^-[nIidEsLP]$/ : null;
+            // env: its options (-i, -u NAME) come before the command; NAME=value words are skipped by the loop itself
+            const valued = w === 'env' ? /^-[uCS]$/ : w === 'sudo' ? /^-[ugCDhpRrTU]$/ : w === 'xargs' ? /^-[nIidEsLP]$/ : w === 'timeout' ? /^-[ks]$/ : w === 'nice' ? /^-n$/ : null;
             while (valued && i < words.length && words[i].startsWith('-') && words[i].length > 1) i += valued.test(words[i]) ? 2 : 1;
+            if (w === 'timeout' && i < words.length) i++;   // its duration is not the command
         }
         const name = (words[i] ?? '').split('/').pop();
         const args = words.slice(i + 1);
@@ -118,6 +129,7 @@ export function shellWrites(code: string): ShellWrites {
             const files: string[] = [];
             for (let k = 0; k < args.length; k++) {
                 const a = args[k];
+                if (/^--(?:expression|file)=/.test(a)) { scripted = true; continue; }   // the value is in the option itself
                 if (a === '--expression' || a === '--file' || /^-[A-Za-z]*[ef]$/.test(a)) { scripted = true; k++; continue; }
                 if (a.startsWith('-') && a.length > 1) continue;
                 files.push(a);
@@ -126,7 +138,7 @@ export function shellWrites(code: string): ShellWrites {
         } else if (name === 'perl' && opts.some(o => /^-[A-Za-z]*i/.test(o))) {
             out.paths.push(...plain.slice(1));
         } else if (name === 'patch' && !opts.includes('--dry-run')) out.patched = true;
-        else if (name === 'git' && args[0] === 'apply'
+        else if (name === 'git' && _gitSub(args) === 'apply'
             && !args.some(a => a === '--check' || a === '--stat' || a === '--numstat' || a === '--summary')) out.patched = true;
     };
     let expectTarget = false, skipInput = false;

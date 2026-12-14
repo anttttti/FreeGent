@@ -173,13 +173,16 @@ function _addFileChip(att: any): void {
     strip.style.display = 'flex';
 }
 
+/** Where an attachment is kept in the workspace: its own folder, so two files of one name never meet. */
+const _attachmentWorkspacePath = (basename: string): string => `attachments/${Date.now()}-${Math.random().toString(36).slice(2, 10)}/${basename}`;
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 // Images go into the request as they are: the sum of what is waiting to be sent is bounded, or several large pictures made a request no provider takes (R55a-1).
 const _MAX_PENDING_IMAGE_CHARS = 40_000_000;   // base64 characters, about 30 MB of pictures
 function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): void {
     if (_pendingImages.reduce((n, i) => n + i.base64.length, 0) + base64.length > _MAX_PENDING_IMAGE_CHARS) {
-        _showAttachmentWarning(`${extra.name ?? 'This picture'} was not attached: the pictures waiting to be sent are already about 30 MB. Send them first, or remove one.`);
+        _showAttachmentWarning(`${extra.name ?? 'This picture'} was not attached: ${_pendingImages.length ? 'the pictures waiting to be sent are already about 30 MB. Send them first, or remove one.' : `it is about ${Math.round(base64.length * 0.75 / 1048576)} MB and the limit is about 30 MB.`}`);
         return;
     }
     const imgObj: _Img = { mimeType, base64, ...extra };
@@ -333,9 +336,10 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
     const name = file.name;
     const ext = name.split('.').pop()?.toLowerCase() || '';
     const mimeType = file.type && file.type !== 'application/octet-stream' ? file.type : _guessMime(ext);
-    const isText = mimeType.startsWith('text/')
+    // An office file the browser reports as text/plain (renamed, odd registry) is still a document: its bytes are not text (R99-8).
+    const isText = !docKindOfExt(ext) && (mimeType.startsWith('text/')
         || ['application/json','application/xml','application/javascript','application/typescript','application/yaml','image/svg+xml'].includes(mimeType)
-        || _TEXT_EXTS.has(ext);
+        || _TEXT_EXTS.has(ext));
     const docExt = docKindOfExt(ext) ?? (!_TEXT_EXTS.has(ext) ? docKindOfMime(mimeType) : undefined);
     if (!isText && file.size > 25 * 1024 * 1024) throw new Error('Binary attachment exceeds the 25 MB limit');
     const current = () => token.valid();
@@ -357,7 +361,7 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
         let workspacePath: string | undefined = existingPath;
         if (!existingPath && typeof agentWriteFile === 'function') {
             const basename = name.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..').pop() || 'image';
-            workspacePath = `attachments/${Date.now()}-${Math.random().toString(36).slice(2, 10)}/${basename}`;
+            workspacePath = _attachmentWorkspacePath(basename);
             try {
                 await agentWriteFile(workspacePath, base64, 'base64', { epoch: _readEpoch });
                 if (!current()) { await agentDeleteFile?.(workspacePath).catch(() => {}); return; }
@@ -400,7 +404,7 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
     if (!existingPath && original && typeof agentWriteFile === 'function') {
         // Last path segment only, with dot-segments dropped, so a hostile name cannot leave attachments/.
         const basename = name.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..').pop() || 'attachment';
-        workspacePath = `attachments/${Date.now()}-${Math.random().toString(36).slice(2, 10)}/${basename}`;
+        workspacePath = _attachmentWorkspacePath(basename);
         if (!current()) return;   // composer was cleared while reading: don't write a file nothing references
         await agentWriteFile(workspacePath, original, 'base64', { epoch: _readEpoch });
         if (!current()) { await agentDeleteFile?.(workspacePath).catch(() => {}); return; }
@@ -571,7 +575,7 @@ async function saveFileToWorkspace(file: File): Promise<string> {
     if (file.size > TASK_UPLOAD_MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB; a task upload over ${TASK_UPLOAD_MAX_BYTES >> 20} MB is not stored (it is read whole into memory).`);   // ZE27b
     const url = await _readAttachment(file, 'readAsDataURL');
     const basename = file.name.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..').pop() || 'attachment';
-    const path = `attachments/${Date.now()}-${Math.random().toString(36).slice(2, 10)}/${basename}`;
+    const path = _attachmentWorkspacePath(basename);
     await agentWriteFile(path, url.slice(url.indexOf(',') + 1), 'base64');
     return path;
 }

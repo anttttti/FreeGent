@@ -6,7 +6,7 @@ export const EXEC_TIMEOUT_MS = 120_000;
 export const EXEC_TIMEOUT_MAX_MS = 900_000;
 /** The limit for one call: the default, or `seconds` clamped to 1 s .. EXEC_TIMEOUT_MAX_MS. */
 export function execTimeoutMs(seconds: unknown): number {
-    const n = Number(seconds);
+    const n = typeof seconds === 'number' || typeof seconds === 'string' ? Number(seconds) : NaN;   // `true` is not one second
     return Number.isFinite(n) && n > 0 ? Math.min(EXEC_TIMEOUT_MAX_MS, Math.max(1_000, Math.round(n * 1000))) : EXEC_TIMEOUT_MS;
 }
 

@@ -181,7 +181,8 @@ export class GuestCounter {
         const count = cur.day === day ? cur.count + 1 : 1;
         await this.ctx.storage.put('c', { day, count });
         // An alarm deletes the object's storage once its day is over, so a network that never returns leaves nothing behind.
-        if (this.ctx.storage.setAlarm && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(_nextUtcMidnight(day) + 3600 * 1000);
+        // Tidying must not fail the count it follows: a rejected alarm call would otherwise 503 every guest call of this network for the day.
+        try { if (this.ctx.storage.setAlarm && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(_nextUtcMidnight(day) + 3600 * 1000); } catch {}
         return new Response(JSON.stringify({ count }), { headers: { 'Content-Type': 'application/json' } });
     }
     async alarm() {

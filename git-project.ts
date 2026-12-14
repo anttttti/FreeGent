@@ -102,8 +102,10 @@ export function projectKey(): string {
 
 // The binding lives with the project, in this browser.
 const key = (projectId: string) => `fg_git_binding_${projectId}`;
+// The same shape link() accepts: a stored binding that was edited by hand or by another page is not used to build API paths.
+export const validRepo = (repo: string): boolean => /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) && !repo.split('/').some(s => /^\.+$/.test(s));
 export function loadBinding(projectId: string): GitBinding | null {
-    try { const v = JSON.parse(localStorage.getItem(key(projectId)) || 'null'); return v && typeof v.repo === 'string' && typeof v.base === 'string' && v.files && typeof v.files === 'object' ? v : null; } catch { return null; }
+    try { const v = JSON.parse(localStorage.getItem(key(projectId)) || 'null'); return v && typeof v.repo === 'string' && validRepo(v.repo) && typeof v.base === 'string' && v.files && typeof v.files === 'object' ? v : null; } catch { return null; }
 }
 export function saveBinding(projectId: string, b: GitBinding | null): void {
     try { if (b) localStorage.setItem(key(projectId), JSON.stringify(b)); else localStorage.removeItem(key(projectId)); } catch {}

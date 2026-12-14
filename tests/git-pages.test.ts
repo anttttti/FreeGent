@@ -19,6 +19,14 @@ describe('Pages', () => {
         void n;
     });
 
+    it('re-pointing the branch of a site served from /docs keeps /docs', async () => {
+        const r = await fakeRepo();
+        await enablePages(r.call, 'o/r', 'main', '/docs');
+        expect(r.site.source).toEqual({ branch: 'main', path: '/docs' });
+        await enablePages(r.call, 'o/r', 'site');   // no path named: the site stays where it is
+        expect(r.site.source).toEqual({ branch: 'site', path: '/docs' });
+    });
+
     it('a refused enable (private repo without Pages) surfaces GitHub\'s words', async () => {
         const call = async (m: string, p: string) => p.endsWith('/pages') && m === 'GET' ? { status: 404, json: {} } : { status: 422, json: { message: 'Your current plan does not support GitHub Pages for this repository.' } };
         await expect(enablePages(call as any, 'o/r', 'main')).rejects.toThrow(/does not support GitHub Pages/);

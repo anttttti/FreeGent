@@ -16,3 +16,11 @@ describe('fetch_url and a body that fails mid-stream', () => {
         } finally { W.fetch = origFetch; }
     });
 });
+
+describe('the blacklist and a root dot', () => {
+    it('treats evil.example. as evil.example', async () => {
+        const { blacklistAdd, blacklistHas, blacklistRemove } = await import('../fetch-blacklist.ts') as any;
+        blacklistAdd('https://dotted.example/x');
+        try { expect(blacklistHas('https://dotted.example./y')).toBe(true); } finally { blacklistRemove('https://dotted.example/x'); }
+    });
+});

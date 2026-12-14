@@ -43,6 +43,8 @@ describe('a call that took the tab down is recognised by its tool, arguments and
         localStorage.removeItem('fg_project_epoch');
         expect(commandScripts("cd 'my app' && node a.mjs")).toEqual(['my app/a.mjs']);
         expect(commandScripts('cd other && node a.mjs')).toEqual(['other/a.mjs']);
+        expect(commandScripts('echo "run node a.mjs && node b.mjs"')).toEqual([]);   // text only printed is not run
+        expect(commandScripts('echo "x; y" && node c.mjs')).toEqual(['c.mjs']);
     });
     it('a chain or pipe that runs the scripts of a crashed command is that crash again, a different file state or script set is not', () => {
         const code = 'cd /workspace && node check_chem.mjs && echo "===" && node check_chem2.mjs';

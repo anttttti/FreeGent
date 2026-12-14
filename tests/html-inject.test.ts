@@ -19,6 +19,10 @@ describe('injectIntoHead', () => {
         expect(injectIntoHead('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"></head><body><header>h</header>', 'S'))
             .toBe('<!DOCTYPE html><html lang="en"><head>S<meta charset="utf-8"></head><body><header>h</header>');
     });
+    it('does not put the markup inside <noscript>, whose content the browser reads as text', () => {
+        expect(injectIntoHead('<!doctype html><html><noscript><head></noscript><head><title>t</title></head>', 'S'))
+            .toBe('<!doctype html><html><noscript><head></noscript><head>S<title>t</title></head>');
+    });
     it('ignores a <head> inside a comment, so the policy lands in the real head (O019)', () => {
         expect(injectIntoHead('<!doctype html><!-- <head> --><html><head><title>t</title></head>', 'S'))
             .toBe('<!doctype html><!-- <head> --><html><head>S<title>t</title></head>');

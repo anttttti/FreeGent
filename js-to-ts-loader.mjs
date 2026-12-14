@@ -6,10 +6,10 @@
 // Use with --experimental-strip-types to also handle TypeScript syntax in the .ts files.
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { resolve as pathResolve, dirname } from 'node:path';
+import { resolve as pathResolve, dirname, isAbsolute } from 'node:path';
 
 export function resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith('.js') && context.parentURL?.startsWith('file://')) {
+    if (specifier.endsWith('.js') && (specifier.startsWith('.') || isAbsolute(specifier)) && context.parentURL?.startsWith('file://')) {   // a bare specifier is a package, not a file next to the importer
         const dir = dirname(fileURLToPath(context.parentURL));
         const jsPath = pathResolve(dir, specifier);
         if (!existsSync(jsPath)) {

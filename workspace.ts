@@ -771,7 +771,7 @@ async function listFsaFiles(dirHandle = null, prefix = '', depth = 0, strict = f
                 if (name !== '.DS_Store') files.push(prefix + name);   // the OS's own file, not the person's
             } else if (handle.kind === 'directory' && depth < 4 && !BROWSER_FOLDER_SKIP_DIRS.has(name)) {
                 const sub = await listFsaFiles(handle, prefix + name + '/', depth + 1, strict);
-                if (sub.length) files.push(...sub);
+                if (sub.length) for (const f of sub) files.push(f);
                 else files.push(prefix + name + '/'); // empty directory sentinel
             }
         }
@@ -1857,10 +1857,9 @@ function updateSelectionUI() {
     const active = selectedFiles.size > 0;
     bar.classList.toggle('active', active);
     if (active) {
-        bar.querySelector('.ws-sel-count').textContent =
-            `${selectedFiles.size} file${selectedFiles.size !== 1 ? 's' : ''} selected`;
-        const hasDeletable = [...selectedFiles].some(n => !n.startsWith('local/'));
-        (bar.querySelector('.ws-sel-btn-del') as HTMLElement).style.display = hasDeletable ? '' : 'none';
+        const count = bar.querySelector('.ws-sel-count'), del = bar.querySelector('.ws-sel-btn-del') as HTMLElement | null;
+        if (count) count.textContent = `${selectedFiles.size} file${selectedFiles.size !== 1 ? 's' : ''} selected`;
+        if (del) del.style.display = [...selectedFiles].some(n => !n.startsWith('local/')) ? '' : 'none';
     }
 }
 
@@ -2539,7 +2538,7 @@ function _posFileTooltip(tip, e) {
 // Recursively collect every file name from a tree node (local or IDB).
 function _collectNodeFiles(node): string[] {
     const out: string[] = [];
-    for (const subtree of node.dirs.values()) out.push(..._collectNodeFiles(subtree));
+    for (const subtree of node.dirs.values()) for (const f of _collectNodeFiles(subtree)) out.push(f);   // push(...) of a big folder throws RangeError
     for (const f of node.files) out.push(f.name);
     return out;
 }

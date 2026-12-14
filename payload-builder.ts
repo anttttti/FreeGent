@@ -183,7 +183,9 @@ const _REASONING_BACK_MODEL: Record<string, RegExp> = {
     nvidia:     /moonshotai\/|kimi/i,
 };
 export function reasoningGoesBack(key: string): boolean {
-    const i = key.indexOf('|'), provider = key.slice(0, i), model = key.slice(i + 1);
+    const i = key.indexOf('|');
+    if (i < 0) return false;
+    const provider = key.slice(0, i), model = key.slice(i + 1);
     if (provider === 'vllm') return true;
     return !!_REASONING_BACK_MODEL[provider]?.test(model);
 }

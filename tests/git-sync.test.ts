@@ -1,49 +1,9 @@
 import 'fake-indexeddb/auto';
-import { pull, checkout, branchFromHere, discard, stashSave, stashPop, stashList, idbKv, type KV } from '../git-sync.ts';
+import { checkout, branchFromHere, discard, stashSave, stashPop, stashList, idbKv, type KV } from '../git-sync.ts';
 import { statusOf, bindBranch, type GitBinding } from '../git-project.ts';
 import { fakeRepo, fakeWs, enc } from './git-fake.ts';
 
 const memKv = (): KV => { const m = new Map<string, any>(); return { get: async k => m.get(k), set: async (k, v) => { m.set(k, v); }, del: async k => { m.delete(k); }, keys: async p => [...m.keys()].filter(k => k.startsWith(p)) }; };
-
-describe('pull', () => {
-    it('fast-forwards: fetches only changed blobs, writes them, removes deleted files, keeps unrelated local edits', async () => {
-        const r = await fakeRepo();
-        await r.commit('c1', { 'a.txt': 'A1', 'b.txt': 'B1', 'gone.txt': 'G' }, null);
-        await r.commit('c2', { 'a.txt': 'A2', 'b.txt': 'B1', 'new.txt': 'N' }, 'c1'); r.branches.main = 'c1';
-        const b = await bindBranch(r.call, 'o/r', 'main');
-        const w = fakeWs({ 'a.txt': 'A1', 'b.txt': 'B-local', 'gone.txt': 'G' });
-        r.branches.main = 'c2';
-        const res = await pull(r.call, b, await w.snap(), w.ws);
-        expect(res).toMatchObject({ ok: true, upToDate: false, changed: ['a.txt', 'gone.txt', 'new.txt'] });
-        expect(r.log).toEqual(['blob', 'blob']);                         // a.txt and new.txt only
-        expect([w.text('a.txt'), w.text('new.txt'), w.text('gone.txt'), w.text('b.txt')]).toEqual(['A2', 'N', undefined, 'B-local']);
-        if (res.ok) { expect(res.binding.base).toBe('c2'); expect(statusOf(res.binding.files, await w.snap())).toEqual({ added: [], modified: ['b.txt'], deleted: [] }); }
-    });
-
-    it('refuses, touching nothing, when an incoming change would overwrite a local edit', async () => {
-        const r = await fakeRepo();
-        await r.commit('c1', { 'a.txt': 'A1', 'b.txt': 'B1' }, null); await r.commit('c2', { 'a.txt': 'A2', 'b.txt': 'B2' }, 'c1'); r.branches.main = 'c1';
-        const b = await bindBranch(r.call, 'o/r', 'main'); r.branches.main = 'c2';
-        const w = fakeWs({ 'a.txt': 'A-mine', 'b.txt': 'B1' });
-        expect(await pull(r.call, b, await w.snap(), w.ws)).toEqual({ ok: false, reason: 'conflicts', conflicts: ['a.txt'] });
-        expect([w.text('a.txt'), w.text('b.txt')]).toEqual(['A-mine', 'B1']);
-        expect(r.log).toEqual([]);
-    });
-
-    it('an incoming file the user already has identically is no conflict; up to date and diverged are reported', async () => {
-        const r = await fakeRepo();
-        await r.commit('c1', { 'a.txt': 'A1' }, null); await r.commit('c2', { 'a.txt': 'A2' }, 'c1'); await r.commit('d2', { 'a.txt': 'D' }, 'c1'); r.branches.main = 'c1';
-        const b = await bindBranch(r.call, 'o/r', 'main');
-        const w = fakeWs({ 'a.txt': 'A2' });
-        r.branches.main = 'c2';
-        expect(await pull(r.call, b, await w.snap(), w.ws)).toMatchObject({ ok: true });
-        expect(r.log).toEqual([]);                                       // already identical: nothing fetched
-        const same = await bindBranch(r.call, 'o/r', 'main');
-        expect(await pull(r.call, same, await w.snap(), w.ws)).toMatchObject({ ok: true, upToDate: true });
-        r.branches.main = 'd2';                                          // the base c2 is no longer on the branch, and d2 has a commit it lacks
-        expect(await pull(r.call, same, await w.snap(), w.ws)).toMatchObject({ ok: false, reason: 'diverged' });
-    });
-});
 
 describe('checkout, branchFromHere, discard', () => {
     it('switches branches by changing only differing files, and refuses a dirty tree', async () => {

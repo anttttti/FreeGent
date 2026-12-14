@@ -118,23 +118,26 @@ async function _saveLogAndCreateReviewTask() {
     ].join('\n');
 
     const ledgerPath = `${tasksDir}/ledger.md`;
-    const [taskWrite, ledgerResult] = await Promise.allSettled([
-        agentWriteFile(taskPath, taskContent),
-        agentReadFile(ledgerPath),
-    ]);
+    let taskWrite: PromiseSettledResult<unknown>;
+    try { await agentWriteFile(taskPath, taskContent); taskWrite = { status: 'fulfilled', value: undefined }; } catch (e) { taskWrite = { status: 'rejected', reason: e }; }
     // A task that was not written gets no ledger row (D033); a ledger that exists but could not be read is not replaced by a header and one row (D029):
     // the task stays, and the next ledger rebuild lists it.
     if (taskWrite.status !== 'fulfilled') { console.warn('[post-turn] review task not written, ledger left alone:', (taskWrite.reason as any)?.message ?? taskWrite.reason); refreshTasks?.(); return; }
     const _missing = (e: any) => /ENOENT|not found|no such file|does not exist/i.test(String(e?.message ?? e));
-    if (ledgerResult.status === 'rejected' && !_missing(ledgerResult.reason)) { console.warn('[post-turn] ledger not updated: it could not be read:', (ledgerResult.reason as any)?.message ?? ledgerResult.reason); refreshTasks?.(); return; }
-    try {
-        const existing = ledgerResult.status === 'fulfilled' ? ledgerResult.value : '';
+    // The row goes in through the same per-root chain as a rebuild: a read here and a write there that interleave with a rebuild lose or double the row.
+    const append = async () => {
+        let existing = '';
+        try { existing = await agentReadFile(ledgerPath); }
+        catch (e) { if (!_missing(e)) { console.warn('[post-turn] ledger not updated: it could not be read:', (e as any)?.message ?? e); return; } }
         const ledger = existing.trim() ? existing : LEDGER_HEADER;
         const newRow  = `| ${nextId} | open        | Low      | Review session log ${when} for AI inefficiencies |`;
         // The active table ends where `## Archive` starts (as in qa.ts): a row appended after the archive is not an active task.
         const arch = ledger.indexOf('\n## Archive');
         await agentWriteFile(ledgerPath, arch >= 0 ? ledger.slice(0, arch).trimEnd() + '\n' + newRow + '\n' + ledger.slice(arch) : ledger.trimEnd() + '\n' + newRow + '\n');
-    } catch {}
+    };
+    const run = (_ledgerRebuilds[''] ?? Promise.resolve()).then(append);
+    _ledgerRebuilds[''] = run.catch(() => {});
+    try { await run; } catch {}
 
     refreshTasks?.();
 }

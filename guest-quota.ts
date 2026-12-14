@@ -12,7 +12,7 @@
 //    quota is off. A refusal for the day's limit pauses the guest models until 00:00 UTC.
 import { isStaticHost } from './static-hosts.js';
 import { getPrivacyLevel } from './privacy.js';
-import { guestQuotaOn, guestModeOn, getCfKeysDiagnostics, loadCfWorkerKeys, guestQuotaDaily, guestQuotaPausedUntil, pauseGuestQuota, cfWorkerKeysLoadedAt } from './config.js';
+import { guestQuotaOn, guestModeOn, getCfKeysDiagnostics, loadCfWorkerKeys, guestQuotaDaily, guestQuotaPausedUntil, pauseGuestQuota, cfWorkerKeysAttemptedAt } from './config.js';
 
 const DIALOG_ID = 'fg-guest-quota-dialog';
 const PROVIDERS_URL = 'https://freegent.ai/docs/models/providers';
@@ -98,7 +98,7 @@ export function offerGuestQuota(retry: () => void, usable?: () => boolean): void
 
 let _refreshing: Promise<void> | null = null;
 function _refresh(force = false): void {
-    if (_refreshing || (!force && Date.now() - cfWorkerKeysLoadedAt() < REFRESH_MIN_MS)) return;
+    if (_refreshing || (!force && Date.now() - cfWorkerKeysAttemptedAt() < REFRESH_MIN_MS)) return;
     if (getPrivacyLevel() !== 'routed') return;   // no Worker below Routed: nothing to look up
     _refreshing = loadCfWorkerKeys().catch(() => {}).finally(() => { _refreshing = null; });
 }

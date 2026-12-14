@@ -22,7 +22,8 @@ import { getReplyChannelHint } from './reply-channel.js';
 
 // The detector accepts high-prior synonyms (DONE, TERMINATE, TASK COMPLETE from AutoGen/
 // LangChain-style pretraining data) since half-compliant models drift to those.
-export const _TERMINAL_RE   = /(?:^|\n)\s*\*{0,2}(?:DONE|COMPLETED|TASK COMPLETE|TERMINATE)[.!]?\*{0,2}\s*$/;
+// The leading blanks stop at a line break ([^\S\n]): with `\s*` every newline of a run of blank lines started a scan to the end of the run (quadratic).
+export const _TERMINAL_RE   = /(?:^|\n)[^\S\n]*\*{0,2}(?:DONE|COMPLETED|TASK COMPLETE|TERMINATE)[.!]?\*{0,2}\s*$/;
 
 // Strips terminal tokens and leaked reasoning tags from text shown to the user /
 // captured as the benchmark answer. Handles unclosed think-tags too — AgentBench OS

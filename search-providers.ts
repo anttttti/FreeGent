@@ -71,10 +71,13 @@ export async function tavilySearch(query: any): Promise<{ error: string; authFai
         const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
         return {
             source:  'Tavily',
-            results: data.results.filter((r: any) => r?.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: (r.content || '').slice(0, 400) }))
+            results: data.results.filter((r: any) => r?.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: _clean((r.content || '').slice(0, 400)) }))
         };
     } catch (e: any) { return { error: `Tavily: ${e.message}` }; }
 }
+
+// Text a provider returns about a page can quote a key the page leaked; it reaches the model like any other tool result, so it is redacted like the error texts above.
+const _clean = (text: string): string => redactText(text, storedCredentialValues());
 
 export async function braveSearch(query: any): Promise<any> {
     const localKey    = getBraveKey();
@@ -90,7 +93,7 @@ export async function braveSearch(query: any): Promise<any> {
             // It expects ?q=query and optionally X-Brave-Key header.
             const headers: Record<string, string> = {};
             if (localKey) headers['X-Brave-Key'] = localKey;
-            resp = await fetch(`${manualProxy}?q=${encodeURIComponent(query)}`, {
+            resp = await fetch(`${manualProxy.replace(/#.*$/, '')}${manualProxy.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}`, {
                 headers,
                 signal: _searchSignal(),
             });
@@ -123,7 +126,7 @@ export async function braveSearch(query: any): Promise<any> {
         if (!Array.isArray(results)) return { error: 'Brave returned a reply without a results list' };
         const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
         // The fields of the other providers (title, url, snippet), not Brave's whole result object (thumbnail, profile, meta_url, extra_snippets…): fewer tokens, and deep-research reads `snippet`, which Brave's own field name (`description`) left empty.
-        return { source: 'Brave', results: results.filter((r: any) => r && typeof r === 'object' && r.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: String(r.description ?? r.snippet ?? r.content ?? '').slice(0, 400) })) };
+        return { source: 'Brave', results: results.filter((r: any) => r && typeof r === 'object' && r.url).map((r: any) => ({ title: r.title, url: _an(r.url), snippet: _clean(String(r.description ?? r.snippet ?? r.content ?? '').slice(0, 400)) })) };
     } catch (e: any) { return { error: `Brave: ${e.message}` }; }
 }
 
@@ -148,7 +151,7 @@ export async function wikipediaSearch(query: any): Promise<{ error: string; sour
                 if (!d?.title || !d?.content_urls?.desktop?.page || !d?.extract) { failedSummaries++; firstFailure ||= 'summary without title, link or text'; return null; }
                 const _u = d.content_urls.desktop.page;
                 const _an = typeof annotateUrl === 'function' ? annotateUrl : (u: string) => u;
-                return { title: d.title, url: _an(_u), snippet: String(d.extract || '').slice(0, 1200) };
+                return { title: d.title, url: _an(_u), snippet: _clean(String(d.extract || '').slice(0, 1200)) };
             } catch (e: any) { failedSummaries++; firstFailure ||= String(e?.message ?? e).slice(0, 80); return null; }
         }));
         const usable = summaries.filter(Boolean);

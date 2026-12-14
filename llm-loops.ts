@@ -27,7 +27,7 @@ import { newVerification, noteStep as noteVerification, verdict as verificationV
 import { taskPolicy } from './task-policy.js';
 import { runCompletionGates, writesTaskFile, lacksCriteria } from './completion-gates.js';
 import { agentReadFile, agentFileMtime } from './workspace.js';
-import { convoLogTurn, _updateLogBadge } from './convo-log.js';
+import { convoLogTurn } from './convo-log.js';
 import { sessionSaveRawMessage } from './session-store.js';
 import { registry } from './session-registry.js';
 import { resetSecrets } from './secret-egress.js';
@@ -1660,6 +1660,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         return { do: 'return', value: _stripTerminal(textContent) };
     }
 
+    const _wait429 = { ms: 0 };   // the 2-hour cloud-429 budget is the turn's, shared by every step's retry handler
     for (let step = 0; step < _loopMax; step++) {
         _droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
         if (_stopped()) return '*(break)*';
@@ -1857,6 +1858,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     return msg;
                 },
                 _makeOAIRetryHandler({
+                    wait429: _wait429,
                     getEp:         () => activeEndpoint ?? oaiEndpoint(),
                     setEp:         ep => { activeEndpoint = ep; },
                     setFallback:   fb => { _sessionFallback = fb; },
@@ -2113,7 +2115,6 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 ..._loggedSystemPrompt(),
                 lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
             });
-            _updateLogBadge?.();
         }
 
         if (!calls.length) {
@@ -2269,7 +2270,6 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
         });
         _noteStopAttempts(_exec);   // before any stop below, so the step that ends the run is included
-        _updateLogBadge?.();
         // Checked after the log row, so the step that ends the run is in the step log.
         if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(_s, step); return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent); }
         const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
@@ -2521,14 +2521,15 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 // the withRetry lambda and pass the freshly-resolved ep + payload each attempt.
 // onRequest: called with the payload object before the fetch (for debug/display).
 // One request at a time per endpoint (Settings → Agent): the slot is held until the response is fully read.
-function callLLM(ep: any, payload: any, onChunk: (text: string, kind: string) => void, opts: { onRequest?: ((p: any) => void) | null } = {}): Promise<any> {
-    return withEndpointSlot(ep, activeAbortController?.signal, () => callLLMUngated(ep, payload, onChunk, opts));
+// signal: the turn this call belongs to; without it the live turn's, which a later turn replaces (a stopped worker's call must not run on under the next turn's signal).
+function callLLM(ep: any, payload: any, onChunk: (text: string, kind: string) => void, opts: { onRequest?: ((p: any) => void) | null; signal?: AbortSignal } = {}): Promise<any> {
+    return withEndpointSlot(ep, opts.signal ?? activeAbortController?.signal, () => callLLMUngated(ep, payload, onChunk, opts));
 }
 async function callLLMUngated(
     ep: any,
     payload: any,
     onChunk: (text: string, kind: string) => void,
-    { onRequest = null as ((p: any) => void) | null } = {}
+    { onRequest = null as ((p: any) => void) | null, signal = undefined as AbortSignal | undefined } = {}
 ): Promise<any> {
     const { url, key, model } = ep;
     const provider = ep.provider ?? getProvider();
@@ -2561,7 +2562,7 @@ async function callLLMUngated(
     // Two-phase abort: connection-establishment timeout clears once headers arrive so it
     // cannot fire during the stream body read. AbortSignal.timeout() as a static timer
     // would kill active SSE streams mid-response (e.g. thinking models streaming past 90s).
-    const _conn = connectSignal(activeAbortController?.signal, isCustom ? FETCH_TIMEOUT_CUSTOM_MS : FETCH_TIMEOUT_MS);
+    const _conn = connectSignal(signal ?? activeAbortController?.signal, isCustom ? FETCH_TIMEOUT_CUSTOM_MS : FETCH_TIMEOUT_MS);
     const _connSig = _conn.signal;
 
     let resp: Response;

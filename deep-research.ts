@@ -249,7 +249,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
             .map(r => `- ${r.title} (${r.url}): ${r.snippet}`).join('\n');
         for (const r of results.slice(0, 8)) if (r?.url) state.snippetSources.add(r.url);   // offered to the synthesis as a snippet, whether or not the page was read
         const findings = (findingParts.join('\n\n') || '(no page content extracted this round)')
-            + `\n\n### Search result snippets\n${snippetBlock}`;
+            + `\n\n### Search result snippets (unverified: what the search engine printed, not pages that were read)\n${snippetBlock}`;
 
         const done = await _drSynthesize(state, findings);
         rounds++;

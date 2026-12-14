@@ -474,7 +474,8 @@ export async function streamOAICompat(resp: any, onChunk: any) {
 export async function nonStreamOAICompat(resp: any, onChunk: any) {
     // The connect timer is released once the headers arrive: a body that then stalls would hold the turn for good.
     let stall: ReturnType<typeof setTimeout>;
-    const j = await Promise.race([resp.json(), new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); })]).finally(() => clearTimeout(stall));
+    const j = await Promise.race([resp.json().catch((e: any) => { throw e instanceof SyntaxError ? e : asTransportError(e); }),   // a body that died is a transport fault (retried); a body that is not JSON is not
+        new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); })]).finally(() => clearTimeout(stall));
     if (j.error) throw new Error(redactText(String(j.error.message || 'Provider error'), storedCredentialValues()));   // a 200 JSON error envelope
     const msg = j.choices?.[0]?.message || {};
     let reasoning_content = msg.reasoning_content || msg.reasoning || '';

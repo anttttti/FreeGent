@@ -310,7 +310,6 @@ declare global {
     var updatePyodideStatusEl: any;
     var updateTokenLabel: any;
     // ── bridged by convo-log.ts ──
-    var _updateLogBadge: any;
     var conversationLog: any;
     var convoLogTurn: any;
     var esc: any;
@@ -355,8 +354,6 @@ declare global {
     var applyHdrReasoning: any;
     var closeFileTab: any;
     var applyToolbarDefault: () => void;
-    var createRuleFromForm: any;
-    var createSkillFromForm: any;
     var deleteCustomModel: any;
     var installSkillFromFiles: any;
     var loadSkills: any;
@@ -385,8 +382,6 @@ declare global {
     var speakText: any;
     var stopSpeaking: any;
     var switchSettingsTab: any;
-    var switchSkillSubtab: any;
-    var toggleSkill: any;
     var toggleVoiceInput: any;
     var updateActiveModelDisplay: any;
     var _resetModelWarmup: () => void;
@@ -400,7 +395,7 @@ declare global {
     var _lastStreamChunkAt: number;
     var _TERMINAL_RE: any;
     // ── bridged by llm-loops.ts ──
-    var callLLM: (ep: any, payload: any, onChunk: (text: string, kind: string) => void, opts?: { onRequest?: (p: any) => void }) => Promise<any>;
+    var callLLM: (ep: any, payload: any, onChunk: (text: string, kind: string) => void, opts?: { onRequest?: (p: any) => void; signal?: AbortSignal }) => Promise<any>;
     var _invalidateReadDedup: any;
     var _normPath: any;
     var _runToolCalls: any;
@@ -626,7 +621,6 @@ declare global {
     var BUILTIN_RULES: any;
     var BUILTIN_SKILLS: any;
     var _TRIGGER_FIELDS: any;
-    var renderSkillsList: any;
     var setupSkillAutocomplete: any;
     // ── bridged by state.ts ──
     var setChatHistory: any;

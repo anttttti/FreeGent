@@ -55,7 +55,7 @@ export function projectUsage(u: StorageUsage): number {
 
 export function fmtStorageSize(n: number): string {
     if (n < 1000)      return `${n} B`;
-    if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)} KB`;
+    if (n < 999_500) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)} KB`;   // 999 500 and up round to 1000 KB: that is 1.00 MB
     return `${(n / 1_000_000).toFixed(2)} MB`;
 }
 

@@ -1097,63 +1097,6 @@ export async function loadSkills() {
         for (const f of TFIELDS) { if (typeof (ov as any)[f] === 'string') {   // a number or object here (an imported profile) made every later send throw on .split (codex R393)
              if (!(f in d)) d[f] = (s as any)[f]; (s as any)[f] = (ov as any)[f]; } }
     }
-    renderSkillsList();
-    renderSkillsChecklist();
-}
-
-function _renderSkillCards(el, entries, typeLabel) {
-    if (!entries.length) return;
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin:10px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border)';
-    hdr.textContent = typeLabel;
-    el.appendChild(hdr);
-    for (const s of entries) {
-        const card = document.createElement('div');
-        card.className = 'skill-card' + (activeSkills.has(s.name) ? ' skill-card-active' : '');
-        const hdrRow = document.createElement('div');
-        hdrRow.className = 'skill-card-hdr';
-        const nameEl = document.createElement('span');
-        nameEl.className = 'skill-card-name';
-        nameEl.textContent = '/' + s.name;
-        const tog = document.createElement('button');
-        tog.className = 'skill-toggle' + (activeSkills.has(s.name) ? ' skill-toggle-on' : '');
-        tog.textContent = activeSkills.has(s.name) ? 'Always on' : 'Off';
-        tog.title = 'Toggle persistent activation (injected into every system prompt)';
-        tog.onclick = () => toggleSkill(s.name);
-        hdrRow.append(nameEl, tog);
-        const desc = document.createElement('div');
-        desc.className = 'skill-card-desc';
-        desc.textContent = s.description || '(no description)';
-        card.append(hdrRow, desc);
-        el.appendChild(card);
-    }
-}
-
-function renderSkillsList() {
-    const el = (document.getElementById('skills-list') as HTMLInputElement);
-    if (!el) return;
-    el.innerHTML = '';
-    if (!skillsRegistry.size) {
-        const msg = document.createElement('div');
-        msg.className = 'skills-empty';
-        msg.innerHTML = 'No skills or rules installed yet.<br><br>'
-            + 'Skills: write a procedure to <code>skills/name/SKILL.md</code>.<br>'
-            + 'Rules: write standing context to <code>rules/name/RULE.md</code>.';
-        el.appendChild(msg);
-        return;
-    }
-    const skills = [...skillsRegistry.values()].filter(s => s.type !== 'rule');
-    const rules  = [...skillsRegistry.values()].filter(s => s.type === 'rule');
-    _renderSkillCards(el, skills, 'Skills');
-    _renderSkillCards(el, rules, 'Rules');
-}
-
-function toggleSkill(name) {
-    rehydrateSkillPrefs();   // change one entry of what is stored now, not of what this tab loaded earlier
-    if (activeSkills.has(name)) activeSkills.delete(name);
-    else activeSkills.add(name);
-    localStorage.setItem('fg_active_skills', JSON.stringify([...activeSkills]));
-    renderSkillsList();
     renderSkillsChecklist();
 }
 
@@ -1193,82 +1136,6 @@ async function installSkillFromFiles() {
         if (installed) await loadSkills();
     };
     input.click();
-}
-
-function switchSkillSubtab(tab) {
-    const panels = { installed: 'skill-sub-installed', add: 'skill-sub-add', 'add-rule': 'skill-sub-add-rule' };
-    const btns   = { installed: 'skill-subtab-installed', add: 'skill-subtab-add', 'add-rule': 'skill-subtab-add-rule' };
-    for (const [key, id] of Object.entries(panels)) {
-        const el = (document.getElementById(id) as HTMLInputElement);
-        if (el) el.style.display = key === tab ? '' : 'none';
-    }
-    for (const [key, id] of Object.entries(btns)) {
-        (document.getElementById(id) as HTMLInputElement)?.classList.toggle('active', key === tab);
-    }
-    if (tab === 'installed') {
-        ['new-skill-msg', 'new-rule-msg'].forEach(id => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.style.display = 'none'; });
-    }
-}
-
-async function createSkillFromForm() {
-    const nameEl = (document.getElementById('new-skill-name') as HTMLInputElement);
-    const descEl = (document.getElementById('new-skill-desc') as HTMLInputElement);
-    const bodyEl = (document.getElementById('new-skill-body') as HTMLInputElement);
-    const msgEl  = (document.getElementById('new-skill-msg') as HTMLInputElement);
-
-    const name = (nameEl?.value || '').trim().replace(/\s+/g, '-').toLowerCase();
-    const desc = (descEl?.value || '').trim();
-    const body = (bodyEl?.value || '').trim();
-
-    if (!name) { if (msgEl) { msgEl.textContent = '⚠ Skill name is required.'; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-    if (unsafeSkillName(name)) { if (msgEl) { msgEl.textContent = `⚠ ${unsafeSkillName(name)}.`; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-    if (!body) { if (msgEl) { msgEl.textContent = '⚠ Skill content is required.'; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-
-    const frontmatter = buildFrontmatter({ name, description: desc }) + '\n';
-    const content = frontmatter + body;
-
-    try {
-        await agentWriteFile(`skills/${name}/SKILL.md`, content);
-        if (nameEl) nameEl.value = '';
-        if (descEl) descEl.value = '';
-        if (bodyEl) bodyEl.value = '';
-        if (msgEl) { msgEl.textContent = `✓ Skill "${name}" saved.`; msgEl.style.color = 'var(--accent)'; msgEl.style.display = ''; }
-        await loadSkills();
-        setTimeout(() => switchSkillSubtab('installed'), 800);
-    } catch (e) {
-        if (msgEl) { msgEl.textContent = `Error: ${e.message}`; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; }
-    }
-}
-
-async function createRuleFromForm() {
-    const nameEl    = (document.getElementById('new-rule-name') as HTMLInputElement);
-    const descEl    = (document.getElementById('new-rule-desc') as HTMLInputElement);
-    const triggerEl = (document.getElementById('new-rule-trigger') as HTMLInputElement);
-    const bodyEl    = (document.getElementById('new-rule-body') as HTMLInputElement);
-    const msgEl     = (document.getElementById('new-rule-msg') as HTMLInputElement);
-
-    const name    = (nameEl?.value || '').trim().replace(/\s+/g, '-').toLowerCase();
-    const desc    = (descEl?.value || '').trim();
-    const trigger = (triggerEl?.value || '').trim();
-    const body    = (bodyEl?.value || '').trim();
-
-    if (!name) { if (msgEl) { msgEl.textContent = '⚠ Rule name is required.'; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-    if (unsafeSkillName(name)) { if (msgEl) { msgEl.textContent = `⚠ ${unsafeSkillName(name)}.`; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-    if (!body) { if (msgEl) { msgEl.textContent = '⚠ Rule content is required.'; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; } return; }
-
-    const frontmatter = buildFrontmatter({ name, description: desc, trigger }) + '\n';
-    try {
-        await agentWriteFile(`rules/${name}/RULE.md`, frontmatter + body);
-        if (nameEl) nameEl.value = '';
-        if (descEl) descEl.value = '';
-        if (triggerEl) triggerEl.value = '';
-        if (bodyEl) bodyEl.value = '';
-        if (msgEl) { msgEl.textContent = `✓ Rule "${name}" saved.`; msgEl.style.color = 'var(--accent)'; msgEl.style.display = ''; }
-        await loadSkills();
-        setTimeout(() => switchSkillSubtab('installed'), 800);
-    } catch (e) {
-        if (msgEl) { msgEl.textContent = `Error: ${e.message}`; msgEl.style.color = '#d32f2f'; msgEl.style.display = ''; }
-    }
 }
 
 // ── Skill trigger overrides ────────────────────────────────────────────────
@@ -1429,7 +1296,6 @@ function _skillSetOn(skill, isBuiltin, on) {
     } else {
         if (on) activeSkills.add(skill.name); else activeSkills.delete(skill.name);
         localStorage.setItem('fg_active_skills', JSON.stringify([...activeSkills]));
-        renderSkillsList();
     }
 }
 
@@ -1865,4 +1731,4 @@ function setupSkillAutocomplete() {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { BUILTIN_SKILLS, BUILTIN_RULES, loadSkills, renderSkillsList, toggleSkill, installSkillFromFiles, switchSkillSubtab, createSkillFromForm, createRuleFromForm, _TRIGGER_FIELDS, _buildSkillTriggerEditor, _deleteSkillEntry, renderSkillsChecklist, renderToolsChecklist, setupSkillAutocomplete });
+Object.assign(window, { BUILTIN_SKILLS, BUILTIN_RULES, loadSkills, installSkillFromFiles, _TRIGGER_FIELDS, _buildSkillTriggerEditor, _deleteSkillEntry, renderSkillsChecklist, renderToolsChecklist, setupSkillAutocomplete });

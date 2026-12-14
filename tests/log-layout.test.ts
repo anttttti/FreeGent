@@ -47,7 +47,7 @@ describe('log layout', () => {
         expect(wrapRows('abcdef', 4)).toEqual(['abcd', 'ef']);
         expect(wrapRows('資料資料', 4)).toEqual(['資料', '資料']);
         expect(wrapRows('a\n\nb', 10)).toEqual(['a', '', 'b']);
-        expect(cellWidth('🙂')).toBe(2); expect(cellWidth('a')).toBe(1); expect(cellWidth('́')).toBe(0);
+        expect(cellWidth('🙂')).toBe(2); expect(cellWidth('✅')).toBe(2); expect(cellWidth('⚡')).toBe(2); expect(cellWidth('☀')).toBe(1); expect(cellWidth('✔')).toBe(1); expect(cellWidth('a')).toBe(1); expect(cellWidth('́')).toBe(0);
     });
     it('an empty log is a window of nothing', () => {
         expect(layoutWindow([], 10, 0)).toMatchObject({ start: 0, end: 0, maxOffset: 0 });

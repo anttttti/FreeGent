@@ -61,12 +61,15 @@ export function friendlyLabel(raw: string): string {
     if (s.startsWith('context7:'))      return 'Looking up docs';   // what toolLabel writes (it was 'context7_': never matched)
     if (s.startsWith('academic:'))      return 'Researching';
     if (s.startsWith('pkg:'))           return 'Looking up packages';
+    if (s.startsWith('ast:'))           return 'Reading code';
+    if (s.startsWith('imagine:'))       return 'Generating an image';   // the rest of the label is the model's own prompt: not shown
+    if (s.startsWith('check:'))         return 'Checking the page';
     if (s.startsWith('grep:'))          return 'Searching';
     if (s.startsWith('repo_map'))       return 'Mapping';
     if (s.startsWith('exec('))          return 'Executing';
     if (s.startsWith('workers(')) {
         // Parse role from "id:role" segments, e.g. "workers(news:researcher,code:coder)"
-        const inner = s.slice(8, -1);
+        const inner = s.endsWith(')') ? s.slice(8, -1) : s.slice(8);   // a clamped label has no closing paren
         const roles = inner ? inner.split(',').map(a => { const p = a.split(':'); return p[1] || ''; }).filter(Boolean) : [];
         return roleLabel(roles[0] || '') ?? 'Delegating';
     }
