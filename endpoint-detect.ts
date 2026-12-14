@@ -17,7 +17,8 @@ export const LOCAL_ENDPOINT_PRESETS = [
     { label: 'vLLM', url: 'http://localhost:8000/v1' },
     { label: 'Ollama', url: 'http://localhost:11434/v1' },
     { label: 'LM Studio', url: 'http://localhost:1234/v1' },
-    { label: 'llama.cpp', url: 'http://localhost:8080/v1' },
+    // Strata (github.com/niko1221/strata) also serves OpenAI-compatible on :8080 and makes an API key by default: a 401 here asks for the key in the form.
+    { label: 'llama.cpp / Strata', url: 'http://localhost:8080/v1' },
 ];
 
 const ctxOf = (tokens: any): Pick<DetectedModel, 'contextK' | 'contextTokens'> => {

@@ -12,7 +12,7 @@ import { clearAllCooldowns } from './model-router.js';
 import { fmtDelay } from './retry.js';
 import { bestLadder, formatLadder, MODEL_LADDER_DATE } from './ladder-info.js';
 import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
-import { detectEndpoint, LOCAL_ENDPOINT_PRESETS } from './endpoint-detect.js';
+import { detectEndpoint, LOCAL_ENDPOINT_PRESETS, type DetectResult } from './endpoint-detect.js';
 import { FG_VERSION, FG_VERSION_URL } from './build-info.js';
 // settings-ui.js — FreeGent: settings modal, populateSettingsForm, header model displays
 // Depends on: config.js, llm-loops.js
@@ -850,7 +850,7 @@ function renderModelCatalogTable() {
     <tr><td class="settings-table-label">Thinking</td>
         <td><input type="checkbox" id="new-model-thinking"></td></tr>
     <tr id="new-model-url-row" style="display:none"><td class="settings-table-label">URL</td>
-        <td><div style="display:flex;gap:6px"><input class="settings-input" id="new-model-url" type="url" placeholder="http://localhost:8000/v1" style="flex:1"><button class="ws-action-btn" type="button" onclick="detectNewModel()">Detect</button></div>
+        <td><div style="display:flex;gap:6px"><input class="settings-input" id="new-model-url" type="url" placeholder="http://localhost:8000/v1" style="flex:1"><button class="ws-action-btn" type="button" onclick="detectNewModel()">Detect</button><button class="ws-action-btn" type="button" title="Ask vLLM, Ollama, LM Studio and llama.cpp / Strata on this machine" onclick="detectLocalModels()">Detect local</button></div>
         <div style="margin-top:4px;font-size:11px;color:var(--muted)">Try: ${LOCAL_ENDPOINT_PRESETS.map(p => `<a href="#" onclick="document.getElementById('new-model-url').value=${jsArg(p.url)};detectNewModel();return false">${escapeHtml(p.label)}</a>`).join(' · ')}</div>
         <div id="new-model-detect-status" style="margin-top:4px;font-size:11px;color:var(--muted)"></div></td></tr>
     <tr id="new-model-key-row" style="display:none"><td class="settings-table-label">Key</td>
@@ -905,17 +905,40 @@ async function detectNewModel() {
     const r = await detectEndpoint(asked, val('new-model-key'), { pageProtocol: location.protocol });
     if (seq !== _detectSeq || val('new-model-url') !== asked || document.getElementById('add-custom-model-form') !== form || form?.style.display === 'none') return;
     if (!r.ok) { _setDetectStatus('new-model-detect-status', r.error || 'Detection failed.', true); return; }
+    _fillNewModel(r);
+}
+
+// The form from what a server answered: its address, API format, models (the first one chosen) and note.
+function _fillNewModel(r: DetectResult, also = '') {
+    const val = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim();
     _newModelDetected = r.models;
     const dl = document.getElementById('new-model-id-list');
     if (dl) dl.innerHTML = r.models.map(m => `<option value="${escapeHtml(m.id)}"></option>`).join('');
     const set = (id: string, v: string) => { const el = document.getElementById(id) as HTMLInputElement | null; if (el) el.value = v; };
     set('new-model-api', r.apiFormat);
     if (r.baseUrl && r.apiFormat !== 'ollama') set('new-model-url', r.baseUrl);   // the address the list came from is the one routed to
-    const first = r.models[0];
-    set('new-model-id', first.id);
+    set('new-model-id', r.models[0].id);
     _onNewModelIdChange();
     if (!val('new-model-note')) set('new-model-note', r.server);
-    _setDetectStatus('new-model-detect-status', `${r.server}: ${r.models.length} model${r.models.length === 1 ? '' : 's'} found${r.models.length > 1 ? ' (pick one in the Model ID list)' : ''}.`);
+    _setDetectStatus('new-model-detect-status', `${r.server}: ${r.models.length} model${r.models.length === 1 ? '' : 's'} found${r.models.length > 1 ? ' (pick one in the Model ID list)' : ''}.${also}`);
+}
+
+// One click: the usual local addresses are asked at once (no key goes to a guessed address); the first that lists a model fills the form.
+async function detectLocalModels() {
+    _setDetectStatus('new-model-detect-status', 'Looking for a model server on this machine…');
+    const seq = ++_detectSeq, form = document.getElementById('add-custom-model-form');
+    const rs = await Promise.all(LOCAL_ENDPOINT_PRESETS.map(p => detectEndpoint(p.url, '', { timeoutMs: 1500, pageProtocol: location.protocol })));
+    if (seq !== _detectSeq || document.getElementById('add-custom-model-form') !== form || form?.style.display === 'none') return;
+    const up = rs.filter(r => r.ok);
+    if (!up.length) {
+        const locked = LOCAL_ENDPOINT_PRESETS.filter((_, i) => /HTTP 40[13]|API key/.test(rs[i].error || ''));
+        _setDetectStatus('new-model-detect-status', locked.length
+            ? `${locked.map(p => p.label).join(', ')} answered but needs an API key: enter the address and key above, then Detect.`
+            : `No model server answered at ${LOCAL_ENDPOINT_PRESETS.map(p => p.url.replace(/^http:\/\/localhost/, '').replace('/v1', '')).join(', ')}. Start one, or enter its address above (a browser may also need the server to allow this page's origin: Ollama OLLAMA_ORIGINS).`, true);
+        return;
+    }
+    const also = up.length > 1 ? ` Also answering: ${up.slice(1).map(r => `${r.server} at ${r.baseUrl}`).join(', ')}.` : '';
+    _fillNewModel(up[0], also);
 }
 
 function _onNewModelIdChange() {
@@ -2708,4 +2731,4 @@ async function submitAddMcpServer() {
     onPrefChange(/^fg_(main_models|paused_main|custom_models)$/, () => { try { updateInputModelBtn(); } catch {} });
 }
 
-Object.assign(window, { clearModelCooldowns, switchSettingsTab, _comboFilter, _comboOpen, _comboBlur, _comboKey, _comboSelect, _comboAddItem, _addVoiceItem, _removeVoiceItem, _moveVoiceItem, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, populateSettingsForm, updateActiveModelDisplay, initHdrPicker, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, populateSamplingSettings, renderModelCatalogTable, _sortModelCatalog, showAddCustomModelForm, detectNewModel, _onNewModelIdChange, redetectEditModel, addCustomModel, deleteModel, deleteCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, saveMediaModel, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, _selectWorkerModel, _selectUtilityModel, autoPopulateModelPriority, resetModelPriorityDefaults,_priorityRowClick, _movePriorityItem, _removePriorityItem, _addPriorityItem, saveAgentSetting, renderRolesTab, _handleDragStart, _handleDragEnd, _handleDragOver, _handleDragLeave, _handleDrop, _togglePauseItem, _priorityTouchStart, _priorityTouchMove, _priorityTouchEnd, _priorityTouchCancel, updateInputModelBtn, toggleInputModelPicker, _selectInputModel, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });
+Object.assign(window, { clearModelCooldowns, switchSettingsTab, _comboFilter, _comboOpen, _comboBlur, _comboKey, _comboSelect, _comboAddItem, _addVoiceItem, _removeVoiceItem, _moveVoiceItem, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, populateSettingsForm, updateActiveModelDisplay, initHdrPicker, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, populateSamplingSettings, renderModelCatalogTable, _sortModelCatalog, showAddCustomModelForm, detectNewModel, detectLocalModels, _onNewModelIdChange, redetectEditModel, addCustomModel, deleteModel, deleteCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, saveMediaModel, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, _selectWorkerModel, _selectUtilityModel, autoPopulateModelPriority, resetModelPriorityDefaults,_priorityRowClick, _movePriorityItem, _removePriorityItem, _addPriorityItem, saveAgentSetting, renderRolesTab, _handleDragStart, _handleDragEnd, _handleDragOver, _handleDragLeave, _handleDrop, _togglePauseItem, _priorityTouchStart, _priorityTouchMove, _priorityTouchEnd, _priorityTouchCancel, updateInputModelBtn, toggleInputModelPicker, _selectInputModel, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });
