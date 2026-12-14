@@ -22,6 +22,7 @@ import * as Store from './tui-store.js';
 import { createMouseSplitter } from './mouse-input.js';
 import { takeSnapshot, restoreSnapshot, dropSnapshot, type Snapshot } from './tui-checkpoint.js';
 import { tmpdir } from 'node:os';
+import { getHeapStatistics } from 'node:v8';
 import { join as joinPath } from 'node:path';
 import { rmSync, readFileSync, mkdtempSync } from 'node:fs';
 import { startGoal, resumeGoal, stopGoal, loadGoal, clearGoal, describeGoal, parseGoalCommand, GOAL_PATH, type GoalHost } from './goal.js';
@@ -29,7 +30,7 @@ import { workspaceEpoch } from './exec-limits.js';
 import { startLoopWatch, stallAnnouncer } from './loop-watch.js';
 import { logAppend, defaultLogPath, rotateLog } from './safe-log.js';
 import { aiBusy, setAiJob, activeChatId, setSoftStopPending, setActiveAbortController, setAgentStreaming, activeAbortController } from './state.js';
-import { setChatHistory, getChatHistory } from './chat-history.js';
+import { setChatHistory, getChatHistory, chatSession } from './chat-history.js';
 import { stripInjected } from './history-util.js';
 import { typedText, setPast } from './tui-input-history.js';
 import { inputLogPath, loadInputLog } from './tui-input-log.js';
@@ -666,6 +667,21 @@ async function main() {
     // A development build of React (NODE_ENV set to something else by the caller) still records a measure per render: drop them.
     const _perfTimer = setInterval(() => { try { performance.clearMeasures(); performance.clearMarks(); } catch {} }, 15_000);
     _perfTimer.unref?.();
+    // Heap: one line a minute in the event log (what grows: the Session's events, the store's entries), and one notice at 70% of the limit,
+    // while a restart or /clear can still save the chat (a 21 h run died of "heap out of memory" with no trace of what had grown).
+    let _heapWarned = false;
+    const _heapTimer = setInterval(() => {
+        try {
+            const limit = getHeapStatistics().heap_size_limit, used = process.memoryUsage();
+            const events = chatSession().events.length, entries = Store.getState().entries.length;
+            appendFileSync(opts.logFile, JSON.stringify({ heap: { usedMB: Math.round(used.heapUsed / 1048576), rssMB: Math.round(used.rss / 1048576), limitMB: Math.round(limit / 1048576), events, entries } }) + '\n', 'utf8');
+            if (!_heapWarned && used.heapUsed > limit * 0.7) {
+                _heapWarned = true;
+                Store.addNotice(`_Memory is at ${Math.round(used.heapUsed / 1048576)} MB of ${Math.round(limit / 1048576)} MB (${events} session events). Save the work and restart soon (\`freegent --resume\`), or run with NODE_OPTIONS=--max-old-space-size=8192._`);
+            }
+        } catch {}
+    }, 60_000);
+    _heapTimer.unref?.();
     _stopLoopWatch = startLoopWatch(s => {
         try { appendFileSync(opts.logFile, JSON.stringify({ timing: { step: 'stall', ms: s.ms, busy: s.busy, ops: s.ops } }) + '\n', 'utf8'); } catch {}
         announce(s);
