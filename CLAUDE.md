@@ -3,7 +3,8 @@
 ## Deployment
 
 **Never run `git push` or `git push origin` directly.**
-Always use `./deploy.sh` (or `./deploy.sh --git-only` / `./deploy.sh --worker-only`).
+Always use `./deploy.sh` (or `./deploy.sh --git-only` / `./deploy.sh --worker-only` / `./deploy.sh --all`).
+A plain `./deploy.sh` deploys the CF Worker only when `cf-worker/` differs from the commit it was last deployed from (the local ref `refs/fg/worker-deployed`, set after each Worker deploy); otherwise it is `--git-only`. `--all` deploys both regardless.
 (`./deploy.sh` is a short wrapper; the script itself is `bench/deploy.sh`, in the bench repo.)
 
 The script runs safety, bug, and leak checks before any push or CF Worker deploy.
