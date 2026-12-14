@@ -13,6 +13,7 @@ import { resolve, relative } from 'node:path';
 const args = process.argv.slice(2);
 const baseIdx = args.indexOf('--base');
 const base = baseIdx >= 0 ? args.splice(baseIdx, 2)[1] : 'HEAD';
+if (!base) { console.error('check-deps: --base needs a git ref'); process.exit(2); }
 const dir = resolve(args[0] || '.');
 const MIN_AGE_DAYS = 7;
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim();

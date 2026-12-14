@@ -67,3 +67,11 @@ describe('stall announcer', () => {
         expect(said[0]).toMatch(/not scheduling/);
     });
 });
+
+describe('an operation that never settles', () => {
+    it('stops being named after ten minutes', () => {
+        trackOp('hung scan', new Promise<void>(() => {}));
+        expect(activeOps()).toContain('hung scan');
+        expect(activeOps(Date.now() + 601_000)).not.toContain('hung scan');
+    });
+});

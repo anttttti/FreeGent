@@ -6,18 +6,19 @@
 // trackOp(), so a stall names the operations in flight; whether the process was busy (CPU time ≈ the stall) or just not
 // scheduled (a suspended laptop, an overloaded machine) comes from process.cpuUsage().
 
-const _ops = new Map<number, string>();
+const _ops = new Map<number, { label: string; at: number }>();
+const OP_MAX_AGE_MS = 600_000;   // an operation pending this long is hung, and must not take the blame for every later stall
 let _opSeq = 0;
 
 /** Names the operation while `work` is pending, so a stall report can say what was in flight. */
 export function trackOp<T>(label: string, work: Promise<T>): Promise<T> {
     const id = ++_opSeq;
-    _ops.set(id, label);
+    _ops.set(id, { label, at: Date.now() });
     const done = () => { _ops.delete(id); };
     work.then(done, done);
     return work;
 }
-export function activeOps(): string[] { return [..._ops.values()]; }
+export function activeOps(now = Date.now()): string[] { return [..._ops.values()].filter(o => now - o.at < OP_MAX_AGE_MS).map(o => o.label); }
 
 export interface Stall {
     /** How long the loop was held beyond the interval, in ms. */
@@ -68,6 +69,6 @@ export function stallAnnouncer(say: (text: string) => void, opts: { minMs?: numb
         const cause = recent.some(r => r.s.busy)
             ? (ops.length ? `busy with ${ops.slice(0, 3).join(', ')}` : 'busy with synchronous work')
             : 'the machine was not scheduling the program (load or suspend)';
-        say(`The interface was held up ${recent.length} times in the last minute (${(total / 1000).toFixed(1)} s in all); ${cause}.${opts.where ? ` Details in ${opts.where}.` : ''}`);
+        say(`The interface was held up ${recent.length} times in the last ${windowMs >= 120_000 ? `${Math.round(windowMs / 60_000)} minutes` : windowMs >= 60_000 ? 'minute' : `${Math.round(windowMs / 1000)} seconds`} (${(total / 1000).toFixed(1)} s in all); ${cause}.${opts.where ? ` Details in ${opts.where}.` : ''}`);
     };
 }

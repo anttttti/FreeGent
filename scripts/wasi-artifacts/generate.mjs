@@ -8,16 +8,18 @@ import { spawnSync } from 'node:child_process';
 import { listAvailable } from '../../shiro/wasi-packages.ts';
 import { ARTIFACT_PINS } from '../../shiro/wasi-artifact-pins.ts';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));   // paths are the checkout's, not the working directory's
 const output = process.argv[2];
 if (!output) throw new Error('Supply a separate output file; review generated pins before adoption.');
 const scratch = await mkdtemp(join(tmpdir(),'fg-webc-'));
 try {
-  const build = spawnSync('cargo',['+stable','build','--release','--locked','--manifest-path','scripts/wasi-artifacts/Cargo.toml','--target-dir',join(scratch,'target')],{stdio:'inherit'});
+  const build = spawnSync('cargo',['+stable','build','--release','--locked','--manifest-path',join(ROOT,'scripts/wasi-artifacts/Cargo.toml'),'--target-dir',join(scratch,'target')],{stdio:'inherit'});
   if (build.status !== 0) throw new Error('Upstream WebC inspector build failed');
   const pins = {};
   for (const pkg of listAvailable()) {
-    const response = pkg.url.startsWith('/shiro/wasm/') ? new Response(await readFile(resolve('public'+pkg.url))) : await fetch(pkg.url);
+    const response = pkg.url.startsWith('/shiro/wasm/') ? new Response(await readFile(resolve(ROOT,'public'+pkg.url))) : await fetch(pkg.url);
     if (!response.ok) throw new Error(`${pkg.name}: HTTP ${response.status}`);
     const path = join(scratch,pkg.name + '.webc');
     const raw = new Uint8Array(await response.arrayBuffer());

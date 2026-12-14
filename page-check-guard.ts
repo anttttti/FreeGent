@@ -136,17 +136,18 @@ export interface ToolCrash { calls: ToolCallMark[]; chatId: string | null; sessi
 
 const _calls = new Map<number, ToolCallMark>();
 let _seq = 0;
-let _callsChat: string | null = null;
-let _callsRunner = false;
+// The chat and the runner state of each running call: the record names the chat when every running call is in it, and no chat (every chat is told) when they differ.
+const _ctx = new Map<number, { chat: string | null; runner: boolean }>();
 // The JS heap at the last beat (Chromium only): tells a crash by memory from one by a loop that never returns (uploaded logs: `node check_chem.mjs`, 25 s, a 13-line script).
 function _heap(): { heapMb?: number; heapLimitMb?: number } {
     const m = (globalThis as any).performance?.memory;
     return m?.usedJSHeapSize ? { heapMb: Math.round(m.usedJSHeapSize / 1048576), heapLimitMb: Math.round(m.jsHeapSizeLimit / 1048576) } : {};
 }
+function _callsChat(): string | null { const all = [..._ctx.values()]; return all.every(x => x.chat === all[0].chat) ? all[0].chat : null; }
 function _writeCalls(beat = Date.now()): void {
     try {
         if (!_calls.size) { sessionStorage.removeItem(TOOLS_RUNNING); return; }
-        const m: ToolCrash = { calls: [..._calls.values()], chatId: _callsChat, session: SESSION_ID, version: FG_VERSION, beat, runner: _callsRunner, ..._heap() };
+        const m: ToolCrash = { calls: [..._calls.values()], chatId: _callsChat(), session: SESSION_ID, version: FG_VERSION, beat, runner: [..._ctx.values()].some(x => x.runner), ..._heap() };
         sessionStorage.setItem(TOOLS_RUNNING, JSON.stringify(m));
     } catch {}
 }
@@ -155,8 +156,7 @@ function _writeCalls(beat = Date.now()): void {
 export function beginToolCall(name: string, label: string, chatId: string | null, same?: { sig: string; ws: number; scripts?: string[] }): number {
     const id = ++_seq;
     _calls.set(id, { name, label: redactForLog(String(label).slice(0, 4000)).slice(0, 200), t: Date.now(), ep: _epoch(), ...(same ? { sig: same.sig, ws: same.ws, ...(same.scripts?.length ? { scripts: same.scripts.map(f => redactForLog(String(f))) } : {}) } : {}) });
-    _callsChat = chatId;
-    _callsRunner = _isRunner();
+    _ctx.set(id, { chat: chatId, runner: _isRunner() });
     _writeCalls();
     _startBeat();
     return id;
@@ -169,7 +169,7 @@ export function noteToolStage(name: string, stage: string): void {
 }
 /** Whether a call of this tool is marked as running. */
 export function toolCallRunning(name: string): boolean { for (const c of _calls.values()) if (c.name === name) return true; return false; }
-export function endToolCall(id: number): void { if (_calls.delete(id)) _writeCalls(); }
+export function endToolCall(id: number): void { _ctx.delete(id); if (_calls.delete(id)) _writeCalls(); }
 
 /** At start-up: the tool calls this tab was running when it died, recorded for the agent (marker cleared); null when none.
  *  A check_page call reported by takePageCheckCrash (which says more) is left out. */
@@ -222,7 +222,7 @@ export function sameCallCrashed(sig: string, ws: number, scripts: string[] = [])
     try {
         const list = JSON.parse(localStorage.getItem(TOOL_CRASHES) || '[]') as ToolCrash[];
         for (const c of [...list].reverse()) for (const x of c.calls || []) {
-            if (x.ws !== ws) continue;
+            if (x.ws !== ws || (x.ep !== undefined && x.ep !== _epoch())) continue;   // a crash in a project replaced since says nothing about this one
             const seconds = Math.round(((c.beat || x.t) - x.t) / 1000);
             if (x.sig === sig) return { at: x.t, seconds };
             // A chain or pipe that runs every script of an earlier crashed command is that crash again (`node a.mjs && node b.mjs` after `node a.mjs && node c.mjs` is not: the culprit may be c).
@@ -240,8 +240,8 @@ export function commandScripts(code: unknown): string[] {
     let dir = '';
     for (const seg of String(code ?? '').split(/&&|\|\||;|\n|\|/)) {
         const t = seg.trim();
-        const cd = /^cd\s+['"]?([^\s'"]+)['"]?\s*$/.exec(t);
-        if (cd) { dir = cd[1].replace(/^\/workspace(?:\/|$)/, '').replace(/^\.\//, '').replace(/\/+$/, ''); continue; }   // /workspace is the workspace root
+        const cd = /^cd\s+(?:(['"])(.+?)\1|([^\s'"]+))\s*$/.exec(t);   // a quoted folder may hold spaces
+        if (cd) { dir = (cd[2] ?? cd[3]).replace(/^\/workspace(?:\/|$)/, '').replace(/^\.\//, '').replace(/\/+$/, ''); continue; }   // /workspace is the workspace root
         if (/^(?:echo|printf|cat|grep|rg|head|tail)\b/.test(t) || /^(?:timeout|nice|time)\b/.test(t)) continue;
         const m = /\b(?:node|deno|bun|tsx|python3?|bash|sh)\s+(?:-[\w-]+\s+)*['"]?([^\s;&|<>'"]+\.(?:mjs|cjs|js|ts|py|sh))\b/.exec(t);
         if (m) { const f = m[1].replace(/^\.\//, ''); out.add(dir && !f.startsWith('/') ? `${dir}/${f}` : f); }
@@ -282,6 +282,6 @@ export function takeCrashNote({ chatId = null as string | null, runner = false }
 // A reload, navigation or closed tab is not a crash.
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => {
     _forgetChecks();   // the page is going away: whatever is still running goes with it
-    _calls.clear();
+    _calls.clear(); _ctx.clear();
     try { sessionStorage.removeItem(TOOLS_RUNNING); } catch {}
 });

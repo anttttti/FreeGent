@@ -103,6 +103,9 @@ describe('checkSyntax — HTML', () => {
         expect(await checkSyntax('p.html', '<script type="importmap">{"imports":{}}</script>')).toBeNull();
         expect(await checkSyntax('p.html', '<script type="importmap">{"imports":}</script>')).toMatch(/SyntaxError/);
     });
+    it('checks any +json script type as JSON', async () => {
+        expect(await checkSyntax('p.html', '<script type="application/manifest+json">{"name":}</script>')).toMatch(/SyntaxError/);
+    });
     it('skips other types (text/babel, templates)', async () => {
         expect(await checkSyntax('p.html', '<script type="text/babel">const x = ;</script>')).toBeNull();
     });

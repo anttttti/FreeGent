@@ -25,7 +25,9 @@ function _copy(src: Node, into: Node, doc: Document): void {
         const out = doc.createElement(kept);
         if (tag === 'a') {
             const href = el.getAttribute('href') ?? '';
-            if (/^https?:\/\//i.test(href.trim())) { out.setAttribute('href', href.trim()); out.setAttribute('rel', 'noopener noreferrer'); }
+            if (/^https?:\/\//i.test(href.trim()) && !/^https?:\/\/[^/?#]*@/i.test(href.trim())) {   // not user:pass@host: a credential in a link would go into the chat
+                out.setAttribute('href', href.trim()); out.setAttribute('rel', 'noopener noreferrer');
+            }
         }
         _copy(el, out, doc);
         into.appendChild(out);

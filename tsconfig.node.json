@@ -18,6 +18,8 @@
   "include": [
     "globals.d.ts",
     "dev-api.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
     "secret-env.ts",
     "html-inject.ts",
     "fg-run.ts",

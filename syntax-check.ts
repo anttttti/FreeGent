@@ -106,7 +106,7 @@ async function checkHtml(path: string, text: string): Promise<string | null> {
         const at = _locOfOffset(text, start);
         const tagLine = at!.line;
         const shift = (loc: Loc): Loc => loc && { line: at!.line + loc.line - 1, column: loc.line === 1 ? at!.column + loc.column : loc.column };
-        if (_JSON_SCRIPT_TYPES.has(type)) {
+        if (_JSON_SCRIPT_TYPES.has(type) || /\+json$/.test(type)) {   // any +json subtype: application/manifest+json, application/importmap+json
             const err = _jsonError(body);
             if (err) return _report(path, shift(err.loc), err.msg, text, ` in <script type="${type}"> at line ${tagLine}`);
             continue;

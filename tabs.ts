@@ -1075,7 +1075,7 @@ async function _textDataUrl(path: string): Promise<string | null> {
 // and its errors keep their message and the script's own line numbers.
 const _MUTES_INLINE_ERRORS = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
 export function _unmuteInlineScripts(html: string): string {
-    return html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs, code) => {
+    return html.replace(/<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/script>/gi, (m, attrs, code) => {   // attributes skip quoted values: a ">" inside one does not end the tag
         if (/\bsrc\s*=/i.test(attrs) || !code.trim()) return m;
         const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase();
         if (type && !/^(?:text|application)\/(?:java|ecma)script$/.test(type)) return m;   // modules, JSON, templates

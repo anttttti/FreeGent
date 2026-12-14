@@ -46,7 +46,6 @@ export const kill: Command = {
       return 1;
     }
 
-    const { processTable } = await import('../process-table');
     const shell = ctx.shell;
     let anyFailed = false;
 
@@ -72,9 +71,6 @@ export const kill: Command = {
         anyFailed = true;
         continue;
       }
-
-      // Try process table first (windowed processes)
-      if (processTable.kill(pid)) continue;
 
       // Try shell background jobs (by job ID matching PID)
       let found = false;

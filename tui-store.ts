@@ -116,7 +116,7 @@ function _notify(): void {
 function _startFlush(): void {
     if (_flushTimer) return;
     _flushTimer = setInterval(() => {
-        if (!_dirtySteps.size) return;
+        if (!_dirtySteps.size) { clearInterval(_flushTimer!); _flushTimer = null; return; }   // idle: no wakeups until the next buffered write arms it again
         for (const s of _dirtySteps) {
             if (s._buf.thinking) { s.thinking += s._buf.thinking; s._buf.thinking = ''; }
             if (s._buf.output)   { s.output   += s._buf.output;   s._buf.output   = ''; }

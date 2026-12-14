@@ -147,6 +147,7 @@ function _pushCheckpoint(path: string, content: string, existed: boolean, after:
     stack.push({ existed, content, after, epoch });
     // Bounded: every write kept the file's whole previous text for the life of the session (a long TUI run died out of memory at the 4 GB heap).
     if (stack.length > _CHECKPOINTS_PER_PATH) stack.splice(0, stack.length - _CHECKPOINTS_PER_PATH);
+    _fileCheckpoints.delete(path); _fileCheckpoints.set(path, stack);   // newest write last: the path evicted below is the one written longest ago
     if (_fileCheckpoints.size > _CHECKPOINT_PATHS) _fileCheckpoints.delete(_fileCheckpoints.keys().next().value!);
 }
 const _CHECKPOINTS_PER_PATH = 10;

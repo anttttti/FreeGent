@@ -2,7 +2,7 @@
 //
 // The chat's own messages cannot give it back: a /loop's runs are stored as the bare prompt, a slash command is not a message at all, and a scripted
 // run in the same folder wrote messages nobody typed. One JSON string per line in ~/.freegent/input-history/<workspace hash>.jsonl, owner-only.
-import { appendFileSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,7 +21,7 @@ export function loadInputLog(path: string): string[] {
         const out: string[] = [];
         for (const line of readFileSync(path, 'utf8').split('\n')) {
             if (!line) continue;
-            try { const v = JSON.parse(line); if (typeof v === 'string' && v.trim()) out.push(v); } catch {}
+            try { const v = JSON.parse(line); if (typeof v === 'string' && v.trim() && v.length <= MAX_LINE) out.push(v); } catch {}
         }
         return out.slice(-KEEP);
     } catch { return []; }
@@ -36,7 +36,11 @@ export function appendInputLog(path: string, text: string): void {
         appendFileSync(path, JSON.stringify(t) + '\n', { mode: 0o600 });
         if (Math.random() < 0.02) {   // now and then: reading the file on every line would be wasteful
             const all = loadInputLog(path);
-            if (existsSync(path) && all.length >= KEEP) writeFileSync(path, all.slice(-KEEP).map(l => JSON.stringify(l)).join('\n') + '\n', { mode: 0o600 });
+            if (existsSync(path) && all.length >= KEEP) {   // written beside and moved into place: a crash in the middle leaves the old file, not half a new one
+                const tmp = `${path}.${process.pid}.tmp`;
+                writeFileSync(tmp, all.slice(-KEEP).map(l => JSON.stringify(l)).join('\n') + '\n', { mode: 0o600 });
+                renameSync(tmp, path);
+            }
         }
     } catch {}
 }

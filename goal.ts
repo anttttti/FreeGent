@@ -214,7 +214,7 @@ async function _loop(r: Run, resuming: boolean): Promise<GoalRecord> {
         }
         if (r.stop && rec.status === 'active') await _save(r, { status: 'paused', note: r.stopNote || 'stopped' });
         // Notes the loop ended before delivering stay with the record, for the next resume (they were acknowledged as "added to the next turn").
-        if (r.steer.length && rec.status !== 'done') await _save(r, { steer: r.steer.splice(0) });
+        if (r.steer.length && rec.status !== 'done') { r.closing = true; await _save(r, { steer: r.steer.splice(0) }); }   // closing: a note sent during this write would be acknowledged and lost
     } finally {
         const done = rec.status;
         const kept = rec.steer?.length ? ` ${rec.steer.length === 1 ? 'Your note was' : `${rec.steer.length} notes were`} kept for /goal resume.` : '';

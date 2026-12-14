@@ -17,3 +17,10 @@ describe('task roots', () => {
         expect(newTaskRoot([{ path: 'local/fg-tasks/001-a.md' }, { path: 'fg-tasks/002-b.md' }])).toBe('');
     });
 });
+
+describe('status spellings', () => {
+    it('in_review and "in progress" land in the columns they name', async () => {
+        const { columnOfStatus } = await import('../task-status.ts');
+        expect([columnOfStatus('in_review'), columnOfStatus('In Progress'), columnOfStatus('in-review'), columnOfStatus('weird')]).toEqual(['review', 'in-progress', 'review', 'todo']);
+    });
+});

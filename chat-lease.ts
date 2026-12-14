@@ -62,11 +62,11 @@ export function acquireChatLease(chatId: string | null): boolean {
     if (!chatId) return true;
     if (chatBusyInAnotherTab(chatId)) return false;
     if (!held.has(chatId)) tokens.set(chatId, `${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`);
-    lost.delete(chatId);
     stamp(chatId);
     // Two tabs that read "free" in the same instant both write; the read-back tells the one whose write did not stand.
     if (!ours(chatId) && read(chatId) && read(chatId)!.tab !== TAB_ID && Date.now() - read(chatId)!.at < LEASE_TTL_MS) { if (!held.has(chatId)) tokens.delete(chatId); return false; }
     if (!held.has(chatId)) held.set(chatId, setInterval(() => beat(chatId), BEAT_MS));
+    lost.delete(chatId);   // only an acquire that stands: after a failed one the other tab still owns the chat and the save gate stays closed
     return true;
 }
 

@@ -5,7 +5,7 @@
 const ALIASES: Record<string, string> = { review: 'in-review', completed: 'done' };
 
 export function canonTaskStatus(status: any): string {
-    const s = String(status || 'todo').trim().toLowerCase();
+    const s = String(status || 'todo').trim().toLowerCase().replace(/[\s_]+/g, '-');   // `in_review` and `in progress` are the board's `in-review` and `in-progress`
     return ALIASES[s] ?? s;
 }
 

@@ -102,7 +102,7 @@ export function installPrivacyGuard(): void {
                 const why = check(init?.body);
                 if (why) return refuse(why);
             }
-        } catch {}
+        } catch (e: any) { console.warn('[privacy] the guard failed on a request and let it through:', e?.message); }
         return _origFetch.call(window, input, init);
     } as typeof window.fetch;
 }

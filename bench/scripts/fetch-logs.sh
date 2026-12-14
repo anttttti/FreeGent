@@ -21,6 +21,7 @@ CREDS="$HOME/.config/freegent/credentials"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 umask 077   # users' chats: new files 0600, new directories 0700
 mkdir -p "$DIR" "$(dirname "$REVIEWED")"; touch "$REVIEWED"
+chmod -R go-rwx "$DIR" 2>/dev/null || true   # files that arrived before the umask line, or by other means, are private too
 
 is_reviewed() { grep -qxF "$1" "$REVIEWED"; }
 downloaded()  { for f in "$DIR"/*.json; do [ -e "$f" ] && basename "$f" .json; done; true; }   # true: with no file the glob stays literal and the loop ends with status 1, which set -e turned into a silent exit
@@ -37,6 +38,7 @@ case "$cmd" in
       | python3 -c 'import json,sys; [print(k["name"][4:]) for k in json.load(sys.stdin) if k["name"].startswith("log:")]')"
     new=0
     for id in $ids; do
+      [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "skipped key with an unexpected name" >&2; continue; }   # an id becomes part of a path
       is_reviewed "$id" && continue
       [ -e "$DIR/$id.json" ] && continue
       # Download to a temporary name, check it parses, then rename: an interrupted download used to leave

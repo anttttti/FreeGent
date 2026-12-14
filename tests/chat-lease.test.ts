@@ -1,4 +1,4 @@
-import { acquireChatLease, releaseChatLease, chatBusyInAnotherTab, LEASE_TTL_MS } from '../chat-lease.js';
+import { acquireChatLease, releaseChatLease, chatBusyInAnotherTab, chatLeaseHeld, LEASE_TTL_MS } from '../chat-lease.js';
 
 beforeEach(() => localStorage.clear());
 
@@ -116,5 +116,22 @@ describe('a lease left behind by a page that is gone (reload, crash) is not "ano
         const { chatLeaseHolderAlive } = await import('../chat-lease.js');
         expect(await chatLeaseHolderAlive('free')).toBe(false);
         expect(await chatLeaseHolderAlive(null)).toBe(false);
+    });
+});
+
+describe('a lease lost to another tab', () => {
+    it('stays lost when the next acquire does not stand', () => {
+        vi.useFakeTimers();
+        try {
+            expect(acquireChatLease('c9')).toBe(true);
+            localStorage.setItem('fg_lease_c9', JSON.stringify({ tab: 'other-tab', at: Date.now() }));
+            vi.advanceTimersByTime(5_000);   // the heartbeat finds the chat taken
+            expect(chatLeaseHeld('c9')).toBe(false);
+            const set = Storage.prototype.setItem;   // the other tab writes right after ours: the read-back sees its record
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) { set.call(this, k, v); if (k === 'fg_lease_c9') set.call(this, k, JSON.stringify({ tab: 'other-tab', at: Date.now() })); });
+            localStorage.removeItem('fg_lease_c9');
+            expect(acquireChatLease('c9')).toBe(false);
+            expect(chatLeaseHeld('c9')).toBe(false);   // the save gate stays closed
+        } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
     });
 });

@@ -28,8 +28,10 @@ jobs:
 
       - run: npm ci --ignore-scripts
       # Exact versions, integrity, npm audit (high+), and 7-day minimum age for packages new against the base branch.
-      - run: |
-          BASE=origin/${{ github.base_ref || 'main' }}
+      - env:
+          BASE_REF: ${{ github.base_ref || 'main' }}   # an expression inside the script text is spliced into the shell; as an env value it is only data
+        run: |
+          BASE=origin/$BASE_REF
           node scripts/check-deps.mjs . --base "$BASE"
           node scripts/check-deps.mjs cf-worker --base "$BASE"
       - run: npm run typecheck

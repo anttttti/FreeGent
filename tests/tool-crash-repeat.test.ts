@@ -35,6 +35,15 @@ describe('a call that took the tab down is recognised by its tool, arguments and
         expect(toolCrashCount('→ done [gate test-runner]', 24 * 3_600_000)).toBe(0);
         localStorage.removeItem('fg_project_epoch');
     });
+    it('a call that crashed in a project replaced since is not the same call again; a quoted folder name with spaces is kept', () => {
+        const sig = toolSig('execute_code', { language: 'bash', code: 'node test_a.mjs' });
+        localStorage.setItem('fg_project_epoch', '2');
+        localStorage.setItem('fg_tool_crashes', JSON.stringify([{ calls: [{ name: 'execute_code', label: 'x', t: 1000, sig, ws: 500, ep: 1 }], chatId: null, session: 's', version: 'v', beat: 31000 }]));
+        expect(sameCallCrashed(sig, 500)).toBeNull();
+        localStorage.removeItem('fg_project_epoch');
+        expect(commandScripts("cd 'my app' && node a.mjs")).toEqual(['my app/a.mjs']);
+        expect(commandScripts('cd other && node a.mjs')).toEqual(['other/a.mjs']);
+    });
     it('a chain or pipe that runs the scripts of a crashed command is that crash again, a different file state or script set is not', () => {
         const code = 'cd /workspace && node check_chem.mjs && echo "===" && node check_chem2.mjs';
         expect(commandScripts(code)).toEqual(['check_chem.mjs', 'check_chem2.mjs']);

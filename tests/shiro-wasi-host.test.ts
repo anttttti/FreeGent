@@ -60,6 +60,26 @@ describe('WASI import capability boundary', () => {
   });
 });
 
+describe('WASI descriptor bounds', () => {
+  it('refuses a negative pread/pwrite offset and counts only the bytes of an iovec that ran past memory', () => {
+    let out = '';
+    const runtime = new WasiRT({fs:{} as any,cwd:'/',args:['probe'],env:{},onStdout:(t:string)=>{ out += t; }} as any);
+    const memory = new WebAssembly.Memory({initial:1});
+    (runtime as any).memory = memory;
+    const wasi:any = (runtime.getImports() as any).wasi_snapshot_preview1;
+    const view = new DataView(memory.buffer);
+    const file = new FD({path:'/input',filetype:WASI_FILETYPE_REGULAR_FILE,data:new Uint8Array(20)});
+    (runtime as any).fds.set(99,file);
+    expect(wasi.fd_pread(99,0,1,-10n,8)).toBe(28);   // EINVAL, not the last ten bytes
+    expect(wasi.fd_pwrite(99,0,1,-1n,8)).toBe(28);
+    new Uint8Array(memory.buffer).fill(65, 65530, 65536);
+    view.setUint32(0, 65530, true); view.setUint32(4, 100, true);   // 100 bytes asked, 6 left in memory
+    expect(wasi.fd_write(1,0,1,8)).toBe(0);
+    expect(view.getUint32(8,true)).toBe(6);
+    expect(out).toBe('AAAAAA');
+  });
+});
+
 describe('WASI descriptor seek semantics', () => {
   it('seeks regular files renumbered onto stdin and rejects duplicated streams', () => {
     const runtime = new WasiRT({fs:{} as any,cwd:'/',args:['probe'],env:{}});

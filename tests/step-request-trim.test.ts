@@ -57,6 +57,11 @@ describe('saved chat panes and old step text', () => {
         expect(/data-tab-name="Prompt">([\s\S]*?)<\/pre>/.exec(out)![1].length).toBeLessThan(1700);
         expect(trimSavedPanes('<pre data-tab-name="Request">short</pre>')).toBe('<pre data-tab-name="Request">short</pre>');
     });
+    it('trimSavedPanes finds a pane whose other attribute holds a ">"', async () => {
+        const { trimSavedPanes } = await import('../request-trim.ts');
+        const out = trimSavedPanes(`<pre data-x="a>b" data-tab-name="Request">${'r'.repeat(9000)}</pre>`, 1500);
+        expect(out.length).toBeLessThan(2000);
+    });
     it('trimStepText keeps the start and the end of a long step', async () => {
         const { trimStepText } = await import('../chat-render.ts');
         const t = 'a'.repeat(2000) + 'MIDDLE' + 'b'.repeat(2000);

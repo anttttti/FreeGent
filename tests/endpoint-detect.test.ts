@@ -24,6 +24,10 @@ describe('detectEndpoint', () => {
         const lc = await detectEndpoint('http://h:8080/v1', '', { fetch: server({ '/v1/models': { data: [{ id: 'm' }] }, '/props': { default_generation_settings: { n_ctx: 4096 } } }) });
         expect(lc).toMatchObject({ server: 'llama.cpp', models: [{ contextK: 4 }] });
     });
+    it('ignores a query string or fragment on the pasted address', async () => {
+        const f = server({ '/v1/models': { data: [{ id: 'm' }] } });
+        for (const u of ['http://h:8000/v1?x=1', 'http://h:8000/v1#top', 'http://h:8000?x=1']) expect(await detectEndpoint(u, '', { fetch: f }), u).toMatchObject({ ok: true });
+    });
     it('falls back to plain OpenAI-compatible and sends the key', async () => {
         let auth = '';
         const f = (async (url: any, init: any) => { auth = init.headers.Authorization; return String(url).endsWith('/v1/models') ? json({ data: [{ id: 'x' }] }) : json({}, 404); }) as any;

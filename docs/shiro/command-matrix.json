@@ -6993,8 +6993,7 @@
       "reachable": true,
       "imports": [
         "shiro/commands/flags.ts",
-        "shiro/commands/index.ts",
-        "shiro/process-table.ts"
+        "shiro/commands/index.ts"
       ],
       "referencedBy": [
         "shiro/commands/unix.ts"
@@ -10192,7 +10191,7 @@
     "exec-sandbox/channel.ts": "fd995057ec544b68e1746d301d22e2c7798741c4373676abbae16631c0073638",
     "exec-sandbox/entry.ts": "14d3e258331784d488027eb28b55cf0a3be71898067c84cc4f7d75def51e7d2b",
     "headless-runner.ts": "d6e7b0096aa34ef413e9843c718d33e909e0c3026877a2ccaea0482a49781d3d",
-    "pyodide-run.ts": "e7b2f8cb38f6a7df50f526f6264f19777d8df1a505e9d9ba2f4cac646ecf4100",
+    "pyodide-run.ts": "e51e3e249380475219cf40c7927218a3ca7d9b8453d9f27a3cd4c0b9a7e62542",
     "shiro/commands/awk.ts": "8d7d56096bcc1274edbc67d577b2099b06a79624491bab07cf5299f8ad7d23fc",
     "shiro/commands/base32.ts": "23dd6ad17b2840f7f97830e988df278f0e227549de016f5b6a61f07d9967daf4",
     "shiro/commands/base64.ts": "e4f09bc8df055a363970badcdaf69bc6d7d83920afb7926dbdf61765cd3e770a",
@@ -10257,7 +10256,7 @@
     "shiro/commands/jseval.ts": "43804e13eaff603ca154a4dbba85da331dfe57c8aa08ee2720bc3034b9e72927",
     "shiro/commands/jseval/crypto.ts": "d8c9d8fe20db4bb20539583f9b121ceabdf2915c03b3ec256326f2f98d308b19",
     "shiro/commands/jseval/js-eval-cmd.ts": "28cb4768d576a6092134f6358a921deb1b86717b5f817bf1776a71db32fe7fdf",
-    "shiro/commands/jseval/module-transform.ts": "4336ba8f2f5398264d63020873ba6149ee6c65b2d72370387d90071cea320c57",
+    "shiro/commands/jseval/module-transform.ts": "e067580c99f3c663ee94e9c0ecb398ee0de4b12c2627f87f7c0897c5c14670fe",
     "shiro/commands/jseval/node-cmd.ts": "c4cea63cbe3738225a84cce2d58a2895b6168c47a1ea9334beb27ac043148ebb",
     "shiro/commands/jseval/utils.ts": "9df12fec557927fe6454cf5f48435008d24cab088021e7af310415458f9af882",
     "shiro/commands/less.ts": "2eefdea930a6355e07853afec59d47c728c8d6a96c9c6b7e7305fb3c503e6f3c",
@@ -10314,7 +10313,7 @@
     "shiro/commands/timeout.ts": "0d9d24ad044c1e6c5b746e26537a02950885fa72a6723d1339bf2d470755fdef",
     "shiro/commands/touch.ts": "945e744430eb2ebee76a31a506fb15155a885e3a37402f5ae09df3ac83e2b7e3",
     "shiro/commands/tr.ts": "783b03fe0a58d41bedd772bbcdb3143bbaaf79f3cb68996c1f1cd1905c603169",
-    "shiro/commands/trap.ts": "992f7ea8b5320a685c86beaa3e268b400bb41c1d4e1bd6cb1627cad6f033dd06",
+    "shiro/commands/trap.ts": "14cbdbd41d1e395469102b353759734e05714a04c5dd66ea3db486517fb8cfc3",
     "shiro/commands/true.ts": "ffb0d8c4891099d66e815dd2d7327eed1b53c7ead7f13fe4ac8f84653e00af7b",
     "shiro/commands/tsort.ts": "fd83c7ecb8208245ee6853cbc92f530b9333543b44ef144c58e4424c3d0bf177",
     "shiro/commands/ulimit.ts": "5689aec3016ead091e946617e5c47eb3752fcedbc02baadff2e838fd36c86cee",
@@ -10362,7 +10361,6 @@
     "shiro/node-compat/script-globals.ts": "ddb7aad26d589b6d5ce42e7fc2c20e6033b0955050cdcc3c71f8b831b7c224f5",
     "shiro/node-compat/shims/app-shims.ts": "b2b4c05ec883fa850f5b6d80c01a24df02dc4a18769b2ca4686da41ba9a1c278",
     "shiro/node-compat/types.ts": "c99c079bd9126f26ea0830473c5b7b3dd6401da605089d8c47b103b52f3c8497",
-    "shiro/process-table.ts": "a5263d06d721796647e0c8144a67f0ad225e2076d0e5cfc3401fd9ce7d882afe",
     "shiro/runtime-filesystem.ts": "a9c64262fefc2999a27659f839fba504fb33cbb2d219a161fe5ad8edc2b0f9f8",
     "shiro/runtime-lock.ts": "ec367fa4c0285a35341e8ae67d1abe3aa970974621ff2538c82704e0ac185cb3",
     "shiro/shell-singleton.ts": "6e42cb62e670be376a213fba005cee862023ef84e031184fd30a6f46b160abc5",
@@ -10383,7 +10381,7 @@
     "shiro/wasi-artifact-pins.ts": "da58a9d0ffbb4f2fdf4f77f0c9344fe534c61df46c61d88f228444153ee43f0b",
     "shiro/wasi-host.ts": "f16ef921bb0dcfecd44dbd47de53229bd99a1abc26525266e34ae8d8ff225d84",
     "shiro/wasi-packages.ts": "fd708e2baaf556ebf427fa781ebdca9d3a57e49948968ee769029f5898acd973",
-    "shiro/wasi-runtime.ts": "14dd879e9aae62b1b1920e8c8da9b71740c9739751d4cfcf9275b8bb3531885e",
+    "shiro/wasi-runtime.ts": "94f923152912ef93228721e0e873da2390768eea35b56a17a1b4243846ac07b7",
     "shiro/wasi-worker-core.ts": "ce6b106ca5b73f697143351960009f851d3e39b8b778723df04cff8db91837e7",
     "shiro/wasi-worker.ts": "631d06339ff766abf2596715746f62a3eededa59c2950e1dd2cbb15b4ca9c715",
     "shiro/wasm-module.ts": "ba7d5768f04de19b5afd41a90cd2f4f2cd321351789c5bbb5e35e62d6eeea32e"

@@ -38,13 +38,14 @@ if [ -n "${FG_NATIVE_TOOLS:-}" ] && [ -f "$FG_NATIVE_TOOLS" ]; then
 else
     echo '[]' > "$out/native-programs.json"
 fi
-mapfile -d '' -t native_mount_args < <(python3 - "$out/native-programs.json" <<'PY'
+python3 - "$out/native-programs.json" > "$out/native-mounts.bin" <<'PY'
 import json, os, sys
 for program in json.load(open(sys.argv[1])):
     for value in [program['path'], program['mount_path']]:
         sys.stdout.buffer.write(os.fsencode(value) + b'\0')
 PY
-)
+[ "$?" -eq 0 ] || { echo "exec-diff: native-programs.json is not valid" >&2; exit 2; }   # a failed conversion would run the diff with no native mounts
+mapfile -d '' -t native_mount_args < "$out/native-mounts.bin"
 for ((index=0; index<${#native_mount_args[@]}; index+=2)); do
     sandbox+=(--ro-bind "${native_mount_args[index]}" "${native_mount_args[index+1]}")
 done

@@ -1728,7 +1728,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     _pushHistoryMessage(provider, _mediaGeminiModel, _mediaOAIEndpoint, sendImages, _binaryFiles, historyText);
     _unsentText = null;
     // Persist now: a reload, crash or sleep before the turn ends must not lose the message just sent.
-    try { saveHistory(); } catch {}
+    try { saveHistory(); } catch (e: any) { console.warn('[agent-core] saving the sent message failed:', e?.message); }
 
     const _ph: RenderAdapter = workflowMode ? NULL_RENDER_ADAPTER : (_earlyPlaceholder ?? createResponsePlaceholder(container));
     _earlyPlaceholder = null;
@@ -1909,7 +1909,7 @@ function stopNow(): void {
     cancelPreparation();   // a send or dequeued turn that has not started streaming has no stream to abort: it ends here
     activeAbortController?.abort();
     // The commands the turn started are part of it: left running they wrote their files into the next turn's workspace (codex R81).
-    try { runtime.killNative(); } catch {}
+    try { runtime.killNative(); } catch (e: any) { console.warn('[agent-core] killNative failed; a command may still be running:', e?.message); }
     setAgentStreaming(false);
     setInputState(true);
 }
@@ -2140,7 +2140,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
         // Roll back the user message so the stale entry does not create consecutive user messages
         // in deriveMessages() on retry (a tombstone: content:null makes the projection skip it).
         // The session is re-read: a repair at the start of the turn may have replaced the chat's.
-        try { dropTrailingUserMessage(_s._session ?? _evtSess); } catch {}
+        try { dropTrailingUserMessage(_s._session ?? _evtSess); } catch (e: any) { console.warn('[agent-core] the refused message could not be rolled back:', e?.message); }
         _turnEndReason = { kind: 'error', message: String((err as any)?.message ?? err) };
         _errored = true;
         finalText = _handleTurnError(err, placeholder, 'runAgentTurn');

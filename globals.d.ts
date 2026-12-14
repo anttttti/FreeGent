@@ -629,6 +629,11 @@ declare global {
     var renderSkillsList: any;
     var setupSkillAutocomplete: any;
     // ── bridged by state.ts ──
+    var setChatHistory: any;
+    var getChatHistory: any;
+    var createSession: any;
+    var setMainAgentRoleObject: any;
+    var setWorkflowMode: any;
     var _clearHistory: any;
     var _currentUserIntent: any;
     var _failureCounts: any;
@@ -656,7 +661,6 @@ declare global {
     var pendingAgentsContextInject: any;
     var setActiveAbortController: any;
     var setActiveChatId: any;
-    var setActivePlaceholder: any;
     var setSoftStopPending: any;
     var setAgentStreaming: any;
     var setCurrentTurnSkills: any;

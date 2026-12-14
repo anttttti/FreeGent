@@ -1452,6 +1452,7 @@ export class WasiRT {
   private fd_pread(fd: number, iovsPtr: number, iovsLen: number, offset: bigint, nreadPtr: number): number {
     const f = this.fds.get(fd);
     if (!f) return WASI_EBADF;
+    if (offset < 0n) return WASI_EINVAL;   // a negative offset would read from the end of the data, as slice does
     const savedOffset = f.offset;
     f.offset = Number(offset);
     const result = this.fd_read(fd, iovsPtr, iovsLen, nreadPtr);
@@ -1497,7 +1498,8 @@ export class WasiRT {
 
       if (f.pipe && f.pipe.end !== 'w') return WASI_EBADF;
       this.writeFd(f, chunk);
-      totalWritten += bufLen;
+      totalWritten += chunk.length;
+      if (chunk.length < bufLen) break;   // the iovec ran past the end of memory: only what was there was written, and nwritten says so
     }
 
     view.setUint32(nwrittenPtr, totalWritten, true);
@@ -1507,6 +1509,7 @@ export class WasiRT {
   private fd_pwrite(fd: number, iovsPtr: number, iovsLen: number, offset: bigint, nwrittenPtr: number): number {
     const f = this.fds.get(fd);
     if (!f) return WASI_EBADF;
+    if (offset < 0n) return WASI_EINVAL;
     const savedOffset = f.offset;
     f.offset = Number(offset);
     const result = this.fd_write(fd, iovsPtr, iovsLen, nwrittenPtr);

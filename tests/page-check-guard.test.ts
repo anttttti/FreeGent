@@ -69,6 +69,15 @@ describe('check_page crash guard', () => {
         expect(takeCrashNote({ chatId: 'chat-2' })).toBe('');
     });
 
+    it('overlapping calls of two chats are not blamed on the one that began last', () => {
+        const a = beginToolCall('execute_code', 'exec: a', 'chat-A');
+        const b = beginToolCall('execute_code', 'exec: b', 'chat-B');
+        expect(JSON.parse(sessionStorage.getItem('fg_tools_running')!).chatId).toBeNull();   // told to every chat
+        endToolCall(b);
+        expect(JSON.parse(sessionStorage.getItem('fg_tools_running')!).chatId).toBe('chat-A');
+        endToolCall(a);
+    });
+
     it('a crash during an Autopilot run is told to its next task turn, which is in a new chat', () => {
         const prev = (globalThis as any).isRunnerRunning;
         try {

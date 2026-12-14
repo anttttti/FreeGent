@@ -13,8 +13,8 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
     '__pycache__', '.venv', 'venv', '.tox', '.mypy_cache', '.pytest_cache', '.cache',
 ]);
 
-/** A folder the person picked or imported in the browser also skips these (and the OS's `.DS_Store`). */
+/** A folder the person picked or imported in the browser also skips these. */
 export const BROWSER_FOLDER_SKIP_DIRS: ReadonlySet<string> = new Set([
     ...SKIP_DIRS,
-    'out', 'env', 'vendor', 'bower_components', 'coverage', '.nyc_output', '.npm', '.pnp', '.yarn', '.DS_Store',
+    'out', 'env', 'vendor', 'bower_components', 'coverage', '.nyc_output', '.npm', '.pnp', '.yarn',
 ]);

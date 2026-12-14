@@ -138,7 +138,7 @@ export function tryMerge(base: string, sideA: string, sideB: string): { merged: 
                     pushAll(out, wantA);
                 } else {
                     hasConflicts = true;
-                    out.push('<<<<<<< A', ...wantA, '=======', ...wantB, '>>>>>>> B');
+                    out.push('<<<<<<< A'); pushAll(out, wantA); out.push('======='); pushAll(out, wantB); out.push('>>>>>>> B');
                 }
             }
         }

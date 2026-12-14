@@ -125,7 +125,8 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
             case 'link': { const repo = v('fg-git-repo').trim(), br = v('fg-git-branch').trim() || 'main'; await run('Linking…', async () => { await ctl.link(repo, br); }); return; }   // read first: run() redraws the panel
             case 'unlink': if (confirm('Unlink this project from GitHub? Files stay as they are.')) { ctl.unlink(); await load(false); draw(); } return;
             case 'diff': {
-                const pre = [...ov.querySelectorAll<HTMLElement>('pre[data-diff-for]')].find(x => x.dataset.diffFor === path)!;
+                const pre = [...ov.querySelectorAll<HTMLElement>('pre[data-diff-for]')].find(x => x.dataset.diffFor === path);
+                if (!pre) return;   // the list was redrawn since the click
                 if (pre.hidden) { pre.textContent = 'Loading…'; pre.hidden = false; try { pre.textContent = (await ctl.diff(path)).slice(0, 20000); } catch (x: any) { pre.textContent = String(x?.message ?? x); } } else pre.hidden = true;
                 return;
             }

@@ -304,6 +304,15 @@ describe('delete_file and undo_write', () => {
         expect(await stored('u.txt')).toBe('v1');
     });
 
+    it('undo_write keeps the checkpoints of a recently written file when 200 other paths are written', async () => {
+        await tool('write_file', { path: 'hot.txt', content: 'v1' });
+        for (let i = 0; i < 199; i++) await tool('write_file', { path: `f${i}.txt`, content: 'x' });
+        await tool('write_file', { path: 'hot.txt', content: 'v2' });
+        await tool('write_file', { path: 'f199.txt', content: 'x' });
+        expect(await tool('undo_write', { path: 'hot.txt' })).toMatchObject({ success: true });
+        expect(await stored('hot.txt')).toBe('v1');
+    });
+
     // A patch that breaks the file gets _SYNTAX_HINT ("call undo_write on this path"): that undo must work, and an append is undone the same way.
     it('undo_write reverts apply_patch and append_file too', async () => {
         await tool('write_file', { path: 'p.js', content: 'const a = 1;\n' });

@@ -14,6 +14,7 @@ describe('sanitizePastedHtml', () => {
         expect(sanitizePastedHtml('<a href="https://x.example/p?q=1" onclick=z()>x</a>'))
             .toBe('<a href="https://x.example/p?q=1" rel="noopener noreferrer">x</a>');
         expect(sanitizePastedHtml('<a href="javascript:alert(1)">x</a>')).toBe('<a>x</a>');
+        expect(sanitizePastedHtml('<a href="https://user:pw@x.example/">x</a>')).toBe('<a>x</a>');   // a credential in the link is not kept
     });
     it('keeps the line break of block elements it does not list, so two sections stay two lines (Y016)', () => {
         expect(sanitizePastedHtml('<section>Alpha</section><section>Beta</section>')).toBe('<div>Alpha</div><div>Beta</div>');

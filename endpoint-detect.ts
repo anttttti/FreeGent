@@ -53,7 +53,7 @@ export function explainDetectError(e: any, url: string, pageProtocol = ''): stri
 export async function detectEndpoint(rawUrl: string, key = '', opts: { fetch?: typeof fetch; timeoutMs?: number; pageProtocol?: string } = {}): Promise<DetectResult> {
     const f = opts.fetch ?? fetch;
     const timeoutMs = opts.timeoutMs ?? 6000;
-    const base = rawUrl.trim().replace(/\/+$/, '');
+    const base = rawUrl.trim().replace(/[?#].*$/, '').replace(/\/+$/, '');   // a query or fragment would swallow the /v1/models appended below
     const fail = (error: string): DetectResult => ({ ok: false, models: [], apiFormat: 'openai', server: '', error });
     if (!/^https?:\/\//i.test(base)) return fail('Enter an address starting with http:// or https://.');
     const root = base.replace(/\/(?:v1|api)$/, '');

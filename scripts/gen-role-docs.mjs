@@ -169,8 +169,7 @@ for (const role of roles) {
     const sentTo  = SENT_TO[role.name] ?? '(see workers.ts)';
     // A role whose `tools` is a getter (the director) has no literal list to read: its ceiling is worked out when it runs.
     const toolList = role.tools.join(', ') || (role.name === 'director' ? '(computed when it runs: every tool enabled in Settings plus the enabled MCP tools; a fixed set for headless runs)' : '(none)');
-    // body_fn roles generate their body at call time (dynamic tool lists); call it for docs.
-    const rawBody  = typeof role.body_fn === 'function' ? role.body_fn() : role.body;
+    const rawBody  = role.body;   // extractRole reads a body_fn role's template literal into `body`
     const body     = annotateBody(rawBody.trim());
 
     const content = [

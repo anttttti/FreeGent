@@ -768,7 +768,7 @@ async function listFsaFiles(dirHandle = null, prefix = '', depth = 0, strict = f
     try {
         for await (const [name, handle] of dir.entries()) {
             if (handle.kind === 'file') {
-                files.push(prefix + name);
+                if (name !== '.DS_Store') files.push(prefix + name);   // the OS's own file, not the person's
             } else if (handle.kind === 'directory' && depth < 4 && !BROWSER_FOLDER_SKIP_DIRS.has(name)) {
                 const sub = await listFsaFiles(handle, prefix + name + '/', depth + 1, strict);
                 if (sub.length) files.push(...sub);
@@ -3235,6 +3235,7 @@ function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
             // Any directory segment in the skip-list → drop the file.
             // Below the picked folder: webkitRelativePath starts with its name, and picking `out` itself must not skip everything in it (review of fe38c85).
             if (segs.slice(1, -1).some(s => BROWSER_FOLDER_SKIP_DIRS.has(s) || s.startsWith('.'))) return false;
+            if (f.name === '.DS_Store') return false;
             if (/^\..+\.icloud$/.test(f.name)) { stubs++; return false; }
             if (f.size > UPLOAD_MAX_BYTES) {
                 console.warn(`[workspace] skipping large file: ${rel} (${(f.size/1024/1024).toFixed(1)} MB)`);

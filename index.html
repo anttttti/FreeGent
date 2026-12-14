@@ -214,7 +214,7 @@
                 <div id="model-cooldown-popup" class="model-cooldown-popup"></div>
             </div>
 
-            <select class="chat-select" id="hdr-reasoning" onchange="applyHdrReasoning()" style="display:none"></select>
+            <select class="chat-select" id="hdr-reasoning" aria-label="Reasoning level" onchange="applyHdrReasoning()" style="display:none"></select>
 
             <select class="chat-select" id="hdr-compact-tokens" onchange="applyHdrCompactTokens()" title="Compaction threshold — compact history when context exceeds this many tokens (0 = off)">
                 <option value="0">Compact: Off</option>
@@ -554,7 +554,7 @@
                         <span class="settings-label">Save Current</span>
                         <p class="settings-hint" style="margin-bottom:8px">Snapshot all settings (except API keys) as a named profile.</p>
                         <div style="display:flex;gap:8px">
-                            <input class="settings-input" id="profile-name-input" type="text" value="current" style="flex:1" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)profileSaveCurrent()">
+                            <input class="settings-input" id="profile-name-input" type="text" aria-label="Profile name" value="current" style="flex:1" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)profileSaveCurrent()">
                             <button class="btn-save" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="profileSaveCurrent()">Save</button>
                         </div>
                         <div style="margin-top:8px">

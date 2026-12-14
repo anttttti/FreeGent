@@ -111,9 +111,11 @@ export function installGuestQuotaWatch(): void {
     const inner = window.fetch;
     window.fetch = async function (input: any, init?: any) {
         const resp = await inner.call(window, input, init);
-        const kind = resp.headers?.get?.('X-FG-Guest');
-        if (kind === 'limit') { pauseGuestQuota(_utcMidnight()); _refresh(true); }
-        else if (kind === 'off') _refresh(true);
+        try {   // a failing watcher must never break the request the person is waiting on
+            const kind = resp.headers?.get?.('X-FG-Guest');
+            if (kind === 'limit') { pauseGuestQuota(_utcMidnight()); _refresh(true); }
+            else if (kind === 'off') _refresh(true);
+        } catch (e: any) { console.warn('[guest-quota] watcher failed:', e?.message); }
         return resp;
     } as typeof fetch;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _refresh(); });

@@ -171,14 +171,18 @@ export function transformTS(src: string): string {
   s = s.replace(/((?:const|let|var)\s+[\w$]+)\s*:\s*[\w$<>\[\]|&?.]+\s*(?==)/g, '$1 ');
 
   // Strip `as Type` casts (but not `as` in import renaming)
-  s = s.replace(/\bas\s+(?:const|[\w$<>\[\]|&?.]+)(?=\s*[;,)\]\}=])/g, '');
+  // (an import/export specifier list keeps its `a as b`: the `}` that ends it looks like the end of a cast)
+  s = s.replace(/\bas\s+(?:const|[\w$<>\[\]|&?.]+)(?=\s*[;,)\]\}=])/g, (m, off: number, str: string) => {
+    const open = str.lastIndexOf('{', off);
+    return open > str.lastIndexOf('}', off) && /\b(?:import|export)\s*(?:type\s+)?$/.test(str.slice(0, open)) ? m : '';
+  });
 
   // Strip non-null assertions: expr!. → expr. and expr!) → expr)
   s = s.replace(/!(?=\.\w)/g, '');
   s = s.replace(/!(?=\s*[;,)\]])/g, '');
 
   // Strip import type statements entirely
-  s = s.replace(/\bimport\s+type\s+[^;]+;?/g, '');
+  s = s.replace(/\bimport\s+type\s+(?:\{[^}]*\}|[^{};\n]+)(?:\s+from\s+[^\s;]+)?;?/g, '');
 
   return restore(s);
 }

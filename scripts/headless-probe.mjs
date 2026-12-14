@@ -1,6 +1,9 @@
 // Boot the full headless import chain (no agent run) and verify the module-visibility
 // fix: the helpers workers.js needs must now be reachable via globalThis.
-process.env.WORKSPACE_ROOT = '/tmp/fg-probe-ws';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+process.env.WORKSPACE_ROOT = mkdtempSync(join(tmpdir(), 'fg-probe-ws-'));   // its own workspace: two probes at once must not share one
 import(new URL('../headless-runner.ts', import.meta.url).href).then(mod => {
     const need = ['_runToolCalls', '_updateStuckDetector', '_normPath',
                   'truncateResultForHistory', 'callOAI', 'repairOAIHistory',

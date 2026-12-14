@@ -17,6 +17,11 @@ describe('_unmuteInlineScripts', () => {
             + '<script type="application/ld+json">{}</script><script type="text/template"><b></b></script><script> </script>';
         expect(_unmuteInlineScripts(html)).toBe(html);
     });
+    it('a ">" inside a quoted attribute of the script tag does not end the tag', () => {
+        const out = _unmuteInlineScripts('<script data-x="a>b">var x = 1;</script>');
+        const lit = /new Blob\(\[("(?:[^"\\]|\\.)*")\]/.exec(out)[1];
+        expect(new Function(`return ${lit}`)()).toBe('var x = 1;');
+    });
     it('the rewritten script text runs as the original did', () => {
         const out = _unmuteInlineScripts('<script>window.__x = "a</scr" + "ipt>" + 1;</script>');
         const lit = /new Blob\(\[("(?:[^"\\]|\\.)*")\]/.exec(out)[1];

@@ -309,7 +309,9 @@ def _is_local(name):
             py.setStdout(); py.setStderr(); py.setStdin();
         }
 
-        const after = snapshotDir(py, '/workspace');
+        // A snapshot that throws (a symlink the program made) must not discard the output of a run that finished: the files are what is lost, and the run is told.
+        let after = before, snapNote = '';
+        try { after = snapshotDir(py, '/workspace'); } catch (e: any) { snapNote = `\n[the files this run wrote could not be returned: ${e.message}]`; }
         const changedFiles: Record<string, string | null> = {};
         // What crosses back is bounded: one file or the sum of them over the caps stays in the worker, and the run is told (a 1 GB file shipped as base64 more than doubled in the copy).
         let shipped = 0, oversize = '';
@@ -323,7 +325,7 @@ def _is_local(name):
         for (const name of before.keys()) if (!after.has(name)) changedFiles[name] = null;
 
         const dec = new TextDecoder();   // output for the model: invalid UTF-8 shows as U+FFFD
-        return { stdout: dec.decode(concatBytes(out.bytes())), stderr: notes + dec.decode(concatBytes(err.bytes())) + oversize, exit_code, changedFiles };
+        return { stdout: dec.decode(concatBytes(out.bytes())), stderr: notes + dec.decode(concatBytes(err.bytes())) + oversize + snapNote, exit_code, changedFiles };
     } catch (e: any) {
         return { stdout: '', stderr: e.message, exit_code: 1, changedFiles: {} };
     } finally {

@@ -72,7 +72,7 @@ function exports_(files, unusedOnly) {
     for (const f of files) {
         for (const [name, line] of exportsOf(parse(f))) {
             total++;
-            const re = new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`);
+            const re = new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`);
             const users = [...texts].filter(([g, t]) => g !== f && re.test(t)).map(([g]) => relative(dir, g));
             const own = (texts.get(f).match(new RegExp(re.source, 'g')) ?? []).length - 1;
             rows.push({ file: relative(dir, f), line, name, users: users.length, own });
