@@ -1,6 +1,7 @@
 import type { Command, CommandContext } from './index';
 import { breToJs, ereToJs } from '../utils/posix-regex';
 import { toLines } from './flags';
+import { bytesToText } from '../utils/bytes';
 
 /** Lines of a text, without the empty element a final newline would leave. */
 export const splitLines = (text: string): string[] => toLines(text).lines;
@@ -193,6 +194,11 @@ export const grepCmd: Command = {
           if (excDir.some(r => r.test(e))) continue;
           if (await walk(childDisplay, childPath)) return true;
         } else if (wanted(e)) {
+          // Binary files are skipped on their bytes: decoding a 20 MB zip to text escapes every invalid byte into a string piece (hundreds of MB, a
+          // `grep -r` over a notes tree with archives took a long TUI run to its heap limit), and the text was then dropped for its NUL.
+          let bytes: Uint8Array | null = null;
+          try { const r = await ctx.fs.readFile(childPath); bytes = typeof r === 'string' ? null : r; } catch { bytes = null; }
+          if (bytes) { if (bytes.indexOf(0) >= 0) continue; if (searchText(bytesToText(bytes), childDisplay)) return true; continue; }
           const text = await readText(childDisplay, childPath);
           if (text !== null && !text.includes('\0') && searchText(text, childDisplay)) return true;
         }

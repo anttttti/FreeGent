@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // freegent — one command for the terminal UI and the command-line (pipeline) form. See route.mjs for which runs when.
 import { spawn } from 'node:child_process';
+import { totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { route, HELP } from './route.mjs';
@@ -19,7 +20,11 @@ let loader;
 try { loader = import.meta.resolve('tsx'); }
 catch { console.error('freegent: the "tsx" package is not installed here. Run `npm install` in ' + root); process.exit(1); }
 
-const child = spawn(process.execPath, ['--import', loader, entry, ...r.args], {
+// Node's default heap limit is 4 GB at most; a TUI run of many hours can pass it. Default: a quarter of the RAM, 2 to 8 GB (never over what the machine
+// has to spare), unless the caller set a limit in NODE_OPTIONS or on the command line.
+const heapMB = Math.min(8192, Math.max(2048, Math.floor(totalmem() / 1048576 / 4)));
+const heapArg = /--max-old-space-size/.test(process.env.NODE_OPTIONS ?? '') ? [] : [`--max-old-space-size=${heapMB}`];
+const child = spawn(process.execPath, [...heapArg, '--import', loader, entry, ...r.args], {
     stdio: 'inherit', cwd: process.cwd(), env: { ...process.env, NODE_NO_WARNINGS: process.env.NODE_NO_WARNINGS ?? '1', NODE_ENV: process.env.NODE_ENV ?? 'production' },
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { try { child.kill(sig); } catch {} });

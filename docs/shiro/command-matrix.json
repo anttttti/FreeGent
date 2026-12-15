@@ -6007,6 +6007,7 @@
       "imports": [
         "shiro/commands/flags.ts",
         "shiro/commands/index.ts",
+        "shiro/utils/bytes.ts",
         "shiro/utils/posix-regex.ts"
       ],
       "referencedBy": [
@@ -10241,7 +10242,7 @@
     "shiro/commands/function.ts": "75a8417b4159e8be91a26026ab3c2b79b55ff1b7bb485c67aa2f2b81c050a3a9",
     "shiro/commands/getconf.ts": "96dc93fc7ec6cee8ad7412b81e26a6c53aa37ea71a36fe706484af377fbae140",
     "shiro/commands/glob.ts": "c24e3b313625efbb33a2a43428d8c36e1e885c82cc918ae5c2f74d21bccb2346",
-    "shiro/commands/grep.ts": "d61d168bc4cb763d7954910185478044bb6a21158d0eceb416a6a47a18248db9",
+    "shiro/commands/grep.ts": "e41eeeccea848eb801ada66f01729a24f6d4dcd5a511330909dd1b6b96725cc9",
     "shiro/commands/gzip.ts": "2865f16a17b99a50f7c5f0279f9cb46a83be9c60fa8cabfb08431e99201864ca",
     "shiro/commands/hash.ts": "5f8038c734a63c3fb06972bc64b17ba57fb7396b854d52959e47deb29ad2c201",
     "shiro/commands/hashsum.ts": "e7e197f8062d4997d1d65047b365676b9b61fb7c75db4571ea23b4f1712dea4e",
