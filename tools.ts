@@ -1651,9 +1651,18 @@ async function _handleRunWorkers(args, context) {
                 const bytes = await agentReadFileBytes(path);
                 let text: string | null = null;
                 if (!bytes.includes(0)) { try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = null; } }
-                if (text !== null) context.staging.set(path, text);
+                if (text !== null) {
+                    context.staging.set(path, text);
+                    // The sub-workers' commit is in the shared workspace: the parent owns it from here, so a parent that fails or is stopped puts it back, and its commit
+                    // compares the disk with what it was left as (W1).
+                    (context.onDisk ??= new Set<string>()).add(path);
+                    (context.diskWrote ??= new Map<string, string | null>()).set(path, text);
+                }
                 else if (context.binary) { context.staging.delete(path); context.binary.set(path, bytesToBase64(bytes)); }
-            } catch {}
+            } catch {
+                // A file the sub-workers deleted cannot be read: it is a deletion in the parent's staging too, not a silent absence (the top-level commit then removes it).
+                try { if ((await (window as any).agentFileMtime(path)) === null) { context.staging.set(path, null); context.binary?.delete(path); (context.onDisk ??= new Set<string>()).add(path); (context.diskWrote ??= new Map<string, string | null>()).set(path, null); } } catch { /* unknown: left alone */ }
+            }
         }));
         return result;
     }
