@@ -16,7 +16,7 @@ import { KEYS } from './storage-keys.js';
 import { redactText } from './secrets.js';
 import { storedCredentialValues } from './stored-credentials.js';
 
-export function _isTimeoutError(e) {
+export function _isTimeoutError(e: any) {
     return e.name === 'TimeoutError' || /signal timed out/i.test(e.message || '');
 }
 
@@ -71,7 +71,7 @@ const _TRANSIENT_MSG_RE = new RegExp([
 const _WEAK_PROSE_RE = /not found|try again later|internal error|connection error|request timed out/i;
 const _STRONG_PROSE_RE = /HTTP \d{3}|rate.?limit|too many requests|overloaded|unavailable|bad gateway|gateway time|quota|insufficient balance|high (?:traffic|demand)|spikes in demand|upstream|idle timeout|net::ERR_|Failed to fetch|network/i;
 const WEAK_PROSE_MAX_ATTEMPTS = 6;
-function isWeakProseTransient(e): boolean {
+function isWeakProseTransient(e: any): boolean {
     if (!e || (typeof e === 'object' && _transportErrors.has(e))) return false;
     if (_NET_CODE_RE.test(e.code ?? '') || _NET_CODE_RE.test(e.cause?.code ?? '') || _isTimeoutError(e)) return false;
     const msg = e.message || '';
@@ -101,7 +101,7 @@ export function responseCutOff(msg: any): string | null {
     return null;
 }
 
-export function isTransient(e) {
+export function isTransient(e: any) {
     if (e == null) return false;   // `throw null` is not a network error
     const msg = e.message || '';
     // Permanent configuration errors — model ID or endpoint wrong, retrying won't help
@@ -142,7 +142,7 @@ export function isReasoningEchoDemand(message: unknown): boolean {
 }
 
 const _OVERFLOW_PROSE_RE = /maximum context length|context[_ ]length[_ ]exceeded|prompt is too long|input (?:is )?too long|input token count.*exceeds the maximum|too large for model with \d+ maximum context length|exceeds? (?:the )?(?:model'?s? )?(?:maximum )?context (?:window|length|limit)|context window (?:is )?(?:exceeded|full)/i;
-export function parseContextOverflow(e, min = MIN_USEFUL_OUTPUT) {
+export function parseContextOverflow(e: any, min = MIN_USEFUL_OUTPUT) {
     const msg = e.message || '';
     // vLLM (current): "you requested M output tokens and your prompt contains at least N input
     // tokens, for a total of at least <ctx+1> tokens". N is a lower bound vLLM derives as ctx+1−M,
@@ -189,9 +189,9 @@ const MAX_BACKOFF_MS = 60_000; // 60s — long retries hurt more than they help 
 // fg_retry_mode: 'exponential' (default) | 'fixed'
 // fg_retry_fixed_ms: delay in ms when mode is 'fixed' (default 120000 = 2 min)
 const CLOUD_429_WAIT_LIMIT_MS = 2 * 3_600_000;
-export function retryDelay(attempt, e) {
+export function retryDelay(attempt: any, e: any) {
     const mode    = (typeof localStorage !== 'undefined' ? localStorage.getItem(KEYS.RETRY_MODE) : null) || 'exponential';
-    const fixedMs = parseInt(typeof localStorage !== 'undefined' ? localStorage.getItem(KEYS.RETRY_FIXED_MS) : null) || 120_000;
+    const fixedMs = parseInt((typeof localStorage !== 'undefined' ? localStorage.getItem(KEYS.RETRY_FIXED_MS) : null) as string) || 120_000;
     if (mode === 'fixed') return fixedMs;
     // The settings panel's choices: fixed-30s, fixed-2m, fixed-5m (they fell through to exponential while the panel showed the fixed delay; codex R1156).
     const f = /^fixed-(\d+)(s|m)$/.exec(mode);
@@ -202,7 +202,7 @@ export function retryDelay(attempt, e) {
 }
 
 // A wait or cooldown in mixed units, the largest first, skipping empty ones: 45s, 2m, 1h 2m 5s, 2d 3h.
-export function fmtDelay(ms) {
+export function fmtDelay(ms: any) {
     let s = Math.max(0, Math.round(ms / 1000));
     const parts = ([[86_400, 'd'], [3_600, 'h'], [60, 'm'], [1, 's']] as [number, string][]).map(([n, u]) => { const q = Math.floor(s / n); s -= q * n; return q ? `${q}${u}` : ''; });
     return parts.filter(Boolean).join(' ') || '0s';
@@ -270,7 +270,7 @@ function _noteFailRun(e: any, userStop = false): void {
 }
 export function clearModelFailureRun(): void { if (_failRun.n) { _failRun = { n: 0, since: 0, message: '' }; _emitFailRun(); } }
 
-export async function withRetry(fn, onRetry, maxAttempts = 12, isTransientOverride = null, onFailure = null) {
+export async function withRetry(fn: any, onRetry: any, maxAttempts = 12, isTransientOverride = null as any, onFailure = null as any) {
     let weakProse = 0;
     // This call's own turn: activeAbortController is replaced when the next turn starts, and softStopPending is cleared by that send,
     // so a request that was stopped and is still unwinding must not look like a network abort by then (it was retried, and its answer
@@ -278,7 +278,7 @@ export async function withRetry(fn, onRetry, maxAttempts = 12, isTransientOverri
     const _turnSignal = activeAbortController?.signal;
     for (let attempt = 0; ; attempt++) {
         try { const r = await fn(); clearModelFailureRun(); return r; }
-        catch (e) {
+        catch (e: any) {
             _noteFailRun(e, !!(softStopPending || _turnSignal?.aborted));
             // Every failed attempt is a request that ran and is in no token total: count it.
             try { if (typeof metricsNote === 'function') metricsNote({ type: 'request_failed', error: redactText(String(e?.message ?? e), storedCredentialValues()).slice(0, 400), attempt, ...(e?.preFlight ? { preFlight: true } : {}) }); } catch {}   // preFlight: refused locally, no request was sent (Y008)
@@ -339,7 +339,7 @@ export const EMPTY_REPLY_ATTEMPTS = 4;
 // onNote(msg): UI notification.
 // onContextOverflow(maxTokens): called on context-length errors to reduce max_tokens.
 // onContextTruncate(): called for workers when prompt itself exceeds limit; should trim localHistory.
-export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote, onModelChange = null, forWorker = false, onContextOverflow = null, onContextTruncate = null, wait429 = { ms: 0 } }) {
+export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, onNote, onModelChange = null as any, forWorker = false, onContextOverflow = null as any, onContextTruncate = null as any, wait429 = { ms: 0 } }: { getEp: any; setEp: any; setFallback?: any; onNote: any; onModelChange?: any; forWorker?: boolean; onContextOverflow?: any; onContextTruncate?: any; wait429?: { ms: number } }) {
     // Lock the tool-call format to the session-start model so rotation never switches
     // from native OAI tool calls to fn-tag (or vice-versa) mid-conversation. The history
     // already contains tool messages in the opening format; mixing formats produces
@@ -411,7 +411,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         onNote(`[${ep.provider}|${ep.model}][giving up: ${Math.round(_sameEpWaitedMs / 60_000)} min of retries on this endpoint with nowhere to rotate: ${String(e.message || '').slice(0, 120)}]`);
         return false;
     };
-    const decide = (n, e, d) => {
+    const decide = (n: any, e: any, d: any) => {
         // Truncated/empty response: cycle through the model pool, same as for 429s.
         // Use a short exact cooldown (30s) so each provider is skipped in turn while
         // the others are tried, then becomes available again when the pool has cycled.
@@ -607,7 +607,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
     // Every rotation answers 0 (resend at once). However the next model is chosen, more than this many in a row for one request is a loop:
     // the error goes to the caller, whose own recovery (compaction, the cut-off and empty-reply limits) runs.
     let _instant = 0;
-    return (n, e, d) => {
+    return (n: any, e: any, d: any) => {
         const r = decide(n, e, d);
         if (r === 0 && ++_instant > MAX_INSTANT_RETRIES) {
             onNote(`[${getEp().provider}|${getEp().model}][giving up: ${MAX_INSTANT_RETRIES} immediate retries of one request: ${String(e?.message || '').slice(0, 120)}]`);
@@ -632,7 +632,7 @@ function _detailText(v: any): string {
     if (v && typeof v === 'object') return _detailText(v.message ?? v.msg ?? v.detail) || JSON.stringify(v).slice(0, 300);
     return v ? String(v) : '';
 }
-export async function _httpErrorFromResponse(resp, prefix = '') {
+export async function _httpErrorFromResponse(resp: any, prefix = '') {
     let retryAfterMs = _parseRetryAfter(resp);
     const text = await resp.text().catch(() => '');
     let msg = `HTTP ${resp.status}`;
@@ -670,7 +670,7 @@ export async function _httpErrorFromResponse(resp, prefix = '') {
 
 // Parse Retry-After / x-ratelimit-reset-* headers into milliseconds.
 // Handles: numeric seconds ("30"), Groq-style durations ("1m30s"), HTTP-dates.
-export function _parseRetryAfter(resp) {
+export function _parseRetryAfter(resp: any) {
     const raw = resp.headers.get('retry-after')
              || resp.headers.get('x-ratelimit-reset-requests')
              || resp.headers.get('x-ratelimit-reset-tokens');

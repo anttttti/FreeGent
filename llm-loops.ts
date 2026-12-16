@@ -591,7 +591,7 @@ export function _recordRead(ledger: _ReadLedger, args: any, result: any): void {
 
 const _isFetchRead = (name: string, args: any) => name === 'fetch_url' && /^(GET|HEAD)$/i.test(String(args?.method ?? 'GET'));
 
-async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTasks: any[] | null, { forWorker, context = null as any, onStart = null as ((name: string, args: any, i: number) => void) | null, onTaskDone = null as (() => void) | null, onResult = null as ((name: string, args: any, result: any) => void) | null, onRepeat = null as ((name: string) => void) | null, repeatCache = null as Map<string, any> | null, replFails = null as Map<string, number> | null, blockedTools = null as Set<string> | null, pausedTools = null as Set<string> | null, onPause = null as ((name: string) => number) | null, signal = null as AbortSignal | null }): Promise<Array<{name: string; args: any; result: any}>> {
+async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTasks: any[] | null, { forWorker = false as boolean, context = null as any, onStart = null as ((name: string, args: any, i: number) => void) | null, onTaskDone = null as (() => void) | null, onResult = null as ((name: string, args: any, result: any) => void) | null, onRepeat = null as ((name: string) => void) | null, repeatCache = null as Map<string, any> | null, replFails = null as Map<string, number> | null, blockedTools = null as Set<string> | null, pausedTools = null as Set<string> | null, onPause = null as ((name: string) => number) | null, signal = null as AbortSignal | null }): Promise<Array<{name: string; args: any; result: any}>> {
     const _ledger: _ReadLedger | null = repeatCache
         ? (_readLedgers.get(repeatCache) ?? (_readLedgers.set(repeatCache, new Map()), _readLedgers.get(repeatCache)!))
         : null;
@@ -711,7 +711,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
             if (_mark && !forWorker && _LONG_TOOLS.has(name)) { _lastStepSave = Date.now(); try { (globalThis as any).saveHistory?.(); } catch {} }
             if (_crashedAlready) result = { error: `${_crashedAlready.script ? `This call runs ${_crashedAlready.script}, which took` : 'This exact call took'} the browser tab down at ${new Date(_crashedAlready.at).toISOString().slice(11, 16)}Z (it had run ${_crashedAlready.seconds} s) and no file has changed since, so it was not run again. Change it: run one test file per call with \`timeout 20 node file.mjs\`, cut the loop or the data, or fix the code first.` };
             else try { result = await executeToolAsync(name, args, context, task ? (message: string) => task.append(message + '\n', 'thinking') : undefined); }
-            catch (e) { result = { error: String(e?.message ?? e), hint: _toolErrorHint(name) }; }
+            catch (e: any) { result = { error: String(e?.message ?? e), hint: _toolErrorHint(name) }; }
             finally { if (_mark) endToolCall(_mark); }
         }
         if (_rereadNote && result && !result.error) {
@@ -745,7 +745,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
                 repeatCache.set(key, result);
                 // Evict oldest entries when the cache grows beyond the cap.
                 while (repeatCache.size > _REPEAT_CACHE_MAX)
-                    repeatCache.delete(repeatCache.keys().next().value);
+                    repeatCache.delete(repeatCache.keys().next().value as string);
             }
             // Eviction for side-effecting tools (including execute_code, which may change the
             // environment) runs regardless of success/error: a write may have partially mutated
@@ -1242,7 +1242,7 @@ function applyKeywordToolFilter(taskText: string, session?: AgentSession): void 
     const extras = _keywordMatchTools(taskText);
     if (!extras.length) return; // no matches — leave additions set unchanged
     if (_s._toolFilter === null) _s._toolFilter = new Set();
-    for (const t of extras) _s._toolFilter.add(t);
+    for (const t of extras) _s._toolFilter?.add(t);
 }
 
 /** Sentinel returned by _handleTextOnlyStep; caller translates to runTurn control flow. */
@@ -1321,7 +1321,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
     // between setting and sending, leaked a forced tool call into the next turn (review 2026-10-14).
     let _forceToolCall = !!forceToolCall;
-    let _stepCount = 0, resultHashes = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _outerFailStreak = 0 /* rate-limit/server-error escapes from withRetry since the last whole response: withRetry bounds its own waits, this bounds the loop that re-enters it (L2) */, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
+    let _stepCount = 0, resultHashes: any[] = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _outerFailStreak = 0 /* rate-limit/server-error escapes from withRetry since the last whole response: withRetry bounds its own waits, this bounds the loop that re-enters it (L2) */, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
     const _repeatCache = new Map();
     const _dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
@@ -1341,7 +1341,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     let _execsThisRun = false;      // any successful execute_code (exit 0) — feeds step_validation advisory mode (T3.3/T3.7)
     let _emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
     const _emptyListTargets = new Map(); // path → count of consecutive empty list_files results
-    let _nudgeFn;
+    let _nudgeFn: any;
     const _oaiAdapter = {
         pushNudge: (text: any) => _emitNudge('turn_state', _nudgeFn(text)),
         // The reply to the reminder was COMPLETED (or an acknowledgement): the reminder goes, and with it the reply when it carried no answer. The reminder is found by
@@ -1398,7 +1398,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (fb) _sessionFallback = fb;
     }
     let activeEndpoint    = endpoint ?? _sessionFallback ?? null;
-    let oaiMaxTokens      = null;
+    let oaiMaxTokens: any = null;
     let _forceCompact     = false;
     let _promptRejected   = false;   // the server said the prompt itself leaves no room for an answer (not just a too-large max_tokens)
     let _lastInputTokens  = 0;
@@ -1627,7 +1627,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
         // Declared turn state (COMPLETED / BLOCKED)
         const _ts = await _handleTurnState(textContent, step, ps, _oaiAdapter, _loopMax);
-        if (_ts.kind === 'return')   return { do: 'return', value: _ts.text };
+        if (_ts.kind === 'return')   return { do: 'return', value: _ts.text as string };
         if (_ts.kind === 'continue') return { do: 'continue' };
 
         // (A "premature BLOCKED" bounce used to sit here. It could not run: _handleTurnState accepts a
@@ -1893,7 +1893,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     });
                 }
             );
-        } catch (e) {
+        } catch (e: any) {
             if (e.name === 'AbortError') {
                 thinkTask.abort();
                 // Exit cleanly when: the user pressed Stop (softStopPending), OR our own
@@ -2012,7 +2012,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 // Recovery keeps the turn's tool format, as the inner retry handler does: a fn-tag model's history is not what an OpenAI-format one expects (fa91204#8).
                 const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
                 const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
-                const fb = _sessionFallback ?? getRateLimitFallbackEndpoint();
+                const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
                 if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
                     activeEndpoint = fb; _sessionFallback = fb;
                     thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
@@ -2765,7 +2765,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
                 return rest.length ? rest : all;
             })()
             : null),
-        temperature: getTemperature(),
+        temperature: getTemperature() as number,
         maxTokens: effectiveMaxTokens,
         stream: true,
         thinkingBudget: _thinkingBudget,
@@ -2809,7 +2809,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     let result: any;
     try {
         result = await _send(payload);
-    } catch (e) {
+    } catch (e: any) {
         if (!hasTools || forkPrefix || isToolFormatListed(provider, model) || !isToolsRejectedError(e)) throw e;
         recordToolFormat(provider, model, 'none');
         console.warn(`[tool-format] ${provider}/${model}: tools rejected — now 'none':`, e.message);
@@ -2867,7 +2867,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
 // Returns true if the server is up (2xx or 4xx auth error), false on 5xx / network failure / timeout.
 async function _probeOAIEndpoint(ep: any): Promise<boolean> {
     const probeUrl = ep.url.replace(/\/chat\/completions.*$/, '/models');
-    const headers  = {};
+    const headers: Record<string, string> = {};
     if (ep.key) headers['Authorization'] = `Bearer ${ep.key}`;
     const signal   = AbortSignal.timeout(5_000);
     try {
