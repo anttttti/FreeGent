@@ -41,6 +41,7 @@
     "node-sqlite-adapter.ts",
     "tui-input-log.ts",
     "address-class.ts",
+    "worker-status.ts",
     "model-rank-groups.ts",
     "repo-map-symbols.ts",
     "providers.ts",
