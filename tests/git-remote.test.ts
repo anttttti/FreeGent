@@ -9,6 +9,7 @@ function fakeGh(opts: { moveHeadOnUpdate?: boolean } = {}) {
         if (method === 'GET' && path.endsWith('/git/ref/heads/main')) return { status: 200, json: { object: { sha: head } } };
         if (method === 'GET' && path.includes('/git/ref/heads/')) return { status: 404, json: {} };
         if (method === 'GET' && path.includes('/git/commits/')) return { status: 200, json: { tree: { sha: 't0' } } };
+        if (method === 'GET' && path.includes('/git/trees/')) return { status: 200, json: { tree: [{ path: 'run.sh', type: 'blob', mode: '100755' }, { path: 'a.txt', type: 'blob', mode: '100644' }] } };
         if (path.endsWith('/git/blobs')) return { status: 201, json: { sha: 'blob' + log.length } };
         if (path.endsWith('/git/trees')) return { status: 201, json: { sha: 'tree1' } };
         if (path.endsWith('/git/commits')) return { status: 201, json: { sha: 'c'.repeat(40) } };
@@ -35,6 +36,14 @@ describe('pushCommit', () => {
         expect(commit.author).toEqual({ name: 'Ann', email: 'a@x' });
         expect(commit.parents).toEqual(['a'.repeat(40)]);
         expect(log.at(-1)).toMatchObject({ method: 'PATCH', path: '/git/refs/heads/main', body: { sha: 'c'.repeat(40), force: false } });
+    });
+
+    it('keeps the mode of a file that already exists (an executable stays one) and gives a new file 100644', async () => {
+        const { call, log } = fakeGh();
+        await pushCommit({ call, repo: 'o/r', branch: 'main', message: 'm', changes: { 'run.sh': '#!/bin/sh\necho 2\n', 'new.txt': 'x' } });
+        const tree = log.find(l => l.path === '/git/trees' && l.method === 'POST').body.tree;
+        expect(tree.find((e: any) => e.path === 'run.sh').mode).toBe('100755');
+        expect(tree.find((e: any) => e.path === 'new.txt').mode).toBe('100644');
     });
 
     it('reports a moved branch (422) with the new head instead of forcing', async () => {

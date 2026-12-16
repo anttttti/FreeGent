@@ -39,10 +39,19 @@ export async function pushCommit(a: PushArgs): Promise<PushResult> {
     if (a.expectedParent && parent !== a.expectedParent) return { ok: false, reason: 'moved', head: parent };
     const parentCommit = await need(call, 'GET', `/repos/${repo}/git/commits/${parent}`);
     const entries: any[] = [];
+    // A file that already exists keeps its mode (an executable stays one): the workspace does not track modes, and every push wrote 100644. A tree too large for one answer, or an
+    // answer that fails, leaves the default for the paths it did not name.
+    const modes = new Map<string, string>();
+    if (Object.values(a.changes).some(c => c !== null)) {
+        try {
+            const listing = await call('GET', `/repos/${repo}/git/trees/${parentCommit.tree.sha}?recursive=1`);
+            if (ok(listing)) for (const e of listing.json?.tree ?? []) if (e.type === 'blob' && typeof e.mode === 'string' && Object.hasOwn(a.changes, e.path)) modes.set(e.path, e.mode);
+        } catch { /* default modes */ }
+    }
     for (const [path, content] of Object.entries(a.changes)) {
         if (content === null) { entries.push({ path, mode: '100644', type: 'blob', sha: null }); continue; }
         const blob = await need(call, 'POST', `/repos/${repo}/git/blobs`, typeof content === 'string' ? { content, encoding: 'utf-8' } : { content: b64(content), encoding: 'base64' });
-        entries.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
+        entries.push({ path, mode: modes.get(path) ?? '100644', type: 'blob', sha: blob.sha });
     }
     const tree = await need(call, 'POST', `/repos/${repo}/git/trees`, { base_tree: parentCommit.tree.sha, tree: entries });
     const commit = await need(call, 'POST', `/repos/${repo}/git/commits`, {
