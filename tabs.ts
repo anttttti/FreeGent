@@ -1429,7 +1429,7 @@ function scheduleArtifactRefresh(changedName = '') {
         for (const [key, ft] of [...fileTabs]) {
             if (!key.startsWith('artifact:') || !ft.isPreview) continue;
             const title = key.slice('artifact:'.length);
-            if (!/\.html?$/i.test(title)) continue;
+            if (!/\.(?:html?|svg)$/i.test(title)) continue;   // an SVG opened as a page is rebuilt like an HTML file
             // A write to a file the page neither is nor reads would only restart the running page for nothing.
             if (ft.deps && !changed.has('') && ![...changed].some(n => _namesAlike(n, title) || _hasDep(ft.deps, n))) continue;
             const iframe = ft.panel.querySelector('.artifact-iframe') as HTMLIFrameElement | null;
