@@ -494,7 +494,7 @@ async function showCheckpointDiff(ckptId: string, forChatId: string | null = nul
     const diff = await getCheckpointDiff(chatId, ckptId);
     const _sz  = (n: any) => n >= 1048576 ? `${(n/1048576).toFixed(1)}MB` : n >= 1024 ? `${(n/1024).toFixed(1)}KB` : `${n}B`;
 
-    let bodyHtml, all = [];
+    let bodyHtml: any, all: any[] = [];
     if (!diff || (!diff.idbDelta.length && !diff.localDelta.length)) {
         bodyHtml = '<div class="fg-diff-empty">No workspace changes at this checkpoint.</div>';
     } else {
@@ -527,7 +527,7 @@ async function showCheckpointDiff(ckptId: string, forChatId: string | null = nul
     (ov.querySelector('.fg-modal-close') as HTMLElement).onclick = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     ov.querySelectorAll('.fg-diff-file-clickable[data-idx]').forEach(el => {
-        const f = all[+(el as HTMLElement).dataset.idx];
+        const f = all[+((el as HTMLElement).dataset.idx as string)];
         if (!f) return;
         el.addEventListener('dblclick', e => {
             e.stopPropagation();
@@ -1433,7 +1433,7 @@ async function agentSend(container: HTMLElement | null = null): Promise<void> {
         }
         _leaseIds.add(activeChatId as string);
         await _agentSendReady(container);
-    } catch (error) {
+    } catch (error: any) {
         console.error('[send]', error);
         // Preparation failed after the working indicator was shown: take it away with the turn.
         if (_earlyPlaceholder) { try { (_earlyPlaceholder as any).div?.remove(); } catch {} _earlyPlaceholder = null; }
@@ -1531,7 +1531,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
         return;
     }
 
-    const input = document.getElementById('agent-input') as HTMLTextAreaElement | null;
+    const input = document.getElementById('agent-input') as HTMLTextAreaElement;
     const rawText = _readInputText(input);
     if (!rawText && !sendImages.length && !sendFiles.length) return;
 
@@ -1601,7 +1601,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
                 // Stop during the summary leaves the history as it was: say so (codex R65). The stopped call's snapshot is not put back: a new turn may have added to the history since.
                 if (!_compactCtl?.signal?.aborted) setChatHistory(_compacted);
                 ph.finalize(_compactCtl?.signal?.aborted ? 'Compaction stopped.' : 'Compacted.');
-            } catch (e) {
+            } catch (e: any) {
                 ph.finalize(`**Compaction error:** ${e.message}`);
                 console.error('[compact]', e);
             } finally {
@@ -1789,7 +1789,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // Await before saveHistory so the diff button is included in the saved HTML.
     // If fire-and-forget, the HTML snapshot captures the DOM before the button is appended,
     // causing the button to disappear after a page reload.
-    await _appendDiffButton(_capturedMsgDiv, _capturedChatId).catch(() => {});
+    await _appendDiffButton(_capturedMsgDiv, _capturedChatId as string).catch(() => {});
 
     // Clear the in-progress run marker only on successful completion; aborted/errored runs
     // leave it set so the next agentSend automatically prunes the stale log entries.
@@ -1847,7 +1847,7 @@ async function _retryLastTurnLeased(container: HTMLElement | null = null): Promi
         const _list = JSON.parse(localStorage.getItem(KEYS.CKPT_LIST) || '[]');
         // The list is global (every chat): the newest checkpoint of THIS chat is the one the retry regenerates, not whichever chat sent last (R52a-5).
         _regenCkptId = [..._list].reverse().find((id: string) => { try { return JSON.parse(localStorage.getItem(ckptKey(id)) || 'null')?.chatId === activeChatId; } catch { return false; } }) ?? null;
-        _pruneLogsFrom(parseInt(_regenCkptId, 10));
+        _pruneLogsFrom(parseInt(_regenCkptId as string, 10));
     } catch {}
     // Mirror the run marker so a failed/aborted retry leaves the same trail that
     // agentSend's run-marker check will auto-prune on the next attempt.
