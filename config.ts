@@ -131,10 +131,10 @@ export function isToolActive(name: string): boolean {
 let chatsDropdownOpen = false;
 
 // ── Pyodide state ──────────────────────────────────────────────────────────
-let pyodideWorker       = null;
-let pyodideReadyPromise = null;
+let pyodideWorker: any       = null;
+let pyodideReadyPromise: any = null;
 export let pyodideStatus       = 'idle'; // 'idle' | 'loading' | 'ready' | 'error'
-const pyodideCallbacks  = {};
+const pyodideCallbacks: Record<string | number, any>  = {};
 /** A Python run is in flight: "stop after this step" lets it finish, as it does a Bash run (the worker can only be ended, which discards its output; fa91204#1). */
 export function pythonRunBusy(): boolean { return Object.keys(pyodideCallbacks).length > 0; }
 let pyodideMsgId        = 0;
@@ -145,7 +145,7 @@ let pyodideMsgId        = 0;
 // their values: each is a placeholder that the page's fetch wrapper sends through /api/proxy,
 // where the server swaps in the key for that provider's hosts only (dev-api.ts). Only used when
 // localStorage has no value for a key.
-const _serverKeys = {};
+const _serverKeys: Record<string, string> = {};
 
 export const isServerKeyPlaceholder = (v: any): boolean => typeof v === 'string' && /^__fgsk__fg_[a-z0-9_]+__$/.test(v);
 
@@ -1414,7 +1414,7 @@ function startPyodide() {
     pyodideStatus = 'loading';
     updatePyodideStatusEl('Loading…');
     localStorage.setItem(KEYS.PYODIDE_AUTOLOAD, '1');
-    let resolve, reject;
+    let resolve: any, reject: any;
     pyodideReadyPromise = new Promise((res, rej) => { resolve = res; reject = rej; });
     pyodideReadyPromise.catch(() => {});   // a failed start is reported to the runs that wait on it, and in the status
     // The worker runs inside the exec sandbox frame (opaque origin), not in the page's origin:

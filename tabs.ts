@@ -95,7 +95,7 @@ function openFileTab(name: any) {
     closeBtn.title = 'Close';
     closeBtn.onclick = e => { e.stopPropagation(); closeFileTab(name); };
     tab.append(label, closeBtn);
-    document.getElementById('tab-bar').appendChild(tab);
+    document.getElementById('tab-bar')!.appendChild(tab);
 
     const panel = document.createElement('div');
     panel.className = 'tab-panel file-panel';
@@ -148,7 +148,7 @@ function openFileTab(name: any) {
     body.appendChild(editorWrap);
 
     panel.append(hdr, body);
-    document.getElementById('tab-content').appendChild(panel);
+    document.getElementById('tab-content')!.appendChild(panel);
 
     // Binary/visual file types have no code editor — they display as a preview.
     const isPreview = !!previewKind;
@@ -630,7 +630,7 @@ function _stripModuleSyntax(src: string): string {
 
 // Recursively inline a JS module: strip import/export statements, inline imported files first.
 // visited guards against circular imports.
-async function _inlineJsModule(path: any, readFile: any, visited = new Set()) {
+async function _inlineJsModule(path: any, readFile: any, visited = new Set()): Promise<string> {
     if (visited.has(path)) return '';
     visited.add(path);
     let src = '';
@@ -640,7 +640,7 @@ async function _inlineJsModule(path: any, readFile: any, visited = new Set()) {
     const imports = _localModuleDeps(src).map(dep => resolvePageRef(dep, path));
 
     // Recursively inline dependencies first
-    const depSrcs = await Promise.all(imports.map(d => _inlineJsModule(d, readFile, visited)));
+    const depSrcs: string[] = await Promise.all(imports.map(d => _inlineJsModule(d, readFile, visited)));
 
     const stripped = _stripModuleSyntax(src);
 
@@ -935,7 +935,7 @@ window.fetch=function(u,opts){
 
 // Async string replace helper — callback receives (match, ...groups) and returns a Promise.
 async function _replaceAsync(str: any, re: any, asyncFn: any) {
-    const matches = [];
+    const matches: any[] = [];
     str.replace(re, (match: any, ...args: any[]) => { matches.push({ match, args }); return match; });
     const results = await Promise.all(matches.map(({ match, args }) => asyncFn(match, ...args)));
     let i = 0;
@@ -1391,7 +1391,7 @@ async function openArtifactTab(title: any, html: any, { isPreview = true, genera
     closeBtn.className = 'tab-close'; closeBtn.textContent = '×'; closeBtn.title = 'Close';
     closeBtn.onclick = e => { e.stopPropagation(); closeFileTab(key); };
     tab.append(label, closeBtn);
-    document.getElementById('tab-bar').appendChild(tab);
+    document.getElementById('tab-bar')!.appendChild(tab);
 
     const panel = document.createElement('div');
     panel.className = 'tab-panel artifact-panel';
@@ -1401,7 +1401,7 @@ async function openArtifactTab(title: any, html: any, { isPreview = true, genera
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
     iframe.srcdoc = content;
     panel.appendChild(iframe);
-    document.getElementById('tab-content').appendChild(panel);
+    document.getElementById('tab-content')!.appendChild(panel);
 
     fileTabs.set(key, { tab, panel, editor: null, savedContent: html, isPreview, deps });
     activateTab(key);
