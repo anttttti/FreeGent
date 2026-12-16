@@ -151,7 +151,7 @@ async function _pollFsaChangesOnce() {
                 // A bare path the workspace store mirrors was edited on disk: the store's copy is refreshed, or the next read answers with the old text and the next write puts it
                 // back over the person's edit (T1). Text only; a binary or document record is left to its own readers.
                 if (typeof content === 'string' && !_isDocExt(name)) {
-                    try { const rec = await readWorkspaceFile(name); if (rec && rec.encoding !== 'base64' && rec.content !== content) await writeWorkspaceFile(name, content, null, undefined); } catch {}
+                    try { const rec = await readWorkspaceFile(name); if (rec && rec.encoding !== 'base64' && rec.content !== content) await writeWorkspaceFile(name, content, null, undefined); } catch (e) { console.warn('[FSA] could not refresh the workspace copy of', name, e); }
                 }
                 fsaSyncMtimes.set(name, mtime);
                 notifyLocalFileChanged?.('local/' + name, content);
@@ -2352,7 +2352,7 @@ function setupDropZone(bodyEl, acceptLocalFiles) {
             }
         }
         for (const n of toDelete) {
-            try { await deleteWorkspaceFile(n); selectedFiles.delete(n); } catch {}
+            try { await deleteWorkspaceFile(n); selectedFiles.delete(n); } catch (e) { console.warn('[workspace] delete failed:', n, e); }
         }
         if (toDelete.length) { updateSelectionUI(); await renderFileList(); }
     });

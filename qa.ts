@@ -966,7 +966,7 @@ export async function forceTaskStatus(taskPath: string, toStatus: string, becaus
     await appendGateNote(taskPath, `## Moved by the user over the gates (${new Date().toISOString().slice(0, 16)}Z)\n${because.slice(0, 500)}`);
     await setTaskStatus(taskPath, to);   // first: a numbered task file without front matter gets its front matter here, and `qa` can then be written into it (review of b0c3c0f)
     if (to === 'done') {
-        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'unverified'), null, _taskWriteOpts(taskPath)); } catch {}
+        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'unverified'), null, _taskWriteOpts(taskPath)); } catch (e: any) { console.warn('[QA] could not mark', taskPath, 'unverified:', e?.message); }
         _gatesPassedDone.add(taskPath);   // the user's override is a completion the runner recognises: it must not move the card back out of Done and run the refused gate again (review of b0c3c0f)
     }
     try { await refreshTasks(); } catch {}
@@ -1088,7 +1088,7 @@ async function _transitionTask(taskPath, toStatus) {
         } catch {}
     }
     else if (toStatus === 'done' && /^qa:[ \t]*unverified[ \t]*$/m.test(content)) {
-        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified'), null, _taskWriteOpts(taskPath)); } catch {}
+        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified'), null, _taskWriteOpts(taskPath)); } catch (e: any) { console.warn('[QA] could not mark', taskPath, 'verified:', e?.message); }
     }
     if (_turnSignal?.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
     await setTaskStatus(taskPath, toStatus);
