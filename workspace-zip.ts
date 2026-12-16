@@ -5,11 +5,14 @@ import { crc32 } from './shiro/commands/checksums';
 import { dosStamp } from './shiro/utils/dos-stamp';
 
 async function deflateRaw(data: Uint8Array): Promise<Uint8Array> {
+    if (typeof CompressionStream === 'undefined' || typeof Blob.prototype.stream !== 'function') return data;   // an engine without it (Safari 12) stores the entries: the archive is larger, not missing
     const out = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream('deflate-raw'));
     return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
 export async function zipFiles(files: { name: string; data: Uint8Array; mtime?: number }[]): Promise<Uint8Array> {
+    // The 16-bit entry count and the 32-bit sizes have no ZIP64 here: past them the numbers wrapped and the archive was unreadable.
+    if (files.length > 0xffff) throw new Error(`A ZIP archive built here holds at most 65,535 files (this one has ${files.length}); download a folder or a part of the project at a time.`);
     const enc = new TextEncoder();
     const parts: Uint8Array[] = [];
     const central: Uint8Array[] = [];
@@ -22,7 +25,10 @@ export async function zipFiles(files: { name: string; data: Uint8Array; mtime?: 
             if (d.length < f.data.length) { method = 8; packed = d; }
         }
         const crc = crc32(f.data);
-        const name = enc.encode(f.name);
+        // An entry named ../x or /x would be written outside the folder it is unpacked into.
+        const clean = f.name.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (clean.split('/').includes('..')) throw new Error(`Refusing to put "${f.name.slice(0, 60)}" in a ZIP: the name leaves the archive's folder.`);
+        const name = enc.encode(clean);
         if (name.length > 0xffff) throw new Error(`The file name is too long for a ZIP entry (${name.length} bytes): ${f.name.slice(0, 60)}…`);
         const utf8 = /[^\x00-\x7f]/.test(f.name) ? 0x800 : 0;
         const lh = new Uint8Array(30 + name.length);
@@ -41,6 +47,7 @@ export async function zipFiles(files: { name: string; data: Uint8Array; mtime?: 
         parts.push(lh, packed);
         central.push(ch);
         offset += lh.length + packed.length;
+        if (offset > 0xfffffff0) throw new Error('The archive would pass 4 GB, which this ZIP writer cannot hold (no ZIP64); download a part of the project at a time.');
     }
     const cdSize = central.reduce((n, x) => n + x.length, 0);
     const end = new Uint8Array(22);

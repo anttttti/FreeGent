@@ -155,3 +155,14 @@ describe('wave 6: the fallback signal combiner lets go of the other signals', ()
         } finally { (AbortSignal as any).any = anyFn; }
     });
 });
+
+describe('wave 6: workspace-zip', () => {
+    it('stores entries where there is no CompressionStream, and refuses a name that leaves the folder', async () => {
+        const { zipFiles } = await import('../workspace-zip.js');
+        const out = await zipFiles([{ name: 'a/b.txt', data: new TextEncoder().encode('hello hello hello hello') }]);
+        expect(new DataView(out.buffer).getUint32(0, true)).toBe(0x04034b50);
+        expect(new DataView(out.buffer).getUint16(8, true)).toBe(0);   // method 0: stored
+        await expect(zipFiles([{ name: '../evil', data: new Uint8Array([1]) }])).rejects.toThrow(/leaves the archive/);
+        await expect(zipFiles([{ name: 'a/../../evil', data: new Uint8Array([1]) }])).rejects.toThrow(/leaves the archive/);
+    });
+});
