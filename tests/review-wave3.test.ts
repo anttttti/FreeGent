@@ -104,3 +104,24 @@ describe('review follow-ups', () => {
         expect(() => parseWriteAllow('out/\u0000x')).toThrow(/NUL/);
     });
 });
+
+describe('NodeSqliteAdapter reads back what it logs (adapter drift)', () => {
+    it('turn log and raw captures round-trip, limit 0 is empty, prune drops from a time on', async () => {
+        const { NodeSqliteAdapter } = await import('../node-sqlite-adapter.js') as any;
+        const a = new NodeSqliteAdapter(':memory:');
+        await a.logTurn({ ts: '2026-01-01T00:00:00.000Z', chatId: 'c', type: 'step', toolCalls: [{ name: 'x' }], promptTokens: 5, latencyMs: 12 });
+        await a.logTurn({ ts: '2026-01-02T00:00:00.000Z', chatId: 'c', type: 'step', round: 2 });
+        const all = await a.loadTurnLog('c', 10);
+        expect(all.map((r: any) => r.round ?? null)).toEqual([null, 2]);
+        expect(all[0].toolCalls).toEqual([{ name: 'x' }]);
+        expect(all[0].latencyMs).toBe(12);
+        expect(await a.loadTurnLog('c', 0)).toEqual([]);
+        await a.pruneTurnLogFrom('c', Date.parse('2026-01-02T00:00:00.000Z'));
+        expect((await a.loadTurnLog('c', 10)).length).toBe(1);
+        await a.saveRawMessage('c', { role: 'assistant', content: 'raw', kind: 'fn_tag_strip' });
+        expect((await a.loadRawMessages('c'))[0]).toMatchObject({ role: 'assistant', content: 'raw', kind: 'fn_tag_strip' });
+        await a.pruneRawFrom('c', 0);
+        expect(await a.loadRawMessages('c')).toEqual([]);
+        await a.close();
+    });
+});

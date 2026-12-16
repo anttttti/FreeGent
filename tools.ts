@@ -2782,8 +2782,11 @@ async function _handleGenerateImage(args) {
         if (!runtime.hasNativeExec) {
             rememberImage(imgKey, dataUri);
         }
-        try { await writeWorkspaceFile(outFilename, dataUri); } catch {}
-        return { success: true, path: outFilename, model, prompt, display: `[IMAGE:${imgKey}]` };
+        // A save that failed is said, not dropped: the image is shown but there is no file at `path`.
+        let saveError = '';
+        try { await writeWorkspaceFile(outFilename, dataUri); } catch (e: any) { saveError = String(e?.message ?? e).slice(0, 160); }
+        return saveError ? { success: true, model, prompt, display: `[IMAGE:${imgKey}]`, note: `The image was generated but could not be saved as ${outFilename}: ${saveError}` }
+            : { success: true, path: outFilename, model, prompt, display: `[IMAGE:${imgKey}]` };
     }
 
     let lastError: string | null = null;

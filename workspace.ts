@@ -2132,6 +2132,7 @@ async function downloadSelected() {
 async function deleteSelected() {
     const deletable = [...selectedFiles];
     if (!deletable.length) return;
+    const failed: string[] = [];   // a delete that failed was dropped without a word; the files stay listed and the person is told which
     for (const name of deletable) {
         try {
             if (name.startsWith('local/')) {
@@ -2141,9 +2142,10 @@ async function deleteSelected() {
                 await deleteWorkspaceFile(name);
             }
             selectedFiles.delete(name);
-        } catch {}
+        } catch (e) { failed.push(name); console.warn('[workspace] delete failed:', name, e); }
     }
     await renderFileList();
+    if (failed.length) alert(`Could not delete ${failed.length} file(s): ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', …' : ''}`);
 }
 
 
@@ -2420,6 +2422,7 @@ function setupTrashZone(el) {
         try { names = JSON.parse(e.dataTransfer.getData('text/x-freegent-files') || '[]'); } catch { return; }
         const deletable = names;
         if (!deletable.length) return;
+        const failed: string[] = [];
         for (const n of deletable) {
             try {
                 if (n.startsWith('local/')) {
@@ -2429,10 +2432,11 @@ function setupTrashZone(el) {
                     await deleteWorkspaceFile(n);
                 }
                 selectedFiles.delete(n);
-            } catch {}
+            } catch (e) { failed.push(n); console.warn('[workspace] delete failed:', n, e); }
         }
         updateSelectionUI();
         await renderFileList();
+        if (failed.length) alert(`Could not delete ${failed.length} file(s): ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', …' : ''}`);
     });
 }
 

@@ -250,6 +250,41 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
         );
     }
 
+    // ── Reads the interface asks of an adapter that stores turn logs and raw captures (IDBSessionAdapter has them). Without them the headless and TUI runs wrote both to SQLite and
+    //    read both back from localStorage, which is empty there (2026-12-15 deep review §1.5).
+
+    /** The chat's most recent `limit` turn-log records, oldest first, in the shape logTurn took. */
+    async loadTurnLog(chatId: string, limit: number): Promise<any[]> {
+        if (!(limit > 0)) return [];
+        const db = await this._ensure();
+        const rows = db.prepare('SELECT * FROM turn_log WHERE chat_id = ? ORDER BY id DESC LIMIT ?').all(chatId, limit) as any[];
+        return rows.reverse().map(r => {
+            let meta: any = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch { /* a damaged meta column */ }
+            let toolCalls: any = undefined; try { toolCalls = r.tool_calls ? JSON.parse(r.tool_calls) : undefined; } catch { /* kept as absent */ }
+            return { ts: r.ts, chatId: r.chat_id, chatName: r.chat_name, type: r.type, name: r.name, round: r.round, model: r.model, provider: r.provider, prompt: r.prompt,
+                promptTokens: r.prompt_tokens, responseTokens: r.response_tokens, response: r.response, toolCalls, systemPrompt: r.system_prompt_snippet,
+                lastUserMessage: r.last_user_message, loopDetected: !!r.loop_detected, ...meta };
+        });
+    }
+
+    /** Drops the chat's turn-log records at or after `sinceMs` (a rewound or re-run turn). */
+    async pruneTurnLogFrom(chatId: string, sinceMs: number): Promise<void> {
+        const db = await this._ensure();
+        db.prepare('DELETE FROM turn_log WHERE chat_id = ? AND ts >= ?').run(chatId, new Date(sinceMs).toISOString());
+    }
+
+    /** The chat's raw captures, oldest first: { ts, role, content, toolCallId, name, kind }. */
+    async loadRawMessages(chatId: string): Promise<any[]> {
+        const db = await this._ensure();
+        const rows = db.prepare('SELECT role, content, tool_call_id, name, kind, created_at FROM messages WHERE chat_id = ? AND raw = 1 ORDER BY id').all(chatId) as any[];
+        return rows.map(r => ({ role: r.role, content: r.content, ...(r.tool_call_id ? { toolCallId: r.tool_call_id } : {}), ...(r.name ? { name: r.name } : {}), ...(r.kind ? { kind: r.kind } : {}), ts: r.created_at }));
+    }
+
+    async pruneRawFrom(chatId: string, sinceMs: number): Promise<void> {
+        const db = await this._ensure();
+        db.prepare('DELETE FROM messages WHERE chat_id = ? AND raw = 1 AND created_at >= ?').run(chatId, sinceMs);
+    }
+
     async close() {
         if (this._db) { this._db.close(); this._db = null; }
     }
