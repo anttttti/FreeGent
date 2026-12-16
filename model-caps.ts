@@ -81,7 +81,7 @@ export function isToolsRejectedError(e: any): boolean {
 // off from tools until someone listed it (glm5.3-flash, 2026-09-29).
 export function getModelToolFormat(provider: any, model: any): any {
     const key = `${provider}/${model}`;
-    if (key in _TOOL_FORMATS) return _TOOL_FORMATS[key];
+    if (key in _TOOL_FORMATS) return (_TOOL_FORMATS as Record<string, string>)[key];
     const entry = typeof getAllModels === 'function' ? getAllModels().find((m: any) => m.provider === provider && m.model === model) : null;
     if (entry?.tools === false) return 'none';
     const l = _readLearned()[key];
@@ -218,7 +218,7 @@ export function userForbidsExecution(userText: unknown): boolean {
 // Returns { tool_calls, cleaned } — cleaned is the text with all tool-call blocks removed.
 // opts.fenceRescue=false skips Format I-b (see userForbidsExecution).
 export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {}): { tool_calls: any[]; cleaned: any; } {
-    const tool_calls = [];
+    const tool_calls: any[] = [];
     const pushCall = (name: string, args: string) => tool_calls.push({
         id: `call_${name}_${Date.now()}_${tool_calls.length}`,
         type: 'function',
@@ -266,7 +266,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
         /<tool_call>[ \t]*(\w+)\s*((?:<arg_key>[\s\S]*?)?)(?:<\/tool_call>|(?=<tool_call>)|$)/g,
         (full: any, name: any, body: any, offset: any) => {
             if (_inFrame(offset)) return full;
-            const args = {};
+            const args: Record<string, any> = {};
             const pairRe = /<arg_key>\s*([\s\S]*?)\s*<\/arg_key>\s*<arg_value>([\s\S]*?)(?:<\/arg_value>|(?=<arg_key>)|$)/g;
             let m: RegExpExecArray | null;
             while ((m = pairRe.exec(body)) !== null) {
@@ -446,7 +446,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Format D — DeepSeek: <tool_name><param>value</param>...</tool_name>
     // Restricted to known tool names to avoid matching arbitrary XML in responses.
     cleaned = cleaned.replace(new RegExp(`<(${_knownAlt})>([\\s\\S]*?)<\\/\\1>`, 'g'), (_: any, name: any, body: any) => {
-        const args = {};
+        const args: Record<string, any> = {};
         const paramRe = /<(\w+)>([\s\S]*?)<\/\1>/g;
         let m: RegExpExecArray | null;
         while ((m = paramRe.exec(body)) !== null) {

@@ -1132,7 +1132,7 @@ async function installSkillFromFiles() {
                 if (bad) { alert(`Skipped ${file.name}: ${bad}`); continue; }
                 await agentWriteFile(`skills/${fm.name}/SKILL.md`, text);
                 installed++;
-            } catch (e) { alert(`Failed to install ${file.name}: ${e.message}`); }
+            } catch (e: any) { alert(`Failed to install ${file.name}: ${e.message}`); }
         }
         if (installed) await loadSkills();
     };
@@ -1245,15 +1245,16 @@ function _buildSkillTriggerEditor(skill: any) {
         if (!all[skill.name]) all[skill.name] = {};
         for (const ta of (editor.querySelectorAll('textarea[data-field]') as NodeListOf<HTMLTextAreaElement>)) {
             const val = ta.value;   // preserve whitespace in body
+            const field = ta.dataset.field as string;
             // Untouched here: leave whatever is stored now, which another tab may have changed since this editor was built (case 257).
             if (val === ta.dataset.initial) continue;
             ta.dataset.initial = val;
             if (val !== ta.dataset.default) {
-                overrides[ta.dataset.field] = val;
-                all[skill.name][ta.dataset.field] = val;
+                overrides[field] = val;
+                all[skill.name][field] = val;
             } else {
-                delete overrides[ta.dataset.field];
-                delete all[skill.name][ta.dataset.field];
+                delete overrides[field];
+                delete all[skill.name][field];
             }
         }
         if (!Object.keys(all[skill.name]).length) delete all[skill.name];
@@ -1267,7 +1268,7 @@ function _buildSkillTriggerEditor(skill: any) {
         _resetSkillTriggerOverrides(skill.name);
         for (const f of Object.keys(overrides)) delete overrides[f];
         for (const ta of (editor.querySelectorAll('textarea[data-field]') as NodeListOf<HTMLTextAreaElement>)) {
-            ta.value = ta.dataset.default;
+            ta.value = ta.dataset.default as string;
             ta.classList.remove('skill-trigger-input-custom');
         }
         loadSkills();
@@ -1413,7 +1414,7 @@ function _appendAddRow(tbody: any, isRule: any) {
     form.className = 'sr-add-form';
     form.style.display = 'none';
 
-    const mk = (tag: any, cls: any, placeholder?: any) => {
+    const mk = (tag: any, cls: any, placeholder?: any): any => {
         const el = document.createElement(tag) as any;
         el.className = cls;
         if (placeholder) el.placeholder = placeholder;
@@ -1589,7 +1590,7 @@ function renderToolsChecklist() {
 
         const info = document.createElement('div');
         info.className = 'tools-checklist-name model-item-info';
-        info.innerHTML = `<div class="model-item-name">${TOOL_LABELS[name] || name}</div><div class="model-item-meta">${TOOL_DESCRIPTIONS[name] || ''}</div>`;
+        info.innerHTML = `<div class="model-item-name">${(TOOL_LABELS as Record<string, string>)[name] || name}</div><div class="model-item-meta">${(TOOL_DESCRIPTIONS as Record<string, string>)[name] || ''}</div>`;
 
         const cbChat = document.createElement('input');
         cbChat.type    = 'checkbox';
