@@ -114,6 +114,13 @@ function _mirrorCompactionToSession(
         // Shadow [firstHidden..lastHidden] with the summary.
         compactSurface(sess, summaryMsg.content, firstHidden, lastHidden);
 
+        // The anchor as compactHistory rebuilt it (its attachments stripped) replaces the first surface event: a multi-megabyte base64 attachment in message 0 stayed on the
+        // surface for ever and kept every later request over the limit (L7).
+        if (_si === 1 && newHistory[0]?.role === 'user' && newHistory[0].content != null) {
+            (sess.append.bind(sess) as _AppendSurface)('user/message', { role: 'user', content: newHistory[0].content },
+                { surfaceOp: { op: 'replace', start: oldSurf[0], end: oldSurf[0] }, sourceEventSeqs: [oldSurf[0]] } as any);
+        }
+
         // Re-append items from newHistory[2+] as new surface events
         // (they were in the old surface and are now shadowed; we create fresh events
         //  so the surface ordering is correct: summary → tail).
