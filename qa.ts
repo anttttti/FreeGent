@@ -45,14 +45,14 @@ const _tailKeepStatus = (cmd: string, n: number) =>
 async function loadWorkflow(root: '' | 'local/' = ''): Promise<{ gates: any; config: any; unreadable?: string }> {   // the task's own root: a Local Folder task follows the folder's WORKFLOW.md (review of 90df709)
     try {
         return parseWorkflowMd(await agentReadFile(`${root}WORKFLOW.md`));
-    } catch (e) {
+    } catch (e: any) {
         // No WORKFLOW.md is the defaults; a file that is there and could not be read is not (codex R374): the caller must not decide on the defaults then.
         if (_isMissingFile(e)) return { gates: QA_DEFAULT_GATES, config: {} };
         return { gates: QA_DEFAULT_GATES, config: {}, unreadable: String((e as any)?.message ?? e) };
     }
 }
 
-function parseWorkflowMd(text) {
+function parseWorkflowMd(text: any) {
     const gates: Record<string, any> = {};
     const config: Record<string, any> = {};
     let section: string | null = null;
@@ -77,13 +77,13 @@ function parseWorkflowMd(text) {
 
 
 const _isMissingFile = (e: any): boolean => /not found|ENOENT|no such file|does not exist/i.test(String(e?.message ?? e));
-async function setTaskStatus(taskPath, newStatus) {
+async function setTaskStatus(taskPath: any, newStatus: any) {
     _dropStaleQaCaches();
     try {
         let content: string;
         try {
             content = await agentReadFile(taskPath);
-        } catch (e) {
+        } catch (e: any) {
             // Only a file that is not there is created. One that exists and could not be read must not be replaced by a stub: the write below would
             // destroy the task (codex R126).
             if (!_isMissingFile(e)) throw new Error(`could not read the task first (${(e as any)?.message ?? e}); nothing was changed`);
@@ -106,7 +106,7 @@ async function setTaskStatus(taskPath, newStatus) {
             content = content.trimEnd() + logLine;
         }
         await agentWriteFile(taskPath, content, null, _taskWriteOpts(taskPath));
-    } catch (e) {
+    } catch (e: any) {
         // Do not swallow (audit §4.3). Every caller treats a normal return as success:
         // transitionTask reports { transitioned: true }, update_task_status reports
         // { ok: true }, and the autopilot/agent-loop episodes advance. A silent failure
@@ -121,7 +121,7 @@ async function setTaskStatus(taskPath, newStatus) {
     await _updateLedgerRow(taskPath, newStatus);
 }
 
-async function _updateLedgerRow(taskPath, newStatus) {
+async function _updateLedgerRow(taskPath: any, newStatus: any) {
     // The same id rule as rebuildLedger (front-matter id first, then the file name's number): a task named 005-x.md with `id: 120` has row 120 (codex R375).
     let fm: any = {};
     try { fm = parseFrontmatter(await agentReadFile(taskPath)); } catch {}
@@ -155,11 +155,11 @@ async function _updateLedgerRow(taskPath, newStatus) {
     // board's add-task path, or a ledger that predates it). The task file already holds the new
     // status, so rebuilding the ledger from the files gives the row, and every other row, correctly.
     if (typeof rebuildLedger === 'function') {
-        try { await rebuildLedger(taskRootOf(taskPath)); } catch (e) { console.warn('[QA] ledger rebuild failed:', e); }
+        try { await rebuildLedger(taskRootOf(taskPath)); } catch (e: any) { console.warn('[QA] ledger rebuild failed:', e); }
     }
 }
 
-function _setFrontmatterField(content, key, value) {
+function _setFrontmatterField(content: any, key: any, value: any) {
     // Only a document that already has front matter is changed (the old regex also rewrote a matching line in the body).
     return splitFrontmatter(content) ? setFrontmatterFields(content, { [key]: value }) : content;
 }
@@ -168,7 +168,7 @@ function _setFrontmatterField(content, key, value) {
 const _taskGateEpoch = new Map<string, number>();   // the project each task's gates started in (set when a transition begins; the snapshot epoch below only exists after in-progress)
 const _taskWriteOpts = (taskPath: string) => { const e = _taskGateEpoch.get(taskPath) ?? _taskStartDataEpoch.get(taskPath); return e === undefined ? undefined : { epoch: e }; };
 
-async function appendGateNote(taskPath, text) {
+async function appendGateNote(taskPath: any, text: any) {
     try {
         const content = await agentReadFile(taskPath);
         if (content.includes(text.trim())) {
@@ -178,7 +178,7 @@ async function appendGateNote(taskPath, text) {
     } catch (e: any) { console.warn('[qa] a write or delete failed (line 172):', e?.message ?? e); }
 }
 
-async function writeBackgroundReport(message) {
+async function writeBackgroundReport(message: any) {
     try {
         await agentWriteFile('memory/bg-report.md',
             `[QA] ${new Date().toISOString()}\n${message}\n`);
@@ -186,7 +186,7 @@ async function writeBackgroundReport(message) {
 }
 
 // Gates are listed by what they established: `name ✓` passed, `name ?` could not decide, `name –` skipped.
-async function appendMemoryLog(taskPath, fromStatus, toStatus, gates: string[], unknown: string[] = [], skipped: string[] = []) {
+async function appendMemoryLog(taskPath: any, fromStatus: any, toStatus: any, gates: string[], unknown: string[] = [], skipped: string[] = []) {
     const name  = taskPath.split('/').pop().replace('.md', '');
     const parts = [...gates.map(g => `${g} ✓`), ...unknown.map(g => `${g} ?`), ...skipped.map(g => `${g} –`)];
     const gList = parts.length ? ` [${parts.join(', ')}]` : '';
@@ -199,7 +199,7 @@ async function appendMemoryLog(taskPath, fromStatus, toStatus, gates: string[], 
 }
 
 
-async function gate_dependency_check(taskPath, content) {
+async function gate_dependency_check(taskPath: any, content: any) {
     const fm      = parseFrontmatter(content);
     const depends = fm.depends ? String(fm.depends).split(/[\s,]+/).filter(Boolean) : [];
     if (!depends.length) return { blocks: false };
@@ -231,7 +231,7 @@ async function gate_dependency_check(taskPath, content) {
 // The task's own text: a checkbox line inside a fenced example or an HTML comment is quoted input, not an unfinished step (explorations W002).
 const _withoutQuotedBlocks = (md: string): string => md.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^[ ]{0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ ]{0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gm, '');
-async function gate_completeness_check(taskPath, content) {
+async function gate_completeness_check(taskPath: any, content: any) {
     const unchecked = [...(_withoutQuotedBlocks(content)).matchAll(/^[-*+]\s+\[ \][ \t]*(.*)$/gm)];
     if (unchecked.length) {
         // Name them: the bare count was answered by trying `done` again (uploaded chat logs of
@@ -256,7 +256,7 @@ async function gate_completeness_check(taskPath, content) {
 }
 
 
-async function gate_scope_check(taskPath, content) {
+async function gate_scope_check(taskPath: any, content: any) {
     const sections = [...content.matchAll(/^###\s+/gm)];
     if (sections.length > 7)
         return { blocks: false, detail: `Scope note: ${sections.length} sub-sections — consider splitting` };
@@ -324,7 +324,7 @@ export async function gatherReviewCode(namedPaths: string[]): Promise<{ text: st
     return { text, shown, omitted, omittedCount };
 }
 
-async function gate_task_enrichment(taskPath, content) {
+async function gate_task_enrichment(taskPath: any, content: any) {
     if (/^## Acceptance/m.test(content)) return { blocks: false };
     const fm   = parseFrontmatter(content);
     const body = content.replace(/^---[\s\S]*?---\n/, '').slice(0, _QA_TEXT_MAX);
@@ -339,7 +339,7 @@ async function gate_task_enrichment(taskPath, content) {
 }
 
 
-async function gate_self_review(taskPath, content) {
+async function gate_self_review(taskPath: any, content: any) {
     const fileSec  = _mdSection(content, 'Files');
     const filePaths = fileSec
         ? [...fileSec.matchAll(/`([^`]+\.[a-z]{1,5})`/g)].map(m => m[1]).slice(0, 4)
@@ -395,7 +395,7 @@ const _ACCEPTANCE_CHECKS = [{
         `Reply with the first line YES or NO. When YES, add a second line "payload: " followed by the unmet criteria, each with a short reason, separated by "; ".`,
 }];
 
-async function gate_acceptance_review(taskPath, content) {
+async function gate_acceptance_review(taskPath: any, content: any) {
     if (!getQaAcceptanceReview()) return { blocks: false, outcome: 'skipped', detail: 'Acceptance review is turned off' };
 
     const acceptM = _mdSection(content, 'Acceptance', 'Acceptance Criteria');
@@ -452,7 +452,7 @@ async function gate_acceptance_review(taskPath, content) {
         // maxAttempts 3, not the default 12: a slow or rate-limited model kept the whole `done` call silent for minutes (a 281 s call, then the tab died);
         // a reviewer that does not answer is "unverified" and the task may still move.
         try { reply = await callLLMComplete(p, { ...o, allowPartial: true, maxAttempts: 3, signal: _qaSignal }); return reply; }   // a judge's first line is the answer; it is cut on purpose
-        catch (e) { unavailable = true; throw e; }
+        catch (e: any) { unavailable = true; throw e; }
     };
     const hit = await validateOutput(fileContents || '(no files available)', _ACCEPTANCE_CHECKS, {
         llm, maxTokens: 300, budget: Infinity, ctx: { criteria, desc, answers, omitted, omittedCount, missing },
@@ -590,7 +590,7 @@ async function _pickTests(taskPath: string, tests: string[]): Promise<string[]> 
     return [...related, ...rest].slice(0, _QA_TEST_RUN_MAX);
 }
 
-async function gate_test_runner(taskPath, content) {
+async function gate_test_runner(taskPath: any, content: any) {
     if (!getQaTestRunner()) return { blocks: false, outcome: 'skipped', detail: 'Test runner is turned off' };
     if (!_hasBashOrCode())  return { blocks: false, outcome: 'skipped', detail: 'No sandbox — skipping tests' };
 
@@ -669,7 +669,7 @@ async function gate_test_runner(taskPath, content) {
             await appendGateNote(taskPath, `## QA: tests not run (${new Date().toISOString().slice(0, 16)}Z)\n${allTests.length - notRun} of ${allTests.length} test files ran and passed; ${notRun} were left out (at most ${_QA_TEST_RUN_MAX}, the ones naming files this task changed first, within ${_QA_TEST_BUDGET_MS / 1000} s).`);
             return { blocks: false, outcome: 'unknown', detail: `${notRun} of ${allTests.length} test files were not run` };
         }
-    } catch (e) {
+    } catch (e: any) {
         return { blocks: false, outcome: 'unknown', detail: `Test runner error: ${e.message}` };
     }
     return { blocks: false };
@@ -685,7 +685,7 @@ function _rootPageIn(names: string[], root: '' | 'local/'): string | null {
     const p = rootPageOf(names.filter(n => n.startsWith(root)).map(n => n.slice(root.length)));
     return p ? root + p : null;
 }
-async function gate_page_check(taskPath) {
+async function gate_page_check(taskPath: any) {
     if (!getQaPageCheck()) return { blocks: false, outcome: 'skipped', detail: 'Page check is turned off' };
     if (typeof runPageCheck !== 'function' || runtime.hasNativeExec) return { blocks: false, outcome: 'skipped', detail: 'No browser page check here' };
     let names: string[] = [];
@@ -694,7 +694,7 @@ async function gate_page_check(taskPath) {
     if (!page) return { blocks: false, outcome: 'skipped', detail: 'No page at the project root' };
     let r: any;
     try { r = await runPageCheck(page, { waitMs: 1500, askToOpenWindow: false }); }
-    catch (e) { return { blocks: false, outcome: 'unknown', detail: `Page check error: ${(e as any)?.message ?? e}` }; }
+    catch (e: any) { return { blocks: false, outcome: 'unknown', detail: `Page check error: ${(e as any)?.message ?? e}` }; }
     // The page crashed the tab when it was last loaded and has not changed: not loaded again, and not passed either (a refusal read as
     // "could not check" let a task finish on a page that takes the app down). Accepted the second time, as page errors are.
     if (r?.crashed) {
@@ -772,7 +772,7 @@ async function _projectData(): Promise<Map<string, string>> {
     }
     return out;
 }
-async function gate_kept_data(taskPath) {
+async function gate_kept_data(taskPath: any) {
     const before = _taskStartDataEpoch.get(taskPath) === workspaceEpoch() ? _taskStartData.get(taskPath) : undefined;
     if (!before?.size) return { blocks: false };
     const now = await _projectData();
@@ -838,7 +838,7 @@ const _GENERIC_IDS = new Set(['main', 'init', 'start', 'setup', 'update', 'rende
     'reset', 'load', 'save', 'show', 'hide', 'toggle', 'tick', 'step', 'config', 'options', 'index', 'default', 'error', 'status', 'button', 'header', 'footer']);
 // The words of an identifier: searchBox, search-box and search_box are "search" and "box".
 const _idWords = (id: string): string[] => id.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s_-]+/).map(w => w.toLowerCase()).filter(w => w.length >= 4);
-async function gate_kept_features(taskPath) {
+async function gate_kept_features(taskPath: any) {
     const before = _taskStartIds.get(taskPath);
     if (!before) return { blocks: false, outcome: 'skipped', detail: 'No record of the files at the start of this task' };
     const now = await _projectIdentifiers();
@@ -878,7 +878,7 @@ async function gate_kept_features(taskPath) {
     return { blocks: true, reason: `This task removed what earlier finished tasks built or mention: ${hits.join(', ')}. A rewrite of a file must keep the earlier features: put them back. If removing them is what the task asks for, say so in the summary and set the status again.` };
 }
 
-async function gate_regression_guard(taskPath) {
+async function gate_regression_guard(taskPath: any) {
     if (!getQaRegressionGuard()) return { blocks: false, outcome: 'skipped', detail: 'Regression guard is turned off' };
     if (!_hasBashOrCode())       return { blocks: false, outcome: 'skipped', detail: 'No sandbox — skipping regression guard' };
 
@@ -904,7 +904,7 @@ async function gate_regression_guard(taskPath) {
             await appendGateNote(taskPath, `## QA: Regression Guard (${ts})\nCommand: ${cmd}\nExit: ${res.exit_code}\n${out}`);
             return { blocks: true, reason: `Regression: \`${cmd}\` failed (exit ${res.exit_code})` };
         }
-    } catch (e) {
+    } catch (e: any) {
         return { blocks: false, outcome: 'unknown', detail: `Regression guard error: ${e.message}` };
     }
     return { blocks: false };
@@ -936,7 +936,7 @@ export const gatesPassedDone = (taskPath: string): boolean => _gatesPassedDone.h
 // (kanbanflow 2026-11-08: "export" in a classic script, one `type="module"` away, and the task was marked failed). A second `failed` stands.
 const _lastBounce = new Map<string, string>();
 const _failChallenged = new Set<string>();
-async function transitionTask(taskPath, toStatus) {
+async function transitionTask(taskPath: any, toStatus: any) {
     if (canonTaskStatus(toStatus) === 'failed' && _lastBounce.has(taskPath) && !_failChallenged.has(taskPath) && getQaEnabled() && !isScratchTask(taskPath)) {
         _failChallenged.add(taskPath);
         return { transitioned: false, reason: `Not marked failed yet: the last check refused done with "${_lastBounce.get(taskPath)!.slice(0, 300)}". Fix that cause and set done again. If it cannot be fixed, set failed again with the reason.` };
@@ -962,7 +962,7 @@ export async function forceTaskStatus(taskPath: string, toStatus: string, becaus
     _dropStaleQaCaches();
     const to = canonTaskStatus(toStatus);
     // A task deleted while the review was pending is not made again as a stub by an override (review of b0c3c0f).
-    try { await agentReadFile(taskPath); } catch (e) { if (_isMissingFile(e)) return; }
+    try { await agentReadFile(taskPath); } catch (e: any) { if (_isMissingFile(e)) return; }
     await appendGateNote(taskPath, `## Moved by the user over the gates (${new Date().toISOString().slice(0, 16)}Z)\n${because.slice(0, 500)}`);
     await setTaskStatus(taskPath, to);   // first: a numbered task file without front matter gets its front matter here, and `qa` can then be written into it (review of b0c3c0f)
     if (to === 'done') {
@@ -982,7 +982,7 @@ function _dropStaleQaCaches(): void {
     _qaCachesEpoch = e;
 }
 
-async function _transitionTask(taskPath, toStatus) {
+async function _transitionTask(taskPath: any, toStatus: any) {
     _dropStaleQaCaches();
     _taskGateEpoch.set(taskPath, workspaceEpoch());
     const _turnSignal = activeAbortController?.signal;
@@ -996,7 +996,7 @@ async function _transitionTask(taskPath, toStatus) {
 
     let content: string;
     try { content = await agentReadFile(taskPath); }
-    catch (e) {
+    catch (e: any) {
         // A task that does not exist yet is created in the requested state; one that could not be read has gates that were not evaluated, so it does not move (codex R126).
         if (_isMissingFile(e)) { await setTaskStatus(taskPath, toStatus); return { transitioned: true }; }
         return { transitioned: false, reason: `The task file could not be read (${(e as any)?.message ?? e}), so its gates were not checked. Nothing was changed; try again.` };
@@ -1024,19 +1024,19 @@ async function _transitionTask(taskPath, toStatus) {
     // gateless let a task be completed with every check skipped by jumping straight to done (codex R33-001).
     const gateNames = workflowGates[gateKey] ?? (toStatus === 'done' ? workflowGates['in-progress->done'] : undefined) ?? [];
     // A gate name that does not exist (a typo in WORKFLOW.md) must not read as a passed gate: with a custom section the default suite is gone too (codex R385).
-    const unknownGates = gateNames.filter(n => !GATES[n]);
-    if (unknownGates.length) return { transitioned: false, reason: `WORKFLOW.md names a gate that does not exist: ${unknownGates.map(n => `"${n}"`).join(', ')}. Known gates: ${Object.keys(GATES).join(', ')}. Nothing was changed; fix WORKFLOW.md.` };
+    const unknownGates = gateNames.filter((n: any) => !(GATES as Record<string, any>)[n]);
+    if (unknownGates.length) return { transitioned: false, reason: `WORKFLOW.md names a gate that does not exist: ${unknownGates.map((n: any) => `"${n}"`).join(', ')}. Known gates: ${Object.keys(GATES).join(', ')}. Nothing was changed; fix WORKFLOW.md.` };
     const passed: string[] = [], unknown: Array<{ gate: string; detail?: string }> = [], skipped: string[] = [];
 
     const failures = [];
     let stale: string | null = null;
     for (const gateName of gateNames) {
-        const gateFn = GATES[gateName];
+        const gateFn = (GATES as Record<string, any>)[gateName];
 
         let result: { blocks: boolean; reason?: string; detail?: string; outcome?: 'unknown' | 'skipped' | 'stale' };
         noteToolStage('update_task_status', `gate ${gateName}`);   // a crash report then names the gate that was running
         try   { result = await gateFn(taskPath, content); }
-        catch (e) {
+        catch (e: any) {
             if (e?.name === 'AbortError') return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };   // Stop is not "a gate that could not decide" (that moves the task on, unverified; harness review 4.8)
             result = { blocks: false, outcome: 'unknown', detail: `Gate error: ${e.message}` };
         }
