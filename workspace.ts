@@ -1,6 +1,7 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
+import { buildFileTreeFrom } from './file-tree.js';
 import { restoreRoleForChat, clearMainAgentRole } from './workers.js';
 import { sessionLoadHistoryStrict, sessionSaveHistory, sessionHas, sessionDeleteChat, sessionSyncChatList } from './session-store.js';
 import { normalizeWorkspacePath } from './path-norm.js';
@@ -2364,31 +2365,7 @@ function _makeDirRow(dirRow: HTMLElement, subtree: any, copyLabel: string): void
     }
 }
 
-function buildFileTree(localFiles: any) {
-    const root: { dirs: Map<string, any>; files: any[] } = { dirs: new Map(), files: [] };
-    for (const f of localFiles) {
-        const relName = f.name.slice('local/'.length);
-        if (relName.endsWith('/')) {
-            // Empty directory sentinel — ensure each path segment exists as a dir node
-            const parts = relName.slice(0, -1).split('/');
-            let node = root;
-            for (const p of parts) {
-                if (!node.dirs.has(p)) node.dirs.set(p, { dirs: new Map(), files: [] });
-                node = node.dirs.get(p);
-            }
-        } else {
-            const parts = relName.split('/');
-            let node = root;
-            for (let i = 0; i < parts.length - 1; i++) {
-                const p = parts[i];
-                if (!node.dirs.has(p)) node.dirs.set(p, { dirs: new Map(), files: [] });
-                node = node.dirs.get(p);
-            }
-            node.files.push(f);
-        }
-    }
-    return root;
-}
+function buildFileTree(localFiles: any) { return buildFileTreeFrom(localFiles, 'local/'); }
 
 // One renderer for the Local and the browser-storage tree; `o` holds what differs (copy label, shift-click anchor, row actions, tooltip fields).
 function _renderTreeRows(parentEl: any, node: any, depth: any, pathPrefix: any, fileOrder: any, o: any) {
@@ -2672,20 +2649,7 @@ function _wsSortHeader(): HTMLElement {
     return row;
 }
 
-function buildIdbFileTree(idbFiles: any) {
-    const root: { dirs: Map<string, any>; files: any[] } = { dirs: new Map(), files: [] };
-    for (const f of idbFiles) {
-        const parts = f.name.split('/');
-        let node = root;
-        for (let i = 0; i < parts.length - 1; i++) {
-            const p = parts[i];
-            if (!node.dirs.has(p)) node.dirs.set(p, { dirs: new Map(), files: [] });
-            node = node.dirs.get(p);
-        }
-        node.files.push(f);
-    }
-    return root;
-}
+function buildIdbFileTree(idbFiles: any) { return buildFileTreeFrom(idbFiles); }
 
 function renderIdbTree(parentEl: any, node: any, depth: any, pathPrefix: any, fileOrder: any) { _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, _idbTree); }
 
