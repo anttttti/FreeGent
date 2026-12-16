@@ -19,7 +19,7 @@ import { checkFetchAllowed } from './fetch-allow.js';
 import { secretEgressReason, noteSecrets } from './secret-egress.js';
 import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
-import { sandboxCspMeta } from './privacy.js';
+import { execSandboxCspMeta } from './privacy.js';
 import { readBytesCapped } from './read-capped.js';
 import { workspaceEpoch, EXEC_TIMEOUT_MAX_MS } from './exec-limits.js';
 import { bytesToText, base64ToBytes } from './shiro/utils/bytes.js';
@@ -210,9 +210,9 @@ function sandboxScriptUrl(): string {
 // Local-privacy CSP after the level was switched (codex R304, P1): the next call after a change of level gets a new frame.
 let _frameCsp = '';
 function _ensureFrame(): Promise<void> {
-    if (ready && sandboxCspMeta() !== _frameCsp && !pending.size) resetSandbox('the privacy level changed; the code sandbox was restarted with its rules');
+    if (ready && execSandboxCspMeta() !== _frameCsp && !pending.size) resetSandbox('the privacy level changed; the code sandbox was restarted with its rules');
     if (ready) return ready;
-    _frameCsp = sandboxCspMeta();
+    _frameCsp = execSandboxCspMeta();
     window.addEventListener('message', _onMessage);
     frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -254,7 +254,7 @@ function _ensureFrame(): Promise<void> {
 }
 
 // Whether the running frame was made under a different network policy than the current privacy level asks for.
-export function sandboxPolicyStale(): boolean { return !!ready && sandboxCspMeta() !== _frameCsp; }
+export function sandboxPolicyStale(): boolean { return !!ready && execSandboxCspMeta() !== _frameCsp; }
 
 export function sandboxBusy(): boolean { return !!boot || pending.size > 0; }
 

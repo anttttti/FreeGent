@@ -147,8 +147,7 @@ export function providerBlockedByPrivacy(provider: string, level: PrivacyLevel, 
 // cdn.jsdelivr.net allowed, code in the sandbox could send workspace data out in the path or query of any request there (codex R269).
 const _RUNTIME_CDN = ['https://cdn.jsdelivr.net/pyodide/', 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/', ...TOOL_CDN_DIRS];   // a CSP path source matches a directory only when it ends in `/`: the version directory of the pinned build (codex R100-06)
 const _LOCAL_HOSTS = 'http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* http://[::1]:* https://[::1]:*';
-export function sandboxCspMeta(level: PrivacyLevel = getPrivacyLevel(), pageOrigin: string = (() => { try { return location.origin; } catch { return ''; } })()): string {
-    if (level !== 'local') return '';
+function _sandboxCsp(pageOrigin: string): string {
     const page = pageOrigin && pageOrigin !== 'null' ? ` ${pageOrigin}` : '';
     const cdn = _RUNTIME_CDN.join(' ');
     // connect-src alone left every other kind of request open: an <img>, a font, a frame or a script URL could carry data anywhere, and the
@@ -166,4 +165,15 @@ export function sandboxCspMeta(level: PrivacyLevel = getPrivacyLevel(), pageOrig
         `form-action ${_LOCAL_HOSTS}${(() => { try { return page && isLocalAddress(new URL(pageOrigin).hostname) ? page : ''; } catch { return ''; } })()}`,   // a public host serving the app is not this machine (review of de2c857); does not fall back to default-src: a form could post workspace data to any host (codex R913)
     ].join('; ');
     return `<meta http-equiv="Content-Security-Policy" content="${src}">`;
+}
+
+/** The CSP of the preview frames: only at the Local privacy level (the page's own and this machine's addresses, plus the runtime paths). */
+export function sandboxCspMeta(level: PrivacyLevel = getPrivacyLevel(), pageOrigin: string = (() => { try { return location.origin; } catch { return ''; } })()): string {
+    return level === 'local' ? _sandboxCsp(pageOrigin) : '';
+}
+/** The CSP of the code-execution frame: as above at Local, and at any level when Settings → Privacy asks for "host only" (fg_sandbox_net = host): the frame then cannot
+ *  reach a public address itself, and what it fetches goes through the page's checked network channel (credential values, --fetch-allow, server keys; S6). */
+export function execSandboxCspMeta(level: PrivacyLevel = getPrivacyLevel(), pageOrigin: string = (() => { try { return location.origin; } catch { return ''; } })()): string {
+    let hostOnly = false; try { hostOnly = localStorage.getItem('fg_sandbox_net') === 'host'; } catch { /* no storage: open */ }
+    return level === 'local' || hostOnly ? _sandboxCsp(pageOrigin) : '';
 }

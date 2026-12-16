@@ -122,6 +122,7 @@ export const KEYS = {
     PRIVACY_LEVEL:      'fg_privacy_level',  // 'routed' | 'provider' | 'local'; unset = provider, or routed with a Developer key (privacy.ts)
     GUEST_PAUSED_UNTIL: 'fg_guest_paused_until',  // ms: this network used its guest quota for the day (Worker X-FG-Guest: limit); not offered until then
     SANDBOX_PROVIDER:   'fg_sandbox_provider',
+    SANDBOX_NET:        'fg_sandbox_net',   // 'host': the code sandbox reaches the network only through the page's checked channel (execSandboxCspMeta)
     ENDPOINT_COOLDOWNS: 'fg_endpoint_cooldowns', // { 'provider|model': expiry ms } of models cooling down after 429/402 (model-router.ts)
 
     // ── Geo cache ─────────────────────────────────────────────────────────────

@@ -460,6 +460,7 @@ function saveSettings() {
     saveKey('fg_vultr_key',         'vultr-key');
     saveKey('fg_nous_key',          'nous-key');
     saveSelect('fg_sandbox_provider', 'sandbox-provider', 'wasm');
+    saveSelect('fg_sandbox_net', 'sandbox-net', 'open');
     saveSelect('fg_search_provider', 'search-provider', 'auto');
     saveKey('fg_tavily_key',        'tavily-key');
     saveKey('fg_hf_key',            'hf-key');
@@ -560,6 +561,8 @@ function populateSettingsForm() {
         sbp.dataset.fgBase = sbpVal;
     }
     _applySandboxProviderUI(sbp?.value || getSandboxProvider());
+    const sbn = document.getElementById('sandbox-net') as HTMLInputElement | null;
+    if (sbn) { sbn.value = localStorage.getItem('fg_sandbox_net') === 'host' ? 'host' : 'open'; sbn.dataset.fgBase = sbn.value; }
     const sp = (document.getElementById('search-provider') as HTMLInputElement);
     if (sp) { sp.value = getSearchProvider(); sp.dataset.fgBase = sp.value; }
     set('tavily-key',   getTavilyKey());

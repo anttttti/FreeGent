@@ -130,3 +130,20 @@ describe('S6: the other network APIs of the sandbox frame refuse', () => {
         expect(scope.navigator.sendBeacon('https://x', 'd')).toBe(false);
     });
 });
+
+describe('S6: the code frame can be limited to the page\'s checked channel', () => {
+    it('execSandboxCspMeta is empty by default, strict at Local and when Settings asks for "host" at any level', async () => {
+        const { execSandboxCspMeta, sandboxCspMeta } = await import('../privacy.js');
+        localStorage.removeItem('fg_sandbox_net');
+        expect(execSandboxCspMeta('routed', 'https://app.test')).toBe('');
+        expect(execSandboxCspMeta('local', 'https://app.test')).toContain("connect-src data: blob:");
+        localStorage.setItem('fg_sandbox_net', 'host');
+        try {
+            const csp = execSandboxCspMeta('routed', 'https://app.test');
+            expect(csp).toContain("default-src 'none'");
+            expect(csp).toContain('connect-src data: blob: http://localhost:*');
+            expect(csp).not.toMatch(/connect-src[^;]*https:\/\/\*/);
+            expect(sandboxCspMeta('routed', 'https://app.test')).toBe('');   // previews keep their own rule
+        } finally { localStorage.removeItem('fg_sandbox_net'); }
+    });
+});

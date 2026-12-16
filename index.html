@@ -770,6 +770,14 @@
                         </div>
                     </div>
                     <div class="settings-section">
+                        <span class="settings-label">Sandbox network</span>
+                        <p class="settings-hint" style="margin-bottom:8px">What code run by execute_code (JavaScript, Python, bash) may reach. "Open" lets it call any site that allows it; "Through the page only" blocks every direct request, so its GET requests go through the page's checked channel (credentials in your files are not sent out, --fetch-allow applies) and POST requests or custom headers do not work. Python and bash packages still download from their pinned sources.</p>
+                        <select class="settings-input" id="sandbox-net">
+                            <option value="open">Open (default)</option>
+                            <option value="host">Through the page only</option>
+                        </select>
+                    </div>
+                    <div class="settings-section">
                         <span class="settings-label">Bash Sandbox</span>
                         <p class="settings-hint" style="margin-bottom:8px">Controls bash execution only. JavaScript uses the browser sandbox above; Python uses Pyodide.</p>
                         <label class="settings-input-label">Provider</label>
