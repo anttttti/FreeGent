@@ -52,8 +52,9 @@ function _changedInfo(call: any): { changed: boolean; files: string[]; deleted?:
     }
     // Workers' edits reach the workspace when run_workers applies them: they are the run's edits as much as the Director's (codex Review939).
     if (call.name === 'run_workers') {
-        const files = [...(Array.isArray(r.applied) ? r.applied : []), ...(Array.isArray(r.conflictsResolved) ? r.conflictsResolved : [])]
-            .filter((f: any) => typeof f === 'string' && !SCRATCH_RE.test(f));
+        // Also what a blocked or conflicted worker left on disk (incomplete, kept-version files): they are edits of the run too. Task files are the board's, not the run's.
+        const files = [...(Array.isArray(r.applied) ? r.applied : []), ...(Array.isArray(r.conflictsResolved) ? r.conflictsResolved : []), ...(Array.isArray(r.incomplete) ? r.incomplete : []), ...Object.keys(r.conflictsNotMerged ?? {})]
+            .filter((f: any) => typeof f === 'string' && !SCRATCH_RE.test(f) && !isTaskPath(f));
         return { changed: files.length > 0, files };
     }
     if (call.name === 'execute_code') {
