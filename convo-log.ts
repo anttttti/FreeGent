@@ -146,9 +146,12 @@ async function loadChatLog(chatId: string | null): Promise<void> {
         if (!entries.length) return;
         // Replace any existing in-memory entries for this chat with the persisted ones
         // (sessionStorage may have a stale subset; localStorage is the authoritative copy).
+        // Turns logged while the persisted log was being read are newer than anything in it: they stay (replacing the chat's entries dropped them), and the chat keeps at most _LOG_CAP.
+        const lastTs = String((entries[entries.length - 1] as any)?.ts ?? '');
+        const fresh = conversationLog.filter(e => e.chatId === chatId && String((e as any).ts ?? '') > lastTs);
         conversationLog = [
             ...conversationLog.filter(e => e.chatId !== chatId),
-            ...entries,
+            ...[...entries, ...fresh].slice(-_LOG_CAP),
         ];
         window.conversationLog = conversationLog;
     } catch {}
