@@ -5,12 +5,10 @@ delete process.env.FG_EXPERIMENTS;
 // function declarations and Object.assign bridges land on window.
 // TypeScript source files that import from state.js are loaded via dynamic import;
 // vitest transforms them, and their Object.assign(window, …) bridges run automatically.
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = f => readFileSync(join(ROOT, f), 'utf-8');
 
 // Stub fetch as a vitest mock so agent.test.ts can call window.fetch.mockReset() and
 // control return values per-test without hitting the network.

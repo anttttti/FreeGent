@@ -788,23 +788,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (msgEl) (window as any)._startEditUserMsg?.(msgEl);
     });
 
-    // Code-block copy button delegation — re-implements onclick that is lost after
-    // innerHTML restore. The button sits immediately after its <pre> sibling.
-    getMessagesEl()?.addEventListener('click', e => {
-        const btn = (e.target as Element).closest('.code-copy-btn[data-action="copy-code"]') as HTMLElement | null;
-        if (!btn) return;
-        const pre = btn.previousElementSibling as HTMLElement | null;
-        const code = pre?.querySelector('code') ?? pre;
-        if (!code) return;
-        copyChatText(code.textContent ?? '').then(() => {
-            btn.textContent = '✓ Copied';
-            setTimeout(() => { btn.textContent = '❐ Copy'; }, 1500);
-        }).catch(() => {
-            btn.textContent = '✗ Failed';
-            setTimeout(() => { btn.textContent = '❐ Copy'; }, 1500);
-        });
-    });
-
     // Step-tab delegation — addEventListener handlers are lost when innerHTML is restored.
     // Re-implements the same toggle logic using only DOM structure.
     getMessagesEl()?.addEventListener('click', e => {
@@ -1033,7 +1016,7 @@ function initModalA11y() {
     labelControls(document);
     let _lblTimer: any = null;
     const relabel = () => { clearTimeout(_lblTimer); _lblTimer = setTimeout(() => labelControls(document), 250); };
-    for (const sel of ['#tab-content [data-panel="settings"]', '.chat-toolbar', '#hdr-bar'])
+    for (const sel of ['#tab-content [data-panel="settings"]', '.chat-toolbar'])
         document.querySelectorAll(sel).forEach(el => new MutationObserver(relabel).observe(el, { childList: true, subtree: true }));
     document.querySelectorAll<HTMLElement>(_MODAL_SEL).forEach(_enhanceModal);
     document.addEventListener('keydown', _modalKeydown, true);
