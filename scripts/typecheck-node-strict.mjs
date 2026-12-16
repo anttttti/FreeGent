@@ -21,10 +21,10 @@ const STRICT = [
     'request-trim', 'runner', 'runtime', 'safe-log', 'search-providers', 'secret-egress', 'secret-env', 'secrets',
     'session', 'session-event', 'session-persistence', 'session-registry', 'session-schema', 'settings-defs', 'sheet-table', 'shell-writes',
     'skill-guidance', 'skip-dirs', 'state', 'static-hosts', 'step-label', 'step-shared', 'step-validator', 'storage-keys',
-    'storage-usage', 'stored-credentials', 'syntax-check', 'system-prompt', 'task-policy', 'task-status', 'tasks', 'text-decode',
-    'tool-call-repair', 'tool-effects', 'tool-schemas', 'tui-checkpoint', 'tui-env', 'tui-input-history', 'tui-input-log', 'tui-local-model',
-    'tui-placeholder', 'tui-store', 'turn-context', 'turn-owner', 'turn-protocol', 'turn-sound', 'turn-terminal', 'types',
-    'verification', 'vitest.config', 'worker-status', 'workspace-scan', 'workspace-zip', 'write-allow', 'yaml-scalar',
+    'storage-usage', 'stored-credentials', 'stream-decode', 'syntax-check', 'system-prompt', 'task-policy', 'task-status', 'tasks',
+    'text-decode', 'tool-call-repair', 'tool-effects', 'tool-schemas', 'tui-checkpoint', 'tui-env', 'tui-input-history', 'tui-input-log',
+    'tui-local-model', 'tui-placeholder', 'tui-store', 'turn-context', 'turn-owner', 'turn-protocol', 'turn-sound', 'turn-terminal',
+    'types', 'verification', 'vitest.config', 'worker-status', 'workspace-scan', 'workspace-zip', 'write-allow', 'yaml-scalar',
 ];
 const r = spawnSync('npx', ['tsc', '-p', 'tsconfig.node-strict.json'], { encoding: 'utf8' });
 const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;

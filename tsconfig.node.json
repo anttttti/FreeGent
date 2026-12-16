@@ -179,6 +179,7 @@
     "deep-research.ts",
     "editor.ts",
     "py-runner-html.ts",
-    "skill-guidance.ts"
+    "skill-guidance.ts",
+    "stream-decode.ts"
   ]
 }

@@ -144,7 +144,7 @@ export async function* readSSE(resp: any, turnSignal?: AbortSignal) {
             let timerId: ReturnType<typeof setTimeout>;
             const { done, value } = await Promise.race([
                 aborted,
-                reader.read().catch(e => { throw asTransportError(e); }), // a broken stream, not a bug
+                reader.read().catch((e: any) => { throw asTransportError(e); }), // a broken stream, not a bug
                 new Promise((_, reject) => {
                     timerId = setTimeout(() => {
                         reader.cancel().catch(() => {}); // close connection so server isn't left processing
@@ -383,7 +383,7 @@ export async function streamOAICompat(resp: any, onChunk: any, turnSignal?: Abor
             }
             if (degenerate) break;
         }
-    } } catch (e) {
+    } } catch (e: any) {
         // Idle timeout mid-stream: return what arrived rather than retrying from scratch and losing it,
         // but flag it — the response is cut off, not finished. Unflagged, the partial narration
         // ("Let me write the game file…") read as a complete text-only reply and the half-sent
@@ -443,13 +443,13 @@ export async function streamOAICompat(resp: any, onChunk: any, turnSignal?: Abor
                     // values are lifted out FIRST so the keyword/literal regexes cannot
                     // mutate text inside them (e.g. code="x=1" or msg='True story') —
                     // regex conversion on raw text produced valid-but-corrupted args.
-                    const _strs = [];
+                    const _strs: any[] = [];
                     const skel = kwargsStr.replace(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g,
-                        (m, s1, s2) => { _strs.push(_decodeQuoted(s1 ?? s2, s1 !== undefined ? "'" : '"')); return `\u0000${_strs.length - 1}\u0000`; });
+                        (m: any, s1: any, s2: any) => { _strs.push(_decodeQuoted(s1 ?? s2, s1 !== undefined ? "'" : '"')); return `\u0000${_strs.length - 1}\u0000`; });
                     const jsonStr = '{' + skel
                         .replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')
                         .replace(/(\w+)\s*=/g, '"$1":')
-                        .replace(/\u0000(\d+)\u0000/g, (m, i) => JSON.stringify(_strs[+i])) + '}';
+                        .replace(/\u0000(\d+)\u0000/g, (m: any, i: any) => JSON.stringify(_strs[+i])) + '}';
                     JSON.parse(jsonStr); // validate
                     tc.function.arguments = jsonStr;
                 } catch { /* leave args as {} — better than nothing */ }
@@ -506,7 +506,7 @@ export async function nonStreamOAICompat(resp: any, onChunk: any, turnSignal?: A
     if (reasoning_content) onChunk(reasoning_content, 'thinking');
     if (content)           onChunk(content,            'output');
     const effective = content || (runtime.experiment('no_reasoning_promote') ? null : reasoning_content) || null;   // see no_reasoning_promote above
-    const tool_calls = (msg.tool_calls || []).filter(tc => tc.function?.name);
+    const tool_calls = (msg.tool_calls || []).filter((tc: any) => tc.function?.name);
     const finish_reason: string | null = j.choices?.[0]?.finish_reason ?? null;
     // Preserve reasoning_content for history — vLLM re-inserts it as <think> via preserve_thinking.
     return { role: 'assistant', content: effective,
