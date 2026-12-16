@@ -45,6 +45,8 @@ function _save(data: Record<string, number>): void {
     } catch {}
 }
 
+const BLACKLIST_MAX_ENTRIES = 500;
+
 /** Remove expired entries and return the live map. */
 function _prune(): Record<string, number> {
     const now  = Date.now();
@@ -68,6 +70,9 @@ export function blacklistAdd(url: string): void {
     if (!host) return;
     const data = _prune();   // the expired entries of other hosts go too (as every read does)
     data[host] = Date.now() + BLACKLIST_TTL_MS;
+    // A cap: a crawl over thousands of dead hosts would grow the stored list without end. The entries that expire soonest go first.
+    const hosts = Object.keys(data);
+    if (hosts.length > BLACKLIST_MAX_ENTRIES) for (const h of hosts.sort((x, y) => (data[x] as number) - (data[y] as number)).slice(0, hosts.length - BLACKLIST_MAX_ENTRIES)) delete data[h];
     _save(data);
     console.warn(`[fetch-blacklist] added ${host} (expires in 7 days)`);
 }
