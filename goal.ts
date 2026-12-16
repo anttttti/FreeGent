@@ -220,7 +220,8 @@ async function _loop(r: Run, resuming: boolean): Promise<GoalRecord> {
         if (r.steer.length && rec.status !== 'done') { r.closing = true; await _save(r, { steer: r.steer.splice(0) }); }   // closing: a note sent during this write would be acknowledged and lost
     } finally {
         const done = rec.status;
-        const kept = rec.steer?.length ? ` ${rec.steer.length === 1 ? 'Your note was' : `${rec.steer.length} notes were`} kept for /goal resume.` : '';
+        const _kept: number = (rec as any).steer?.length ?? 0;   // read through any: the narrowing above makes the compiler think the record has no notes
+        const kept = _kept ? ` ${_kept === 1 ? 'Your note was' : `${_kept} notes were`} kept for /goal resume.` : '';
         const verdict = (done === 'done' ? `Goal met after ${rec.turns} turn${rec.turns === 1 ? '' : 's'}.`
             : done === 'blocked' ? `Goal blocked: ${rec.note}`
             : done === 'cap' ? `Goal stopped: ${rec.note}. /goal resume to give it more turns.`

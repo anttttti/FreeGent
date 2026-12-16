@@ -16,7 +16,7 @@ export async function findLocalModel(opts: { apiUrl?: string; key?: string; want
         if (!isLocalAddress(host)) return { found: null, also: [], error: `${opts.apiUrl} is not on this machine or your local network, and Privacy is Local` };
     }
     const urls = opts.apiUrl ? [opts.apiUrl] : LOCAL_ENDPOINT_PRESETS.map(p => p.url);
-    const results = await detectAll(urls, opts.apiUrl ? opts.key : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500, deadlineMs: opts.deadlineMs });
+    const results = await detectAll(urls, opts.apiUrl ? (opts.key ?? '') : '', { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 1500, deadlineMs: opts.deadlineMs });
     const up = results.filter(r => r.ok);
     if (!up.length) return { found: null, also: [], error: opts.apiUrl ? results[0].error : `no model server answered at ${urls.join(', ')}` };
     const hit = up.find(r => !opts.wanted || r.models.some(m => m.id === opts.wanted));

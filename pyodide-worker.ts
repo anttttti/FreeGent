@@ -42,7 +42,7 @@ async function init() {
 
         self.postMessage({ type: 'ready' });
     } catch (e) {
-        self.postMessage({ type: 'error', message: String(e?.message ?? e) });
+        self.postMessage({ type: 'error', message: String((e as any)?.message ?? e) });
     }
 }
 

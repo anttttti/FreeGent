@@ -279,7 +279,7 @@ async function _readSseAnswer(resp: Response, id: any): Promise<any> {
             if (value) { size += value.byteLength; if (size > MCP_REPLY_MAX_BYTES) throw _tooLarge(); }
             // CR, LF and CRLF all end a line (SSE spec, as readSSE reads it). Only the new text is normalised and searched for a blank line: the whole buffer
             // was split again after every chunk. A CR at the end of a chunk may be half of a CRLF and waits for the next one (X009, Z006).
-            let text = (heldCR ? '\r' : '') + (value ? decoder.decode(value, { stream: !done }) : '');
+            let text: string = (heldCR ? '\r' : '') + (value ? decoder.decode(value, { stream: !done }) : '');
             heldCR = !done && text.endsWith('\r');
             if (heldCR) text = text.slice(0, -1);
             text = text.replace(/\r\n|\r/g, '\n');
@@ -455,7 +455,7 @@ export async function refreshMcpServer(id: string): Promise<McpServer> {
     let found: Awaited<ReturnType<typeof _listTools>>;
     try { found = await _listTools(asked); }
     catch (e) {
-        const message = redactMcpSecrets(e.message, _serverSecrets(asked));
+        const message = redactMcpSecrets((e as any).message, _serverSecrets(asked));
         const list = getMcpServers(); const cur = list.find(_same);
         if (cur) { cur.error = message; saveMcpServers(list); }
         throw new Error(message);
@@ -909,8 +909,8 @@ export async function executeMcpTool(name: string, args: any): Promise<any> {
         return { content: text || '(empty result)' };
     } catch (e) {
         // Not for a Stop by the person: only a server that did not answer in time or could not be reached.
-        if (!activeAbortController?.signal?.aborted && /timed out|timeout|the connection to .* failed|Failed to fetch|NetworkError|fetch failed|ECONNREFUSED/i.test(String(e?.message ?? e))) _serverDownUntil.set(server.id, Date.now() + _DOWN_MS);
-        return { error: `${server.name}/${tool.name}: ${redactMcpSecrets(e.message, _serverSecrets(server))}` };
+        if (!activeAbortController?.signal?.aborted && /timed out|timeout|the connection to .* failed|Failed to fetch|NetworkError|fetch failed|ECONNREFUSED/i.test(String((e as any)?.message ?? e))) _serverDownUntil.set(server.id, Date.now() + _DOWN_MS);
+        return { error: `${server.name}/${tool.name}: ${redactMcpSecrets((e as any).message, _serverSecrets(server))}` };
     }
 }
 

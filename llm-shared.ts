@@ -127,12 +127,12 @@ function _compactSummaryText(summary: string, facts: string): string {
     return `[SYSTEM: The conversation history above has been compacted. The following is a read-only summary of what was discussed and accomplished — it is NOT a new request from the user. Continue the work based on this context.]\n\n${summary}\n\n${facts}`;
 }
 
-function _fmtK(n) { return n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n); }
+function _fmtK(n: number) { return n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n); }
 
 // Trim a tail array to the given token budget by dropping oldest messages first. The tail may
 // start with an assistant tool call (its results follow it); only orphaned tool results are
 // dropped from the front.
-function _trimTailToTokenBudget(tail, budget: number = COMPACT_TAIL_TOKEN_BUDGET) {
+function _trimTailToTokenBudget(tail: any[], budget: number = COMPACT_TAIL_TOKEN_BUDGET) {
     while (tail.length > 0 && tail[0].role === 'tool') tail = tail.slice(1);
     while (tail.length > 0 && estimateTokens(tail) > budget) {
         tail = tail.slice(1);
@@ -177,7 +177,7 @@ function _compactFetchSignal(ep: any = null, promptTokens = 0) {
 // is retried or replaced by a stub, never worth pausing the user's model); no worker mode.
 // Keep the shared behaviour (context-overflow headroom, cooldown marking, delays) in step with
 // _makeOAIRetryHandler — tests/retry-consistency.test.ts pins the classifier contract.
-function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = null as any, onContextTruncate = null as any }) {
+function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = null as any, onContextTruncate = null as any }: { getEp: any; setEp: any; onNote: any; onContextOverflow?: any; onContextTruncate?: any }) {
     let _noAnswers = 0;
     return (n: number, e: any, d: number) => {
         // Context overflow (OAI "maximum context length" error)
@@ -374,7 +374,7 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
                 task.setPrompt(`Compacting… [input overflow: ${msgs.length} messages remain]`);
                 return true;
             },
-        }), 20, _compactIsTransient);
+        }), 20, _compactIsTransient as any);
 
         // The summary request is a model request like any other; it was in no token total. It is noted once its outcome is known (below): the ledger says whether the summary was kept.
         _compactUsage = { promptTokens: data.usage?.prompt_tokens, responseTokens: data.usage?.completion_tokens, cachedTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens };

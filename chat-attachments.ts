@@ -147,7 +147,7 @@ function _audioFmt(mimeType: string): string {
                 'audio/ogg':'ogg', 'audio/flac':'flac', 'audio/mp4':'mp4',
                 'audio/aac':'aac', 'audio/webm':'webm', 'audio/aiff':'aiff',
                 'audio/x-wav':'wav', 'audio/wave':'wav', 'audio/x-aiff':'aiff', 'audio/x-flac':'flac' };
-    return m[String(mimeType).split(';')[0].trim().toLowerCase()] || 'mp3';   // the type without its parameters: `audio/wav; codecs=1` is wav (U007)
+    return (m as Record<string, string>)[String(mimeType).split(';')[0].trim().toLowerCase()] || 'mp3';   // the type without its parameters: `audio/wav; codecs=1` is wav (U007)
 }
 
 function _addFileChip(att: any): void {
@@ -429,7 +429,7 @@ function setupChatDropZone(): void {
     chatPanel.addEventListener('dragover', e => {
         if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
         e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
         overlay?.classList.add('active');
     });
     chatPanel.addEventListener('dragleave', e => {

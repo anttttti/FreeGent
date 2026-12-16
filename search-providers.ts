@@ -159,7 +159,7 @@ export async function wikipediaSearch(query: any): Promise<{ error: string; sour
         // Articles were found and none could be read: that is a failed search, not an empty one (and not "Wikipedia found nothing", codex R130).
         if (!usable.length && failedSummaries) return { error: `Wikipedia: found ${Math.min(titles.length, 3)} article(s) but could not retrieve their summaries (${firstFailure})` };
         return { source: 'Wikipedia', results: usable };
-    } catch (e) { return { error: `Wikipedia: ${e.message}` }; }
+    } catch (e) { return { error: `Wikipedia: ${(e as any).message}` }; }
 }
 
 // Ordered fallback chain for 'auto' mode: try each configured provider in turn,

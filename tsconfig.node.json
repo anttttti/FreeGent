@@ -151,6 +151,25 @@
     "turn-terminal.ts",
     "types.ts",
     "verification.ts",
-    "workspace-zip.ts"
+    "workspace-zip.ts",
+    "browser-tools.ts",
+    "exec-sandbox-host.ts",
+    "nudge-emitter.ts",
+    "preview-pane.ts",
+    "prompt-suggest.ts",
+    "runner.ts",
+    "tool-schemas.ts",
+    "turn-context.ts",
+    "chat-attachments.ts",
+    "goal.ts",
+    "llm-shared.ts",
+    "mcp.ts",
+    "model-router.ts",
+    "model-update.ts",
+    "payload-builder.ts",
+    "pyodide-worker.ts",
+    "search-providers.ts",
+    "system-prompt.ts",
+    "tui-local-model.ts"
   ]
 }

@@ -109,7 +109,7 @@ function _getKnownLimits(key: string) {
     const models = typeof getAllModels === 'function' ? getAllModels() : [];
     if (models !== _knownLimitsModels) {
         _knownLimitsModels = models;
-        _knownLimitsMap = new Map(models.map(x => [
+        _knownLimitsMap = new Map(models.map((x: any) => [
             `${x.provider}|${x.model}`,
             // A limit below 1 is no limit (blank in the editor); 0 made the first request pass on NaN and then waited (codex R243).
             { rpm: x.rpm >= 1 ? x.rpm : null, rpd: x.rpd >= 1 ? x.rpd : null },
@@ -587,11 +587,11 @@ export function getRateLimitFallbackEndpoint(): any {
 export function _switchToFreeModel(): boolean {
     const list = getActiveMainModelList();
     if (!list.length) return false;
-    const key = list.find(k => _takesTools(k) && _unavailableMs(k) === 0);
+    const key = list.find((k: string) => _takesTools(k) && _unavailableMs(k) === 0);
     if (!key) return false;
     // Reorder the saved list, not the active subset: saving only `list` would silently drop
     // paused and keyless models from the user's priority list.
-    saveMainModelList([key, ...getMainModelList().filter(k => k !== key)]);
+    saveMainModelList([key, ...getMainModelList().filter((k: string) => k !== key)]);
     updateModelLabel?.();
     updateActiveModelDisplay?.();
     return true;

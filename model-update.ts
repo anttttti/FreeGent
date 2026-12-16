@@ -846,7 +846,7 @@ function _applyProposals(proposals: Proposal[]): void {
     if (removedSpecs.size && typeof saveMainModelList === 'function') {
         saveMainModelList(mainList.filter(k => !removedSpecs.has(k)));
         if (typeof getPausedMainModels === 'function' && typeof savePausedMainModels === 'function') {
-            savePausedMainModels(getPausedMainModels().filter(k => !removedSpecs.has(k)));
+            savePausedMainModels(getPausedMainModels().filter((k: string) => !removedSpecs.has(k)));
         }
     }
     if (typeof fillMissingReleased === 'function') fillMissingReleased();
@@ -1016,7 +1016,7 @@ export function showModelUpdateModal(): void {
 
         // ── Checkbox change handler ────────────────────────────────────
         function _bindCheckboxes() {
-            body.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(cb => {
+            body!.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(cb => {
                 cb.addEventListener('change', () => {
                     const spec = cb.dataset.spec;
                     if (!spec) return;

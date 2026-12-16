@@ -234,8 +234,8 @@ export function buildRequestMessages(hist: any[], provider: string): any[] {
     const raw = hist
         .filter(m => !(m.role === 'assistant' && (m.content == null || m.content === '') && !m.tool_calls?.length))   // an empty string is as bare as null: strict providers answer 400 to either (ZE06)
         .map(m => {
-            if (m.role === 'assistant' && m.tool_calls?.some(tc => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)))
-                return { ...m, tool_calls: m.tool_calls.map(tc => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)
+            if (m.role === 'assistant' && m.tool_calls?.some((tc: any) => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)))
+                return { ...m, tool_calls: m.tool_calls.map((tc: any) => tc.function?.name?.match(/[^a-zA-Z0-9_-]/)
                     ? { ...tc, function: { ...tc.function, name: _clean(tc.function.name) } } : tc) };
             if (m.role === 'tool' && m.name?.match(/[^a-zA-Z0-9_-]/))
                 return { ...m, name: _clean(m.name) };
