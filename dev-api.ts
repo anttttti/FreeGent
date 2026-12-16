@@ -16,6 +16,7 @@
 // - /api/execute runs with credentials stripped from the environment (secret-env.ts). It still runs
 //   as the user; see the approval defaults in config.ts.
 
+import { classifyAddress } from './address-class.js';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { execTimeoutMs } from './exec-limits.js';
 import { mkdtemp, rm, writeFile, mkdir, readdir, open } from 'node:fs/promises';
@@ -285,48 +286,7 @@ export async function isSelfTarget(rawUrl: string, serverPort: number): Promise<
 
 // ── Address policy ────────────────────────────────────────────────────────────
 
-// 'linklocal' (169.254/16, fe80::/10 — cloud metadata lives here) is never reachable through the
-// proxy. 'private' covers loopback, RFC 1918, CGNAT, unique-local, multicast and unspecified.
-type AddressClass = 'public' | 'private' | 'linklocal';
-
-function _v4(a: string): number[] | null {
-    const m = a.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-    return m ? m.slice(1).map(Number) : null;
-}
-
-export function classifyAddress(addr: string): AddressClass {
-    let a = addr.toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
-    const mappedHex = a.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (mappedHex) {
-        const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
-        a = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-    } else if (a.startsWith('::ffff:')) a = a.slice(7);
-    const v4 = _v4(a);
-    if (v4) {
-        const [x, y] = v4;
-        if (x === 169 && y === 254) return 'linklocal';
-        if (x === 0 || x === 10 || x === 127 || x >= 224) return 'private';
-        if (x === 172 && y >= 16 && y <= 31) return 'private';
-        if (x === 192 && y === 168) return 'private';
-        if (x === 100 && y >= 64 && y <= 127) return 'private';
-        if (x === 198 && (y === 18 || y === 19)) return 'private';
-        return 'public';
-    }
-    // Normalize fully-expanded IPv6 to detect loopback/unspecified without :: shorthand.
-    if (!a.includes('::') && a.split(':').length === 8) {
-        const segs = a.split(':').map(p => parseInt(p || '0', 16));
-        if (segs.every(n => n === 0)) a = '::';
-        else if (segs.slice(0, 7).every(n => n === 0) && segs[7] === 1) a = '::1';
-    }
-    if (a === '::' || a === '::1') return 'private';
-    if (/^fe[89ab]/.test(a)) return 'linklocal';
-    if (/^f[cd]/.test(a) || /^ff/.test(a)) return 'private';
-    // NAT64 (RFC 6052, 64:ff9b::/96): the low 32 bits are an IPv4 address that may be loopback, private or metadata on a dual-stack host (ZE20b); it is judged as that address. The local-use 64:ff9b:1::/48 is private.
-    const nat = a.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (nat) { const hi = parseInt(nat[1], 16), lo = parseInt(nat[2], 16); return classifyAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`); }
-    if (/^64:ff9b:/.test(a)) return 'private';
-    return 'public';
-}
+export { classifyAddress };
 
 // The GET proxy serves URLs that the agent chooses (fetch_url, preview relays), so it may only
 // reach public addresses. The check runs in the connect-time DNS lookup — the address actually

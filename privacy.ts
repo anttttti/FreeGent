@@ -40,6 +40,8 @@ export function setPrivacyLevel(level: PrivacyLevel): void {
     try { localStorage.setItem(PRIVACY_LEVEL_KEY, level); } catch {}
 }
 
+import { ipv6Groups } from './address-class.js';
+
 /** True for loopback, link-local, private-range and single-label (LAN name) hosts. */
 export function isLocalAddress(host: string): boolean {
     let h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -54,8 +56,14 @@ export function isLocalAddress(host: string): boolean {
         return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
     }
     if (h.includes(':')) {
-        const mapped = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-        if (mapped) return isLocalAddress(mapped[1]);
+        // An IPv4 address inside an IPv6 one is judged as that address, in any spelling (the URL parser writes ::ffff:127.0.0.1 as ::ffff:7f00:1; NAT64, 6to4 and IPv4-translated carry one too).
+        const g = ipv6Groups(h);
+        if (g) {
+            const dot = (n: number) => `${g[n] >> 8}.${g[n] & 255}`;
+            const z = (n: number) => g.slice(0, n).every(v => v === 0);
+            if ((z(5) && g[5] === 0xffff) || (z(4) && g[4] === 0xffff && g[5] === 0) || (z(6) && g[6] !== 0) || (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0)) return isLocalAddress(`${dot(6)}.${dot(7)}`);
+            if (g[0] === 0x2002) return isLocalAddress(`${dot(1)}.${dot(2)}`);
+        }
         return h === '::1' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h);
     }
     return !h.includes('.');
@@ -110,7 +118,8 @@ export function privacyBlockReason(target: string, level: PrivacyLevel, ctx: Pri
     if (u.protocol !== 'http:' && u.protocol !== 'https:' && u.protocol !== 'ws:' && u.protocol !== 'wss:') return null;
     const name = LEVEL_NAME[level];
     if (level === 'provider') {
-        return ctx.workerOrigins.includes(u.origin)
+        const origin = `${u.protocol}//${u.hostname.replace(/\.$/, '')}${u.port ? ':' + u.port : ''}`;   // proxy.freegent.ai. is the same host
+        return ctx.workerOrigins.includes(origin)
             ? `Blocked by Settings → Privacy (${name}): ${u.host} is a Cloudflare Worker. Choose Routed to use it.` : null;
     }
     // The page's own origin is where the app was served from, including its static files.

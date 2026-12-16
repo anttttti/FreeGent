@@ -27,7 +27,7 @@ const TOOLS: readonly ToolRow[] = [
     { name: 'execute_code', writes: 'code' },
     { name: 'web_search' }, { name: 'fetch_url' },
     { name: 'run_workers', writes: 'files-by-workers' },
-    { name: 'generate_image' },
+    { name: 'generate_image', writes: 'file' },   // saves to `filename`: the write-allow, approval and path guards apply (S7)
     { name: 'check_page', pathArg: true },
     // Opt-in: filesystem writes (bash does file I/O by default; read_file and search_workspace are default-on for their dedup and compaction-survival benefits).
     { name: 'write_file', optIn: true, writes: 'file', contentArg: true, pathArg: true },
@@ -40,7 +40,7 @@ const TOOLS: readonly ToolRow[] = [
     { name: 'deep_research', optIn: true, writes: 'code' },   // saves its report under research/ (codex R122)
     { name: 'academic_search', optIn: true }, { name: 'package_search', optIn: true }, { name: 'context7_docs', optIn: true },
     { name: 'repo_map', optIn: true }, { name: 'run_git', optIn: true, writes: 'code' }, { name: 'ast_query', optIn: true, pathArg: true },
-    { name: 'update_task_status', pathArg: true },   // on by default: a chat that creates tasks for the Tasks board moves them too
+    { name: 'update_task_status', writes: 'file', pathArg: true },   // on by default: a chat that creates tasks for the Tasks board moves them too
     ...['navigate', 'snapshot', 'click', 'type', 'select', 'scroll', 'back', 'tabs', 'done'].map(n => ({ name: `browser_${n}`, optIn: true as const })),
 ];
 
@@ -53,7 +53,7 @@ export const OPT_IN_TOOLS = new Set(names(t => !!t.optIn));
 /** Tools that write or delete the file named by their `path` argument. */
 export const FILE_WRITE_TOOLS = names(t => t.writes === 'file') as readonly string[];
 /** Tools that change a named workspace file, including restoring an earlier version. */
-export const WORKSPACE_WRITE_TOOLS = names(t => t.writes === 'file' || t.writes === 'undo') as readonly string[];
+export const WORKSPACE_WRITE_TOOLS = [...FILE_WRITE_TOOLS, ...names(t => t.writes === 'undo')] as readonly string[];
 /** Tools after which workspace files may differ: the above, and code that can write anything.
  *  (run_workers changes files only through its workers and is handled by its callers.) */
 export const MAY_WRITE_TOOLS = [...WORKSPACE_WRITE_TOOLS, ...names(t => t.writes === 'code')] as readonly string[];

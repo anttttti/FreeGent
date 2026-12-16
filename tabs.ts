@@ -1,7 +1,7 @@
 // tabs.js — FreeGent: tab management, file tabs, notify local file changed
 // Depends on: config.js, settings-ui.js, skills.js, tasks.js, editor.js
 import { escapeHtml } from './html-escape.js';
-import { injectIntoHead } from './html-inject.js';
+import { injectIntoHead, headCloseStart } from './html-inject.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { judgeExpectation, summarizeExpectations, type Expectation, type ExpectResult } from './page-expect.js';
 import { buildSheetTable, SHEET_TABLE_CSS } from './sheet-table.js';
@@ -925,7 +925,7 @@ window.fetch=function(u,opts){
 </script>
 `;
     // Tag names are case-insensitive: </HEAD> used to take the fallback that put the shim before the doctype (codex R412).
-    html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, () => shimTag + '</head>') : injectIntoHead(html, shimTag);
+    { const hc = headCloseStart(html); html = hc >= 0 ? html.slice(0, hc) + shimTag + html.slice(hc) : injectIntoHead(html, shimTag); }   // the real </head>, not one in a comment or script string (S8)
     // Local privacy level: the page's own fetch/XHR may reach only this machine (the CSP must precede the scripts).
     const _csp = sandboxCspMeta();
     if (_csp) html = injectIntoHead(html, _csp);

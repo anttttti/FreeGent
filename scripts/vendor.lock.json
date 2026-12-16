@@ -1,0 +1,162 @@
+{
+ "note": "Every file under public/vendor, pinned by hash. scripts/check-deps.mjs fails on an unlisted file, a changed hash, or an eol entry without a vendor exception in .dep-allow.json. Update an entry when you replace a library on purpose.",
+ "files": [
+  {
+   "file": "acorn.mjs",
+   "sha256": "76254fc76529713b4dfd2532972d17a991ffd9aafeebb1f977445b5506b9fb0b",
+   "version": "acorn 8.19.0 (npm build)"
+  },
+  {
+   "file": "bootstrap.min.css",
+   "sha256": "9f5b2799e8de837182658d3319e8ad96f9ca228b557504256502d4dc99678c79"
+  },
+  {
+   "file": "diff.min.js",
+   "sha256": "b51a9d2885f2c090dc97b981027395f7e7e6558a46c75ae3747db267913a89ab"
+  },
+  {
+   "file": "github-dark.min.css",
+   "sha256": "9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019"
+  },
+  {
+   "file": "github.min.css",
+   "sha256": "554e678b27d0ddbcca9b262965c55fabbea13e902673d402a0b86384ddcbd064"
+  },
+  {
+   "file": "goatcounter-count.js",
+   "sha256": "792b7abd26c1fb6ae62906833e09a301251e2641816e69e4f95aba518f3fe3f0"
+  },
+  {
+   "file": "highlight.min.js",
+   "sha256": "2e027de64e1a747b39ef0d16c07e55751c8e31a4d3178d1e7e487b35f1d47404",
+   "version": "highlight.js 10.7.3"
+  },
+  {
+   "file": "katex/fonts/KaTeX_AMS-Regular.woff2",
+   "sha256": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Caligraphic-Bold.woff2",
+   "sha256": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Caligraphic-Regular.woff2",
+   "sha256": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Fraktur-Bold.woff2",
+   "sha256": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Fraktur-Regular.woff2",
+   "sha256": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Main-Bold.woff2",
+   "sha256": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Main-BoldItalic.woff2",
+   "sha256": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Main-Italic.woff2",
+   "sha256": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Main-Regular.woff2",
+   "sha256": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Math-BoldItalic.woff2",
+   "sha256": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Math-Italic.woff2",
+   "sha256": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264"
+  },
+  {
+   "file": "katex/fonts/KaTeX_SansSerif-Bold.woff2",
+   "sha256": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62"
+  },
+  {
+   "file": "katex/fonts/KaTeX_SansSerif-Italic.woff2",
+   "sha256": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a"
+  },
+  {
+   "file": "katex/fonts/KaTeX_SansSerif-Regular.woff2",
+   "sha256": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Script-Regular.woff2",
+   "sha256": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Size1-Regular.woff2",
+   "sha256": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Size2-Regular.woff2",
+   "sha256": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Size3-Regular.woff2",
+   "sha256": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Size4-Regular.woff2",
+   "sha256": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0"
+  },
+  {
+   "file": "katex/fonts/KaTeX_Typewriter-Regular.woff2",
+   "sha256": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b"
+  },
+  {
+   "file": "katex/katex.min.css",
+   "sha256": "c9eac1c75c95f7dcbb6db0210cf0a49a150d07aaf599292e5f9ca099c596a119"
+  },
+  {
+   "file": "katex/katex.min.js",
+   "sha256": "a29d2961d3146de5949d78ac7c1a9d93ae54955bad22a6db4fbe836e88e8bf48"
+  },
+  {
+   "file": "mammoth.browser.min.js",
+   "sha256": "f9465c0e4b91c6ab5fe03db285aa3c5bd33a1d20da781b8dffc5676bc9689a95"
+  },
+  {
+   "file": "marked.min.js",
+   "sha256": "c68075672d976e4777390560baa112194855bd4404b13647da4855aae1f9360c",
+   "version": "marked 4.3.0"
+  },
+  {
+   "file": "pdf.min.js",
+   "sha256": "6c339beabbb74a9705608284b97155113bbefe1ce0011dc0bf3d25b8dc6b32ee",
+   "version": "PDF.js 2.16.105",
+   "eol": "PDF.js 2.x is end of life"
+  },
+  {
+   "file": "pdf.worker.min.js",
+   "sha256": "19bf7ed5cdfdbe980a68e5096bb20ab9862be8e65d9ae4f82ac18d2bcfacbb40",
+   "version": "PDF.js 2.16.105",
+   "eol": "PDF.js 2.x is end of life"
+  },
+  {
+   "file": "purify.min.js",
+   "sha256": "647398d1da8749a1ad61a609d387305f139ec90ac303584cc7d316b59c30fd37",
+   "version": "DOMPurify 2.5.7",
+   "eol": "DOMPurify 2.x is end of life; move to 3.x after checking the browser floor"
+  },
+  {
+   "file": "symbols.woff2",
+   "sha256": "16024ae5f29bf1b7fb4518b17ed976d52424c3b49e40a16b5608014af7479c05"
+  },
+  {
+   "file": "turndown.js",
+   "sha256": "c97187f436d41638bf7acf346a39d9d42f2f2c02af18245a297c09e796f8e46f"
+  },
+  {
+   "file": "xlsx.full.min.js",
+   "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
+  }
+ ]
+}

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Dependency gate: (1) npm audit must show no high/critical advisory unless listed in .dep-allow.json,
 // (2) every lockfile package that is new or changed against a baseline must be at least 7 days old,
+// (5) public/vendor files are pinned by hash in scripts/vendor.lock.json.
 // (3) package.json versions must be exact (no ^ ~ ranges), (4) every lock entry must carry an integrity hash.
 // Usage: node scripts/check-deps.mjs [dir=.] [--base <git-ref>=HEAD]   (dir: a folder with package.json + package-lock.json)
 // Exceptions live in .dep-allow.json at the repo root; each needs a reason and an expiry date:
 //   { "audit": { "GHSA-xxxx-xxxx-xxxx": { "reason": "...", "expires": "2027-03-01" } },
 //     "age":   { "name@1.2.3": { "reason": "...", "expires": "2027-01-01" } } }
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resolve, relative } from 'node:path';
 
@@ -42,6 +44,22 @@ for (const [k, v] of Object.entries(lock.packages || {}))
 // (4b) source: the age and audit gates know the npm registry only; a git, tarball or file dependency would pass both unseen
 for (const [k, v] of Object.entries(lock.packages || {}))
   if (k && !v.link && v.resolved && !v.resolved.startsWith('https://registry.npmjs.org/') && !allowed('source', k)) problems.push(`lockfile entry ${k} is resolved from ${v.resolved.slice(0, 80)}, not the npm registry`);
+
+// (5) vendored browser libraries (public/vendor): not in package.json, so not covered by the audit or the age gate. Each file is pinned by hash in scripts/vendor.lock.json;
+// an unlisted file, a changed file or a library marked end of life without an exception (.dep-allow.json "vendor") fails.
+const vendorDir = `${dir}/public/vendor`, vendorLock = `${dir}/scripts/vendor.lock.json`;
+if (existsSync(vendorDir) && existsSync(vendorLock)) {
+  const listed = new Map(JSON.parse(readFileSync(vendorLock, 'utf8')).files.map(e => [e.file, e]));
+  const walk = (d, pre = '') => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`, `${pre}${e.name}/`) : [`${pre}${e.name}`]);
+  const found = walk(vendorDir);
+  for (const f of found) {
+    const e = listed.get(f);
+    if (!e) { problems.push(`vendor: public/vendor/${f} is not in scripts/vendor.lock.json`); continue; }
+    if (createHash('sha256').update(readFileSync(`${vendorDir}/${f}`)).digest('hex') !== e.sha256) problems.push(`vendor: public/vendor/${f} differs from its pinned hash (update scripts/vendor.lock.json if the change is deliberate)`);
+    if (e.eol && !allowed('vendor', f)) problems.push(`vendor: ${f} (${e.version ?? 'unversioned'}) is end of life: ${e.eol}`);
+  }
+  for (const f of listed.keys()) if (!found.includes(f)) problems.push(`vendor: ${f} is in scripts/vendor.lock.json but not in public/vendor`);
+}
 
 // (1) audit
 const aud = spawnSync('npm', ['audit', '--json'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
@@ -83,4 +101,4 @@ await Promise.all(Array.from({ length: 8 }, async () => {
 
 console.log(`check-deps ${relative(root, dir) || '.'}: ${Object.keys(lock.packages).length - 1} locked, ${uniq.length} new vs ${base}`);
 if (problems.length) { console.error(problems.map(p => '  ✗ ' + p).join('\n')); process.exit(1); }
-console.log('  ✓ exact versions, integrity, audit, age');
+console.log('  ✓ exact versions, integrity, audit, age, vendored libraries');

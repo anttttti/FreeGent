@@ -178,6 +178,25 @@ describe('exec sandbox host', () => {
     describe('network fallback', () => {
         const realFetch = globalThis.fetch;
         afterEach(() => { globalThis.fetch = realFetch; delete W.getEffectiveProxy; });
+        // The frame's network and package requests are answered only while a command is running (S6): these tests ask from inside one.
+        beforeEach(async () => {
+            sandboxCall('js', { code: 'x', files: {} }).catch(() => {});
+            await vi.waitFor(() => expect(posted.some(m => m.fg === 'call')).toBe(true));
+        });
+        it('does not answer the network of an idle frame', async () => {
+            resetSandbox();
+            const idle = sandboxCall('js', { code: '1', files: {} }); idle.catch(() => {});
+            const fr = document.querySelector('iframe[sandbox]') as HTMLIFrameElement; const out: any[] = [];
+            fr.contentWindow!.postMessage = ((m: any) => { out.push(m); }) as any;
+            fromFrame({ fg: 'ready' }, fr.contentWindow);
+            await vi.waitFor(() => expect(out.some(m => m.fg === 'call')).toBe(true));
+            fromFrame({ fg: 'reply', id: out.find(m => m.fg === 'call').id, value: { stdout: '1' } }, fr.contentWindow);
+            await idle;
+            fromFrame({ fg: 'net-check', id: 90, url: 'https://example.com/', method: 'GET', headers: {}, body: '' }, fr.contentWindow);
+            fromFrame({ fg: 'net', id: 91, url: 'https://example.com/' }, fr.contentWindow);
+            await vi.waitFor(() => expect(out.filter(m => m.id === 90 || m.id === 91).length).toBe(2));
+            for (const m of out.filter(m => m.id === 90 || m.id === 91)) expect(m.error).toMatch(/no command is running/);
+        });
 
         it('fetches a plain GET through the proxy, never the URL itself', async () => {
             W.getEffectiveProxy = () => 'https://proxy.test';

@@ -94,3 +94,25 @@ describe('S11: dev server hardening', () => {
         expect(_checkTokenThrottle(_throttleKey('127.0.0.1', '198.51.100.9'))).toBe(true);
     });
 });
+
+describe('S8: head injection follows the parser', () => {
+    it('puts the markup before a script that implies the head, and ignores </head> in a comment', async () => {
+        const { injectIntoHead, headCloseStart } = await import('../html-inject.js');
+        const M = '<meta csp>';
+        expect(injectIntoHead('<!doctype html><html><script>x()</script><head></head>', M)).toBe('<!doctype html><html><meta csp><script>x()</script><head></head>');
+        expect(injectIntoHead('<html><img src="https://a.test/x"><head></head>', M)).toBe('<html><meta csp><img src="https://a.test/x"><head></head>');
+        expect(injectIntoHead('<!doctype html><html><head><title>t</title></head><body></body></html>', M)).toBe('<!doctype html><html><head><meta csp><title>t</title></head><body></body></html>');
+        expect(injectIntoHead('<!-- --!> <script>x()</script><head>', M).startsWith('<!-- --!> <meta csp>')).toBe(true);
+        const html = '<head><!-- </head> --><script>"</head>"</script></head><body>';
+        expect(html.slice(headCloseStart(html))).toBe('</head><body>');
+    });
+});
+
+describe('S7: write policy and shared patch parsing', () => {
+    it('generate_image and update_task_status are file-writing tools', async () => {
+        const { FILE_WRITE_TOOLS, WORKSPACE_WRITE_TOOLS } = await import('../tool-effects.js');
+        expect(FILE_WRITE_TOOLS).toContain('generate_image');
+        expect(FILE_WRITE_TOOLS).toContain('update_task_status');
+        expect(WORKSPACE_WRITE_TOOLS.at(-1)).toBe('undo_write');
+    });
+});

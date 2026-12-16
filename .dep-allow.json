@@ -37,5 +37,19 @@
       "expires": "2027-01-15"
     }
   },
-  "age": {}
+  "age": {},
+  "vendor": {
+    "purify.min.js": {
+      "reason": "DOMPurify 2.5.7 stays until 3.x is checked against the browser floor (Safari 12) and the sanitizer hooks; tracked in the 2026-12-15 deep review",
+      "expires": "2027-03-01"
+    },
+    "pdf.min.js": {
+      "reason": "PDF.js 2.16.105 stays until the 4.x worker and build are checked; eval is off (isEvalSupported false)",
+      "expires": "2027-03-01"
+    },
+    "pdf.worker.min.js": {
+      "reason": "same as pdf.min.js",
+      "expires": "2027-03-01"
+    }
+  }
 }

@@ -1707,7 +1707,7 @@ export async function agentReadFileBytes(path: string): Promise<Uint8Array> {
 // core.pager, core.fsmonitor, aliases, filters) written into a granted local folder is executed by
 // the next git command — run_git, or yours. Browser workspace only; headless runs are contained
 // by their container.
-function _refuseGitMetadata(path: string, op: string): void {
+export function _refuseGitMetadata(path: string, op: string): void {
     if (String(path).split(/[\\/]+/).some(seg => seg.toLowerCase() === '.git'))
         throw new Error(`${op}: ${path} is inside a .git directory — git metadata can't be changed by the agent`);
 }
@@ -4156,7 +4156,7 @@ Object.assign(window, { readWorkspaceRecord, writeFsaFile, deleteFsaFile, hasLoc
     _isBinaryExt, _isDocExt, _extOf, _uint8ToBase64, _base64ToUint8, extractDocumentText,
     // Agent file ops (called via window.X in tools.js)
     agentListFiles, agentListFilesInDir, agentHiddenDirs, agentDirExists, agentListFilesNoStat, agentReadFile, agentReadFileBytes, agentWriteFile, agentDeleteFile, agentFileMtime,
-    setWorkspaceAdapter, workspaceUsesAbsolutePaths, workspaceRootDir, workspaceName,
+    setWorkspaceAdapter, workspaceUsesAbsolutePaths, workspaceRootDir, workspaceName, _refuseGitMetadata,
     readFileAsDataUrl,
     getWorkspaceFilesDict: async () => {
         const recs = await listWorkspaceFiles();

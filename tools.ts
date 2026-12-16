@@ -464,7 +464,7 @@ const _IV_PATH_TRAVERSAL_RE = /\.\.[\/\\]/;
 // found nothing, the turn has a user request to compare with, and content from outside the conversation (the web, search
 // results, MCP servers, a browser page) has entered the context during this turn, since that is where an injected
 // instruction comes from. Verdicts are cached per turn and capped; a failed or unanswered check lets the call through.
-const _IV_EXTERNAL_SOURCES = /^(?:fetch_url|web_search|deep_research|academic_search|package_search|context7_docs|browser_.+|mcp__.+)$/;
+const _IV_EXTERNAL_SOURCES = /^(?:fetch_url|generate_image|web_search|deep_research|academic_search|package_search|context7_docs|browser_.+|mcp__.+)$/;
 const _IV_LLM_MAX_PER_TURN = 15;
 let _ivExternalSeen = false;
 let _ivLlmChecks = 0;
@@ -517,13 +517,30 @@ const _IV_LOCAL_TOOLS = new Set(['write_file', 'append_file', 'replace_in_file',
 
 // Every tool that writes a file by path: replace_in_file and append_file reach `.env` as well as write_file does (codex R827).
 const _IV_PATH_TOOLS = new Set(['write_file', 'delete_file', 'append_file', 'replace_in_file', 'apply_patch', 'undo_write']);
+// The diff apply_patch will read: under `patch`, `diff`, `content`, or any other string argument that looks like one (a model that names the parameter wrongly). The checks below
+// (intent validation, --write-allow) must see the same text and the same paths as the handler, or a path hidden where only the handler looks is written unchecked (S7).
+const _KNOWN_PATCH_KEYS = new Set(['path', 'patch', 'diff', 'content', 'old_string', 'old_text', 'description']);
+function _patchText(args: any): string | undefined {
+    const wrong = Object.entries(args ?? {}).find(([k, v]) => !_KNOWN_PATCH_KEYS.has(k) && typeof v === 'string' && v.length > 20 && (v.includes('---') || v.includes('@@')))?.[1] as string | undefined;
+    return args?.patch ?? args?.diff ?? args?.content ?? wrong;
+}
+/** The file names in a diff's `---`/`+++` headers, each read both as the handler reads it (the whole line, so a name with spaces) and as a bare word (so `--- a/my dir/.env` checks `my` too). */
+function _patchHeaderPaths(text: string, marker: '---' | '+++' | 'both' = 'both'): string[] {
+    const out = new Set<string>();
+    for (const m of text.matchAll(/^(---|\+\+\+) (?:[ab]\/)?([^\n]+)/gm)) {
+        if (marker !== 'both' && m[1] !== marker) continue;
+        const full = m[2].split('\t')[0].trimEnd();
+        for (const p of [full, full.split(/\s/)[0]]) if (p && p !== '/dev/null') out.add(p);
+    }
+    return [...out];
+}
 function _ivPathCheck(name: string, args: any): { level: string; reason: string; quiet?: boolean } | null {
     if (!_IV_PATH_TOOLS.has(name)) return null;
     // apply_patch writes the paths in its diff headers as well as args.path.
-    const patch = name === 'apply_patch' ? String(args?.patch ?? args?.diff ?? args?.content ?? '') : '';
+    const patch = name === 'apply_patch' ? String(_patchText(args) ?? '') : '';
     // The names the writers accept, raw and as they normalise them (quotes, whitespace, ./): the check judges the file that is opened, not only the spelling sent (review of de2c857).
     const given = [args?.path, args?.filename, args?.file, args?.filepath].filter((p): p is string => typeof p === 'string' && !!p);
-    const paths = [...given, ...given.map(_normToolPath), ...[...patch.matchAll(/^(?:---|\+\+\+) (?:[ab]\/)?(\S+)/gm)].map(m => m[1]).filter(p => p !== '/dev/null')];
+    const paths = [...given, ...given.map(_normToolPath), ..._patchHeaderPaths(patch)];
     for (const path of paths) {
         if (_IV_PATH_TRAVERSAL_RE.test(path)) return { level: 'block', reason: `Path traversal in ${name}: ${path}` };
         if (_IV_SENSITIVE_PATH.test(path)) return { level: 'block', reason: `Sensitive path in ${name}: ${path}` };
@@ -1874,6 +1891,10 @@ async function _handleWriteFile(args, context) {
             note: `Received keys: ${Object.keys(args).filter(k => k !== 'path' && args[k] != null && args[k] !== '').join(', ') || 'none'}` };
     }
     if (args.encoding === 'base64') {
+        // A binary write skips the text checks, so it may not be used to reach what they guard: a task or ledger file (its status moves through update_task_status, which runs the gates)
+        // and a file a blocked worker may have corrupted (S7).
+        if (isTaskFile(args.path) || isLedgerPath(args.path)) return { error: `write_file: "${args.path}" is a task or ledger file: write it as text (encoding is only for binary files), and change a task's status with update_task_status.` };
+        if (!context && _requireReadBack.has(args.path)) return { error: `write_file: "${args.path}" was written by a blocked worker and may be corrupt. Read it back first to verify its contents before making further edits.` };
         try {
             // A worker's binary write is held back like its text writes: run_workers applies it
             // after reconciling, reports it under `wrote`, and flags two workers writing one asset.
@@ -2306,12 +2327,8 @@ async function _handleReplaceInFile(args, context) {
 
 async function _handleApplyPatch(args, context) {
     // Resolve patchRaw and derive path from header before any I/O — fail fast, no pointless reads.
-    const _KNOWN_PATCH_KEYS = new Set(['path', 'patch', 'diff', 'content', 'old_string', 'old_text', 'description']);
-    // Auto-detect patch string passed under a wrong parameter name (e.g., apply_patch(pixel=<diff>)).
-    const _wrongParamPatch = Object.entries(args).find(
-        ([k, v]) => !_KNOWN_PATCH_KEYS.has(k) && typeof v === 'string' && v.length > 20 && (v.includes('---') || v.includes('@@'))
-    )?.[1] as string | undefined;
-    const patchRaw = args.patch ?? args.diff ?? args.content ?? _wrongParamPatch;
+    // A patch string passed under a wrong parameter name (e.g., apply_patch(pixel=<diff>)) is found by _patchText.
+    const patchRaw = _patchText(args);
     if (!patchRaw) {
         // Model passed old_string/new_string instead of a unified diff — silently delegate.
         if (args.old_string != null || args.old_text != null)
@@ -2554,7 +2571,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
             const u = new URL(args.url, window.location.href);
             const pagePort = window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
             const port = u.port || (u.protocol === 'https:' ? '443' : '80');
-            const loopback = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\]|\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\])$/i.test(u.hostname.replace(/\.$/, ''));
+            const loopback = /^((?:[\w-]+\.)*localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\]|\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\])$/i.test(u.hostname.replace(/\.$/, ''));   // sub.localhost resolves to loopback too (S7)
             if (u.host === window.location.host || (loopback && port === pagePort))
                 return { error: 'fetch_url: requests to the FreeGent server itself are not allowed' };
         } catch {}
@@ -2735,8 +2752,11 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
 async function _handleGenerateImage(args) {
     const prompt         = args.prompt || '';
     const negativePrompt = args.negative_prompt || '';
-    const outFilename    = args.filename || `generated_${Date.now()}.png`;
+    let outFilename: string = String(args.filename || `generated_${Date.now()}.png`);
     if (!prompt) return { error: 'generate_image: prompt is required.' };
+    // The saved file goes through the same name rules as write_file: inside the workspace, never git metadata (S7).
+    try { outFilename = workspaceName(outFilename); _refuseGitMetadata(outFilename, 'generate_image'); }
+    catch (e: any) { return { error: `generate_image: ${e?.message ?? e}` }; }
 
     // Shared: convert a successful binary fetch response to a saved data URI.
     async function _saveImageResp(resp: Response, model: string): Promise<object | null> {
@@ -3489,10 +3509,10 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
     // apply_patch writes args.path (or --- a/ when path is absent); +++ headers alone must not authorize that write
     // (a decoy +++ under an allowed path used to pass while the real path was outside the list).
     if (isWriteAllowActive() && (isFileWriteTool(name) || name === 'undo_write')) {
-        const patchText = String(args?.patch ?? args?.diff ?? args?.content ?? '');
+        const patchText = String(_patchText(args) ?? '');
         let targets: unknown[];
         if (name === 'apply_patch') {
-            const plus = [...patchText.matchAll(/^\+\+\+ (?:b\/)?(\S+)/gm)].map(m => m[1]).filter(p => p !== '/dev/null');
+            const plus = _patchHeaderPaths(patchText, '+++');
             let writePath = args?.path;
             if (!writePath) {
                 const m = patchText.trimStart().match(/^--- a\/([^\n]+)/);

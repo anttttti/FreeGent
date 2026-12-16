@@ -712,7 +712,7 @@ function _originOk(origin) {
 function _httpsNoCreds(target) {
     try {
         const u = new URL(target);
-        return u.protocol === 'https:' && !u.username && !u.password;
+        return u.protocol === 'https:' && !u.username && !u.password && !u.port;   // a key goes to the provider's own port only, as in dev-api.ts
     } catch { return false; }
 }
 
@@ -840,6 +840,63 @@ function _byteCap(max) {
 }
 
 // For GET fetch_url requests: allow any public HTTPS URL.
+// BEGIN address-class (a copy of address-class.ts; tests/address-class.test.ts holds the two equal on a vector set)
+function _v4a(a) {
+    const m = a.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (!m) return null;
+    const n = m.slice(1).map(Number);
+    return n.every(x => x <= 255) ? n : null;
+}
+function _ipv6Groups(a) {
+    if (!a.includes(':')) return null;
+    let s = a;
+    const tail = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
+    if (tail) {
+        const q = _v4a(tail[1]);
+        if (!q) return null;
+        s = s.slice(0, -tail[1].length) + ((q[0] << 8) | q[1]).toString(16) + ':' + ((q[2] << 8) | q[3]).toString(16);
+    }
+    const halves = s.split('::');
+    if (halves.length > 2) return null;
+    const side = t => t === '' ? [] : t.split(':');
+    const head = side(halves[0]), rest = halves.length === 2 ? side(halves[1]) : [];
+    if (halves.length === 1 && head.length !== 8) return null;
+    const fill = 8 - head.length - rest.length;
+    if (halves.length === 2 ? fill < 1 : fill !== 0) return null;
+    const groups = [...head, ...Array(halves.length === 2 ? fill : 0).fill('0'), ...rest].map(g => /^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN);
+    return groups.length === 8 && groups.every(n => !Number.isNaN(n)) ? groups : null;
+}
+function _classifyV4a(x, y) {
+    if (x === 169 && y === 254) return 'linklocal';
+    if (x === 0 || x === 10 || x === 127 || x >= 224) return 'private';
+    if (x === 172 && y >= 16 && y <= 31) return 'private';
+    if (x === 192 && y === 168) return 'private';
+    if (x === 100 && y >= 64 && y <= 127) return 'private';
+    if (x === 198 && (y === 18 || y === 19)) return 'private';
+    return 'public';
+}
+function _classifyAddress(addr) {
+    const a = String(addr).toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+    const v4 = _v4a(a);
+    if (v4) return _classifyV4a(v4[0], v4[1]);
+    const g = _ipv6Groups(a);
+    if (!g) return 'private';
+    const low = n => _classifyV4a(g[n] >> 8, g[n] & 255);
+    const zeros = n => g.slice(0, n).every(v => v === 0);
+    if (zeros(7) && g[7] <= 1) return 'private';
+    if (zeros(5) && g[5] === 0xffff) return low(6);
+    if (zeros(4) && g[4] === 0xffff && g[5] === 0) return low(6);
+    if (zeros(6)) return low(6);
+    if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) return low(6);
+    if (g[0] === 0x64 && g[1] === 0xff9b) return 'private';
+    if (g[0] === 0x2002) return _classifyV4a(g[1] >> 8, g[1] & 255);
+    if (g[0] === 0x2001 && g[1] === 0) return 'private';
+    if ((g[0] & 0xffc0) === 0xfe80) return 'linklocal';
+    if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xff00) === 0xff00) return 'private';
+    return 'public';
+}
+// END address-class
+
 // Block private/reserved ranges to prevent SSRF attacks. (Workers can't reach private networks
 // anyway; this keeps the check honest.) Applied again to every redirect hop.
 function _publicUrlOk(target) {
@@ -848,12 +905,8 @@ function _publicUrlOk(target) {
         if (u.protocol !== 'https:') return false;
         let h = u.hostname.toLowerCase().replace(/\.$/, '');
         if (h === 'localhost' || h.endsWith('.localhost')) return false;
-        // IPv6 literal: loopback, unspecified, unique-local, link-local, IPv4-mapped
-        if (h.startsWith('[')) {
-            h = h.slice(1, -1);
-            if (h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || /^ff/.test(h) || h.startsWith('::ffff:')) return false;
-            return true;
-        }
+        // IPv6 literal, in any spelling: judged like the IPv4 address it carries (mapped, translated, NAT64, 6to4) or by its own range
+        if (h.startsWith('[')) return _classifyAddress(h.slice(1, -1)) === 'public';
         const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
         if (!m) return true;
         const [a, b] = [Number(m[1]), Number(m[2])];

@@ -21,7 +21,7 @@ describe('injectIntoHead', () => {
     });
     it('does not put the markup inside <noscript>, whose content the browser reads as text', () => {
         expect(injectIntoHead('<!doctype html><html><noscript><head></noscript><head><title>t</title></head>', 'S'))
-            .toBe('<!doctype html><html><noscript><head></noscript><head>S<title>t</title></head>');
+            .toBe('<!doctype html><html>S<noscript><head></noscript><head><title>t</title></head>');   // the noscript opens the head: the policy goes before it (S8)
     });
     it('ignores a <head> inside a comment, so the policy lands in the real head (O019)', () => {
         expect(injectIntoHead('<!doctype html><!-- <head> --><html><head><title>t</title></head>', 'S'))
@@ -31,7 +31,7 @@ describe('injectIntoHead', () => {
     it('finds the head the browser finds: not in template, textarea or script text, not in a quoted attribute; a `>` inside a quoted attribute of the head is part of the tag (X008)', () => {
         const real = '<head><title>t</title></head><body>b</body>';
         for (const decoy of ['<template><head></template>', '<textarea><head></textarea>', '<script>var s = "<head>";</script>', '<div title="<head>"></div>'])
-            expect(injectIntoHead(`<!doctype html><html>${decoy}${real}`, 'S')).toBe(`<!doctype html><html>${decoy}<head>S<title>t</title></head><body>b</body>`);
+            expect(injectIntoHead(`<!doctype html><html>${decoy}${real}`, 'S')).toBe(`<!doctype html><html>S${decoy}<head><title>t</title></head><body>b</body>`);   // an element before <head> opens the head itself, so the policy precedes it (S8)
         expect(injectIntoHead('<html><head data-x="a > b"><title>t</title></head>', 'S')).toBe('<html><head data-x="a > b">S<title>t</title></head>');
         // The policy lands in the live head: the parsed document has the meta in its head.
         const doc = new DOMParser().parseFromString(injectIntoHead('<!doctype html><template><head></template><head><title>t</title></head><body>b</body>', '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'), 'text/html');

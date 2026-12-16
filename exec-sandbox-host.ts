@@ -68,7 +68,7 @@ function _onMessage(e: MessageEvent): void {
     } else if (d.fg === 'net') {
         void _answerNet(d,frame.contentWindow!);
     } else if (d.fg === 'net-check') {
-        try { _vetNet(d); frame.contentWindow!.postMessage({ fg: 'net-reply', id: d.id }, '*'); }
+        try { _requireRunning('network'); _vetNet(d); frame.contentWindow!.postMessage({ fg: 'net-reply', id: d.id }, '*'); }
         catch (err: any) { frame.contentWindow!.postMessage({ fg: 'net-reply', id: d.id, error: String(err?.message ?? err) }, '*'); }
     } else if (d.fg === 'package-cache') {
         void _answerPackageCache(d,frame.contentWindow!);
@@ -76,6 +76,22 @@ function _onMessage(e: MessageEvent): void {
         for (const l of eventListeners.get(d.name) ?? []) l(d.data);
     }
 }
+
+// The frame is one long-lived page: a timer or listener that code left behind must not keep using the host's network or package cache once its call ended (S6).
+function _requireRunning(what: string): void {
+    if (!pending.size) throw new Error(`no command is running: ${what} is not available to the sandbox`);
+}
+// The path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file); credential checks look at it and at the raw string.
+function _wsNorm(path: string): string {
+    const out: string[] = [];
+    for (const raw of path.trim().replace(/^[A-Za-z]:[\\/]/, '').replace(/\\/g, '/').split('/')) {
+        const seg = raw.trim(); if (!seg || seg === '.') continue;
+        if (seg === '..') { out.pop(); continue; }
+        out.push(seg.replace(/[. ]+$/, '') || seg);   // Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading
+    }
+    return out.join('/');
+}
+const _isCred = (path: unknown): boolean => typeof path === 'string' && (isCredentialPath(path) || isCredentialPath(_wsNorm(path)));
 
 async function _answerWorkspace(d: any, target:Window): Promise<void> {
     const reply = (msg: any) => target.postMessage({ fg: 'ws-reply', id: d.id, ...msg }, '*');
@@ -96,13 +112,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             if (d.op === 'agentWriteFile' && typeof content === 'string' && content.length > EXEC_WRITE_MAX_CHARS) throw new Error(`workspace write of ${(content.length / 1048576).toFixed(0)} M characters refused: over the ${EXEC_WRITE_MAX_CHARS >> 20} M a single write may hold`);   // SB1
             if (typeof path !== 'string' || d.args.length > (d.op === 'agentWriteFile' ? 3 : 1) || (d.op === 'agentWriteFile' && (typeof content !== 'string' || (encoding != null && typeof encoding !== 'string'))))
                 throw new Error(`workspace op ${d.op}: the arguments are not (path, content, encoding)`);
-            // On the raw path and on the path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file).
-            const _norm = (() => { const out: string[] = []; for (const raw of path.trim().replace(/^[A-Za-z]:[\\/]/, '').replace(/\\/g, '/').split('/')) {
-                const seg = raw.trim(); if (!seg || seg === '.') continue;
-                if (seg === '..') { out.pop(); continue; }
-                out.push(seg.replace(/[. ]+$/, '') || seg);   // Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading
-            } return out.join('/'); })();
-            if (isCredentialPath(path) || isCredentialPath(_norm)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
+            if (_isCred(path)) throw new Error(`${path} holds credentials: a command in the sandbox cannot change it`);
         }
         // The shell's raw record read goes through the folder for local/ paths, as every other read does (codex R268).
         const fn = (globalThis as any)[d.op === 'readWorkspaceFile' ? 'readWorkspaceRecord' : d.op] ?? (globalThis as any)[d.op];
@@ -111,7 +121,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
             ? (d.op === 'agentWriteFile' ? fn(d.args[0], d.args[1], d.args[2] ?? null, { epoch }) : fn(d.args[0], { epoch }))
             : fn(...d.args));
         // A credential file the shell reads is remembered at once, so a request later in the same command (`curl -d @.env`) is checked against it (_vetNet; review of 0c7051f).
-        if (!_WS_WRITES.has(d.op) && typeof d.args?.[0] === 'string' && isCredentialPath(d.args[0])) {
+        if (!_WS_WRITES.has(d.op) && _isCred(d.args?.[0])) {   // by its normalised name too: `.env/` was read untracked (S6)
             // A local/ record from the synced folder arrives as base64: remember its text, not the encoding.
             const text = typeof value === 'string' ? value : typeof value?.content !== 'string' ? '' : value.encoding === 'base64' ? bytesToText(base64ToBytes(value.content)) : value.content;
             if (text) noteSecrets(d.args[0], text);
@@ -124,6 +134,7 @@ async function _answerWorkspace(d: any, target:Window): Promise<void> {
 
 async function _answerPackageCache(d:any, target:Window): Promise<void> {
     try {
+        _requireRunning('the package cache');
         const {handlePackageCacheRequest} = await import('./shiro/wasi-packages.js');
         const value = await handlePackageCacheRequest(d.request);
         target.postMessage({fg:'package-cache-reply',id:d.id,value},'*',value instanceof ArrayBuffer ? [value] : []);
@@ -165,6 +176,7 @@ async function _answerNet(d: any, target:Window): Promise<void> {
     const reply = (msg: any, transfer: Transferable[] = []) =>
         target.postMessage({ fg: 'net-reply', id: d.id, ...msg }, '*', transfer);
     try {
+        _requireRunning('the network');
         const url = String(d.url ?? '');
         if (!/^https?:\/\//i.test(url)) throw new Error('only http(s) URLs can be fetched');
         _vetNet(d);

@@ -718,6 +718,7 @@ declare global {
     var agentDeleteFile: any;
     var agentListFiles: any;
     var workspaceName: (path: string) => string;
+    var _refuseGitMetadata: (path: string, op: string) => void;
     var workspaceRootDir: () => string;
     var agentListFilesInDir: (dir: string) => Promise<Array<{name: string}>>;
     var agentHiddenDirs: () => Promise<string[]>;
