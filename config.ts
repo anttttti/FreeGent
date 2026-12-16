@@ -67,12 +67,13 @@ export { ALL_TOOL_NAMES, OPT_IN_TOOLS };
 
 // Persist DISABLED tools rather than enabled ones, so tools shipped in a later version
 // default to on instead of staying invisible until the user re-checks them.
-export const enabledTools = (() => {
+const _loadEnabledTools = (): string[] => {
     const disabled = _storedJson(KEYS.DISABLED_TOOLS, null, true);
-    if (disabled) return new Set(ALL_TOOL_NAMES.filter(t => !disabled.includes(t)));
+    if (disabled) return ALL_TOOL_NAMES.filter(t => !disabled.includes(t));
     // Fresh install (no saved prefs): opt-in tools disabled by default.
-    return new Set(ALL_TOOL_NAMES.filter(t => !OPT_IN_TOOLS.has(t)));
-})();
+    return ALL_TOOL_NAMES.filter(t => !OPT_IN_TOOLS.has(t));
+};
+export const enabledTools = new Set<string>(_loadEnabledTools());
 
 // Cowork-mode tool enablement. Same persistence pattern as enabledTools.
 // Default: all tools enabled in chat are also enabled in cowork, plus update_task_status
@@ -80,12 +81,20 @@ export const enabledTools = (() => {
 // replace_in_file (cowork edits files; a targeted replace beats rewriting or scripting a change).
 // Saved preferences win: a user whose saved list already disables it keeps it off until they enable it.
 const COWORK_ONLY_DEFAULTS = new Set(['update_task_status', 'write_file', 'replace_in_file']);
-export const coworkEnabledTools = (() => {
+const _loadCoworkTools = (): string[] => {
     const disabled = _storedJson(KEYS.DISABLED_TOOLS_COWORK, null, true);
-    if (disabled) return new Set(ALL_TOOL_NAMES.filter(t => !disabled.includes(t)));
+    if (disabled) return ALL_TOOL_NAMES.filter(t => !disabled.includes(t));
     // Fresh install: same as chat defaults, plus cowork-only defaults.
-    return new Set(ALL_TOOL_NAMES.filter(t => !OPT_IN_TOOLS.has(t) || COWORK_ONLY_DEFAULTS.has(t)));
-})();
+    return ALL_TOOL_NAMES.filter(t => !OPT_IN_TOOLS.has(t) || COWORK_ONLY_DEFAULTS.has(t));
+};
+export const coworkEnabledTools = new Set<string>(_loadCoworkTools());
+// Another tab changed which tools are on: this tab's sets follow (they were read once at load and kept the old choice until a reload). Updated in place: other modules hold the sets.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (e: StorageEvent) => {
+        if (e.key === KEYS.DISABLED_TOOLS) { enabledTools.clear(); for (const t of _loadEnabledTools()) enabledTools.add(t); }
+        else if (e.key === KEYS.DISABLED_TOOLS_COWORK) { coworkEnabledTools.clear(); for (const t of _loadCoworkTools()) coworkEnabledTools.add(t); }
+    });
+}
 
 // ── Mode ───────────────────────────────────────────────────────────────────
 // Global UX mode: 'chat' (default) | 'cowork'.

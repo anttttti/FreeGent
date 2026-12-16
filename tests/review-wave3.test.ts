@@ -125,3 +125,17 @@ describe('NodeSqliteAdapter reads back what it logs (adapter drift)', () => {
         await a.close();
     });
 });
+
+describe('wave 6: another tab\'s tool choice reaches this tab', () => {
+    it('a storage event on the disabled-tools key re-reads the enabled set in place', async () => {
+        const { enabledTools } = await import('../config.js');
+        const { KEYS } = await import('../storage-keys.js');
+        expect(enabledTools.has('read_file')).toBe(true);
+        localStorage.setItem(KEYS.DISABLED_TOOLS, JSON.stringify(['read_file']));
+        window.dispatchEvent(new StorageEvent('storage', { key: KEYS.DISABLED_TOOLS }));
+        expect(enabledTools.has('read_file')).toBe(false);
+        localStorage.removeItem(KEYS.DISABLED_TOOLS);
+        window.dispatchEvent(new StorageEvent('storage', { key: KEYS.DISABLED_TOOLS }));
+        expect(enabledTools.has('read_file')).toBe(true);
+    });
+});
