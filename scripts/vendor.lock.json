@@ -142,9 +142,8 @@
   },
   {
    "file": "purify.min.js",
-   "sha256": "647398d1da8749a1ad61a609d387305f139ec90ac303584cc7d316b59c30fd37",
-   "version": "DOMPurify 2.5.7",
-   "eol": "DOMPurify 2.x is end of life; move to 3.x after checking the browser floor"
+   "sha256": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
+   "version": "DOMPurify 3.5.1"
   },
   {
    "file": "symbols.woff2",
