@@ -124,8 +124,10 @@ describe('buildChatPayload — reasoning_content stripping (strict-provider 422 
 describe('buildChatPayload — provider quirks', () => {
     it('openrouter → include_reasoning, tools WITHOUT tool_choice', () => {
         const p = window.buildChatPayload({ provider: 'openrouter', model: 'm' },
-            { ...base, tools: [{ type: 'function' }] });
+            { ...base, thinkingBudget: -1, tools: [{ type: 'function' }] });
         expect(p.include_reasoning).toBe(true);
+        // Thinking switched off (budget 0): the reasoning is not asked for.
+        expect(window.buildChatPayload({ provider: 'openrouter', model: 'm' }, { ...base, thinkingBudget: 0, tools: [{ type: 'function' }] }).include_reasoning).toBeUndefined();
         expect(p.tools).toHaveLength(1);
         expect('tool_choice' in p).toBe(false);
     });

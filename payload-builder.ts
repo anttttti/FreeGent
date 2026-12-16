@@ -207,7 +207,7 @@ export function withReasoningEcho(messages: any[]): any[] {
         : { ...m, reasoning_content: _text(m.reasoning_content) || Array.from(_text(m.content).trim()).slice(0, STAND_IN_CHARS).join('') || REASONING_NOT_KEPT });   // by code point: a cut inside an emoji left a lone surrogate
 }
 /** The request without the thinking controls (the resend after a model refused them). */
-const _THINKING_TOP = ['reasoning_budget', 'reasoning_effort', 'reasoning', 'thinking', 'thinking_token_budget'];
+const _THINKING_TOP = ['reasoning_budget', 'reasoning_effort', 'reasoning', 'thinking', 'thinking_token_budget', 'include_reasoning'];
 const _THINKING_KWARGS = ['enable_thinking', 'preserve_thinking'];
 // Does the request still carry a thinking control? A refusal of a request that does is worth one resend without them, even when the model was already
 // marked: a parallel worker's request built before the mark gets its 400 after it (nvidia glm-5.3-flash, bursts of 3-5 dead worker turns, 2026-12).
@@ -333,7 +333,7 @@ export function buildChatPayload(ep: any, {
                 tool_choice: forceToolCall ? 'required' : 'auto',
             }),
         }),
-        ...(provider === 'openrouter' && { include_reasoning: true }),
+        ...(provider === 'openrouter' && thinkingBudget !== 0 && { include_reasoning: true }),   // not when thinking is switched off
         ..._thinkingFields(provider, isCustom, modelRejectsThinkingFields(`${provider}|${ep?.model ?? ''}`) ? -1 : thinkingBudget, preserveThinking, ep?.model ?? ''),
         // No value (the user cleared the field): the key is left out, so the server uses its own default.
         ...(temperature != null && { temperature }),

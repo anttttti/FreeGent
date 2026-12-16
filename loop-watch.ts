@@ -18,7 +18,11 @@ export function trackOp<T>(label: string, work: Promise<T>): Promise<T> {
     work.then(done, done);
     return work;
 }
-export function activeOps(now = Date.now()): string[] { return [..._ops.values()].filter(o => now - o.at < OP_MAX_AGE_MS).map(o => o.label); }
+export function activeOps(now = Date.now()): string[] {
+    // A hung operation is dropped for good once it is too old to be named (it was kept in the map for the life of the process).
+    if (now === Date.now()) for (const [id, o] of _ops) if (now - o.at >= OP_MAX_AGE_MS) _ops.delete(id);
+    return [..._ops.values()].filter(o => now - o.at < OP_MAX_AGE_MS).map(o => o.label);
+}
 
 export interface Stall {
     /** How long the loop was held beyond the interval, in ms. */
