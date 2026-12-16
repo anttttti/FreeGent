@@ -561,6 +561,11 @@ async function pickWorkspaceFiles(heading = 'Attach files from the workspace'): 
         cancel.onclick = () => close([]);
         overlay.onclick = e => { if (e.target === overlay) close([]); };
         ok.onclick = () => close([...chosen]);
+        // Enter in the filter attaches what is ticked, Escape closes the list (a keyboard could not finish it before).
+        overlay.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close([]); }
+            else if (e.key === 'Enter' && e.target === filter) { e.preventDefault(); close([...chosen]); }
+        });
         filter.focus();
     });
 }
