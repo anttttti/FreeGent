@@ -1,6 +1,8 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
+import { CKPT_MAX, foldCheckpointDeltas, replayCkpts } from './checkpoint-delta.js';
+export { CKPT_MAX, foldCheckpointDeltas };
 import { buildFileTreeFrom } from './file-tree.js';
 import { restoreRoleForChat, clearMainAgentRole } from './workers.js';
 import { sessionLoadHistoryStrict, sessionSaveHistory, sessionHas, sessionDeleteChat, sessionSyncChatList } from './session-store.js';
@@ -510,18 +512,6 @@ async function _saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> 
 // A chat's snapshots are a chain of deltas (replay from the first), so the oldest cannot simply be deleted: its changes are folded into the next
 // one, which then starts the chain. Past CKPT_MAX snapshots the oldest pairs are folded; restoring to a snapshot that was folded away is no
 // longer possible (a restore point that old is not one the Rewind list can still offer). Unbounded, every message of every chat kept a record forever (ZE25e).
-export const CKPT_MAX = 100;
-export function foldCheckpointDeltas(a: any, b: any): any {
-    const fold = (x: any[], y: any[]) => {
-        const last = new Map<string, any>();
-        for (const f of [...x, ...y]) last.set(f.name, f);
-        // A file whose last operation is a delete has nothing before the new start to delete from: it leaves the chain.
-        return [...last.values()].filter(f => f.content !== null).map(f => ({ ...f, op: 'add' }));
-    };
-    // Local files of two different folders are not one history: a's local changes do not carry into a record of another folder.
-    const sameFolder = (a.localFolder ?? null) === (b.localFolder ?? null);
-    return { ...b, idbDelta: fold(a.idbDelta ?? [], b.idbDelta ?? []), localDelta: fold(sameFolder ? (a.localDelta ?? []) : [], b.localDelta ?? []) };
-}
 async function _foldOldCheckpoints(chatId: any): Promise<void> {
     let ckpts = await _getCkptsForChat(chatId);
     while (ckpts.length > CKPT_MAX) {
@@ -593,15 +583,6 @@ async function restoreCheckpointWorkspace(chatId: any, ckptId: any) {
 }
 
 // Workspace state after replaying a chat's snapshot deltas up to index `upto` (inclusive).
-function _replayCkpts(ckpts: any, upto: any) {
-    const idb = Object.create(null), local = Object.create(null);
-    for (let i = 0; i <= upto && i < ckpts.length; i++) {
-        for (const f of ckpts[i].idbDelta)   { if (f.content === null) delete idb[f.name];   else idb[f.name]   = f.content; }
-        for (const f of ckpts[i].localDelta) { if (f.content === null) delete local[f.name]; else local[f.name] = f.content; }
-    }
-    return { idb, local };
-}
-
 // What a chat's first and last workspace snapshots hold, for the Chats tab: the start state is the
 // workspace as it was when the chat's first message was sent, the end state the one after its
 // last turn. Returns null for a chat with no snapshots.
@@ -609,7 +590,7 @@ async function getChatSnapshotInfo(chatId: any) {
     const ckpts = await _getCkptsForChat(chatId);
     if (!ckpts.length) return null;
     const summarize = (idx: any) => {
-        const st = _replayCkpts(ckpts, idx);
+        const st = replayCkpts(ckpts, idx);
         const all = { ...st.idb, ...Object.fromEntries(Object.entries(st.local).map(([k, v]) => ['local/' + k, v])) };
         let bytes = 0;
         for (const v of Object.values(all)) bytes += (v as any)?.length || 0;

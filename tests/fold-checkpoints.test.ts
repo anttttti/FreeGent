@@ -12,3 +12,15 @@ describe('foldCheckpointDeltas', () => {
         expect(r.localDelta.map((x: any) => x.name)).toEqual(['c']);
     });
 });
+
+describe('replayCkpts', () => {
+    it('replays the deltas up to a record, a delete removing the file', async () => {
+        const { replayCkpts } = await import('../checkpoint-delta.js');
+        const c = [
+            { idbDelta: [{ name: 'a', content: '1' }, { name: 'b', content: '1' }], localDelta: [] },
+            { idbDelta: [{ name: 'a', content: '2' }, { name: 'b', content: null }], localDelta: [{ name: 'x', content: 'l' }] },
+        ];
+        expect(replayCkpts(c, 0).idb).toEqual({ a: '1', b: '1' });
+        expect(replayCkpts(c, 1)).toEqual({ idb: { a: '2' }, local: { x: 'l' } });
+    });
+});
