@@ -122,7 +122,10 @@ const _STALE_SNAPSHOT = '<!--fg-stale-snapshot-->';
 async function _saveHtml(chatId: any, html: any): Promise<boolean> {
     // Persist to IDB — durable local store with no hard size limit.
     // localStorage is written synchronously by saveHistory() before this is called.
-    return await _idbPut(chatId, html);
+    const ok = await _idbPut(chatId, html);
+    // A save that was still in flight when the chat was deleted lands after the delete and brings the snapshot back: take it out again.
+    if (ok && !getChatList().some((c: any) => c.id === chatId)) { try { await _deleteHtml(chatId); } catch { /* the next delete or prune takes it */ } }
+    return ok;
 }
 
 async function _loadHtml(chatId: any) {
