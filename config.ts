@@ -48,22 +48,22 @@ function _storedJson(key: string, fallback: any, array = false): any {
 }
 const activeSkills       = new Set(_storedJson(KEYS.ACTIVE_SKILLS, [], true));
 const disabledRoles      = new Set(_storedJson(KEYS.DISABLED_ROLES, [], true));
-export function isRoleEnabled(name) { return !disabledRoles.has(name); }
-export function getRoleBody(name)   { return localStorage.getItem(roleBodyKey(name)) || null; }
-function setRoleBody(name, body) {
+export function isRoleEnabled(name: any) { return !disabledRoles.has(name); }
+export function getRoleBody(name: any)   { return localStorage.getItem(roleBodyKey(name)) || null; }
+function setRoleBody(name: any, body: any) {
     if (body !== null && body !== undefined) localStorage.setItem(roleBodyKey(name), body);
     else localStorage.removeItem(roleBodyKey(name));
 }
 // Saved JS source for body_fn roles.  Stored as the full "method() { … }" string returned
 // by body_fn.toString(); executed at runtime via new Function to produce the rendered body.
-export function getRoleBodyFn(name)  { return localStorage.getItem(roleBodyFnKey(name)) || null; }
+export function getRoleBodyFn(name: any)  { return localStorage.getItem(roleBodyFnKey(name)) || null; }
 /** The saved text template of a dynamic role (role-template.ts), or null. */
 export function getRoleBodyTpl(name: string): string | null { return localStorage.getItem(roleBodyTplKey(name)) || null; }
 export function setRoleBodyTpl(name: string, text: string | null): void {
     if (text !== null && text !== undefined) localStorage.setItem(roleBodyTplKey(name), text);
     else localStorage.removeItem(roleBodyTplKey(name));
 }
-function setRoleBodyFn(name, code) {
+function setRoleBodyFn(name: any, code: any) {
     if (code !== null && code !== undefined) localStorage.setItem(roleBodyFnKey(name), code);
     else localStorage.removeItem(roleBodyFnKey(name));
 }
@@ -194,8 +194,8 @@ const _lsCache = new Map();
         const _origSetItem = _StorageProto.setItem;
         const _origRemoveItem = _StorageProto.removeItem;
         const _origClear = _StorageProto.clear;
-        _StorageProto.setItem    = function (k, v) { _lsCache.delete(String(k)); return _origSetItem.call(this, k, v); };
-        _StorageProto.removeItem = function (k)    { _lsCache.delete(String(k)); return _origRemoveItem.call(this, k); };
+        _StorageProto.setItem    = function (k: any, v: any) { _lsCache.delete(String(k)); return _origSetItem.call(this, k, v); };
+        _StorageProto.removeItem = function (k: any)    { _lsCache.delete(String(k)); return _origRemoveItem.call(this, k); };
         _StorageProto.clear      = function ()     { _lsCache.clear(); return _origClear.call(this); };
         // Writes from another tab or window bypass the wrappers above (they patch this window's
         // Storage only), so without this a tab keeps routing chat turns by a model priority
@@ -241,7 +241,7 @@ function migrateStoredKeys() {
     } catch {}
 }
 migrateStoredKeys();
-export const ls = (k, def = '') => {
+export const ls = (k: any, def = '') => {
     let v;
     if (_lsCache.has(k)) v = _lsCache.get(k);
     else { v = localStorage.getItem(k); _lsCache.set(k, v); }
@@ -345,7 +345,7 @@ const _THINK_BUDGETS: Record<string, Record<ThinkingLevel, number>> = {
     nvidia: { default: 0, off: 0, minimal: 1024, low: 4096, medium: 16384, high: 32768, xhigh: 49152, max: 57344 },   // max_tokens is 65536: the answer keeps room
     custom: { default: 0, off: 0, minimal: 1024, low: 4096, medium: 6144,  high: 12288, xhigh: 24576, max: 49152 },   // vllm: sent as thinking_token_budget; 'custom': gates enable_thinking only
 };
-export function thinkingLevelBudget(provider) {
+export function thinkingLevelBudget(provider: any) {
     const level = getThinkingLevel();
     // 'default' means "don't send any thinking field to the endpoint" — sentinel -1 signals
     // payload-builder to skip _thinkingFields() entirely so the endpoint uses its own default.
@@ -599,7 +599,7 @@ function getCustomModels() {
 }
 // localStorage fills up with cached chat histories; on a quota error, evict old chats' caches
 // and retry. Throws if it still does not fit, so callers can tell the user.
-function saveCustomModels(arr) {
+function saveCustomModels(arr: any) {
     (globalThis as any).clearLearnedToolFormats?.();   // and a learned "no tools" (codex R546)
     (globalThis as any).clearLearnedRefusals?.();   // a changed model list may mean a different server: ask it again (images, thinking controls, reasoning echo)
     const val = JSON.stringify(arr);
@@ -835,7 +835,7 @@ function getAllModels() {
     // Exclude custom models whose key duplicates a built-in (avoids duplicates after a
     // built-in is added then the same model is later promoted to the built-in catalog).
     const builtinKeys = new Set(builtins.map(m => `${m.provider}|${m.model}`));
-    const customs = getCustomModels().filter(m => _keepCustom(m) && !builtinKeys.has(`${m.provider}|${m.model}`));
+    const customs = getCustomModels().filter((m: any) => _keepCustom(m) && !builtinKeys.has(`${m.provider}|${m.model}`));
     return [...builtins, ...customs];
 }
 
@@ -914,7 +914,7 @@ export function mainModelListIsEmptyByChoice(): boolean {
 }
 
 export function getMainModelList() {
-    const _validSpec = spec => {
+    const _validSpec = (spec: any) => {
         if (typeof spec !== 'string' || !spec.length) return false;
         if (spec.indexOf('|') < 0) return false;
         // Keep only specs that exist in the current catalog or user-defined custom models.
@@ -943,8 +943,8 @@ export function getMainModelList() {
     }
     return getDefaultMainModelList();
 }
-function saveMainModelList(arr) {
-    const deduped = [...new Set((arr || []).filter(x => typeof x === 'string' && x.length > 0))];
+function saveMainModelList(arr: any) {
+    const deduped = [...new Set((arr || []).filter((x: any) => typeof x === 'string' && x.length > 0))];
     try { setPref(KEYS.MAIN_MODELS, JSON.stringify(deduped)); }
     catch (e) {
         // Quota exceeded — clear and retry
@@ -964,7 +964,7 @@ function resetMainModelList() {
 export function getPausedMainModels(): string[] {
     try { const a = JSON.parse(ls(KEYS.PAUSED_MAIN, '[]')); return Array.isArray(a) ? a : []; } catch { return []; }
 }
-function savePausedMainModels(arr) {
+function savePausedMainModels(arr: any) {
     try { setPref(KEYS.PAUSED_MAIN, JSON.stringify(arr || [])); } catch {}
 }
 
@@ -1174,7 +1174,7 @@ export const AV_CAPABLE_PROVIDERS: ReadonlySet<string> = new Set(['google', 'ope
 const _coversMedia = (entry: any, required: string[]): boolean => required.every(t =>
     (entry.media || ['text']).includes(t) && ((t !== 'audio' && t !== 'video') || AV_CAPABLE_PROVIDERS.has(entry.provider)));
 
-function getMediaCapableSpec(requiredMedia) {
+function getMediaCapableSpec(requiredMedia: any) {
     if (!requiredMedia.length) return null;
     // Prefer explicitly configured media model if it covers all required types
     // Each media type has its own override. The one for the media being sent comes first: they used to be tried in a fixed order, image first, so an
@@ -1199,7 +1199,7 @@ function getMediaCapableSpec(requiredMedia) {
     }
     // Fall back to active main models that cover all required types.
     // Prefer free-tier models (have rpm/rpd limits or :free suffix) over paid ones.
-    const _isFree = (spec, entry) => entry.rpm != null || entry.rpd != null || spec.includes(':free');
+    const _isFree = (spec: any, entry: any) => entry.rpm != null || entry.rpd != null || spec.includes(':free');
     const _capable = getActiveMainModelList().filter(spec => {
         const bar = spec.indexOf('|');
         if (bar < 0) return false;
@@ -1230,9 +1230,9 @@ function getMediaCapableSpec(requiredMedia) {
 function getImageModel() { return ls(KEYS.IMAGE_MODEL, ''); }
 function getAudioModel() { return ls(KEYS.AUDIO_MODEL, ''); }
 function getVideoModel() { return ls(KEYS.VIDEO_MODEL, ''); }
-function saveImageModel(v) { localStorage.setItem(KEYS.IMAGE_MODEL, v || ''); }
-function saveAudioModel(v) { localStorage.setItem(KEYS.AUDIO_MODEL, v || ''); }
-function saveVideoModel(v) { localStorage.setItem(KEYS.VIDEO_MODEL, v || ''); }
+function saveImageModel(v: any) { localStorage.setItem(KEYS.IMAGE_MODEL, v || ''); }
+function saveAudioModel(v: any) { localStorage.setItem(KEYS.AUDIO_MODEL, v || ''); }
+function saveVideoModel(v: any) { localStorage.setItem(KEYS.VIDEO_MODEL, v || ''); }
 // Utility model — single model used for title generation, prompt suggestions, and tool classification.
 // '' (empty / default) = fall through to priority list.
 // Worker model — used for all worker subagent (runWorkerTurn) calls.
@@ -1240,7 +1240,7 @@ function saveVideoModel(v) { localStorage.setItem(KEYS.VIDEO_MODEL, v || ''); }
 // 'priority'          = always force the #1 model in the priority list
 // 'provider|model'    = always use that specific model
 function getWorkerModel() { return ls(KEYS.WORKER_MODEL, ''); }
-function saveWorkerModel(v) { localStorage.setItem(KEYS.WORKER_MODEL, v ?? ''); }
+function saveWorkerModel(v: any) { localStorage.setItem(KEYS.WORKER_MODEL, v ?? ''); }
 
 // 'none'              = all utility LLM calls are disabled (no title gen, no suggestions).
 // 'provider|model'    = use that specific model.
@@ -1260,7 +1260,7 @@ function getUtilityModel() {
     } catch {}
     return 'google|gemma-4-26b-a4b-it';
 }
-function saveUtilityModel(v) { localStorage.setItem(KEYS.UTILITY_MODEL, v ?? ''); }
+function saveUtilityModel(v: any) { localStorage.setItem(KEYS.UTILITY_MODEL, v ?? ''); }
 function isUtilityDisabled() { return getUtilityModel() === 'none'; }
 
 /** The text models the Worker and Utility Model selections list, in their order (by provider|model). */
@@ -1296,7 +1296,7 @@ function getEffectiveUtilityModel() {
 }
 
 // Returns all catalog models supporting a given media type
-function getAllModelsForMedia(mediaType) {
+function getAllModelsForMedia(mediaType: any) {
     return getAllModels().filter(m => (m.media || ['text']).includes(mediaType));
 }
 
@@ -1310,7 +1310,7 @@ function getActiveModel() {
 // An image carried as a data: URI is counted as about 1,000 tokens, what a provider charges for one, not by its base64 length (a 1 MB picture was ~333,000 tokens and
 // started a compaction at once; harness review 3.3).
 const _IMAGE_TOKENS_CHARS = 4000;
-export function estimateTokens(obj) {
+export function estimateTokens(obj: any) {
     const json = JSON.stringify(obj, function (this: any, k, v) {
         if (typeof v !== 'string' || v.length <= _IMAGE_TOKENS_CHARS) return v;
         // a data: URI, or an audio part's raw base64 (`input_audio: { data, format }`)
@@ -1391,7 +1391,7 @@ function updateTokenLabel() {
 }
 
 // ── Pyodide ────────────────────────────────────────────────────────────────
-function updatePyodideStatusEl(text) {
+function updatePyodideStatusEl(text: any) {
     const el = document.getElementById('pyodide-status');
     if (el) el.textContent = text;
 }
@@ -1462,20 +1462,20 @@ function autoloadPyodideIfEnabled() {
     if (localStorage.getItem(KEYS.PYODIDE_AUTOLOAD) === '0') return;
     try { startPyodide(); } catch (e) { console.warn('[pyodide] failed to start:', e); }
 }
-async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_TIMEOUT_MS }: { filepath?: string; signal?: AbortSignal; timeoutMs?: number } = {}) {
+async function runWithPyodide(code: any, { filepath, signal, timeoutMs = PYODIDE_RUN_TIMEOUT_MS }: { filepath?: string; signal?: AbortSignal; timeoutMs?: number } = {}) {
     if (pyodideStatus === 'error') await startPyodide().catch(() => {});   // one more try after a failed start (the worker was torn down)
     if (pyodideStatus === 'loading') await pyodideReadyPromise.catch(() => {});
     if (pyodideStatus !== 'ready') throw new Error('Pyodide not loaded: use another language, or check the Pyodide status in Settings and retry');
     const wsFiles = await listWorkspaceFiles();
     const sentSnap = snapshotWorkspace(wsFiles);
     // Too large to copy into the run: the run cannot see them, so it may not replace them.
-    const omitted = new Set<string>(wsFiles.filter(f => typeof f.content === 'string' && f.content.length > EXEC_FILE_MAX_CHARS).map(f => f.name));
+    const omitted = new Set<string>(wsFiles.filter((f: any) => typeof f.content === 'string' && f.content.length > EXEC_FILE_MAX_CHARS).map((f: any) => f.name));
     const files   = Object.fromEntries(
         wsFiles
-            .filter(f => typeof f.content === 'string' && f.content.length <= EXEC_FILE_MAX_CHARS)
+            .filter((f: any) => typeof f.content === 'string' && f.content.length <= EXEC_FILE_MAX_CHARS)
             // Binary IDB files (encoding='base64') are tagged so the worker writes binary bytes,
             // not the raw base64 string, into Pyodide's IDBFS.
-            .map(f => [f.name, encodeInputFile(f)])
+            .map((f: any) => [f.name, encodeInputFile(f)])
     );
     // Include FSA local-folder files so Python can read and write them at local/ paths, and so the stale-write guard knows what the run saw.
     // Skip large dirs (logs) to keep startup time reasonable.
@@ -1483,7 +1483,7 @@ async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_
     noteCredentialInputs(files);   // what the run reads from a credential file it cannot send out unnamed (review of 0c7051f)
     const id = ++pyodideMsgId;
     return new Promise(resolve => {
-        pyodideCallbacks[id] = async data => {
+        pyodideCallbacks[id] = async (data: any) => {
             const imageNames = [];
             const writeErrors: string[] = [];
             if (data.changedFiles && Object.keys(data.changedFiles).length) {
@@ -1491,7 +1491,7 @@ async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_
                 for (const [name, content] of Object.entries(data.changedFiles as Record<string, string | null>)) {
                     if (changedMeanwhile(name)) { writeErrors.push(`${name}: ${content === null ? 'not deleted' : 'not written'}, the file changed while the code ran; kept the newer version`); continue; }
                     if (content === null) {
-                        await agentDeleteFile(name, { epoch: snapshotEpoch(sentSnap) }).catch(e => writeErrors.push(`delete ${name}: ${(e as any).message ?? e}`));
+                        await agentDeleteFile(name, { epoch: snapshotEpoch(sentSnap) }).catch((e: any) => writeErrors.push(`delete ${name}: ${(e as any).message ?? e}`));
                         continue;
                     }
                     if (omitted.has(name)) { writeErrors.push(omittedFileWriteMessage(name)); continue; }
@@ -1543,7 +1543,7 @@ async function runWithPyodide(code, { filepath, signal, timeoutMs = PYODIDE_RUN_
             `Timed out: the Python run was still going after ${Math.round(timeoutMs / 1000)} s, so it was ended and its file changes were not applied. Look for a loop that never ends or a step that waits forever; split long work into shorter runs.`, 124), timeoutMs);
         signal?.addEventListener('abort', onAbort, { once: true });
         const settle = pyodideCallbacks[id];
-        pyodideCallbacks[id] = data => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); return settle(data); };
+        pyodideCallbacks[id] = (data: any) => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); return settle(data); };
         // The worker can be gone since the awaits above (a privacy change reset the sandbox): say so, not "Cannot read properties of null".
         if (!pyodideWorker) { delete pyodideCallbacks[id]; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); resolve({ stdout: '', stderr: 'The Python worker was restarted before this run started: run it again', exit_code: 1 }); return; }
         pyodideWorker.postMessage({ type: 'run', id, code, files, filepath });
@@ -1633,7 +1633,7 @@ Object.assign(window, {
     setDisabledTools,
 });
 
-function setDisabledTools(disabledList) {
+function setDisabledTools(disabledList: any) {
     enabledTools.clear();
     // OPT_IN_TOOLS are disabled by default and must be explicitly enabled through a
     // dedicated Settings toggle — they are never re-enabled by omission from disabledList.

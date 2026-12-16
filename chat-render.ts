@@ -16,7 +16,7 @@ import { requestKeeper, trimKeptRequest, trimStepText } from './request-trim.js'
 // The SVG is the model's text, put into the page as HTML, so it is not trusted: the frame gets an empty sandbox (no scripts at all,
 // no same-origin), and a <script>, onload= or foreignObject payload does nothing. An SVG image has no use for scripts; its own
 // animation (SMIL, CSS) still runs. (The artifact preview tab is different on purpose: it exists to run what the agent builds.)
-function _makeSvgObject(svgText) {
+function _makeSvgObject(svgText: any) {
     const wm = svgText.match(/<svg[^>]*\bwidth="([\d.]+)"/i);
     const hm = svgText.match(/<svg[^>]*\bheight="([\d.]+)"/i);
     const vb = svgText.match(/\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i);
@@ -33,7 +33,7 @@ function _makeSvgObject(svgText) {
 
 // Route a data-URI or SVG text to the right element type.
 // Models sometimes line-wrap base64 strings; strip all whitespace before decoding.
-function _makeMediaEl(src, alt = '') {
+function _makeMediaEl(src: any, alt = '') {
     const cleanSrc = src.replace(/\s/g, '');
     if (/^data:image\/svg\+xml/i.test(cleanSrc)) {
         try {
@@ -45,7 +45,7 @@ function _makeMediaEl(src, alt = '') {
                 svgText = decodeURIComponent(cleanSrc.replace(/^data:image\/svg\+xml[^,]*,/i, ''));
             }
             return _makeSvgObject(svgText);
-        } catch (e) {
+        } catch (e: any) {
             const div = document.createElement('div');
             div.className = 'chat-media-img';
             div.style.cssText = 'padding:8px;color:var(--text-muted,#888);font-size:0.85em;';
@@ -74,7 +74,7 @@ let _mdImgStore: { src?: string; alt?: string; rawSvg?: string }[] = [];
 export function processImgSlots(container: any): void {
     const store = _mdImgStore;
     _mdImgStore = [];
-    container.querySelectorAll('div.md-img-slot[data-slot]').forEach(div => {
+    container.querySelectorAll('div.md-img-slot[data-slot]').forEach((div: any) => {
         const e = store[+div.dataset.slot];
         if (!e) return;
         if (e.rawSvg) {
@@ -84,16 +84,16 @@ export function processImgSlots(container: any): void {
         }
     });
     // Belt-and-suspenders: catch any SVG/raster imgs marked may have rendered directly
-    container.querySelectorAll('img[src^="data:image/"]').forEach(img => {
+    container.querySelectorAll('img[src^="data:image/"]').forEach((img: any) => {
         img.replaceWith(_makeMediaEl(img.src, img.alt));
     });
     // Wrap any bare <svg> elements that marked passed through as DOM nodes
-    container.querySelectorAll('svg').forEach(svgEl => {
+    container.querySelectorAll('svg').forEach((svgEl: any) => {
         if (!svgEl.closest('iframe')) svgEl.replaceWith(_makeSvgObject(svgEl.outerHTML));
     });
     // Resolve workspace filenames: model wrote ![alt](filename.svg) → marked → <img src="filename.svg">
     // If the filename exists in _pyodideImageStore, replace with the real image.
-    container.querySelectorAll('img').forEach(img => {
+    container.querySelectorAll('img').forEach((img: any) => {
         const src = img.getAttribute('src') || '';
         if (!src || src.startsWith('data:') || /^https?:\/\/|^\/\//.test(src)) return;
         const stored = _pyodideImageStore?.[src];
@@ -225,7 +225,7 @@ export function _workspacePathFromHref(href: string): string | null {
 }
 
 // Render tool output text, substituting [IMAGE:name] markers with media elements.
-function _renderOutputText(pre, text) {
+function _renderOutputText(pre: any, text: any) {
     pre.innerHTML = '';
     if (!text) return;
     const parts = text.split(/(\[IMAGE:[^\]]+\])/);
@@ -330,7 +330,7 @@ export function renderMarkdown(text: any): any {
     // a block element marked always passes through; processImgSlots() resolves it later.
     let preprocessed: string = text.replace(
         /<img\s[^>]*src="(data:[^"]+)"[^>]*\/?>/gi,
-        (match, src) => {
+        (match: any, src: any) => {
             const alt = (match.match(/\balt="([^"]*)"/) || [])[1] || '';
             return `<div class="md-img-slot" data-slot="${_mdImgStore.push({src, alt}) - 1}"></div>`;
         }
@@ -373,7 +373,7 @@ export function renderMarkdown(text: any): any {
         if (e.rawSvg || !/^data:image\/svg\+xml;base64,/i.test((e.src || '').trim())) continue;
         let svgText: string;
         try {
-            svgText = atob(e.src.replace(/^data:image\/svg\+xml;base64,/i, '').replace(/\s/g, ''));
+            svgText = atob((e.src as string).replace(/^data:image\/svg\+xml;base64,/i, '').replace(/\s/g, ''));
         } catch { continue; }
         if (/<\/svg>/i.test(svgText)) continue; // Complete — no fix needed
 
@@ -620,7 +620,7 @@ export function plainTextOf(el: Element, skip: string = 'button, [data-action]')
 const _RESPONSE_CONTROLS = 'button, [data-action], .artifact-run-btn, .agent-turn-diff-row';
 
 export function appendMessage(role: any, html: any, container: HTMLElement | null | undefined = null): HTMLDivElement {
-    const msgs = container || getMessagesEl();
+    const msgs = (container || getMessagesEl()) as HTMLElement;
     const div  = document.createElement('div');
     div.className = `agent-msg agent-msg-${role}`;
     const bubble = document.createElement('div');
@@ -791,7 +791,7 @@ const _stepOutputs = requestKeeper<() => HTMLPreElement[]>((panes) => {
 // continueFrom: rerun from a step box — the graph of `oldDiv` up to (not including) the step holding
 // the box with data-seq `cutSeq` is moved into this new bubble, which then continues it.
 export function createResponsePlaceholder(container: null | undefined = null, opts: { continueFrom?: { oldDiv: HTMLElement; cutSeq: number } } = {}): RenderAdapter & { div: HTMLDivElement } {
-    const msgs = container || getMessagesEl();
+    const msgs = (container || getMessagesEl()) as HTMLElement;
     // Close previous AI turn detail sections when a new response starts.
     msgs?.querySelectorAll('.agent-msg-model').forEach((prevDiv: any) => {
         ['.seq-graph-detail', '.seq-agg-detail'].forEach(sel => {
@@ -1023,7 +1023,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
             });
         }
 
-        function _set(name) {
+        function _set(name: any) {
             if (active) { pres[active].style.display = 'none'; btns[active].classList.remove('step-tab-active'); btns[active].setAttribute('aria-pressed', 'false'); }
             active = name;
             if (name) { pres[name].style.display = ''; btns[name].classList.add('step-tab-active'); btns[name].setAttribute('aria-pressed', 'true'); contentEl.style.display = ''; }
@@ -1037,7 +1037,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         };
     }
 
-    function createTask(stepEl, label, rerunnable = false, isThink = false) {
+    function createTask(stepEl: any, label: any, rerunnable = false, isThink = false) {
         const stepId   = ++taskId;
         const badge    = document.createElement('div'); badge.className = 'seq-task seq-running';
 
@@ -1070,11 +1070,11 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         if (_badgeRerun) badge.appendChild(_badgeRerun);
         stepEl.appendChild(badge);
 
-        let aggEntry: HTMLElement | null = null, aggTabs: ReturnType<typeof _makeTabs> | null = null, entryTimeEl: HTMLElement | null = null, hdrModelEl: HTMLElement | null = null;
-        const _triedModels = [];
+        let aggEntry: HTMLElement | null = null, aggTabs: ReturnType<typeof _makeTabs> = null as any, entryTimeEl: HTMLElement | null = null, hdrModelEl: HTMLElement | null = null;
+        const _triedModels: any[] = [];
 
         function _renderModelEls() {
-            function _fill(el, prefix) {
+            function _fill(el: any, prefix: any) {
                 if (!el) return;
                 el.innerHTML = '';
                 if (!_triedModels.length) return;
@@ -1130,7 +1130,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         liveEl.appendChild(colEl);
 
         let done: boolean = false, latestOut: HTMLSpanElement | null = null, latestThink: HTMLSpanElement | null = null, hasOutput: boolean = false, _scrollRafPending: boolean = false, _innerScrollRafPending: boolean = false;
-        function commit(ref, set) { if (ref) ref.classList.remove('seq-stream-latest'); set(null); }
+        function commit(ref: any, set: any) { if (ref) ref.classList.remove('seq-stream-latest'); set(null); }
 
         function _attachClickInspect() {
             // The bubble's detail pane is looked up at click time: this box may have been moved
@@ -1152,18 +1152,18 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         const _panes = () => [colTabs.pres.Prompt, colTabs.pres.Request, ...(aggTabs ? [aggTabs.pres.Prompt, aggTabs.pres.Request] : [])];
         const handle = {
             markCompact() { badge.classList.add('seq-compact'); },
-            setModel(name) {
+            setModel(name: any) {
                 if (!name) return;
                 if (_triedModels[_triedModels.length - 1] !== name) _triedModels.push(name);
                 _renderModelEls();
             },
-            setTokens(inp, out) {
+            setTokens(inp: any, out: any) {
                 const parts = [];
                 if (inp != null) parts.push(`↑${inp}`);
                 if (out != null) parts.push(`↓${out}`);
                 if (parts.length) tokenEl.textContent = ' ' + parts.join(' ');
             },
-            setPrompt(text) {
+            setPrompt(text: any) {
                 colTabs.pres.Prompt.textContent = text;
                 // Auto-open the Prompt tab in the live column so the step graph
                 // shows content immediately (before Output/Thinking tokens arrive). Not for a finished step: complete() closed its tabs (as in append).
@@ -1172,12 +1172,12 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                 _stepPanes.touch(_panes);
                 scrollBottom(msgs);
             },
-            setRequest(text) {
+            setRequest(text: any) {
                 colTabs.pres.Request.textContent = text;
                 _ensureAggEntry(); aggTabs.pres.Request.textContent = text;
                 _stepPanes.touch(_panes);
             },
-            append(text, type) {
+            append(text: any, type: any) {
                 if (text && _ghostCol && _ghostCol !== colEl) { _ghostColClose?.(); _ghostColClose = null; _ghostCol.remove(); _ghostCol = null; }
                 if (text) hasOutput = true;
                 // A finished step can still get annotations (e.g. "[validation: … — nudging]"
@@ -1258,7 +1258,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                     requestAnimationFrame(() => { _scrollRafPending = false; scrollBottom(msgs); });
                 }
             },
-            setOutput(text) {
+            setOutput(text: any) {
                 if (text && _ghostCol && _ghostCol !== colEl) { _ghostColClose?.(); _ghostColClose = null; _ghostCol.remove(); _ghostCol = null; }
                 if (text) hasOutput = true;
                 latestOut = null;
@@ -1278,8 +1278,8 @@ export function createResponsePlaceholder(container: null | undefined = null, op
             complete() {
                 if (done) return; done = true;
                 _liveHandles.delete(handle);
-                commit(latestOut,   v => latestOut  = v);
-                commit(latestThink, v => latestThink = v);
+                commit(latestOut,   (v: any) => latestOut  = v);
+                commit(latestThink, (v: any) => latestThink = v);
                 _stepOutputs.touch(() => [colTabs.pres.Thinking, colTabs.pres.Output, ...(aggTabs ? [aggTabs.pres.Thinking, aggTabs.pres.Output] : [])]);
                 if (entryTimeEl) entryTimeEl.textContent += ` – ${_fmtTime()}`;
                 _removeStepTimer(_timerEntry); timers.delete(_timerEntry);
@@ -1300,8 +1300,8 @@ export function createResponsePlaceholder(container: null | undefined = null, op
             abort() {
                 if (done) return; done = true;
                 _liveHandles.delete(handle);
-                commit(latestOut,   v => latestOut  = v);
-                commit(latestThink, v => latestThink = v);
+                commit(latestOut,   (v: any) => latestOut  = v);
+                commit(latestThink, (v: any) => latestThink = v);
                 if (entryTimeEl) entryTimeEl.textContent += ` – ${_fmtTime()}`;
                 _removeStepTimer(_timerEntry); timers.delete(_timerEntry);
                 badge.classList.remove('seq-running'); badge.classList.add('seq-stopped');
@@ -1315,14 +1315,14 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                 }
                 _attachClickInspect();
             },
-            markTruncated(reason) {
+            markTruncated(reason: any) {
                 done = true;
                 _liveHandles.delete(handle);
                 // Same finalisation as abort() so the box is inspectable afterwards —
                 // committing the streamed spans and closing the tab groups is what
                 // makes the click-inspect column render its content.
-                commit(latestOut,   v => latestOut  = v);
-                commit(latestThink, v => latestThink = v);
+                commit(latestOut,   (v: any) => latestOut  = v);
+                commit(latestThink, (v: any) => latestThink = v);
                 if (entryTimeEl) entryTimeEl.textContent += ` – ${_fmtTime()}`;
                 _removeStepTimer(_timerEntry); timers.delete(_timerEntry);
                 colTabs.close();
@@ -1349,7 +1349,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
                                setOutput: ()=>{}, setTokens: ()=>{}, append: ()=>{},
                                complete: ()=>{}, abort: ()=>{}, markCompact: ()=>{}, markTruncated: ()=>{} };
 
-    function addStep(labels, rerunnable = false, isThink = false) {
+    function addStep(labels: any, rerunnable = false, isThink = false) {
         if (_finalized) return labels.map(() => _noopTaskHandle);
         if (graphRowEl.style.display === 'none') {
             graphRowEl.style.display = '';
@@ -1372,7 +1372,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         stepCount++;
         graphEl.appendChild(stepEl);
         scrollBottom(msgs);
-        return labels.map(l => createTask(stepEl, l, rerunnable, isThink));
+        return labels.map((l: any) => createTask(stepEl, l, rerunnable, isThink));
     }
 
     function stopAll() {
@@ -1385,7 +1385,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         while (liveEl.firstChild) liveEl.removeChild(liveEl.firstChild);
     }
 
-    function finalize(text) {
+    function finalize(text: any) {
         // Discard streaming preview — the authoritative render below replaces it.
         if (_previewTimer) { clearTimeout(_previewTimer); _previewTimer = null; }
         if (_previewEl) { _previewEl.remove(); _previewEl = null; }

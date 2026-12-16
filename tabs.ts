@@ -39,7 +39,7 @@ function _attrEsc(v: unknown): string {
 
 // The tab shown before the current one: closing a file tab returns there (the Project view, not always the Chat).
 let _curTab = 'chat', _prevTab = 'chat';
-function activateTab(key) {
+function activateTab(key: any) {
     if (key !== _curTab) { _prevTab = _curTab; _curTab = key; }
     // Rail nav button active state
     document.querySelectorAll('.left-rail .rail-nav-btn').forEach(b => b.classList.remove('active'));
@@ -75,7 +75,7 @@ function _tabKeyboard(tab: HTMLElement, activate: () => void): void {
     tab.onkeydown = e => { if (e.target === tab && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(); } };
 }
 
-function openFileTab(name) {
+function openFileTab(name: any) {
     if (fileTabs.has(name)) { activateTab(name); return; }
 
     document.querySelectorAll('.workspace-file-row').forEach(r => {
@@ -165,7 +165,7 @@ function openFileTab(name) {
         saveBtn.textContent = dirty ? '↑ Save ●' : '↑ Save';
         saveBtn.classList.toggle('file-unsaved', dirty);
     };
-    async function doSave(content) {
+    async function doSave(content: any) {
         const locks = (navigator as any).locks;
         const exclusive = <T,>(fn: () => Promise<T>): Promise<T> => locks?.request ? locks.request(`fg-file:${name}`, fn) : fn();
         try {
@@ -207,7 +207,7 @@ function openFileTab(name) {
 
     if (/\.pdf$/i.test(name)) {
         editorWrap.textContent = 'Loading…';
-        readWorkspaceFile?.(name).then(rec => {
+        readWorkspaceFile?.(name).then((rec: any) => {
             if (!rec?.content) {
                 editorWrap.textContent = 'PDF preview unavailable — file is empty.';
                 return;
@@ -250,13 +250,13 @@ function openFileTab(name) {
             iframe.style.cssText = 'flex:1;border:none;width:100%;height:100%;';
             iframe.src = url;
             editorWrap.appendChild(iframe);
-        }).catch(e => { editorWrap.textContent = 'Error loading PDF: ' + e.message; });
+        }).catch((e: any) => { editorWrap.textContent = 'Error loading PDF: ' + e.message; });
         return;
     }
 
     if (/\.(xlsx|xls|ods)$/i.test(name)) {
         editorWrap.textContent = 'Loading…';
-        readWorkspaceFile?.(name).then(async rec => {
+        readWorkspaceFile?.(name).then(async (rec: any) => {
             // The reader is a script that may still be downloading (or have failed earlier): wait for it, retrying a failed one.
             const XL = (globalThis as any).XLSX ?? await (window as any).documentLibrary?.('XLSX', 'script[src*="xlsx"]').catch(() => null);
             if (!rec?.content || !XL) {
@@ -272,7 +272,7 @@ function openFileTab(name) {
             const wb = XL.read(await fixXlsxCharRefs(bytes), { type: 'array' });
             editorWrap.textContent = '';
             editorWrap.style.cssText = 'flex:1;overflow:auto;padding:12px;';
-            wb.SheetNames.forEach(sheetName => {
+            wb.SheetNames.forEach((sheetName: any) => {
                 const label = document.createElement('div');
                 label.style.cssText = 'font-weight:600;font-size:12px;color:var(--muted);margin:8px 0 4px;';
                 label.textContent = sheetName;
@@ -287,7 +287,7 @@ function openFileTab(name) {
                 wrap.appendChild(buildSheetTable(document, rows));
                 editorWrap.appendChild(wrap);
             });
-        }).catch(e => { editorWrap.textContent = 'Error loading spreadsheet: ' + e.message; });
+        }).catch((e: any) => { editorWrap.textContent = 'Error loading spreadsheet: ' + e.message; });
         return;
     }
 
@@ -300,7 +300,7 @@ function openFileTab(name) {
 
     if (previewKind === 'pptx' || previewKind === 'odf' || previewKind === 'docx') {
         editorWrap.textContent = 'Loading…';
-        readWorkspaceFile?.(name).then(async rec => {
+        readWorkspaceFile?.(name).then(async (rec: any) => {
             if (!rec?.content) { editorWrap.textContent = 'Preview unavailable — file is empty.'; return; }
             const bytes = rec.encoding === 'base64' ? _base64ToUint8?.(rec.content) : new TextEncoder().encode(rec.content);
             if (!bytes) { editorWrap.textContent = 'Could not decode the file.'; return; }
@@ -345,13 +345,13 @@ function openFileTab(name) {
             pre.style.cssText = 'margin:0;font-family:inherit;font-size:14px;white-space:pre-wrap;word-break:break-word;';
             pre.textContent = odfText(bytes) || '(no text)';
             editorWrap.appendChild(pre);
-        }).catch(e => { editorWrap.textContent = 'Error loading document: ' + e.message; });
+        }).catch((e: any) => { editorWrap.textContent = 'Error loading document: ' + e.message; });
         return;
     }
 
     if (previewKind === 'audio' || previewKind === 'video') {
         editorWrap.textContent = 'Loading…';
-        readWorkspaceFile?.(name).then(rec => {
+        readWorkspaceFile?.(name).then((rec: any) => {
             if (!rec?.content) { editorWrap.textContent = 'Preview unavailable — file is empty.'; return; }
             const bytes = rec.encoding === 'base64' ? _base64ToUint8?.(rec.content) : new TextEncoder().encode(rec.content);
             if (!bytes) { editorWrap.textContent = 'Could not decode the file.'; return; }
@@ -368,13 +368,13 @@ function openFileTab(name) {
             fail.textContent = `Your browser cannot play this ${previewKind} format — download the file to open it.`;
             el.onerror = () => { el.style.display = 'none'; fail.style.display = ''; };
             editorWrap.append(el, fail);
-        }).catch(e => { editorWrap.textContent = `Error loading ${previewKind}: ` + e.message; });
+        }).catch((e: any) => { editorWrap.textContent = `Error loading ${previewKind}: ` + e.message; });
         return;
     }
 
     if (previewKind === 'image') {
         editorWrap.textContent = 'Loading…';
-        (readFileAsDataUrl?.(name) ?? agentReadFile(name)).then(dataUrl => {
+        (readFileAsDataUrl?.(name) ?? agentReadFile(name)).then((dataUrl: any) => {
             editorWrap.textContent = '';
             editorWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:center;padding:16px;box-sizing:border-box;overflow:auto;';
             const img = document.createElement('img');
@@ -386,7 +386,7 @@ function openFileTab(name) {
                 editorWrap.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;padding:16px;text-align:center;';
             };
             editorWrap.appendChild(img);
-        }).catch(e => {
+        }).catch((e: any) => {
             editorWrap.textContent = 'Error loading image: ' + e.message;
         });
         return;
@@ -394,7 +394,7 @@ function openFileTab(name) {
 
     if (/\.md$/i.test(name)) {
         editorWrap.textContent = 'Loading…';
-        agentReadFile(name).then(async content => {
+        agentReadFile(name).then(async (content: any) => {
             ft.savedContent = content;
             editorWrap.textContent = '';
             editorWrap.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;';
@@ -456,7 +456,7 @@ function openFileTab(name) {
                     }
                 };
             }
-        }).catch(e => {
+        }).catch((e: any) => {
             editorWrap.innerHTML = '';
             const pre = document.createElement('pre');
             pre.className = 'file-panel-pre';
@@ -467,7 +467,7 @@ function openFileTab(name) {
         return;
     }
 
-    agentReadFile(name).then(async content => {
+    agentReadFile(name).then(async (content: any) => {
         ft.savedContent = content;
         editorWrap.textContent = '';
 
@@ -483,7 +483,7 @@ function openFileTab(name) {
 
         ft.editor = await createEditor(editorWrap, name, content, {
             onSave: doSave,
-            onChange(newContent) {
+            onChange(newContent: any) {
                 const dirty = !_sameText(newContent, ft.savedContent);
                 saveBtn.textContent = dirty ? '↑ Save ●' : '↑ Save';
                 saveBtn.classList.toggle('file-unsaved', dirty);
@@ -503,7 +503,7 @@ function openFileTab(name) {
             // createEditor fell back to <pre> — hide save button
             saveBtn.style.display = 'none';
         }
-    }).catch(e => {
+    }).catch((e: any) => {
         editorWrap.innerHTML = '';
         const pre = document.createElement('pre');
         pre.className = 'file-panel-pre';
@@ -525,7 +525,7 @@ if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => 
     }
 });
 
-function closeFileTab(name) {
+function closeFileTab(name: any) {
     const ft = fileTabs.get(name);
     if (!ft) return;
     // Closing throws the editor buffer away: a buffer that differs from the saved file needs the user's say.
@@ -556,7 +556,7 @@ function closeFileTab(name) {
 // games and apps that use localStorage don't crash.
 const _STORAGE_POLYFILL = `<script>(function(){function mk(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(n){var k=Object.keys(d)[n];return k===undefined?null:k},get length(){return Object.keys(d).length}}};['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(_){}}})})();<\/script>`;
 
-function _wrapArtifact(content) {
+function _wrapArtifact(content: any) {
     // Bare SVG document → wrap in HTML so the iframe renders it with full animation support.
     // Without this, srcdoc parses it as HTML quirks mode which breaks SMIL and some CSS anims.
     if (/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/i.test(content)) {
@@ -598,7 +598,7 @@ async function _dataUrlFor(name: string, deps?: Set<string>): Promise<string | n
 // url(...) references to workspace files in CSS become data: URLs, resolved from fromPath (the
 // stylesheet's own file, or the page for inline <style>).
 async function _inlineCssUrls(css: string, fromPath: string, deps?: Set<string>): Promise<string> {
-    return _replaceAsync(css, /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, async (m, q, val) => {
+    return _replaceAsync(css, /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, async (m: any, q: any, val: any) => {
         if (!_isLocalRef(val)) return m;
         const d = await _dataUrlFor(resolvePageRef(val, fromPath), deps);
         return d ? `url(${q || '"'}${d}${q || '"'})` : m;
@@ -630,7 +630,7 @@ function _stripModuleSyntax(src: string): string {
 
 // Recursively inline a JS module: strip import/export statements, inline imported files first.
 // visited guards against circular imports.
-async function _inlineJsModule(path, readFile, visited = new Set()) {
+async function _inlineJsModule(path: any, readFile: any, visited = new Set()) {
     if (visited.has(path)) return '';
     visited.add(path);
     let src = '';
@@ -657,7 +657,7 @@ const _attrOf = (tag: string, name: string): string | null => {
     const m = new RegExp(`(?:^|[^\\w-])${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag);
     return m ? (m[1] ?? m[2] ?? m[3]) : null;
 };
-async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
+async function _inlineWorkspaceRefs(html: any, pagePath = '', deps?: Set<string>) {
     const readFileRaw = typeof agentReadFile === 'function' ? agentReadFile : null;
     if (!readFileRaw) return html;
     const readFile = deps ? (p: string) => { deps.add(p); return readFileRaw(p); } : readFileRaw;
@@ -666,7 +666,7 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
     // Inline <link rel="stylesheet" href="...">
     html = await _replaceAsync(html,
         /<link\b[^>]*>/gi,
-        async (match) => {
+        async (match: any) => {
             // Any attribute order, and the media query stays on the sheet (a print sheet must not style the screen preview) (codex R467, R468).
             if (!/\bstylesheet\b/i.test(_attrOf(match, 'rel') ?? '') || /\balternate\b/i.test(_attrOf(match, 'rel') ?? '')) return match;   // an alternate stylesheet is not applied by default (review of 7bd4d5d)
             const href = _attrOf(match, 'href');
@@ -681,24 +681,24 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
 
     // Remaining url(...) in the page's own <style> blocks resolve from the page.
     html = await _replaceAsync(html, /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
-        async (m, open, css, close) => `${open}${await _inlineCssUrls(css, pagePath, deps)}${close}`);
+        async (m: any, open: any, css: any, close: any) => `${open}${await _inlineCssUrls(css, pagePath, deps)}${close}`);
 
     // Workspace images, media and icons in the page's tags become data: URLs: a srcdoc page has no
     // base URL, so a relative src/href in it would not load.
     // A large src that a script also loads by path is tagged data-fg-asset: the fetch shim then reads it from the
     // element instead of the page carrying a second copy of the same bytes.
     const markupAssets = new Set<string>();
-    html = await _replaceAsync(html, /<(img|audio|video|source|track|input|embed|link)\b[^>]*>/gi, async (tag, name) => {
+    html = await _replaceAsync(html, /<(img|audio|video|source|track|input|embed|link)\b[^>]*>/gi, async (tag: any, name: any) => {
         if (name.toLowerCase() === 'link' && !/\brel=["'][^"']*\b(?:icon|apple-touch-icon|preload)\b/i.test(tag)) return tag;
         let shared = '';
-        const out = await _replaceAsync(tag, /\b(src|href|poster)\s*=\s*(?:(["'])([^"']*)\2|([^\s"'>]+))/gi, async (m, attr, q0, qv, bare) => {
+        const out = await _replaceAsync(tag, /\b(src|href|poster)\s*=\s*(?:(["'])([^"']*)\2|([^\s"'>]+))/gi, async (m: any, attr: any, q0: any, qv: any, bare: any) => {
             const q = q0 || '"', val = q0 ? qv : bare;   // unquoted values and spaces around = are valid HTML (codex R471, R472)
             if (!_isLocalRef(val)) return m;
             const d = await _dataUrlFor(ref(val), deps);
             if (d && attr.toLowerCase() === 'src' && !shared && d.length > 4096 && /^(img|audio|video|source|embed)$/i.test(name)) { shared = ref(val); markupAssets.add(shared); }
             return d ? `${attr}=${q}${d}${q}` : m;
         });
-        return shared ? out.replace(/^<\w+/, m => `${m} data-fg-asset="${shared.replace(/"/g, '&quot;')}"`) : out;
+        return shared ? out.replace(/^<\w+/, (m: any) => `${m} data-fg-asset="${shared.replace(/"/g, '&quot;')}"`) : out;
     });
 
     // Inline <script src="..." [type="module"]>
@@ -706,7 +706,7 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
     // so <script src="..." type="module"> would miss the attribute if checked via attrs.
     html = await _replaceAsync(html,
         /<script\b[^>]*\bsrc\s*=[^>]*><\/script>/gi,
-        async (match) => {
+        async (match: any) => {
             const src = _attrOf(match, 'src');
             if (!src || src.startsWith('http') || src.startsWith('//')) return match;
             try {
@@ -728,7 +728,7 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
     const _STATIC_IMPORT_RE = /^\s*import\s+(?:(?:\*\s+as\s+\w+|(?:\w+|{[^}]*})(?:\s*,\s*(?:\*\s+as\s+\w+|\w+|{[^}]*}))*)\s+from\s+)?['"][^'"]+['"]\s*;?/m;
     html = await _replaceAsync(html,
         /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
-        async (match, attrs, content) => {
+        async (match: any, attrs: any, content: any) => {
             // Skip external-src scripts (already handled above) and scripts without static imports.
             if (/\bsrc=/i.test(attrs)) return match;
             if (!_STATIC_IMPORT_RE.test(content)) return match;
@@ -760,13 +760,13 @@ async function _inlineWorkspaceRefs(html, pagePath = '', deps?: Set<string>) {
     // (const {a}=, const [a]=) and indented/nested declarations are left alone.
     html = html.replace(
         /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
-        (match, attrs, content) => {
+        (match: any, attrs: any, content: any) => {
             if (/\bsrc=/i.test(attrs)) return match; // external src — skip
             // Not a name the window already owns: `const location = {…}` became `window.location = {…}` and navigated the preview, `const name` is coerced to a
             // string (codex R465).
             const out = content.replace(
                 /^(const|let)\s+([a-zA-Z_$][\w$]*)\s*=/gm,
-                (m, _kw, id) => _WINDOW_OWNED.test(id) ? m : `window.${id} =`
+                (m: any, _kw: any, id: any) => _WINDOW_OWNED.test(id) ? m : `window.${id} =`
             );
             return out === content ? match : `<script${attrs}>${out}</script>`;
         }
@@ -934,9 +934,9 @@ window.fetch=function(u,opts){
 }
 
 // Async string replace helper — callback receives (match, ...groups) and returns a Promise.
-async function _replaceAsync(str, re, asyncFn) {
+async function _replaceAsync(str: any, re: any, asyncFn: any) {
     const matches = [];
-    str.replace(re, (match, ...args) => { matches.push({ match, args }); return match; });
+    str.replace(re, (match: any, ...args: any[]) => { matches.push({ match, args }); return match; });
     const results = await Promise.all(matches.map(({ match, args }) => asyncFn(match, ...args)));
     let i = 0;
     return str.replace(re, () => results[i++]);
@@ -1363,7 +1363,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
 // title is the page's workspace path when it is a workspace file; its references resolve from there.
 // Each rebuild of an open preview takes a number; only the newest may write its result, whatever order the asynchronous reads finish in (codex R346).
 let _artifactSeq = 0;
-async function openArtifactTab(title, html, { isPreview = true, generated = false } = {}) {   // generated: a snippet from the chat, whatever file its title names
+async function openArtifactTab(title: any, html: any, { isPreview = true, generated = false } = {}) {   // generated: a snippet from the chat, whatever file its title names
     const deps = new Set<string>();
     const key = `artifact:${title}`;
     const open = fileTabs.get(key);
@@ -1519,7 +1519,7 @@ function refreshOpenFileTab(name: string) {
     }, 150));
 }
 
-function notifyLocalFileChanged(fullPath, content) {
+function notifyLocalFileChanged(fullPath: any, content: any) {
     scheduleArtifactRefresh(fullPath);   // a preview of a Local Folder page is keyed by its local/ path, so the notice keeps it (codex R406)
     const ft = fileTabs.get(fullPath);
     if (!ft) return;
