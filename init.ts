@@ -194,7 +194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (sqliteChats.length > 0 && getChatList().length === 0) {
                 localStorage.setItem(KEYS.CHAT_LIST, JSON.stringify(sqliteChats));
             }
-        } catch {}
+        } catch (e: any) { console.warn('[init] a write or delete failed (line 192):', e?.message ?? e); }
     }
 
     // Guard against module-timing races: if critical globals are missing on first load

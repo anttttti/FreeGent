@@ -175,14 +175,14 @@ async function appendGateNote(taskPath, text) {
             return;
         }
         await agentWriteFile(taskPath, content.trimEnd() + '\n\n' + text + '\n', null, _taskWriteOpts(taskPath));
-    } catch {}
+    } catch (e: any) { console.warn('[qa] a write or delete failed (line 172):', e?.message ?? e); }
 }
 
 async function writeBackgroundReport(message) {
     try {
         await agentWriteFile('memory/bg-report.md',
             `[QA] ${new Date().toISOString()}\n${message}\n`);
-    } catch {}
+    } catch (e: any) { console.warn('[qa] a write or delete failed (line 182):', e?.message ?? e); }
 }
 
 // Gates are listed by what they established: `name ✓` passed, `name ?` could not decide, `name –` skipped.
@@ -195,7 +195,7 @@ async function appendMemoryLog(taskPath, fromStatus, toStatus, gates: string[], 
         let log: string = '';
         try { log = await agentReadFile('memory/log.md'); } catch {}
         await agentWriteFile('memory/log.md', log + line);
-    } catch {}
+    } catch (e: any) { console.warn('[qa] a write or delete failed (line 194):', e?.message ?? e); }
 }
 
 
@@ -1085,7 +1085,7 @@ async function _transitionTask(taskPath, toStatus) {
         try {
             const latest = await agentReadFile(taskPath);
             await agentWriteFile(taskPath, _setFrontmatterField(latest, 'qa', 'unverified'), null, _taskWriteOpts(taskPath));
-        } catch {}
+        } catch (e: any) { console.warn('[qa] a write or delete failed (line 1085):', e?.message ?? e); }
     }
     else if (toStatus === 'done' && /^qa:[ \t]*unverified[ \t]*$/m.test(content)) {
         try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified'), null, _taskWriteOpts(taskPath)); } catch (e: any) { console.warn('[QA] could not mark', taskPath, 'verified:', e?.message); }

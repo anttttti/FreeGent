@@ -508,7 +508,7 @@ async function _ivLog(name, args, check) {
         const line = `${new Date().toISOString()}  [${check.level.toUpperCase()}]  ${name}(${_ivArgs(args)})  — ${check.reason}\n`;
         const existing = await agentReadFile('memory/injection-attempts.md').catch(() => '');
         await agentWriteFile('memory/injection-attempts.md', existing + line);
-    } catch {}
+    } catch (e: any) { console.warn('[tools] a write or delete failed (line 507):', e?.message ?? e); }
 }
 
 // context = { snapshot: LazySnapshot (workers.ts; get() is async), staging: Map } for workers, null for main agent

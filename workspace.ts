@@ -164,7 +164,7 @@ async function _pollFsaChangesOnce() {
         if (skillFileChanged) loadSkills?.();
         if (roleFileChanged)  loadRoles?.();
         if (agentsFileChanged) loadAgentsContext?.();
-    } catch {}
+    } catch (e: any) { console.warn('[workspace] a write or delete failed (line 113):', e?.message ?? e); }
 }
 
 
@@ -3062,7 +3062,7 @@ function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
                     await _clearBaseTexts('folder');
                 }
                 localStorage.setItem('fg_localsync_folder', root);
-            } catch {}
+            } catch (e: any) { console.warn('[workspace] a write or delete failed (line 3057):', e?.message ?? e); }
         }
         const prevImported = asLocal ? _lsGet(_LS_IMPORTED) : {};
         const takenNames = asLocal ? new Set((await listWorkspaceFilesMetaOnly()).map((f: any) => f.name as string)) : new Set<string>();
@@ -3643,7 +3643,7 @@ async function _restoreProjectData(data) {
             for (const c of (typeof getChatList === 'function' ? getChatList() : [])) {
                 if (!(`fg_chat_${c.id}_oh` in (data.chatData || {}))) await sessionSaveHistory(c.id, []);
             }
-        } catch {}
+        } catch (e: any) { console.warn('[workspace] a write or delete failed (line 3642):', e?.message ?? e); }
     }
     // Update project name input
     const nameInput = document.getElementById('project-name-input') as HTMLInputElement | null;
