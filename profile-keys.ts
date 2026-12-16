@@ -12,8 +12,11 @@ export const isCredentialParam = (k: string): boolean => isCredentialKey(k) || /
 // A value that is not a JSON list of models (truncated, another shape) is dropped, not passed on: it can still hold a key (codex R199).
 // A URL that carries a credential: user info, or a query parameter named like a credential (?key=…, ?api_key=…, ?access_token=…), by the rule stored-credentials.ts uses (review of 75c664a).
 export function urlCarriesCredential(v: unknown): boolean {
-    if (typeof v !== 'string' || !/^[a-z][a-z0-9+.-]*:\/\//i.test(v.trim())) return false;
-    try { const u = new URL(v.trim()); return !!u.username || !!u.password || [...u.searchParams].some(([k, val]) => val && isCredentialParam(k)); } catch { return /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(v.trim()); }
+    if (typeof v !== 'string') return false;
+    let t = v.trim();
+    // An address written without its scheme (`user:pw@host/path`, `host/v1?api_key=…`) is read as https://, as the endpoint settings do.
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) { if (/^(?:[^\s/?#@:]+:[^\s/?#@]+@|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?[/?#])/i.test(t)) t = `https://${t}`; else return false; }
+    try { const u = new URL(t); return !!u.username || !!u.password || [...u.searchParams].some(([k, val]) => val && isCredentialParam(k)); } catch { return /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(t); }
 }
 
 export function stripModelKeys(json: string | null | undefined): string | null | undefined {
