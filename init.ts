@@ -157,12 +157,14 @@ async function _doModelWarmup(): Promise<void> {
 installDevLog();   // capture errors/warnings from the start; sends only while a Developer key is saved
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // Key lock on: offer the passkey before anything below sends a request with a key.
-    await globalThis.unlockKeysAtStartup?.().catch((e: Error) => console.warn('[key-vault]', e.message));
+    // The fetch layers go on before anything can send: the passkey prompt below can stay open for as long as the person likes, and the other start-up handlers run meanwhile, so a
+    // privacy level (Local, Provider-only) did not yet apply to what they requested (deep review §1.4). The layers read the Developer key and the level when a request is made, not now.
     installPassHeader();
     installPrivacyGuard();
     installRelaySession();   // its own /session call still passes the privacy guard
     installGuestQuotaWatch();   // outermost: sees the final reply, after a session retry
+    // Key lock on: offer the passkey before anything below sends a request with a key.
+    await globalThis.unlockKeysAtStartup?.().catch((e: Error) => console.warn('[key-vault]', e.message));
     await loadServerKeys(); // load env-var keys from Python server before anything else
     // Back from Connect OpenRouter (?code=…&state=…): exchange the code for a key, then show the result in Settings → Credentials.
     globalThis.handleOpenRouterCallback?.().then((r: boolean | null) => { if (r !== null) showSettings?.('credentials'); }).catch(() => {});

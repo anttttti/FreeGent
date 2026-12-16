@@ -60,3 +60,19 @@ describe('U2: a deletion waits for the save that is running', () => {
         mod.setSessionStore(null);
     });
 });
+
+describe('one reading of a workspace path (path-norm.ts)', () => {
+    it('workspaceName, write-allow and the credential check agree', async () => {
+        const { normalizeWorkspacePath } = await import('../path-norm.js');
+        for (const [raw, want] of [['./a/./b//c/', 'a/b/c'], ['/workspace/x/../y', 'y'], ['C:\\dir\\f.txt', 'dir/f.txt'], ['./workspace/x', 'workspace/x']] as const)
+            expect(normalizeWorkspacePath(raw).path, raw).toBe(want);
+        expect(normalizeWorkspacePath('../x').error).toMatch(/outside the workspace/);
+        const { parseWriteAllow, setWriteAllow, checkWriteAllowed } = await import('../write-allow.js');
+        setWriteAllow(parseWriteAllow('out/'));
+        try {
+            expect(checkWriteAllowed('write_file', './out/./a.txt')).toBeNull();
+            expect(checkWriteAllowed('write_file', '/workspace/out/a.txt')).toBeNull();
+            expect(checkWriteAllowed('write_file', 'out/../src/a.txt')).toMatch(/outside/);
+        } finally { setWriteAllow(null); }
+    });
+});

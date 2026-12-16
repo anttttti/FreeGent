@@ -9,15 +9,20 @@
 // Like --fetch-allow this is request policy, not containment: execute_code can still write anywhere the process
 // can. No list (the default) → the tools behave exactly as before.
 
+import { normalizeWorkspacePath } from './path-norm.js';
+
 let _allowed: string[] | null = null;
 
-const _norm = (p: string): string => String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/').replace(/^\/workspace\//, '').replace(/^\/+/, '');
+// The same reading as the writers' (path-norm.ts): `a/./b`, `./a` and `/workspace/a` are one name. A path that climbs out keeps a `..` segment, which the checks below refuse.
+const _norm = (p: string): string => { const r = normalizeWorkspacePath(p); return r.error ? '../' : r.path; };
 
 /** Comma-separated workspace-relative files or directories ("out/", "notes/report.md"). Throws on an empty list or on `..` / absolute-looking entries that cannot be matched. */
 export function parseWriteAllow(spec: string): string[] {
-    const entries = spec.split(',').map(s => _norm(s.trim())).filter(Boolean);
+    const raw = spec.split(',').map(s => s.trim()).filter(Boolean);
+    // An entry is written as it is meant: `out/../src` is a mistake to refuse, not a spelling of `src`.
+    for (const e of raw) if (e.replace(/\\/g, '/').split('/').includes('..')) throw new Error(`--write-allow: ".." is not allowed in ${e}`);
+    const entries = raw.map(_norm).filter(Boolean);
     if (!entries.length) throw new Error('--write-allow: no paths given');
-    for (const e of entries) if (e.split('/').includes('..')) throw new Error(`--write-allow: ".." is not allowed in ${e}`);
     return entries.map(e => e.replace(/\/+$/, ''));
 }
 

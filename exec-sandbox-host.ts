@@ -14,6 +14,7 @@
 //
 // Not used headless: there execute_code runs through nativeExec.
 
+import { normalizeWorkspacePath } from './path-norm.js';
 import { checkFetchAllowed } from './fetch-allow.js';
 import { secretEgressReason, noteSecrets } from './secret-egress.js';
 import { combineSignals } from './abort.js';
@@ -82,14 +83,10 @@ function _requireRunning(what: string): void {
     if (!pending.size) throw new Error(`no command is running: ${what} is not available to the sandbox`);
 }
 // The path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file); credential checks look at it and at the raw string.
+// Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading.
 function _wsNorm(path: string): string {
-    const out: string[] = [];
-    for (const raw of path.trim().replace(/^[A-Za-z]:[\\/]/, '').replace(/\\/g, '/').split('/')) {
-        const seg = raw.trim(); if (!seg || seg === '.') continue;
-        if (seg === '..') { out.pop(); continue; }
-        out.push(seg.replace(/[. ]+$/, '') || seg);   // Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading
-    }
-    return out.join('/');
+    const r = normalizeWorkspacePath(path);
+    return (r.error ? path : r.path).split('/').map(seg => seg.trim().replace(/[. ]+$/, '') || seg.trim()).join('/');
 }
 const _isCred = (path: unknown): boolean => typeof path === 'string' && (isCredentialPath(path) || isCredentialPath(_wsNorm(path)));
 

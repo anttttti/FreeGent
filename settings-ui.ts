@@ -1,3 +1,4 @@
+import { providerEnvInputs } from './providers.js';
 import { KEYS, voiceListOf } from './storage-keys.js';
 import { keyVaultNames } from './key-vault.js';
 import { escapeHtml, jsArg } from './html-escape.js';
@@ -269,26 +270,7 @@ function onSandboxProviderChange() {
 
 // Mapping from .env variable names → { localStorage key, settings input id, label, key prefixes }.
 // Prefixes let the paste box recognise bare keys; Stack Exchange keys have none.
-const ENV_KEY_MAP: Record<string, { ls: string; input: string; label: string; prefixes: string[] }> = {
-    GEMINI_API_KEY:       { ls: 'fg_gemini_key',        input: 'gemini-key',        label: 'Gemini',        prefixes: ['AIza'] },
-    GROQ_API_KEY:         { ls: 'fg_groq_key',          input: 'groq-key',          label: 'Groq',          prefixes: ['gsk_'] },
-    OPENROUTER_API_KEY:   { ls: 'fg_openrouter_key',    input: 'openrouter-key',    label: 'OpenRouter',    prefixes: ['sk-or-'] },
-    NVIDIA_API_KEY:       { ls: 'fg_nvidia_key',        input: 'nvidia-key',        label: 'NVIDIA',        prefixes: ['nvapi-'] },
-    TOKENHARBOR_API_KEY:  { ls: 'fg_tokenharbor_key',   input: 'tokenharbor-key',   label: 'TokenHarbor',   prefixes: ['thk_'] },
-    KILO_API_KEY:         { ls: 'fg_kilo_key',          input: 'kilo-key',          label: 'Kilo',          prefixes: ['sk-kilo-'] },
-    VERCEL_API_KEY:       { ls: 'fg_vercel_key',        input: 'vercel-key',        label: 'Vercel',        prefixes: ['aig_'] },
-    MOONMATH_API_KEY:     { ls: 'fg_moonmath_key',      input: 'moonmath-key',      label: 'MoonMath',      prefixes: [] }, // sk- is not provider-specific
-    REQUESTY_API_KEY:     { ls: 'fg_requesty_key',      input: 'requesty-key',      label: 'Requesty',      prefixes: ['rqsty-'] },
-    NUMES_API_KEY:        { ls: 'fg_numes_key',          input: 'numes-key',         label: 'Numes',         prefixes: [] }, // sk- is not provider-specific
-    VULTR_API_KEY:        { ls: 'fg_vultr_key',          input: 'vultr-key',         label: 'Vultr',         prefixes: [] },
-    VULTR_INFERENCE_API_KEY: { ls: 'fg_vultr_key',       input: 'vultr-key',         label: 'Vultr',         prefixes: [] },   // the name in Vultr's own docs
-    NOUSPORTAL_API_KEY:   { ls: 'fg_nous_key',          input: 'nous-key',          label: 'Nous Portal',   prefixes: ['sk-nous-', 'nsk-'] },
-    HF_API_KEY:           { ls: 'fg_hf_key',            input: 'hf-key',            label: 'HuggingFace',   prefixes: ['hf_'] },
-    TAVILY_API_KEY:       { ls: 'fg_tavily_key',        input: 'tavily-key',        label: 'Tavily',        prefixes: ['tvly-'] },
-    BRAVE_API_KEY:        { ls: 'fg_brave_key',         input: 'brave-key',         label: 'Brave',         prefixes: ['BSA'] },
-    GITHUB_TOKEN:         { ls: 'fg_github_token',      input: 'github-token',      label: 'GitHub',        prefixes: ['ghp_', 'github_pat_'] },
-    STACKEXCHANGE_API_KEY:{ ls: 'fg_stackexchange_key', input: 'stackexchange-key', label: 'Stack Exchange', prefixes: [] },
-};
+const ENV_KEY_MAP: Record<string, { ls: string; input: string; label: string; prefixes: string[] }> = providerEnvInputs();   // providers.ts: one table, also for the names this list lacked (GOOGLE_API_KEY, NOUS_API_KEY, NUMES_AI_KEY, HUGGINGFACE_API_KEY)
 
 // Parse KEY=VALUE lines for known variables; strip quotes and inline comments.
 function parseEnvText(text: string): Record<string, string> {

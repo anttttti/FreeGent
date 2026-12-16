@@ -1,6 +1,7 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
+import { normalizeWorkspacePath } from './path-norm.js';
 import { BROWSER_FOLDER_SKIP_DIRS, SKIP_DIRS } from './skip-dirs.js';
 import { escapeHtml } from './html-escape.js';
 import { extOf, isBinaryExt, isDocExt, mimeOfName, previewKindOfName } from './mime.js';
@@ -1639,24 +1640,9 @@ async function readFileAsDataUrl(path) {
 // every tool stores and finds one name per file. A path that climbs out of the workspace ("../x",
 // "/workspace/../etc") is refused rather than stored under a name like "../x".
 export function workspaceName(path: string): string {
-    let p = String(path ?? '').trim();
-    // A Windows-style path ("C:\\x\\y.txt") is a path inside the workspace like any other, never a drive.
-    if (/^[A-Za-z]:[\\/]/.test(p)) p = p.slice(2);
-    p = p.replace(/\\/g, '/');
-    // A NUL or a lone surrogate cannot be a file name in a ZIP, a folder or a download: two such names collapsed into one or ended early there (Z010).
-    if (/\0/.test(p) || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(p) || /(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p)) throw new Error('A file name cannot contain a NUL character or an unpaired surrogate; use a plain name.');
-    if (p === '/workspace' || p.startsWith('/workspace/')) p = p.slice('/workspace'.length);
-    const out: string[] = [];
-    for (const seg of p.split('/')) {
-        if (!seg || seg === '.') continue;
-        if (seg === '..') {
-            if (!out.length) throw new Error(`Path '${path}' is outside the workspace — use a path inside it, e.g. '${p.split('/').filter(x => x && x !== '.' && x !== '..').join('/') || 'file.txt'}'`);
-            out.pop();
-            continue;
-        }
-        out.push(seg);
-    }
-    return out.join('/');
+    const r = normalizeWorkspacePath(path);   // path-norm.ts: the one reading of a workspace path
+    if (r.error) throw new Error(r.error);
+    return r.path;
 }
 
 export async function agentReadFile(path) {

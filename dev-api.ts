@@ -17,6 +17,7 @@
 //   as the user; see the approval defaults in config.ts.
 
 import { classifyAddress } from './address-class.js';
+import { providerKeyMap, providerKeyHosts } from './providers.js';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { execTimeoutMs } from './exec-limits.js';
 import { mkdtemp, rm, writeFile, mkdir, readdir, open } from 'node:fs/promises';
@@ -42,56 +43,13 @@ const execFileAsync = promisify(execFile);
 
 // ── Keys ──────────────────────────────────────────────────────────────────────
 
-// Environment variable → FreeGent settings key. The first variable found wins per settings key.
-export const KEY_MAP: Array<[string, string]> = [
-    ['GEMINI_API_KEY',        'fg_gemini_key'],
-    ['GOOGLE_API_KEY',        'fg_gemini_key'],
-    ['GROQ_API_KEY',          'fg_groq_key'],
-    ['NVIDIA_API_KEY',        'fg_nvidia_key'],
-    ['OPENROUTER_API_KEY',    'fg_openrouter_key'],
-    ['TOKENHARBOR_API_KEY',   'fg_tokenharbor_key'],
-    ['KILO_API_KEY',          'fg_kilo_key'],
-    ['VERCEL_API_KEY',        'fg_vercel_key'],
-    ['MOONMATH_API_KEY',      'fg_moonmath_key'],
-    ['REQUESTY_API_KEY',      'fg_requesty_key'],
-    ['NUMES_API_KEY',         'fg_numes_key'],
-    ['NUMES_AI_KEY',          'fg_numes_key'],
-    ['VULTR_API_KEY',         'fg_vultr_key'],
-    ['VULTR_INFERENCE_API_KEY', 'fg_vultr_key'],
-    ['NOUSPORTAL_API_KEY',    'fg_nous_key'],
-    ['NOUS_API_KEY',          'fg_nous_key'],
-    ['OPENAI_API_KEY',        'fg_openai_key'],
-    ['TAVILY_API_KEY',        'fg_tavily_key'],
-    ['HF_API_KEY',            'fg_hf_key'],
-    ['HUGGINGFACE_API_KEY',   'fg_hf_key'],
-    ['BRAVE_API_KEY',         'fg_brave_key'],
-    ['GITHUB_TOKEN',          'fg_github_token'],
-    ['STACKEXCHANGE_API_KEY', 'fg_stackexchange_key'],
-];
+// Environment variable → FreeGent settings key. The first variable found wins per settings key. The table is providers.ts's.
+export const KEY_MAP: Array<[string, string]> = providerKeyMap();
 
 // The one API host each server key may be sent to (exact match — no subdomains, so a key can't
 // reach a user-content subdomain of a provider's domain). A placeholder aimed at any other host
 // is refused, so a prompt-injected request can't carry a key to an attacker.
-export const KEY_HOSTS: Record<string, string[]> = {
-    fg_gemini_key:        ['generativelanguage.googleapis.com'],
-    fg_groq_key:          ['api.groq.com'],
-    fg_nvidia_key:        ['integrate.api.nvidia.com'],
-    fg_openrouter_key:    ['openrouter.ai'],
-    fg_tokenharbor_key:   ['tokenharbor.ai'],
-    fg_kilo_key:          ['api.kilo.ai'],
-    fg_vercel_key:        ['ai-gateway.vercel.sh'],
-    fg_moonmath_key:      ['zro.moonmath.ai'],
-    fg_requesty_key:      ['router.requesty.ai'],
-    fg_numes_key:         ['api.numes.ai'],
-    fg_vultr_key:         ['api.vultrinference.com'],
-    fg_nous_key:          ['inference-api.nousresearch.com'],
-    fg_openai_key:        ['api.openai.com'],
-    fg_tavily_key:        ['api.tavily.com'],
-    fg_hf_key:            ['router.huggingface.co'],
-    fg_brave_key:         ['api.search.brave.com'],
-    fg_github_token:      ['api.github.com'],
-    fg_stackexchange_key: ['api.stackexchange.com'],
-};
+export const KEY_HOSTS: Record<string, string[]> = providerKeyHosts();
 
 export const placeholderFor = (fgKey: string): string => `__fgsk__${fgKey}__`;
 const _PLACEHOLDER_RE = /__fgsk__(fg_[a-z0-9_]+?)__/g;
