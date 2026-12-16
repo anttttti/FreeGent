@@ -39,6 +39,21 @@
     "bootstrap-jsdom.ts",
     "node-fs-adapter.ts",
     "node-sqlite-adapter.ts",
-    "tui-input-log.ts"
+    "tui-input-log.ts",
+    "address-class.ts",
+    "providers.ts",
+    "path-norm.ts",
+    "turn-protocol.ts",
+    "frontmatter.ts",
+    "merge3.ts",
+    "html-escape.ts",
+    "mime.ts",
+    "privacy.ts",
+    "yaml-scalar.ts",
+    "abort.ts",
+    "diff-utils.ts",
+    "fetch-allow.ts",
+    "write-allow.ts",
+    "exec-limits.ts"
   ]
 }

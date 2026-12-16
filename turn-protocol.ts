@@ -99,8 +99,8 @@ export function _isUserQuestion(text: string): boolean {
 // is in use.") have no "?" and no matching pattern. Ambiguous → LLM.
 const _ASKS_USER_CHECKS = [{
     name: 'asks_user', max: 3,
-    re_fail: t => _isUserQuestion(t),
-    re_pass: t => !/\?/.test(t) && !/\b(know|provide|clarif\w*|confirm|specify|share|which|would help|need(?:ed)? from)\b/i.test(t),
+    re_fail: (t: string) => _isUserQuestion(t),
+    re_pass: (t: string) => !/\?/.test(t) && !/\b(know|provide|clarif\w*|confirm|specify|share|which|would help|need(?:ed)? from)\b/i.test(t),
     llmPrompt: 'The agent below is operating autonomously — no user can reply. Does the output ask the user for information or a decision (directly or indirectly), instead of proceeding with the work?',
 }];
 export async function _asksUser(text: string, ps: any): Promise<boolean> {

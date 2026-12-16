@@ -139,45 +139,45 @@
 <!-- Left navigation rail -->
 <nav class="left-rail mobile-open" id="left-rail">
     <div class="rail-header">
-        <button class="rail-btn rail-expand-btn" id="rail-expand-btn" onclick="toggleRailExpanded()" title="Expand sidebar">
+        <button class="rail-btn rail-expand-btn" id="rail-expand-btn" data-onclick="toggleRailExpanded()" title="Expand sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
     </div>
-    <button class="rail-btn" onclick="newChat();activateTab('chat');expandChatToolbar()" title="New chat">
+    <button class="rail-btn" data-onclick="newChat();activateTab('chat');expandChatToolbar()" title="New chat">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="m18.5 2.5 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         <span class="rail-label">New Chat</span>
     </button>
     <div class="rail-divider"></div>
-    <button class="rail-btn rail-nav-btn" data-tab="workspace" onclick="activateTab('workspace')" title="Project">
+    <button class="rail-btn rail-nav-btn" data-tab="workspace" data-onclick="activateTab('workspace')" title="Project">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         <span class="rail-label">Project</span>
     </button>
-    <button class="rail-btn rail-nav-btn" data-tab="tasks" onclick="activateTab('tasks')" title="Tasks">
+    <button class="rail-btn rail-nav-btn" data-tab="tasks" data-onclick="activateTab('tasks')" title="Tasks">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
         <span class="rail-label">Tasks</span>
     </button>
-    <button class="rail-btn rail-nav-btn" data-tab="chat" onclick="activateTab('chats')" title="Browse all chats with turn counts, models and workspace snapshots">
+    <button class="rail-btn rail-nav-btn" data-tab="chat" data-onclick="activateTab('chats')" title="Browse all chats with turn counts, models and workspace snapshots">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span class="rail-label">Chats</span>
     </button>
     <div id="rail-recent-chats"></div>
     <div class="rail-spacer"></div>
     <div id="rail-preview"></div>
-    <button class="rail-btn" id="privacy-btn" onclick="togglePrivacyMenu(event)" title="Privacy" aria-label="Network privacy level" aria-haspopup="menu" aria-expanded="false">
+    <button class="rail-btn" id="privacy-btn" data-onclick="togglePrivacyMenu(event)" title="Privacy" aria-label="Network privacy level" aria-haspopup="menu" aria-expanded="false">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <span class="rail-label" id="privacy-btn-label">Privacy</span>
     </button>
     <div id="privacy-menu" class="privacy-menu" role="menu" aria-label="Network privacy level" hidden>
-        <button type="button" role="menuitemradio" data-level="routed" onclick="pickPrivacyLevel('routed')" title="Requests go through FreeGent's Cloudflare Worker (or your local server's proxy), which forwards them and stores nothing. Works with every provider and with web search and fetch."><b>Routed</b><span>via the Cloudflare Worker</span></button>
-        <button type="button" role="menuitemradio" data-level="provider" onclick="pickPrivacyLevel('provider')" title="Your browser calls the model providers directly. NVIDIA, Kilo, Numes and sites without CORS headers cannot be reached."><b>Provider-only</b><span>directly to providers</span></button>
-        <button type="button" role="menuitemradio" data-level="local" onclick="pickPrivacyLevel('local')" title="Only localhost and local-network addresses are reachable: local models and MCP servers on your network. Cloud providers, web search and fetch_url are refused."><b>Local</b><span>local network only</span></button>
+        <button type="button" role="menuitemradio" data-level="routed" data-onclick="pickPrivacyLevel('routed')" title="Requests go through FreeGent's Cloudflare Worker (or your local server's proxy), which forwards them and stores nothing. Works with every provider and with web search and fetch."><b>Routed</b><span>via the Cloudflare Worker</span></button>
+        <button type="button" role="menuitemradio" data-level="provider" data-onclick="pickPrivacyLevel('provider')" title="Your browser calls the model providers directly. NVIDIA, Kilo, Numes and sites without CORS headers cannot be reached."><b>Provider-only</b><span>directly to providers</span></button>
+        <button type="button" role="menuitemradio" data-level="local" data-onclick="pickPrivacyLevel('local')" title="Only localhost and local-network addresses are reachable: local models and MCP servers on your network. Cloud providers, web search and fetch_url are refused."><b>Local</b><span>local network only</span></button>
     </div>
-    <button class="rail-btn" id="dark-mode-btn" onclick="toggleDarkMode()" title="Switch to dark mode" aria-label="Toggle dark mode">
+    <button class="rail-btn" id="dark-mode-btn" data-onclick="toggleDarkMode()" title="Switch to dark mode" aria-label="Toggle dark mode">
         <!-- moon — shown in light mode; swapped to sun via JS on toggle -->
         <svg id="dark-mode-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <span class="rail-label">Dark mode</span>
     </button>
-    <button class="rail-btn rail-nav-btn" data-tab="settings" onclick="activateTab('settings')" title="Settings">
+    <button class="rail-btn rail-nav-btn" data-tab="settings" data-onclick="activateTab('settings')" title="Settings">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span class="rail-label">Settings</span>
     </button>
@@ -195,7 +195,7 @@
     <div class="tab-panel active" data-panel="chat">
         <div class="chat-drop-overlay" id="chat-drop-overlay">Drop files to attach</div>
 
-        <button class="step-toggle toolbar-toggle-btn" id="toolbar-toggle-btn" onclick="toggleChatToolbar()" title="Hide toolbar">▼</button>
+        <button class="step-toggle toolbar-toggle-btn" id="toolbar-toggle-btn" data-onclick="toggleChatToolbar()" title="Hide toolbar">▼</button>
 
         <!-- Toolbar -->
         <div class="chat-toolbar">
@@ -206,17 +206,17 @@
             <div class="toolbar-divider"></div>
 
             <!-- Active model display (replaces dropdown selectors) -->
-            <div class="hdr-model-wrap-outer" onmouseenter="showModelCooldownPopup()" onmouseleave="hideModelCooldownPopup()">
-                <div class="hdr-model-display-wrap" role="button" tabindex="0" onclick="activateTab('settings');switchSettingsTab('model')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" title="Click to configure models">
+            <div class="hdr-model-wrap-outer" data-onmouseenter="showModelCooldownPopup()" data-onmouseleave="hideModelCooldownPopup()">
+                <div class="hdr-model-display-wrap" role="button" tabindex="0" data-onclick="activateTab('settings');switchSettingsTab('model')" data-onkeydown="activateOnKey()" title="Click to configure models">
                     <span class="hdr-model-icon">⬡</span>
                     <span id="hdr-model-display" class="hdr-model-text">—</span>
                 </div>
                 <div id="model-cooldown-popup" class="model-cooldown-popup"></div>
             </div>
 
-            <select class="chat-select" id="hdr-reasoning" aria-label="Reasoning level" onchange="applyHdrReasoning()" style="display:none"></select>
+            <select class="chat-select" id="hdr-reasoning" aria-label="Reasoning level" data-onchange="applyHdrReasoning()" style="display:none"></select>
 
-            <select class="chat-select" id="hdr-compact-tokens" onchange="applyHdrCompactTokens()" title="Compaction threshold — compact history when context exceeds this many tokens (0 = off)">
+            <select class="chat-select" id="hdr-compact-tokens" data-onchange="applyHdrCompactTokens()" title="Compaction threshold — compact history when context exceeds this many tokens (0 = off)">
                 <option value="0">Compact: Off</option>
                 <option value="20000">Compact: 20K</option>
                 <option value="40000">Compact: 40K</option>
@@ -225,7 +225,7 @@
                 <option value="800000">Compact: 800K</option>
             </select>
 
-            <select class="chat-select mode-select" id="hdr-mode" onchange="setMode(this.value)" title="Switch mode — Chat: normal conversation; Cowork: task tracking with kanban">
+            <select class="chat-select mode-select" id="hdr-mode" data-onchange="setMode(this.value)" title="Switch mode — Chat: normal conversation; Cowork: task tracking with kanban">
                 <option value="chat">Mode: Chat</option>
                 <option value="cowork">Mode: Cowork</option>
             </select>
@@ -237,7 +237,7 @@
 
         <div id="agent-messages" role="log" aria-live="polite" aria-label="Conversation"></div>
 
-        <button id="scroll-to-latest" class="scroll-to-latest" onclick="scrollToLatest()" aria-label="Scroll to latest message" style="display:none">↓ Latest</button>
+        <button id="scroll-to-latest" class="scroll-to-latest" data-onclick="scrollToLatest()" aria-label="Scroll to latest message" style="display:none">↓ Latest</button>
 
         <div id="chat-welcome">
             <div id="chat-welcome-title">How can I help?</div>
@@ -247,8 +247,8 @@
             <div class="tool-approval-label" id="tool-approval-label"></div>
             <div class="tool-approval-actions">
                 <label class="tool-approval-session-label"><input type="checkbox" id="tool-approval-session"> Allow all <span id="tool-approval-session-name"></span> calls this session</label>
-                <button class="ws-action-btn tool-approval-deny"  onclick="resolveToolApproval(false)">Deny</button>
-                <button class="btn-save tool-approval-allow"      onclick="resolveToolApproval(true)">Allow</button>
+                <button class="ws-action-btn tool-approval-deny"  data-onclick="resolveToolApproval(false)">Deny</button>
+                <button class="btn-save tool-approval-allow"      data-onclick="resolveToolApproval(true)">Allow</button>
             </div>
         </div>
 
@@ -257,16 +257,16 @@
         <div class="chat-input-area">
             <div id="input-model-picker"></div>
             <div class="attach-wrap">
-                <button type="button" class="input-attach-btn" id="attach-menu-btn" title="Attach" aria-label="Attach" aria-haspopup="true" onclick="toggleAttachMenu(event)">
+                <button type="button" class="input-attach-btn" id="attach-menu-btn" title="Attach" aria-label="Attach" aria-haspopup="true" data-onclick="toggleAttachMenu(event)">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 </button>
                 <div id="attach-menu" class="attach-menu" role="menu">
-                    <button type="button" role="menuitem" onclick="attachFromDevice()" title="Use the device's attachment sheet: camera, photo library, files">&#128247; Attach <span class="attach-menu-hint">camera / photos</span></button>
-                    <button type="button" role="menuitem" onclick="attachUpload()" title="Upload any file from this device">&#8679; Upload <span class="attach-menu-hint">any file</span></button>
-                    <button type="button" role="menuitem" onclick="attachFromWorkspace()" title="Pick files already in the workspace or synced folder">&#128193; Select <span class="attach-menu-hint">from workspace</span></button>
+                    <button type="button" role="menuitem" data-onclick="attachFromDevice()" title="Use the device's attachment sheet: camera, photo library, files">&#128247; Attach <span class="attach-menu-hint">camera / photos</span></button>
+                    <button type="button" role="menuitem" data-onclick="attachUpload()" title="Upload any file from this device">&#8679; Upload <span class="attach-menu-hint">any file</span></button>
+                    <button type="button" role="menuitem" data-onclick="attachFromWorkspace()" title="Pick files already in the workspace or synced folder">&#128193; Select <span class="attach-menu-hint">from workspace</span></button>
                 </div>
-                <input type="file" id="attach-device-input" multiple accept="image/*,audio/*,video/*" onchange="_onAttachFiles(this)">
-                <input type="file" id="attach-file-input" multiple onchange="_onAttachFiles(this)">
+                <input type="file" id="attach-device-input" multiple accept="image/*,audio/*,video/*" data-onchange="_onAttachFiles(this)">
+                <input type="file" id="attach-file-input" multiple data-onchange="_onAttachFiles(this)">
             </div>
             <div
                 id="agent-input"
@@ -277,10 +277,10 @@
                 spellcheck="true"
                 data-placeholder="Describe a task or ask a question…"
             ></div>
-            <button id="input-model-btn" class="send-btn send-btn-model" onclick="toggleInputModelPicker()" title="Switch model"></button>
-            <button id="agent-mic-btn" class="send-btn send-btn-mic" onclick="toggleVoiceInput()" title="Voice input" aria-label="Voice input"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
-<button id="agent-break-btn" class="send-btn send-btn-break" onclick="stopAfterStep()" title="Pause after step" aria-label="Pause after current step" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg></button>
-            <button id="agent-action-btn" class="send-btn send-btn-go" onclick="handleSendButton()" title="Send" aria-label="Send message"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0L5 12m7-7l7 7"/></svg></button>
+            <button id="input-model-btn" class="send-btn send-btn-model" data-onclick="toggleInputModelPicker()" title="Switch model"></button>
+            <button id="agent-mic-btn" class="send-btn send-btn-mic" data-onclick="toggleVoiceInput()" title="Voice input" aria-label="Voice input"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+<button id="agent-break-btn" class="send-btn send-btn-break" data-onclick="stopAfterStep()" title="Pause after step" aria-label="Pause after current step" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg></button>
+            <button id="agent-action-btn" class="send-btn send-btn-go" data-onclick="handleSendButton()" title="Send" aria-label="Send message"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0L5 12m7-7l7 7"/></svg></button>
         </div>
     </div>
 
@@ -291,20 +291,20 @@
             <input id="project-name-input" class="project-name-input" type="text"
                    placeholder="Project name…"
                    value=""
-                   onchange="localStorage.setItem('fg_project_name',this.value.trim())">
+                   data-onchange="setStored('fg_project_name',this.value)">
             <div class="project-toolbar-btns">
-                <button class="ws-action-btn project-save-btn" onclick="saveProject()" title="Save workspace, files and chat history to browser">&#128190; Save</button>
-                <button class="ws-action-btn" onclick="loadProjectUI()" title="Load a previously saved project">&#128194; Load</button>
-                <button class="ws-action-btn" onclick="exportProject()" title="Download project as compressed file">&#8595; Export</button>
+                <button class="ws-action-btn project-save-btn" data-onclick="saveProject()" title="Save workspace, files and chat history to browser">&#128190; Save</button>
+                <button class="ws-action-btn" data-onclick="loadProjectUI()" title="Load a previously saved project">&#128194; Load</button>
+                <button class="ws-action-btn" data-onclick="exportProject()" title="Download project as compressed file">&#8595; Export</button>
                 <label class="ws-action-btn project-import-label" title="Import project from compressed file">&#8593; Import
-                    <input type="file" accept=".fg_project.gz,.fwproject.gz,.gz,.fg_project,.fwproject,.json" style="display:none" onchange="importProject(this)">
+                    <input type="file" accept=".fg_project.gz,.fwproject.gz,.gz,.fg_project,.fwproject,.json" style="display:none" data-onchange="importProject(this)">
                 </label>
                 <label class="ws-action-btn project-import-label" title="Merge a project file into this workspace: new files are added, files edited on both sides are merged (previewed first). Chats are not changed.">&#8645; Merge
-                    <input type="file" accept=".fg_project.gz,.fwproject.gz,.gz,.fg_project,.fwproject,.json" style="display:none" onchange="importProject(this, 'merge')">
+                    <input type="file" accept=".fg_project.gz,.fwproject.gz,.gz,.fg_project,.fwproject,.json" style="display:none" data-onchange="importProject(this, 'merge')">
                 </label>
-                <button class="ws-action-btn" id="fg-git-btn" onclick="openGitPanel()" title="Link this project to a GitHub repository: commit, push, pull, branches, stash, merge">&#9095; Git</button>
-                <button class="ws-action-btn" id="fg-cloudsync-btn" style="display:none" onclick="openCloudSyncDialog()" title="Developer key: sync this project with the cloud, file by file (only changed files travel)">&#9729; Sync</button>
-                <button class="ws-action-btn project-clear-btn" onclick="clearProject()" title="Clear workspace, chat history and project name">&#10005; Clear</button>
+                <button class="ws-action-btn" id="fg-git-btn" data-onclick="openGitPanel()" title="Link this project to a GitHub repository: commit, push, pull, branches, stash, merge">&#9095; Git</button>
+                <button class="ws-action-btn" id="fg-cloudsync-btn" style="display:none" data-onclick="openCloudSyncDialog()" title="Developer key: sync this project with the cloud, file by file (only changed files travel)">&#9729; Sync</button>
+                <button class="ws-action-btn project-clear-btn" data-onclick="clearProject()" title="Clear workspace, chat history and project name">&#10005; Clear</button>
             </div>
             <div id="project-storage-usage" class="project-storage-usage"></div>
         </div>
@@ -322,15 +322,15 @@
     <div class="tab-panel" data-panel="tasks">
         <div class="tasks-toolbar">
             <span class="tasks-toolbar-title">&#10003; Tasks</span>
-            <button class="ws-action-btn" id="sync-ledger-btn" onclick="syncLedgerWithTaskFiles()" title="Rebuild the ledger from task files and refresh the board">&#8634; Sync</button>
-            <button class="ws-action-btn" id="autopilot-btn" onclick="runnerAutopilot()" title="Keep completing tasks, one chat per task, until none are left. Run completes just the next task.">&#9654; Autopilot</button>
+            <button class="ws-action-btn" id="sync-ledger-btn" data-onclick="syncLedgerWithTaskFiles()" title="Rebuild the ledger from task files and refresh the board">&#8634; Sync</button>
+            <button class="ws-action-btn" id="autopilot-btn" data-onclick="runnerAutopilot()" title="Keep completing tasks, one chat per task, until none are left. Run completes just the next task.">&#9654; Autopilot</button>
             <div class="tasks-toolbar-sep"></div>
             <div class="runner-btns">
-                <button class="ws-action-btn" id="runner-run-btn" onclick="runnerStart()" title="Run the next task (To Do, or one already in progress/review) in its own chat, then stop">&#9654; Run</button>
-                <button class="ws-action-btn" id="runner-pause-btn" onclick="runnerPause()" title="Pause the runner after the current step; Resume continues where it left off" style="display:none">&#9646;&#9646; Pause</button>
-                <button class="ws-action-btn" id="runner-resume-btn" onclick="runnerResume()" title="Continue the paused runner" style="display:none">&#9654; Resume</button>
-                <button class="ws-action-btn" id="runner-restart-btn" onclick="runnerRestart()" title="Stop the current run and start it again from the beginning (same Run/Autopilot mode)" style="display:none">&#8635; Restart</button>
-                <button class="ws-action-btn runner-stop-btn" id="runner-stop-btn" onclick="runnerStop()" title="Stop the runner now and abort the step in progress" style="display:none">&#9632; Stop</button>
+                <button class="ws-action-btn" id="runner-run-btn" data-onclick="runnerStart()" title="Run the next task (To Do, or one already in progress/review) in its own chat, then stop">&#9654; Run</button>
+                <button class="ws-action-btn" id="runner-pause-btn" data-onclick="runnerPause()" title="Pause the runner after the current step; Resume continues where it left off" style="display:none">&#9646;&#9646; Pause</button>
+                <button class="ws-action-btn" id="runner-resume-btn" data-onclick="runnerResume()" title="Continue the paused runner" style="display:none">&#9654; Resume</button>
+                <button class="ws-action-btn" id="runner-restart-btn" data-onclick="runnerRestart()" title="Stop the current run and start it again from the beginning (same Run/Autopilot mode)" style="display:none">&#8635; Restart</button>
+                <button class="ws-action-btn runner-stop-btn" id="runner-stop-btn" data-onclick="runnerStop()" title="Stop the runner now and abort the step in progress" style="display:none">&#9632; Stop</button>
             </div>
             <span id="runner-status" class="runner-status-text">Idle</span>
             <small id="runner-token-label" style="color:var(--muted);font-size:11px;line-height:1;flex-shrink:0"></small>
@@ -339,29 +339,29 @@
             <div class="kanban-col" data-status="todo">
                 <div class="kanban-col-header">To Do <span class="kanban-col-count">0</span></div>
                 <div class="kanban-cards" id="col-todo"></div>
-                <button class="kanban-add-btn" onclick="openAddTaskDialog('todo')" title="Add a new task to To Do">+</button>
+                <button class="kanban-add-btn" data-onclick="openAddTaskDialog('todo')" title="Add a new task to To Do">+</button>
             </div>
             <div class="kanban-col" data-status="in-progress">
                 <div class="kanban-col-header">In Progress <span class="kanban-col-count">0</span></div>
                 <div class="kanban-cards" id="col-in-progress"></div>
-                <button class="kanban-add-btn" onclick="openAddTaskDialog('in-progress')" title="Add a new task already marked In Progress">+</button>
+                <button class="kanban-add-btn" data-onclick="openAddTaskDialog('in-progress')" title="Add a new task already marked In Progress">+</button>
             </div>
             <div class="kanban-col" data-status="review">
                 <div class="kanban-col-header">Review <span class="kanban-col-count">0</span></div>
                 <div class="kanban-cards" id="col-review"></div>
-                <button class="kanban-add-btn" onclick="openAddTaskDialog('review')" title="Add a new task already marked Review">+</button>
+                <button class="kanban-add-btn" data-onclick="openAddTaskDialog('review')" title="Add a new task already marked Review">+</button>
             </div>
             <div class="kanban-col" data-status="done">
                 <div class="kanban-col-header">Done <span class="kanban-col-count">0</span></div>
                 <div class="kanban-cards" id="col-done"></div>
-                <button class="kanban-add-btn" onclick="openAddTaskDialog('done')" title="Add a new task already marked Done">+</button>
+                <button class="kanban-add-btn" data-onclick="openAddTaskDialog('done')" title="Add a new task already marked Done">+</button>
             </div>
         </div>
         <div id="task-preview" class="task-preview"></div>
 
         <!-- Agent execution zone — collapsed by default; expands when loop is active -->
         <div id="runner-zone" class="runner-zone collapsed">
-            <div class="runner-header" onclick="toggleRunnerZone()">
+            <div class="runner-header" data-onclick="toggleRunnerZone()">
                 <span class="runner-label">&#9889; Runner</span>
                 <span id="runner-current-task" class="runner-task-name">—</span>
                 <button class="runner-zone-toggle" id="runner-zone-toggle" title="Expand or collapse the Runner panel (live steps, session log)">&#9660;</button>
@@ -371,8 +371,8 @@
                     <div class="runner-process-empty">No active process.</div>
                 </div>
                 <div id="runner-interrupt-bar" class="runner-input-bar" style="display:none">
-                    <textarea id="runner-interrupt-input" class="runner-input" placeholder="Interrupt agent with instructions..." rows="2" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();runnerInterrupt()}"></textarea>
-                    <button class="send-btn send-btn-go" onclick="runnerInterrupt()" title="Send this message to the running task's agent now (cuts the current step short)">&#9654;</button>
+                    <textarea id="runner-interrupt-input" class="runner-input" placeholder="Interrupt agent with instructions..." rows="2" data-onkeydown="onEnter('runnerInterrupt')"></textarea>
+                    <button class="send-btn send-btn-go" data-onclick="runnerInterrupt()" title="Send this message to the running task's agent now (cuts the current step short)">&#9654;</button>
                 </div>
                 <div class="runner-log-wrap">
                     <div class="runner-section-label">Session log</div>
@@ -383,8 +383,8 @@
                 <div id="runner-input-bar" class="runner-input-bar" style="display:none">
                     <textarea id="runner-unblock-input" class="runner-input"
                         placeholder="Reply to unblock the agent…" rows="2"
-                        onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();runnerSendUnblock()}"></textarea>
-                    <button class="send-btn send-btn-go" onclick="runnerSendUnblock()" title="Send your reply so the blocked task can continue">&#9654;</button>
+                        data-onkeydown="onEnter('runnerSendUnblock')"></textarea>
+                    <button class="send-btn send-btn-go" data-onclick="runnerSendUnblock()" title="Send your reply so the blocked task can continue">&#9654;</button>
                 </div>
             </div>
         </div>
@@ -395,59 +395,59 @@
         <div class="settings-panel-scroll">
             <div class="settings-panel-inner">
                 <div class="settings-tabs">
-                    <button class="settings-tab-btn active" data-tab="credentials" title="API keys for model providers, search and tools, the Developer key, and the passkey key lock" onclick="switchSettingsTab('credentials')">Credentials</button>
-                    <button class="settings-tab-btn"        data-tab="profiles" title="Saved presets that bundle a model, tools and settings; switch or save one in a click" onclick="switchSettingsTab('profiles');renderProfilesTab()">Profiles</button>
-                    <button class="settings-tab-btn"        data-tab="model" title="Add and order model providers and endpoints, and set the utility and fallback models"    onclick="switchSettingsTab('model')">Models</button>
-                    <button class="settings-tab-btn"        data-tab="privacy" title="Where FreeGent's requests may go: through the Cloudflare Worker, straight to providers, or local network only" onclick="switchSettingsTab('privacy')">Privacy</button>
-                    <button class="settings-tab-btn"        data-tab="agent" title="Agent behavior: step limits, retries, context and compaction, QA gates and the task runner"    onclick="switchSettingsTab('agent')">Agent</button>
-                    <button class="settings-tab-btn"        data-tab="skills" title="Turn built-in and custom skills (extra instructions the agent loads on demand) on or off"   onclick="switchSettingsTab('skills')">Skills</button>
-                    <button class="settings-tab-btn"        data-tab="tools" title="Where code the agent runs executes (browser sandboxes, local shell), web search, and which tools the agent may call in Chat and Cowork modes"    onclick="switchSettingsTab('tools')">Tools</button>
-                    <button class="settings-tab-btn"        data-tab="mcp" title="Connect MCP servers and pick which of their tools the agent can use"      onclick="switchSettingsTab('mcp');renderMcpTab()">MCP</button>
-                    <button class="settings-tab-btn"        data-tab="roles" title="View and edit agent roles (Director, coder, etc.): their prompts and allowed tools"    onclick="switchSettingsTab('roles');renderRolesTab()">Roles</button>
-                    <button class="settings-tab-btn"        data-tab="voice" title="Speech input and spoken replies, and the models that read images, audio and video"    onclick="switchSettingsTab('voice');populateVoiceTab()">Multimedia</button>
+                    <button class="settings-tab-btn active" data-tab="credentials" title="API keys for model providers, search and tools, the Developer key, and the passkey key lock" data-onclick="switchSettingsTab('credentials')">Credentials</button>
+                    <button class="settings-tab-btn"        data-tab="profiles" title="Saved presets that bundle a model, tools and settings; switch or save one in a click" data-onclick="switchSettingsTab('profiles');renderProfilesTab()">Profiles</button>
+                    <button class="settings-tab-btn"        data-tab="model" title="Add and order model providers and endpoints, and set the utility and fallback models"    data-onclick="switchSettingsTab('model')">Models</button>
+                    <button class="settings-tab-btn"        data-tab="privacy" title="Where FreeGent's requests may go: through the Cloudflare Worker, straight to providers, or local network only" data-onclick="switchSettingsTab('privacy')">Privacy</button>
+                    <button class="settings-tab-btn"        data-tab="agent" title="Agent behavior: step limits, retries, context and compaction, QA gates and the task runner"    data-onclick="switchSettingsTab('agent')">Agent</button>
+                    <button class="settings-tab-btn"        data-tab="skills" title="Turn built-in and custom skills (extra instructions the agent loads on demand) on or off"   data-onclick="switchSettingsTab('skills')">Skills</button>
+                    <button class="settings-tab-btn"        data-tab="tools" title="Where code the agent runs executes (browser sandboxes, local shell), web search, and which tools the agent may call in Chat and Cowork modes"    data-onclick="switchSettingsTab('tools')">Tools</button>
+                    <button class="settings-tab-btn"        data-tab="mcp" title="Connect MCP servers and pick which of their tools the agent can use"      data-onclick="switchSettingsTab('mcp');renderMcpTab()">MCP</button>
+                    <button class="settings-tab-btn"        data-tab="roles" title="View and edit agent roles (Director, coder, etc.): their prompts and allowed tools"    data-onclick="switchSettingsTab('roles');renderRolesTab()">Roles</button>
+                    <button class="settings-tab-btn"        data-tab="voice" title="Speech input and spoken replies, and the models that read images, audio and video"    data-onclick="switchSettingsTab('voice');populateVoiceTab()">Multimedia</button>
                 </div>
 
                 <div class="settings-tab-panel active" data-tab="credentials">
                     <!-- API credentials -->
                     <div class="settings-section">
                         <span class="settings-label" style="margin-bottom:0">API Credentials</span>
-                        <textarea class="settings-input" id="key-paste" rows="2" autocomplete="off" spellcheck="false" style="margin-top:6px;margin-bottom:4px;resize:vertical;font-family:var(--mono,monospace)" placeholder="Paste keys here — one or many, bare or as .env lines. Each is matched to its provider by prefix (AIza, gsk_, sk-or-, nvapi-, hf_, tvly-, ghp_ …)." oninput="onKeyPasteInput(this)" onchange="fillKeysFromBox(this)"></textarea>
+                        <textarea class="settings-input" id="key-paste" rows="2" autocomplete="off" spellcheck="false" style="margin-top:6px;margin-bottom:4px;resize:vertical;font-family:var(--mono,monospace)" placeholder="Paste keys here — one or many, bare or as .env lines. Each is matched to its provider by prefix (AIza, gsk_, sk-or-, nvapi-, hf_, tvly-, ghp_ …)." data-oninput="onKeyPasteInput(this)" data-onchange="fillKeysFromBox(this)"></textarea>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                            <button class="ws-action-btn" onclick="pasteKeysFromClipboard()" title="Read the clipboard and fill every recognised key">&#128203; Paste from clipboard</button>
-                            <button class="ws-action-btn" onclick="document.getElementById('env-file-input').click()" title="Extract keys from any text file (.env, notes, JSON …) by prefix — processed entirely in the browser, never uploaded">&#8679; Extract from file</button>
-                            <input id="env-file-input" type="file" style="display:none" onchange="importEnvFile(this)">
+                            <button class="ws-action-btn" data-onclick="pasteKeysFromClipboard()" title="Read the clipboard and fill every recognised key">&#128203; Paste from clipboard</button>
+                            <button class="ws-action-btn" data-onclick="clickEl('env-file-input')" title="Extract keys from any text file (.env, notes, JSON …) by prefix — processed entirely in the browser, never uploaded">&#8679; Extract from file</button>
+                            <input id="env-file-input" type="file" style="display:none" data-onchange="importEnvFile(this)">
                             <span id="key-paste-status" class="settings-hint" style="margin:0"></span>
                         </div>
                         <div id="key-lock" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
                         <table class="settings-table" style="width:100%;margin-top:6px"><tbody>
                             <tr><td class="settings-table-label">Gemini Key</td>
-                                <td><input class="settings-input" id="gemini-key" type="password" placeholder="AIza..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" title="Get a Gemini key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="gemini-key" type="password" placeholder="AIza..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" title="Get a Gemini key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Groq Key</td>
-                                <td><input class="settings-input" id="groq-key" type="password" placeholder="gsk_..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://console.groq.com/keys" target="_blank" rel="noopener" title="Get a Groq key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="groq-key" type="password" placeholder="gsk_..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://console.groq.com/keys" target="_blank" rel="noopener" title="Get a Groq key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">OpenRouter Key</td>
-                                <td><input class="settings-input" id="openrouter-key" type="password" placeholder="sk-or-..." style="width:100%" onchange="saveSettings()"></td><td style="white-space:nowrap"><button class="ws-action-btn" type="button" onclick="connectOpenRouter()" title="Sign in at openrouter.ai and approve a key for FreeGent: no copying, and you can limit or revoke it there">Connect</button> <a class="key-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener" title="Get a OpenRouter key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="openrouter-key" type="password" placeholder="sk-or-..." style="width:100%" data-onchange="saveSettings()"></td><td style="white-space:nowrap"><button class="ws-action-btn" type="button" data-onclick="connectOpenRouter()" title="Sign in at openrouter.ai and approve a key for FreeGent: no copying, and you can limit or revoke it there">Connect</button> <a class="key-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener" title="Get a OpenRouter key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">NVIDIA Key</td>
-                                <td><input class="settings-input" id="nvidia-key" type="password" placeholder="nvapi-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://build.nvidia.com/" target="_blank" rel="noopener" title="Get a NVIDIA key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="nvidia-key" type="password" placeholder="nvapi-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://build.nvidia.com/" target="_blank" rel="noopener" title="Get a NVIDIA key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">TokenHarbor Key</td>
-                                <td><input class="settings-input" id="tokenharbor-key" type="password" placeholder="thk_live_..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://tokenharbor.ai" target="_blank" rel="noopener" title="Get a TokenHarbor key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="tokenharbor-key" type="password" placeholder="thk_live_..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://tokenharbor.ai" target="_blank" rel="noopener" title="Get a TokenHarbor key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Kilo Key</td>
-                                <td><input class="settings-input" id="kilo-key" type="password" placeholder="sk-kilo-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://kilo.ai" target="_blank" rel="noopener" title="Get a Kilo key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="kilo-key" type="password" placeholder="sk-kilo-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://kilo.ai" target="_blank" rel="noopener" title="Get a Kilo key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Vercel AI Gateway Key</td>
-                                <td><input class="settings-input" id="vercel-key" type="password" placeholder="aig_..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://vercel.com/ai-gateway" target="_blank" rel="noopener" title="Get a Vercel AI Gateway key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="vercel-key" type="password" placeholder="aig_..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://vercel.com/ai-gateway" target="_blank" rel="noopener" title="Get a Vercel AI Gateway key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">MoonMath Key</td>
-                                <td><input class="settings-input" id="moonmath-key" type="password" placeholder="sk-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://zro.moonmath.ai/api-keys" target="_blank" rel="noopener" title="MoonMath key — daily free allowance on Flash models with the Free plan">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="moonmath-key" type="password" placeholder="sk-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://zro.moonmath.ai/api-keys" target="_blank" rel="noopener" title="MoonMath key — daily free allowance on Flash models with the Free plan">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Requesty Key</td>
-                                <td><input class="settings-input" id="requesty-key" type="password" placeholder="rqsty-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://app.requesty.ai/api-keys" target="_blank" rel="noopener" title="Get a Requesty key — $0 models work on a $0 balance">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="requesty-key" type="password" placeholder="rqsty-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://app.requesty.ai/api-keys" target="_blank" rel="noopener" title="Get a Requesty key — $0 models work on a $0 balance">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Numes Key</td>
-                                <td><input class="settings-input" id="numes-key" type="password" placeholder="sk-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://numes.ai/docs/api-keys" target="_blank" rel="noopener" title="Get a Numes key — :free models need no credits">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="numes-key" type="password" placeholder="sk-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://numes.ai/docs/api-keys" target="_blank" rel="noopener" title="Get a Numes key — :free models need no credits">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Vultr Key</td>
-                                <td><input class="settings-input" id="vultr-key" type="password" placeholder="..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://api.vultrinference.com/docs/get-started/authentication" target="_blank" rel="noopener" title="Get a Vultr Inference key — the :free models need no credits">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="vultr-key" type="password" placeholder="..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://api.vultrinference.com/docs/get-started/authentication" target="_blank" rel="noopener" title="Get a Vultr Inference key — the :free models need no credits">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Nous Portal Key</td>
-                                <td><input class="settings-input" id="nous-key" type="password" placeholder="sk-nous-..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://portal.nousresearch.com/" target="_blank" rel="noopener" title="Get a Nous Portal key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="nous-key" type="password" placeholder="sk-nous-..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://portal.nousresearch.com/" target="_blank" rel="noopener" title="Get a Nous Portal key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">HuggingFace Key</td>
-                                <td><input class="settings-input" id="hf-key" type="password" placeholder="hf_..." style="width:100%" onchange="saveSettings()"></td><td><a class="key-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" title="Get a HuggingFace key">Get key &#8599;</a></td></tr>
+                                <td><input class="settings-input" id="hf-key" type="password" placeholder="hf_..." style="width:100%" data-onchange="saveSettings()"></td><td><a class="key-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" title="Get a HuggingFace key">Get key &#8599;</a></td></tr>
                             <tr><td class="settings-table-label">Developer key</td>
-                                <td><input class="settings-input" id="dev-key" type="password" autocomplete="off" placeholder="Secret key of your Cloudflare Worker" style="width:100%" onchange="saveDevKey(this)"></td><td></td></tr>
+                                <td><input class="settings-input" id="dev-key" type="password" autocomplete="off" placeholder="Secret key of your Cloudflare Worker" style="width:100%" data-onchange="saveDevKey(this)"></td><td></td></tr>
                         </tbody></table>
                         <p class="settings-hint" style="margin-top:6px">HuggingFace key enables FLUX / SDXL via HF Inference as a fallback for <code>generate_image</code> (Pollinations works without a key). Env var: <code>HF_API_KEY</code>.</p>
                         <p class="settings-hint">Developer key: unlocks all of the Worker's provider keys for your own sessions. When filled, each finished or failed Task chat and every console error/warning is also sent to the Worker's logs, tagged with this session's ID.</p>
@@ -476,10 +476,10 @@
                     <div class="settings-group-header">
                         <h3 class="settings-label" style="margin-bottom:0">Model Selections</h3>
                         <span style="display:flex;flex-wrap:wrap;gap:6px">
-                        <button class="ws-action-btn" id="auto-rank-btn" onclick="autoPopulateModelPriority()"
+                        <button class="ws-action-btn" id="auto-rank-btn" data-onclick="autoPopulateModelPriority()"
                             title="Ask the AI to rank all available (non-cooling) models by capability and replace the priority list with the top 10 results"
                             style="padding:3px 10px"><span style="color:#a855f7">✦</span> Populate</button>
-                        <button class="ws-action-btn" id="priority-defaults-btn" onclick="resetModelPriorityDefaults()"
+                        <button class="ws-action-btn" id="priority-defaults-btn" data-onclick="resetModelPriorityDefaults()"
                             title="Restore the default priority list, resume paused models, and set Worker Model and Utility Model back to Default"
                             style="padding:3px 10px">Defaults</button>
                         <span class="guest-access-status" id="guest-access-status" tabindex="0">Guest access: Checking…</span>
@@ -512,27 +512,27 @@
                         <table style="border-collapse:collapse">
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Temperature</span></td>
-                                <td><input class="settings-input" id="smp-temperature" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_temperature',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-temperature" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_temperature',this.value,this)"></td>
                             </tr>
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Top P</span></td>
-                                <td><input class="settings-input" id="smp-top-p" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_top_p',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-top-p" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_top_p',this.value,this)"></td>
                             </tr>
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Top K</span></td>
-                                <td><input class="settings-input" id="smp-top-k" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_top_k',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-top-k" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_top_k',this.value,this)"></td>
                             </tr>
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Min P</span></td>
-                                <td><input class="settings-input" id="smp-min-p" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_min_p',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-min-p" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_min_p',this.value,this)"></td>
                             </tr>
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Presence penalty</span></td>
-                                <td><input class="settings-input" id="smp-presence-penalty" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_presence_penalty',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-presence-penalty" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_presence_penalty',this.value,this)"></td>
                             </tr>
                             <tr>
                                 <td style="padding:2px 12px 2px 0;white-space:nowrap"><span class="settings-hint">Repetition penalty</span></td>
-                                <td><input class="settings-input" id="smp-repetition-penalty" type="number" style="width:80px" placeholder="default" onchange="saveSamplingSetting('fg_repetition_penalty',this.value,this)"></td>
+                                <td><input class="settings-input" id="smp-repetition-penalty" type="number" style="width:80px" placeholder="default" data-onchange="saveSamplingSetting('fg_repetition_penalty',this.value,this)"></td>
                             </tr>
                         </table>
                         <p class="settings-hint" style="margin-top:6px;margin-bottom:0">A value you set is sent to <b>custom endpoints</b> (vLLM / Ollama / LM Studio); Temperature is sent to every provider. Fields are empty by default, so each model runs with its own provider's defaults.</p>
@@ -542,7 +542,7 @@
                     <div class="settings-section" style="border-bottom:none">
                         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:4px">
                             <span class="settings-label" style="margin-bottom:0">Model Catalog</span>
-                            <button class="ws-action-btn" onclick="showModelUpdateModal?.()" title="Check provider APIs for new or removed free models" style="padding:3px 10px">⟳ Check for updates</button>
+                            <button class="ws-action-btn" data-onclick="showModelUpdateModal?.()" title="Check provider APIs for new or removed free models" style="padding:3px 10px">⟳ Check for updates</button>
                         </div>
                         <p class="settings-hint" style="margin-bottom:8px">All available models. Use ✕ to remove a model from the catalog.</p>
                         <div id="model-catalog-table" style="overflow-x:auto"></div>
@@ -554,11 +554,11 @@
                         <span class="settings-label">Save Current</span>
                         <p class="settings-hint" style="margin-bottom:8px">Snapshot all settings (except API keys) as a named profile.</p>
                         <div style="display:flex;gap:8px">
-                            <input class="settings-input" id="profile-name-input" type="text" aria-label="Profile name" value="current" style="flex:1" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)profileSaveCurrent()">
-                            <button class="btn-save" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="profileSaveCurrent()">Save</button>
+                            <input class="settings-input" id="profile-name-input" type="text" aria-label="Profile name" value="current" style="flex:1" data-onkeydown="onEnter('profileSaveCurrent',true)">
+                            <button class="btn-save" style="padding:6px 14px;font-size:12px;white-space:nowrap" data-onclick="profileSaveCurrent()">Save</button>
                         </div>
                         <div style="margin-top:8px">
-                            <button class="ws-action-btn" onclick="profileUpload()">&#8679; Import .json</button>
+                            <button class="ws-action-btn" data-onclick="profileUpload()">&#8679; Import .json</button>
                         </div>
                     </div>
                     <div id="profiles-list" style="padding:0 0 8px"></div>
@@ -568,11 +568,11 @@
                     <div class="settings-section">
                         <span class="settings-label">Network privacy</span>
                         <p class="settings-hint" style="margin-bottom:8px">Where FreeGent may send requests. The level applies at once and is saved in this browser only (profiles do not carry it).</p>
-                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="routed" onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
+                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="routed" data-onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
                             <span><b>Routed</b> &mdash; Cloudflare Worker + endpoint<br><span class="settings-hint">Browsers block direct calls to some providers, so on freegent.ai model requests, web fetches and searches go through FreeGent's Cloudflare Worker, which forwards them and stores nothing. On a local server, providers that need one go through its own proxy. Everything else goes straight to its endpoint.</span></span></label>
-                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="provider" onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
+                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="provider" data-onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
                             <span><b>Provider-only</b> &mdash; no FreeGent.ai or Cloudflare<br><span class="settings-hint">Your browser calls the model providers directly. Providers that do not allow browser calls (NVIDIA, Kilo, Numes) are dropped from the rotation on a hosted page, and so are web fetches and Brave search for sites without CORS headers. A local server's own proxy still works.</span></span></label>
-                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="local" onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
+                        <label class="settings-check-row" style="align-items:flex-start"><input type="radio" name="privacy-level" value="local" data-onchange="onPrivacyLevelChange(this.value)" style="margin-top:4px">
                             <span><b>Local</b> &mdash; local network access only<br><span class="settings-hint">Only localhost and private-network addresses are reachable: local models (Ollama, vLLM, LM Studio) and MCP servers on your network. Cloud providers, web search and <code>fetch_url</code> are refused, and code the agent runs (JavaScript, Python) and HTML previews cannot call other hosts. Libraries the page loads from jsdelivr / esm.sh (and runtimes such as Pyodide) still load once and are cached.</span></span></label>
                         <p class="settings-hint" id="privacy-level-note" style="margin-top:8px"></p>
                     </div>
@@ -584,30 +584,30 @@
                     <div class="settings-section" style="border-bottom:none">
                         <span class="settings-label">Other requests</span>
                         <p class="settings-hint" style="margin-bottom:8px">Besides the model provider you chose. The location lookup is off at the Provider-only and Local levels, and the page-view counter at Local.</p>
-                        <label class="settings-check-row"><input type="checkbox" id="privacy-geo" onchange="onPrivacyChange('geo', this.checked)"> Look up approximate location (sends your IP to ipinfo.io; city, region and ISP are then added to prompts that ask about weather, places or maps)</label>
-                        <label class="settings-check-row"><input type="checkbox" id="privacy-analytics" onchange="onPrivacyChange('analytics', this.checked)" checked> Anonymous page-view counter (GoatCounter; no cookies; skipped when Do Not Track is on; off at the Local level). Applies on next load.</label>
+                        <label class="settings-check-row"><input type="checkbox" id="privacy-geo" data-onchange="onPrivacyChange('geo', this.checked)"> Look up approximate location (sends your IP to ipinfo.io; city, region and ISP are then added to prompts that ask about weather, places or maps)</label>
+                        <label class="settings-check-row"><input type="checkbox" id="privacy-analytics" data-onchange="onPrivacyChange('analytics', this.checked)" checked> Anonymous page-view counter (GoatCounter; no cookies; skipped when Do Not Track is on; off at the Local level). Applies on next load.</label>
                     </div>
                 </div>
 
                 <div class="settings-tab-panel" data-tab="agent">
                     <div class="settings-section">
                         <span class="settings-label">Context Management</span>
-                        <label class="settings-check-row"><input type="checkbox" id="agent-tool-truncation" onchange="saveAgentSetting('fg_agent_tool_result_truncation', this.checked)"> Tool result truncation</label>
+                        <label class="settings-check-row"><input type="checkbox" id="agent-tool-truncation" data-onchange="saveAgentSetting('fg_agent_tool_result_truncation', this.checked)"> Tool result truncation</label>
                         <p class="settings-hint agent-hint">Cap tool results stored in history to avoid context bloat.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max result size — workers (chars)</label>
-                        <input class="settings-input" id="agent-tool-result-size" type="number" min="500" max="500000" step="1000" style="width:120px" oninput="saveAgentSetting('fg_agent_max_tool_result', this.value)">
+                        <input class="settings-input" id="agent-tool-result-size" type="number" min="500" max="500000" step="1000" style="width:120px" data-oninput="saveAgentSetting('fg_agent_max_tool_result', this.value)">
                         <p class="settings-hint agent-hint">The size limit for one tool result in a worker. It is also the default for the total tool output the main agent and workers may add to history in a single step. Default: 100000.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max result size — main agent (chars, 0 = off)</label>
-                        <input class="settings-input" id="director-max-tool-result" type="number" min="0" max="500000" step="1000" style="width:120px" oninput="saveAgentSetting('fg_director_max_tool_result', this.value)">
+                        <input class="settings-input" id="director-max-tool-result" type="number" min="0" max="500000" step="1000" style="width:120px" data-oninput="saveAgentSetting('fg_director_max_tool_result', this.value)">
                         <p class="settings-hint agent-hint">Limit for one tool result in the main agent’s context. A read_file result over it is replaced with a structural index of definitions (with line numbers) plus as many full function bodies as fit; other tools’ results are cut to this length. 0 removes this per-result limit; the per-step total (see the worker setting above) still applies. Needs “Tool result truncation”. Default: 100000.</p>
-                        <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-proactive-compact" onchange="saveAgentSetting('fg_agent_proactive_compact', this.checked)"> Proactive compaction</label>
+                        <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-proactive-compact" data-onchange="saveAgentSetting('fg_agent_proactive_compact', this.checked)"> Proactive compaction</label>
                         <p class="settings-hint agent-hint">Compact history before hitting the hard context limit.</p>
                         <label class="settings-input-label" style="margin-top:8px">Compact at (first threshold wins)</label>
                         <table style="border-collapse:collapse;margin-bottom:6px">
                             <tr>
                                 <td style="padding:2px 8px 2px 0;white-space:nowrap"><span class="settings-hint" style="display:inline">% of window</span></td>
                                 <td>
-                                    <select class="settings-input" id="agent-compact-at" onchange="saveAgentSetting('fg_agent_compact_at', this.value)">
+                                    <select class="settings-input" id="agent-compact-at" data-onchange="saveAgentSetting('fg_agent_compact_at', this.value)">
                                         <option value="0.5">50%</option>
                                         <option value="0.6">60%</option>
                                         <option value="0.75">75%</option>
@@ -619,7 +619,7 @@
                             <tr>
                                 <td style="padding:2px 8px 2px 0;white-space:nowrap"><span class="settings-hint" style="display:inline">Token count</span></td>
                                 <td>
-                                    <input class="settings-input" id="agent-compact-tokens" type="number" min="0" max="500000" step="1000" style="width:110px" placeholder="0 = off" oninput="saveAgentSetting('fg_agent_compact_tokens', this.value)">
+                                    <input class="settings-input" id="agent-compact-tokens" type="number" min="0" max="500000" step="1000" style="width:110px" placeholder="0 = off" data-oninput="saveAgentSetting('fg_agent_compact_tokens', this.value)">
                                 </td>
                             </tr>
                         </table>
@@ -627,40 +627,40 @@
                     </div>
                     <div class="settings-section">
                         <span class="settings-label">Prompt Construction</span>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-concise-prompts" onchange="saveAgentSetting('fg_agent_concise_prompts', this.checked)"> Concise prompts</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-concise-prompts" data-onchange="saveAgentSetting('fg_agent_concise_prompts', this.checked)"> Concise prompts</label>
                         <p class="settings-hint agent-hint">One sentence of intent between tool calls; telegraphic task strings for workers; workers respond in compressed style. Reduces history growth without affecting output quality.</p>
                         <label class="settings-input-label" style="margin-top:12px">Prompt template</label>
                         <textarea class="settings-input" id="agent-prompt-template" rows="6"
                             style="resize:vertical;font-family:monospace;font-size:12px;line-height:1.4"
-                            oninput="saveAgentSetting('fg_agent_prompt_template', this.value)"
+                            data-oninput="saveAgentSetting('fg_agent_prompt_template', this.value)"
                             placeholder="Extra instructions injected at the top of the system prompt. Applied to every turn. Set by profiles — edit to customise."></textarea>
                     </div>
                     <div class="settings-section" style="border-bottom:none;margin-bottom:0">
                         <span class="settings-label">Agent Loop</span>
                         <label class="settings-input-label" style="margin-top:8px">Max steps per turn</label>
-                        <input class="settings-input" id="agent-max-rounds" type="number" min="1" max="500" step="1" style="width:80px" oninput="saveAgentSetting('fg_agent_max_rounds', this.value)">
+                        <input class="settings-input" id="agent-max-rounds" type="number" min="1" max="500" step="1" style="width:80px" data-oninput="saveAgentSetting('fg_agent_max_rounds', this.value)">
                         <p class="settings-hint agent-hint">Default 100. The Free and Paid profiles set 20.</p>
-                        <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-lean-workers" onchange="saveAgentSetting('fg_agent_lean_workers', this.checked)"> Lean worker context</label>
+                        <label class="settings-check-row" style="margin-top:12px"><input type="checkbox" id="agent-lean-workers" data-onchange="saveAgentSetting('fg_agent_lean_workers', this.checked)"> Lean worker context</label>
                         <p class="settings-hint agent-hint">For a worker whose role has no tool list of its own, pick a minimal tool subset from its task instead of giving it every tool.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-history" onchange="saveAgentSetting('fg_agent_worker_history', this.checked)"> Director workers fork the full context (shared prefix)</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-history" data-onchange="saveAgentSetting('fg_agent_worker_history', this.checked)"> Director workers fork the full context (shared prefix)</label>
                         <p class="settings-hint agent-hint">Workers with role "director" fork the main agent: same system prompt, tools and conversation so far, plus their subtask (prefix-cached). Coder and researcher workers always get only their task. When off, director workers also get only their task. On by default.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-reduce" onchange="saveAgentSetting('fg_agent_worker_reduce', this.checked)"> Worker output reduce</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-worker-reduce" data-onchange="saveAgentSetting('fg_agent_worker_reduce', this.checked)"> Worker output reduce</label>
                         <p class="settings-hint agent-hint">When total worker text output exceeds 2K chars, synthesise all outputs into one compact summary before returning to the main loop.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-role-model-routing" onchange="saveAgentSetting('fg_agent_role_model_routing', this.checked)"> Role model routing</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-role-model-routing" data-onchange="saveAgentSetting('fg_agent_role_model_routing', this.checked)"> Role model routing</label>
                         <p class="settings-hint agent-hint">Applies only while “Worker model” is left on its default: workers with the director role use your first model, other workers the next model in the priority list. A specific Worker model overrides this.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="single-request-per-endpoint" onchange="saveAgentSetting('fg_single_request_per_endpoint', this.checked)"> One request per endpoint at a time</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="single-request-per-endpoint" data-onchange="saveAgentSetting('fg_single_request_per_endpoint', this.checked)"> One request per endpoint at a time</label>
                         <p class="settings-hint agent-hint">Never sends two requests to the same model endpoint at once; a second one waits for the first to finish. Parallel workers each start on a different model, taking the highest one in the priority list that is free. On by default.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="endpoint-rotation" onchange="saveAgentSetting('fg_endpoint_rotation', this.checked)"> Rotate endpoints every N steps</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="endpoint-rotation" data-onchange="saveAgentSetting('fg_endpoint_rotation', this.checked)"> Rotate endpoints every N steps</label>
                         <div class="settings-hint agent-hint" style="display:flex;align-items:center;gap:8px;margin-top:2px">
                             <label style="white-space:nowrap">Steps per model (N):</label>
-                            <input type="number" class="settings-input" id="rotation-step-n" min="1" max="100" style="width:64px;margin:0" onchange="saveAgentSetting('fg_rotation_step_n', this.value)">
+                            <input type="number" class="settings-input" id="rotation-step-n" min="1" max="100" style="width:64px;margin:0" data-onchange="saveAgentSetting('fg_rotation_step_n', this.value)">
                         </div>
                         <p class="settings-hint agent-hint">Each model in your list is used for N consecutive steps before rotating to the next. A new turn always starts from the first model. Spreads load to stay within per-model TPM limits.</p>
                         <label class="settings-input-label" style="margin-top:8px">Rate-limit cooldown (minutes)</label>
-                        <input class="settings-input" id="rate-limit-cooldown-min" type="number" min="1" max="30" step="1" style="width:80px" oninput="saveAgentSetting('fg_rate_limit_cooldown_min', this.value)">
+                        <input class="settings-input" id="rate-limit-cooldown-min" type="number" min="1" max="30" step="1" style="width:80px" data-oninput="saveAgentSetting('fg_rate_limit_cooldown_min', this.value)">
                         <p class="settings-hint agent-hint">Base cooldown per endpoint after a 429 rate-limit response. Doubles on each consecutive hit, up to 10 minutes. A wait the provider names itself (Retry-After, a quota reset time) or a model’s catalog cooldown is used instead and can be much longer, up to hours for daily quotas.</p>
                         <label class="settings-input-label" style="margin-top:8px">Retry delay after a failed request</label>
-                        <select class="settings-input" id="retry-mode" style="width:auto;max-width:100%" onchange="saveAgentSetting('fg_retry_mode', this.value)">
+                        <select class="settings-input" id="retry-mode" style="width:auto;max-width:100%" data-onchange="saveAgentSetting('fg_retry_mode', this.value)">
                             <option value="exponential">Exponential backoff (default)</option>
                             <option value="fixed-30s">Fixed 30 s</option>
                             <option value="fixed-2m">Fixed 2 min</option>
@@ -668,14 +668,14 @@
                         </select>
                         <p class="settings-hint agent-hint">How long to wait before retrying a request that failed (rate limit, overload, network). Exponential starts at 1.5 s, or 8 s after a rate-limit error, and doubles up to 60 s; a fixed delay suits free tiers with a per-minute quota.</p>
                         <label class="settings-input-label" style="margin-top:8px">Max delegation depth</label>
-                        <select class="settings-input" id="agent-max-delegation-depth" style="margin-bottom:0" onchange="saveAgentSetting('fg_agent_max_delegation_depth', this.value)">
+                        <select class="settings-input" id="agent-max-delegation-depth" style="margin-bottom:0" data-onchange="saveAgentSetting('fg_agent_max_delegation_depth', this.value)">
                             <option value="0">0 — disabled (workers cannot spawn sub-workers)</option>
                             <option value="1">1 — one level (coder workers can spawn sub-workers)</option>
                             <option value="2">2 — two levels</option>
                         </select>
                         <p class="settings-hint agent-hint">Hierarchical delegation depth. At depth 1, coder workers can spawn their own parallel sub-workers for independent sub-tasks. Sub-workers cannot spawn further. Depth 0 disables the feature entirely.</p>
                         <label class="settings-input-label" style="margin-top:8px">Worker thinking budget</label>
-                        <select class="settings-input" id="worker-thinking-budget" style="margin-bottom:0" onchange="saveAgentSetting('fg_worker_thinking_budget', this.value)">
+                        <select class="settings-input" id="worker-thinking-budget" style="margin-bottom:0" data-onchange="saveAgentSetting('fg_worker_thinking_budget', this.value)">
                             <option value="-1">Inherit from active model</option>
                             <option value="0">Off</option>
                             <option value="512">Minimal (512 tokens)</option>
@@ -686,37 +686,37 @@
                             <option value="49152">Max (48K tokens)</option>
                         </select>
                         <p class="settings-hint agent-hint">Thinking budget for worker agents. Until you choose one, Google and NVIDIA workers use High and workers on other models follow the main model’s thinking level (the box shows High either way). Google takes at most 24K tokens, so XHigh and Max send the same as High there.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="preserve-thinking" onchange="saveAgentSetting('fg_preserve_thinking', this.checked)"> Preserve thinking across turns</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="preserve-thinking" data-onchange="saveAgentSetting('fg_preserve_thinking', this.checked)"> Preserve thinking across turns</label>
                         <p class="settings-hint agent-hint">Keep each step's reasoning in the history and send it back with the next request. On a vLLM endpoint it also passes <code>preserve_thinking: true</code> (when the toolbar's Thinking is set to a level or to Off, where it keeps the prefix cache of earlier turns; at Default no thinking field is sent) so the chat template re-inserts it as a <code>&lt;think&gt;</code> block (Qwen3 and similar). Other providers get it only where their documentation says they take it back: DeepSeek, Kimi and Xiaomi MiMo models on OpenRouter, and Kimi on NVIDIA; the rest never receive it. It adds to every request and brings compaction sooner; turn this off to save context.</p>
                         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">QA Gates</span>
-                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="qa-enabled" onchange="saveAgentSetting('fg_qa_enabled', this.checked)"> Enable lifecycle gates</label>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="qa-enabled" data-onchange="saveAgentSetting('fg_qa_enabled', this.checked)"> Enable lifecycle gates</label>
                         <p class="settings-hint agent-hint">Run gate checks at each Kanban column transition, for you dragging a card and for the agent alike. When disabled, tasks move directly to done without checks.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-acceptance-review" onchange="saveAgentSetting('fg_qa_acceptance_review', this.checked)"> Acceptance criteria review</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-acceptance-review" data-onchange="saveAgentSetting('fg_qa_acceptance_review', this.checked)"> Acceptance criteria review</label>
                         <p class="settings-hint agent-hint">Check each criterion in the task's ## Acceptance section against the changed files before marking done.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-test-runner" onchange="saveAgentSetting('fg_qa_test_runner', this.checked)"> Test runner</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-test-runner" data-onchange="saveAgentSetting('fg_qa_test_runner', this.checked)"> Test runner</label>
                         <p class="settings-hint agent-hint">Find and run test files related to changed files. Blocks completion if tests fail. Requires a code sandbox.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-page-check" onchange="saveAgentSetting('fg_qa_page_check', this.checked)"> QA page check</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-page-check" data-onchange="saveAgentSetting('fg_qa_page_check', this.checked)"> QA page check</label>
                         <p class="settings-hint agent-hint">Open the project’s index page in a browser and block completion if it reports errors or shows nothing. Independent of “Test runner”. Browser sandbox only.</p>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-regression-guard" onchange="saveAgentSetting('fg_qa_regression_guard', this.checked)"> Regression guard</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="qa-regression-guard" data-onchange="saveAgentSetting('fg_qa_regression_guard', this.checked)"> Regression guard</label>
                         <p class="settings-hint agent-hint">Run the project build/lint/typecheck command before a task is marked done. The command comes from WORKFLOW.md (<code>regression_guard_command</code>) or is detected from package.json. Needs a code sandbox. Disabled by default.</p>
                         <label class="settings-input-label" style="margin-top:8px">Rework limit</label>
-                        <input class="settings-input" id="qa-rework-limit" type="number" min="1" max="10" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_qa_rework_limit', this.value)">
+                        <input class="settings-input" id="qa-rework-limit" type="number" min="1" max="10" style="width:80px;margin-bottom:0" data-onchange="saveAgentSetting('fg_qa_rework_limit', this.value)">
                         <p class="settings-hint agent-hint">Maximum QA failure cycles before a task is escalated to blocked instead of retried.</p>
-                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="edit-review-enabled" onchange="saveAgentSetting('fg_edit_review_enabled', this.checked)"> Edit review for large file changes</label>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="edit-review-enabled" data-onchange="saveAgentSetting('fg_edit_review_enabled', this.checked)"> Edit review for large file changes</label>
                         <p class="settings-hint agent-hint">When a write_file call changes &gt;50% of an existing file's lines, a second LLM call reviews the edit before it is applied. Rejects it if content was accidentally dropped or broken. Adds latency — off by default.</p>
                         </div>
                         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">Safety</span>
                         <label class="settings-input-label" style="margin-top:8px">Tool call intent validation</label>
-                        <select class="settings-input" id="intent-validation" style="width:auto" onchange="saveAgentSetting('fg_intent_validation', this.value)">
+                        <select class="settings-input" id="intent-validation" style="width:auto" data-onchange="saveAgentSetting('fg_intent_validation', this.value)">
                             <option value="off">Off</option>
                             <option value="heuristic">Heuristic (default)</option>
                             <option value="llm">LLM-based</option>
                         </select>
                         <p class="settings-hint agent-hint">Before executing fetch_url, write_file, execute_code, or delete_file, screen the call for prompt injection. Heuristic: fast regex patterns (injection phrases, unsafe paths). LLM-based: also asks a model whether the call follows from your request, but only after content from the web, search or an external server has been read in the turn; adds a model call per risky call.</p>
                         <label class="settings-input-label" style="margin-top:8px">Tool approval</label>
-                        <select class="settings-input" id="tool-approval" style="width:auto;max-width:100%" onchange="saveAgentSetting('fg_tool_approval', this.value)">
+                        <select class="settings-input" id="tool-approval" style="width:auto;max-width:100%" data-onchange="saveAgentSetting('fg_tool_approval', this.value)">
                             <option value="">Default (follows the sandbox)</option>
                             <option value="off">Off</option>
                             <option value="high">High-risk only (delete, execute)</option>
@@ -726,23 +726,23 @@
                     </div>
                     <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">Diagnostics</span>
-                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="show-nudges" onchange="saveAgentSetting('fg_show_nudges', this.checked)"> Show nudges in chat</label>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="show-nudges" data-onchange="saveAgentSetting('fg_show_nudges', this.checked)"> Show nudges in chat</label>
                         <p class="settings-hint agent-hint">Show the corrective hints the harness injects when the agent stalls, repeats itself or skips a step. Off by default; useful when debugging why the agent behaves as it does.</p>
-<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-review-logs" onchange="saveAgentSetting('fg_agent_review_logs', this.checked)"> Review message logs</label>
+<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-review-logs" data-onchange="saveAgentSetting('fg_agent_review_logs', this.checked)"> Review message logs</label>
 <p class="settings-hint agent-hint">After each turn, save the session log to <code>logs/</code> and create a task asking the agent to review it for inefficiencies and fix any it still finds in the current source directly. Meant for developing FreeGent itself; off by default.</p>
                     </div>
                     <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
                         <span class="settings-label">Autonomous Agent Loop</span>
-                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="turn-sound" onchange="onTurnSoundChange(this.checked)" checked> Play a sound when Autopilot finishes a task</label>
-                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="runner-qa" onchange="saveAgentSetting('fg_agent_loop_qa', this.checked)"> Run gates before starting a task</label>
+                        <label class="settings-check-row" style="margin-top:8px"><input type="checkbox" id="turn-sound" data-onchange="onTurnSoundChange(this.checked)" checked> Play a sound when Autopilot finishes a task</label>
+                        <label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="runner-qa" data-onchange="saveAgentSetting('fg_agent_loop_qa', this.checked)"> Run gates before starting a task</label>
                         <p class="settings-hint agent-hint">Autopilot only: runs the dependency and enrichment gates before it starts a task, and a task that fails them is not started. The completion gates (acceptance review, test runner, page check) are controlled by “Enable lifecycle gates” alone and run for Autopilot even with this off.</p>
-<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-ledger" onchange="saveAgentSetting('fg_agent_ledger', this.checked)"> Rebuild the task ledger before chat turns</label>
+<label class="settings-check-row" style="margin-top:4px"><input type="checkbox" id="agent-ledger" data-onchange="saveAgentSetting('fg_agent_ledger', this.checked)"> Rebuild the task ledger before chat turns</label>
 <p class="settings-hint agent-hint">Repairs the ledger of task files (a one-line-per-task index) before each turn if it is missing or out of step. A task status change always updates its ledger row, with this off too.</p>
                         <label class="settings-input-label" style="margin-top:8px">Runner failure limit</label>
-                        <input class="settings-input" id="runner-max-failures" type="number" min="1" max="20" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_agent_loop_max_consecutive_failures', this.value)">
+                        <input class="settings-input" id="runner-max-failures" type="number" min="1" max="20" style="width:80px;margin-bottom:0" data-onchange="saveAgentSetting('fg_agent_loop_max_consecutive_failures', this.value)">
                         <p class="settings-hint agent-hint">Pause the loop if this many tasks in a row fail without progress. Gives you a chance to inspect and redirect before continuing.</p>
                         <label class="settings-input-label" style="margin-top:8px">Step-limit continuations per task</label>
-                        <input class="settings-input" id="runner-max-continues" type="number" min="0" max="25" step="1" style="width:80px;margin-bottom:0" onchange="saveAgentSetting('fg_runner_max_continues', this.value)">
+                        <input class="settings-input" id="runner-max-continues" type="number" min="0" max="25" step="1" style="width:80px;margin-bottom:0" data-onchange="saveAgentSetting('fg_runner_max_continues', this.value)">
                         <p class="settings-hint agent-hint">When a turn uses up “Max steps per turn”, Autopilot starts another one with a fresh step budget, up to this many times (max 25); after that the task is paused as blocked. One task can therefore use up to (this + 1) × max steps main-agent steps. 0 pauses at the first step limit. Workers a task starts are also capped during Autopilot at 150 steps and 3M input tokens in total.</p>
                         </div>
                     </div>
@@ -750,7 +750,7 @@
 
                 <div class="settings-tab-panel" data-tab="skills">
                     <div style="margin-bottom:10px">
-                        <button class="ws-action-btn" onclick="installSkillFromFiles()">&#8679; Import from file</button>
+                        <button class="ws-action-btn" data-onclick="installSkillFromFiles()">&#8679; Import from file</button>
                     </div>
                     <div id="settings-skills-list"></div>
                 </div>
@@ -764,8 +764,8 @@
                         <span class="settings-label">Python in Browser (Pyodide)</span>
                         <p class="settings-hint" style="margin-bottom:10px">Runs Python in the browser via Pyodide. Workspace files are pre-loaded at their normal paths; writes sync back automatically. Use <code>micropip.install</code> for pure-Python packages.</p>
                         <div style="display:flex;align-items:center;gap:10px">
-                            <label class="settings-check-row" style="margin:0"><input type="checkbox" id="pyodide-autoload" onchange="onPyodideAutoloadChange(this.checked)" checked> Auto-load on startup</label>
-                            <button class="btn-save" style="padding:5px 14px;font-size:12px" onclick="startPyodide()">Load now</button>
+                            <label class="settings-check-row" style="margin:0"><input type="checkbox" id="pyodide-autoload" data-onchange="onPyodideAutoloadChange(this.checked)" checked> Auto-load on startup</label>
+                            <button class="btn-save" style="padding:5px 14px;font-size:12px" data-onclick="startPyodide()">Load now</button>
                             <span id="pyodide-status" style="font-size:12px;color:var(--muted)">Not loaded</span>
                         </div>
                     </div>
@@ -773,7 +773,7 @@
                         <span class="settings-label">Bash Sandbox</span>
                         <p class="settings-hint" style="margin-bottom:8px">Controls bash execution only. JavaScript uses the browser sandbox above; Python uses Pyodide.</p>
                         <label class="settings-input-label">Provider</label>
-                        <select class="settings-input" id="sandbox-provider" onchange="onSandboxProviderChange()">
+                        <select class="settings-input" id="sandbox-provider" data-onchange="onSandboxProviderChange()">
                             <option value="wasm">WASM — bash shell in the browser (default)</option>
                             <option value="none">None (bash disabled)</option>
                             <option value="local">Local — via the dev server (not on freegent.ai)</option>
@@ -823,7 +823,7 @@
                         </div>
                         <span class="settings-label" style="margin-top:14px">Custom server</span>
                         <div class="model-table-add-row">
-                            <button class="ws-action-btn" onclick="showAddMcpForm()">+ Add server</button>
+                            <button class="ws-action-btn" data-onclick="showAddMcpForm()">+ Add server</button>
                         </div>
                         <div id="add-mcp-form" style="display:none;margin-top:8px">
                             <table class="settings-table" style="width:100%"><tbody>
@@ -832,7 +832,7 @@
                                 <tr><td class="settings-table-label">URL</td>
                                     <td><input class="settings-input" id="new-mcp-url" type="url" placeholder="https://mcp.deepwiki.com/mcp" style="width:100%"></td></tr>
                                 <tr><td class="settings-table-label">Auth</td>
-                                    <td><select class="settings-input" id="new-mcp-auth" style="width:100%" onchange="_onNewMcpAuthChange()">
+                                    <td><select class="settings-input" id="new-mcp-auth" style="width:100%" data-onchange="_onNewMcpAuthChange()">
                                         <option value="none">None</option>
                                         <option value="bearer">Bearer token (Authorization header)</option>
                                         <option value="header">Custom header</option>
@@ -843,8 +843,8 @@
                                     <td><input class="settings-input" id="new-mcp-key" type="password" autocomplete="off" style="width:100%"></td></tr>
                             </tbody></table>
                             <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                                <button class="btn-save" id="add-mcp-btn" onclick="submitAddMcpServer()">Connect &amp; add</button>
-                                <button class="ws-action-btn" onclick="showAddMcpForm(false)">Cancel</button>
+                                <button class="btn-save" id="add-mcp-btn" data-onclick="submitAddMcpServer()">Connect &amp; add</button>
+                                <button class="ws-action-btn" data-onclick="showAddMcpForm(false)">Cancel</button>
                                 <span id="add-mcp-status" class="model-item-meta"></span>
                             </div>
                         </div>
@@ -867,7 +867,7 @@
                                 <td class="settings-table-label">Language</td>
                                 <td><input id="voice-stt-lang" class="settings-input" type="text"
                                            placeholder="e.g. en, fi  (blank = auto-detect)"
-                                           onchange="saveVoiceSettings()"></td>
+                                           data-onchange="saveVoiceSettings()"></td>
                             </tr>
                         </tbody></table>
                     </div>
@@ -880,13 +880,13 @@
                             <tr>
                                 <td class="settings-table-label">Auto-speak replies</td>
                                 <td><label style="display:flex;align-items:center;gap:8px">
-                                    <input id="voice-tts-auto" type="checkbox" onchange="saveVoiceSettings()">
+                                    <input id="voice-tts-auto" type="checkbox" data-onchange="saveVoiceSettings()">
                                     <span class="settings-hint" style="margin:0">Speak each model response automatically</span>
                                 </label></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label" style="white-space:nowrap">Browser voice</td>
-                                <td><select id="voice-tts-voice" class="settings-input" onchange="saveVoiceSettings()">
+                                <td><select id="voice-tts-voice" class="settings-input" data-onchange="saveVoiceSettings()">
                                     <option value="">(browser default)</option>
                                 </select>
                                 <span class="settings-hint" style="margin-top:3px;display:block">Applies to Web Speech Synthesis only</span></td>
@@ -895,7 +895,7 @@
                                 <td class="settings-table-label">Speed</td>
                                 <td style="display:flex;align-items:center;gap:8px">
                                     <input id="voice-tts-rate" type="range" min="0.5" max="2" step="0.1" value="1"
-                                           style="flex:1" oninput="document.getElementById('voice-tts-rate-val').textContent=this.value;saveVoiceSettings()">
+                                           style="flex:1" data-oninput="setTextOf('voice-tts-rate-val',this.value);saveVoiceSettings()">
                                     <span id="voice-tts-rate-val" style="min-width:28px;text-align:right;font-size:12px">1</span>
                                 </td>
                             </tr>
@@ -903,7 +903,7 @@
                                 <td class="settings-table-label">Pitch</td>
                                 <td style="display:flex;align-items:center;gap:8px">
                                     <input id="voice-tts-pitch" type="range" min="0.5" max="2" step="0.1" value="1"
-                                           style="flex:1" oninput="document.getElementById('voice-tts-pitch-val').textContent=this.value;saveVoiceSettings()">
+                                           style="flex:1" data-oninput="setTextOf('voice-tts-pitch-val',this.value);saveVoiceSettings()">
                                     <span id="voice-tts-pitch-val" style="min-width:28px;text-align:right;font-size:12px">1</span>
                                 </td>
                             </tr>
@@ -926,11 +926,12 @@
 
 </div>
 
-<button type="button" id="help-btn" class="help-btn" onclick="toggleHelp()" title="Help for this view" aria-label="Help for this view" aria-haspopup="dialog" aria-expanded="false" hidden>?</button>
+<button type="button" id="help-btn" class="help-btn" data-onclick="toggleHelp()" title="Help for this view" aria-label="Help for this view" aria-haspopup="dialog" aria-expanded="false" hidden>?</button>
 
 <div id="skill-autocomplete" class="skill-autocomplete"></div>
 
 <script type="module" src="polyfills.ts"></script>
+<script type="module" src="inline-actions.ts"></script>
 <script type="module" src="key-vault.ts"></script>
 <script type="module" src="state.ts"></script>
 <script type="module" src="workspace.ts"></script>
@@ -992,11 +993,11 @@
 <script async src="vendor/turndown.js"></script>
 
 <!-- Message content search modal -->
-<div id="msg-search-modal" class="msg-search-modal" role="dialog" aria-modal="true" aria-label="Search messages" style="display:none" onclick="if(event.target===this)closeMsgSearch()">
+<div id="msg-search-modal" class="msg-search-modal" role="dialog" aria-modal="true" aria-label="Search messages" style="display:none" data-onclick="onBackdrop('closeMsgSearch')">
     <div class="msg-search-box">
         <input id="msg-search-input" type="search" class="msg-search-input"
                placeholder="Search messages…" autocomplete="off"
-               oninput="runMsgSearch(this.value)" onkeydown="msgSearchKeydown(event)"
+               data-oninput="runMsgSearch(this.value)" data-onkeydown="msgSearchKeydown(event)"
                aria-label="Search message history">
         <div id="msg-search-results" class="msg-search-results" role="listbox" aria-label="Search results"></div>
     </div>

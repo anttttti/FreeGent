@@ -71,7 +71,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') _closePrivac
 (window as any).togglePrivacyMenu = togglePrivacyMenu;
 (window as any).pickPrivacyLevel = pickPrivacyLevel;
 
-// Expose at module level so onclick="toggleDarkMode()" works even if the
+// Expose at module level so data-onclick="toggleDarkMode()" works even if the
 // DOMContentLoaded async handler hasn't finished yet (e.g. an await threw).
 (window as any).toggleDarkMode = toggleDarkMode;
 
@@ -623,7 +623,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         results.innerHTML = hits.map((h: any, i: number) => `
             <div class="msg-search-result" role="option" data-chat-id="${escapeHtml(h.chatId)}" data-idx="${i}"
-                 onclick="msgSearchSelect(${jsArg(h.chatId)})" tabindex="-1">
+                 data-onclick="msgSearchSelect(${jsArg(h.chatId)})" tabindex="-1">
                 <div class="msg-search-result-chat">${escapeHtml(h.chatName)}</div>
                 <div class="msg-search-result-role">${escapeHtml(h.role)}</div>
                 <div class="msg-search-result-excerpt">${h.excerptHtml}</div>
@@ -934,31 +934,9 @@ function _onAttachFiles(input: HTMLInputElement): void {
     input.value = '';
 }
 
-// Expose functions called from inline HTML onclick attributes.
-// Only classic-script functions go here — ES module functions are already on
-// window via their own bridges (config.js, llm-shared.js, workers.js, etc.).
-Object.assign(window, {
-    _resetModelWarmup,
-    agentSend, userSend, handleSendButton, newChat, retryLastTurn, stopAfterStep,
-    showSettings, saveSettings, switchSettingsTab,
-    applyHdrReasoning, applyHdrCompactTokens,
-    updateActiveModelDisplay,
-    renderModelCatalogTable, renderMainModelList,
-    showAddCustomModelForm, addCustomModel, deleteCustomModel,
-    _movePriorityItem, _removePriorityItem, _addPriorityItem,
-    activateTab, openFileTab, closeFileTab, notifyLocalFileChanged, scheduleArtifactRefresh,
-    toggleChatsDropdown, startInlineRenameCurrentChat, deleteCurrentChat,
-    refreshTasks,
-    loadSkills, installSkillFromFiles, renderSkillsChecklist, renderToolsChecklist,
-    runnerAutopilot,
-    saveAgentSetting,
-    renderProfilesTab, profileSaveCurrent, profileDelete, profileDownload, profileUpload, profilePreview,
-    addFileAttachment, _onAttachFiles,
-    saveMediaModel, renderMediaModelSelectors,
-    toggleVoiceInput, speakText, stopSpeaking, addVoiceButtons,
-    saveVoiceSettings, populateVoiceTab,
-    _addVoiceItem, _removeVoiceItem, _moveVoiceItem,
-});
+// Functions that inline HTML onclick attributes call and that only this module defines. Everything else those attributes use is bridged by the module that owns it
+// (the 53 names that used to be repeated here are all on window already; the 2026-12-15 deep review §1.1).
+Object.assign(window, { _resetModelWarmup, _onAttachFiles });
 
 // ── Modal dialogs: role, labels, focus trap, Escape ────────────────────────
 // Every dialog is a `.fg-modal-overlay` appended to <body>. One observer and one key handler make them

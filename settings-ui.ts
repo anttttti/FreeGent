@@ -82,9 +82,9 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
   <span class="model-priority-provider">${escapeHtml(_providerLabel(entry.provider))}</span>
   <span class="model-priority-cool" style="font-size:10px;color:var(--muted)">${escapeHtml(entry.note)}</span>
   <span class="model-priority-actions">
-    ${i > 0 ? `<button class="model-table-btn" title="Move to the top" onclick="_moveVoiceItem('${storageKey}',${i},-1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    ${i < list.length - 1 ? `<button class="model-table-btn" title="Move to the bottom" onclick="_moveVoiceItem('${storageKey}',${i},1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    <button class="model-table-btn" title="Remove" aria-label="Remove" onclick="_removeVoiceItem('${storageKey}',${i},'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">✕</button>
+    ${i > 0 ? `<button class="model-table-btn" title="Move to the top" data-onclick="_moveVoiceItem('${storageKey}',${i},-1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    ${i < list.length - 1 ? `<button class="model-table-btn" title="Move to the bottom" data-onclick="_moveVoiceItem('${storageKey}',${i},1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    <button class="model-table-btn" title="Remove" aria-label="Remove" data-onclick="_removeVoiceItem('${storageKey}',${i},'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">✕</button>
   </span>
 </div>`;
     }
@@ -96,7 +96,7 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
     <option value="">— Add model —</option>
     ${available.map(e => `<option value="${escapeHtml(e.key)}">${escapeHtml(_providerLabel(e.provider))} — ${escapeHtml(e.label)}</option>`).join('')}
   </select>
-  <button class="ws-action-btn" onclick="_addVoiceItem('${storageKey}','${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">Add</button>
+  <button class="ws-action-btn" data-onclick="_addVoiceItem('${storageKey}','${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">Add</button>
 </div>`;
 
     container.innerHTML = html;
@@ -762,7 +762,7 @@ function renderModelCatalogTable() {
         const active = _modelSort.col === col;
         const arrow  = active ? (_modelSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
         const ta     = tip ? ` title="${tip}"` : '';
-        return `<th class="model-table-sortable${active ? ' model-table-sorted' : ''}"${ta} onclick="_sortModelCatalog('${col}')">${label}${arrow}</th>`;
+        return `<th class="model-table-sortable${active ? ' model-table-sorted' : ''}"${ta} data-onclick="_sortModelCatalog('${col}')">${label}${arrow}</th>`;
     };
 
     let html = `<table class="model-table">
@@ -782,8 +782,8 @@ function renderModelCatalogTable() {
 
     for (const m of rows) {
         const key      = `${m.provider}|${m.model}`;
-        const editBtn = `<button class="model-table-btn model-table-btn-edit" title="Edit model" onclick="openEditModelDialog(${jsArg(key)})">⚙</button>`;
-        const delBtn  = `<button class="model-table-btn" title="Remove model" aria-label="Remove model" onclick="deleteModel(${jsArg(key)})">✕</button>`;
+        const editBtn = `<button class="model-table-btn model-table-btn-edit" title="Edit model" data-onclick="openEditModelDialog(${jsArg(key)})">⚙</button>`;
+        const delBtn  = `<button class="model-table-btn" title="Remove model" aria-label="Remove model" data-onclick="deleteModel(${jsArg(key)})">✕</button>`;
         const _pageUrl = _modelPageUrl(m.provider, m.model);
         const _idText  = m.model.length > 30 ? m.model.slice(0, 28) + '…' : m.model;
         const _lnk = (text: string, url: string, ttl = url) =>
@@ -805,12 +805,12 @@ function renderModelCatalogTable() {
 
     html += `</tbody></table>
 <div class="model-table-add-row">
-  <button class="ws-action-btn" onclick="showAddCustomModelForm()">+ Add custom model</button>
+  <button class="ws-action-btn" data-onclick="showAddCustomModelForm()">+ Add custom model</button>
 </div>
 <div id="add-custom-model-form" style="display:none;margin-top:8px">
   <table class="settings-table" style="width:100%"><tbody>
     <tr><td class="settings-table-label">Provider</td>
-        <td><select class="settings-input" id="new-model-provider" style="width:100%" onchange="_onNewModelProviderChange()">
+        <td><select class="settings-input" id="new-model-provider" style="width:100%" data-onchange="_onNewModelProviderChange()">
           <option value="openrouter">OpenRouter</option>
           <option value="nous">Nous Portal</option>
           <option value="google">Google</option>
@@ -822,7 +822,7 @@ function renderModelCatalogTable() {
           <option value="custom">Custom</option>
         </select></td></tr>
     <tr><td class="settings-table-label">Model ID</td>
-        <td><input class="settings-input" id="new-model-id" type="text" list="new-model-id-list" placeholder="e.g. meta-llama/llama-3.3-70b-instruct:free" style="width:100%" onchange="_onNewModelIdChange()"><datalist id="new-model-id-list"></datalist></td></tr>
+        <td><input class="settings-input" id="new-model-id" type="text" list="new-model-id-list" placeholder="e.g. meta-llama/llama-3.3-70b-instruct:free" style="width:100%" data-onchange="_onNewModelIdChange()"><datalist id="new-model-id-list"></datalist></td></tr>
     <tr><td class="settings-table-label">Label</td>
         <td><input class="settings-input" id="new-model-label" type="text" placeholder="Display name" style="width:100%"></td></tr>
     <tr><td class="settings-table-label">Context (K)</td>
@@ -832,8 +832,8 @@ function renderModelCatalogTable() {
     <tr><td class="settings-table-label">Thinking</td>
         <td><input type="checkbox" id="new-model-thinking"></td></tr>
     <tr id="new-model-url-row" style="display:none"><td class="settings-table-label">URL</td>
-        <td><div style="display:flex;gap:6px"><input class="settings-input" id="new-model-url" type="url" placeholder="http://localhost:8000/v1" style="flex:1"><button class="ws-action-btn" type="button" onclick="detectNewModel()">Detect</button><button class="ws-action-btn" type="button" title="Ask vLLM, Ollama, LM Studio and llama.cpp / Strata on this machine" onclick="detectLocalModels()">Detect local</button></div>
-        <div style="margin-top:4px;font-size:11px;color:var(--muted)">Try: ${LOCAL_ENDPOINT_PRESETS.map(p => `<a href="#" onclick="document.getElementById('new-model-url').value=${jsArg(p.url)};detectNewModel();return false">${escapeHtml(p.label)}</a>`).join(' · ')}</div>
+        <td><div style="display:flex;gap:6px"><input class="settings-input" id="new-model-url" type="url" placeholder="http://localhost:8000/v1" style="flex:1"><button class="ws-action-btn" type="button" data-onclick="detectNewModel()">Detect</button><button class="ws-action-btn" type="button" title="Ask vLLM, Ollama, LM Studio and llama.cpp / Strata on this machine" data-onclick="detectLocalModels()">Detect local</button></div>
+        <div style="margin-top:4px;font-size:11px;color:var(--muted)">Try: ${LOCAL_ENDPOINT_PRESETS.map(p => `<a href="#" data-onclick="setValueOf('new-model-url',${jsArg(p.url)});detectNewModel();preventDefault()">${escapeHtml(p.label)}</a>`).join(' · ')}</div>
         <div id="new-model-detect-status" style="margin-top:4px;font-size:11px;color:var(--muted)"></div></td></tr>
     <tr id="new-model-key-row" style="display:none"><td class="settings-table-label">Key</td>
         <td><input class="settings-input" id="new-model-key" type="password" placeholder="(leave blank if not required)" style="width:100%"></td></tr>
@@ -847,8 +847,8 @@ function renderModelCatalogTable() {
         <td><input class="settings-input" id="new-model-note" type="text" style="width:100%"></td></tr>
   </tbody></table>
   <div style="margin-top:6px;display:flex;gap:8px;align-items:center">
-    <button class="btn-save" onclick="addCustomModel()">Add</button>
-    <button class="ws-action-btn" onclick="document.getElementById('add-custom-model-form').style.display='none'">Cancel</button>
+    <button class="btn-save" data-onclick="addCustomModel()">Add</button>
+    <button class="ws-action-btn" data-onclick="hideEl('add-custom-model-form')">Cancel</button>
   </div>
 </div>`;
 
@@ -1021,7 +1021,7 @@ function openEditModelDialog(key: string) {
     overlay.innerHTML = `<div class="fg-modal" style="max-width:520px;width:95%">
   <div class="fg-modal-header">
     <span class="fg-modal-title">Edit — ${escapeHtml(m.provider)}:${escapeHtml(m.model)}</span>
-    <button class="fg-modal-close" onclick="document.getElementById('fg-edit-model-dialog')?.remove()">✕</button>
+    <button class="fg-modal-close" data-onclick="removeEl('fg-edit-model-dialog')">✕</button>
   </div>
   <div class="fg-modal-body" style="padding:12px 16px">
     <input type="hidden" id="emd-model-key" value="${escapeHtml(key)}">
@@ -1047,7 +1047,7 @@ function openEditModelDialog(key: string) {
       ${isCustomProvider ? `
       <tr><td style="padding:4px 8px 4px 0;color:var(--muted);white-space:nowrap">URL</td>
           <td><input class="settings-input" id="emd-url" type="url" value="${escapeHtml(m.url)}" placeholder="http://localhost:8000/v1" style="margin:0;width:100%">
-          <div style="margin-top:4px"><button class="ws-action-btn" type="button" onclick="redetectEditModel()">Re-detect</button> <span id="emd-detect-status" style="font-size:11px;color:var(--muted)"></span></div></td></tr>
+          <div style="margin-top:4px"><button class="ws-action-btn" type="button" data-onclick="redetectEditModel()">Re-detect</button> <span id="emd-detect-status" style="font-size:11px;color:var(--muted)"></span></div></td></tr>
       <tr><td style="padding:4px 8px 4px 0;color:var(--muted);white-space:nowrap">API key</td>
           <td><input class="settings-input" id="emd-api-key" type="password" value="${escapeHtml(m.key)}" placeholder="(blank = not required)" style="margin:0;width:100%"></td></tr>
       <tr><td style="padding:4px 8px 4px 0;color:var(--muted);white-space:nowrap">API format</td>
@@ -1061,8 +1061,8 @@ function openEditModelDialog(key: string) {
     </tbody></table>
   </div>
   <div class="fg-modal-btns">
-    <button class="fg-modal-btn fg-modal-btn-cancel" onclick="document.getElementById('fg-edit-model-dialog')?.remove()">Cancel</button>
-    <button class="fg-modal-btn fg-modal-btn-ok" onclick="saveEditModel()">Save</button>
+    <button class="fg-modal-btn fg-modal-btn-cancel" data-onclick="removeEl('fg-edit-model-dialog')">Cancel</button>
+    <button class="fg-modal-btn fg-modal-btn-ok" data-onclick="saveEditModel()">Save</button>
   </div>
 </div>`;
 
@@ -1371,7 +1371,7 @@ function _renderPriorityList(containerId, list) {
         // Instead: omit draggable and use a touch-drag handle with touchstart/touchmove/touchend.
         if (_isTouchDevice) {
             html += `<div class="model-priority-row${rankCls}${pausedCls}${selectedCls}" data-idx="${i}"
-            onclick="_priorityRowClick(event,${jsArg(key)})"
+            data-onclick="_priorityRowClick(event,${jsArg(key)})"
             ontouchmove="_priorityTouchMove(event)"
             ontouchend="_priorityTouchEnd(event)" ontouchcancel="_priorityTouchCancel()">
   <span class="model-priority-drag-handle" title="Drag to reorder"
@@ -1381,16 +1381,16 @@ function _renderPriorityList(containerId, list) {
   <span class="model-priority-rank">${_inactive(key) ? '–' : i + 1 - [...list.slice(0, i)].filter(_inactive).length}</span>
   <span class="model-priority-label">${escapeHtml(lbl)}${coolTag}${keyTag}</span>
   <span class="model-priority-actions">
-    ${i > 0 ? `<button class="model-table-btn" title="${upTitle}" onclick="_movePriorityItem('${containerId}',${i},-1)">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    ${i < list.length - 1 ? `<button class="model-table-btn" title="${downTitle}" onclick="_movePriorityItem('${containerId}',${i},1)">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    <button class="model-table-btn model-table-btn-pause${paused ? ' active' : ''}" title="${paused ? 'Resume' : 'Pause'}" onclick="_togglePauseItem(${jsArg(key)})">${paused ? '+' : '–'}</button>
-    <button class="model-table-btn" title="Remove" onclick="_removePriorityItem('${containerId}',${i})">✕</button>
+    ${i > 0 ? `<button class="model-table-btn" title="${upTitle}" data-onclick="_movePriorityItem('${containerId}',${i},-1)">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    ${i < list.length - 1 ? `<button class="model-table-btn" title="${downTitle}" data-onclick="_movePriorityItem('${containerId}',${i},1)">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    <button class="model-table-btn model-table-btn-pause${paused ? ' active' : ''}" title="${paused ? 'Resume' : 'Pause'}" data-onclick="_togglePauseItem(${jsArg(key)})">${paused ? '+' : '–'}</button>
+    <button class="model-table-btn" title="Remove" data-onclick="_removePriorityItem('${containerId}',${i})">✕</button>
   </span>
 </div>`;
         } else {
             html += `<div class="model-priority-row${rankCls}${pausedCls}${selectedCls}" data-idx="${i}"
             draggable="true"
-            onclick="_priorityRowClick(event,${jsArg(key)})"
+            data-onclick="_priorityRowClick(event,${jsArg(key)})"
             ondragstart="_handleDragStart(event, '${containerId}', ${i})"
             ondragover="_handleDragOver(event)"
             ondragleave="_handleDragLeave(event)"
@@ -1399,10 +1399,10 @@ function _renderPriorityList(containerId, list) {
   <span class="model-priority-rank">${_inactive(key) ? '–' : i + 1 - [...list.slice(0, i)].filter(_inactive).length}</span>
   <span class="model-priority-label">${escapeHtml(lbl)}${coolTag}${keyTag}</span>
   <span class="model-priority-actions">
-    ${i > 0 ? `<button class="model-table-btn" title="${upTitle}" onclick="_movePriorityItem('${containerId}',${i},-1)">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    ${i < list.length - 1 ? `<button class="model-table-btn" title="${downTitle}" onclick="_movePriorityItem('${containerId}',${i},1)">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
-    <button class="model-table-btn model-table-btn-pause${paused ? ' active' : ''}" title="${paused ? 'Resume' : 'Pause'}" onclick="_togglePauseItem(${jsArg(key)})">${paused ? '+' : '–'}</button>
-    <button class="model-table-btn" title="Remove" onclick="_removePriorityItem('${containerId}',${i})">✕</button>
+    ${i > 0 ? `<button class="model-table-btn" title="${upTitle}" data-onclick="_movePriorityItem('${containerId}',${i},-1)">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    ${i < list.length - 1 ? `<button class="model-table-btn" title="${downTitle}" data-onclick="_movePriorityItem('${containerId}',${i},1)">↓</button>` : '<span class="model-table-btn-placeholder"></span>'}
+    <button class="model-table-btn model-table-btn-pause${paused ? ' active' : ''}" title="${paused ? 'Resume' : 'Pause'}" data-onclick="_togglePauseItem(${jsArg(key)})">${paused ? '+' : '–'}</button>
+    <button class="model-table-btn" title="Remove" data-onclick="_removePriorityItem('${containerId}',${i})">✕</button>
   </span>
 </div>`;
         }
@@ -1417,10 +1417,10 @@ function _renderPriorityList(containerId, list) {
        data-options="${escapeHtml(JSON.stringify(_addModels))}"
        data-addmode="true">
     <input type="text" class="settings-input model-combo-input" placeholder="— Search to add models —" autocomplete="off"
-      oninput="_comboFilter('${containerId}-add-combo')"
+      data-oninput="_comboFilter('${containerId}-add-combo')"
       onfocus="_comboOpen('${containerId}-add-combo')"
       onblur="_comboBlur('${containerId}-add-combo')"
-      onkeydown="_comboKey(event,'${containerId}-add-combo')">
+      data-onkeydown="_comboKey(event,'${containerId}-add-combo')">
     <div class="model-combo-dropdown" hidden></div>
   </div>
 </div>`;
@@ -1523,14 +1523,14 @@ function _renderInputModelPicker(picker: HTMLElement): void {
     picker.setAttribute('aria-label', 'Model');
     picker.innerHTML = items.map(it =>
         `<div class="picker-model-item${it.spec === active ? ' picker-active' : ''}" role="option" tabindex="0" aria-selected="${it.spec === active}"
-              onclick="_selectInputModel(${jsArg(it.spec)})">
+              data-onclick="_selectInputModel(${jsArg(it.spec)})">
             <span>${escapeHtml(it.label)}</span>${it.paused ? '<span class="picker-paused" title="Paused: choosing it resumes it"> · paused</span>' : ''}
          </div>`
     ).join('') +
     // With nothing to choose from, say why, and offer the Privacy tab when that is the cause.
     (items.length ? '' : `<div class="picker-note">${escapeHtml(_noModelReason())}</div>` +
-        (raw.some(k => specBlockedByPrivacy(k)) ? `<div class="picker-model-item picker-all-link" role="option" tabindex="0" onclick="activateTab('settings');switchSettingsTab('privacy');document.getElementById('input-model-picker')?.classList.remove('picker-open')">Privacy settings…</div>` : '')) +
-    `<div class="picker-model-item picker-all-link" role="option" tabindex="0" onclick="showSettings();document.getElementById('input-model-picker')?.classList.remove('picker-open')">Browse all models…</div>`;
+        (raw.some(k => specBlockedByPrivacy(k)) ? `<div class="picker-model-item picker-all-link" role="option" tabindex="0" data-onclick="activateTab('settings');switchSettingsTab('privacy');closeInputModelPicker()">Privacy settings…</div>` : '')) +
+    `<div class="picker-model-item picker-all-link" role="option" tabindex="0" data-onclick="showSettings();closeInputModelPicker()">Browse all models…</div>`;
     if (!(picker as any)._kbd) {
         (picker as any)._kbd = true;
         picker.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -1933,7 +1933,7 @@ function renderMediaModelSelectors() {
                 return `<option value="${escapeHtml(spec)}"${sel}>${escapeHtml(`${m.provider}/${m.model}${mark}`)}</option>`;
             })).join('');
         return `<tr><td class="settings-table-label" style="white-space:nowrap">${label}</td>
-            <td><select class="settings-input" onchange="saveMediaModel('${type}',this.value)">${opts}</select></td></tr>`;
+            <td><select class="settings-input" data-onchange="saveMediaModel('${type}',this.value)">${opts}</select></td></tr>`;
     }).join('');
 }
 
@@ -1960,10 +1960,10 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
      data-onselect="${onselect}">
   <input type="text" class="settings-input model-combo-input" autocomplete="off" aria-label="${comboId.startsWith('utility') ? 'Utility model' : 'Worker model'}"
     value="${escapeHtml(labelOf(effective))}"
-    oninput="_comboFilter('${comboId}')"
+    data-oninput="_comboFilter('${comboId}')"
     onfocus="_comboOpen('${comboId}')"
     onblur="_comboBlur('${comboId}')"
-    onkeydown="_comboKey(event,'${comboId}')">
+    data-onkeydown="_comboKey(event,'${comboId}')">
   <input type="hidden" class="model-combo-value" value="${escapeHtml(effective)}">
   <div class="model-combo-dropdown" hidden></div>
 </div>${note}`;

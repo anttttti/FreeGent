@@ -4,7 +4,9 @@
 import { spawnSync } from 'node:child_process';
 
 const STRICT = ['dev-api', 'native-exec', 'node-fs-adapter', 'node-sqlite-adapter', 'secret-env', 'request-ledger',
-    'dotenv', 'fg-run', 'headless-runner', 'bootstrap-jsdom', 'workspace-scan', 'loop-watch', 'tui-checkpoint', 'safe-log'];
+    'dotenv', 'fg-run', 'headless-runner', 'bootstrap-jsdom', 'workspace-scan', 'loop-watch', 'tui-checkpoint', 'safe-log',
+    // Pure modules of the app, strict since the 2026-12-15 deep review: new and cleaned files are added here (the per-file gate).
+    'address-class', 'providers', 'path-norm', 'html-inject', 'turn-protocol', 'frontmatter', 'merge3', 'html-escape', 'mime', 'privacy', 'yaml-scalar', 'abort', 'fetch-allow', 'write-allow', 'exec-limits'];
 const r = spawnSync('npx', ['tsc', '-p', 'tsconfig.node-strict.json'], { encoding: 'utf8' });
 const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
 // "No diagnostic in my files" proves the files are clean only when the compiler ran and checked: a missing process, a signal, a configuration error before any file was
@@ -19,4 +21,4 @@ if (globalDiag.length || (r.status !== 0 && !lines.some(fileDiag))) {
 }
 const mine = lines.filter(l => STRICT.some(f => l.startsWith(`${f}.ts(`)));
 if (mine.length) { console.error(mine.join('\n')); console.error(`\n${mine.length} strict-mode error(s) in Node-only files`); process.exit(1); }
-console.log(`strict typecheck: ${STRICT.length} Node-only files clean`);
+console.log(`strict typecheck: ${STRICT.length} files clean`);
