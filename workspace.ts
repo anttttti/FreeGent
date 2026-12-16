@@ -517,7 +517,9 @@ export function foldCheckpointDeltas(a: any, b: any): any {
         // A file whose last operation is a delete has nothing before the new start to delete from: it leaves the chain.
         return [...last.values()].filter(f => f.content !== null).map(f => ({ ...f, op: 'add' }));
     };
-    return { ...b, idbDelta: fold(a.idbDelta ?? [], b.idbDelta ?? []), localDelta: fold(a.localDelta ?? [], b.localDelta ?? []) };
+    // Local files of two different folders are not one history: a's local changes do not carry into a record of another folder.
+    const sameFolder = (a.localFolder ?? null) === (b.localFolder ?? null);
+    return { ...b, idbDelta: fold(a.idbDelta ?? [], b.idbDelta ?? []), localDelta: fold(sameFolder ? (a.localDelta ?? []) : [], b.localDelta ?? []) };
 }
 async function _foldOldCheckpoints(chatId: any): Promise<void> {
     let ckpts = await _getCkptsForChat(chatId);
