@@ -1,4 +1,5 @@
-import { activeHistory } from './history-util.js';
+import { activeHistory, stripInjected } from './history-util.js';
+import { NULL_TASK_HANDLE } from './render-adapter.js';
 import { _markCooldown } from './model-router.js';
 // prompt-suggest.ts — post-turn prompt suggestion ("what would the user type next").
 // Uses callLLMComplete (the shared LLM router) — handles endpoint selection, cooldown,
@@ -68,7 +69,7 @@ async function _buildContext(): Promise<string> {
                 const userMsgs = (hist as Array<{ role: string; content: string }>)
                     .filter(m => m.role === 'user' && typeof m.content === 'string')
                     .slice(-4)
-                    .map(m => (m.content as string).slice(0, 200).trim())
+                    .map(m => stripInjected(m.content as string).slice(0, 200).trim())   // the guidance, memory and attachment blocks added to a message are not what the person said
                     .filter(Boolean);
                 if (userMsgs.length) parts.push(`Previous messages: ${userMsgs.join(' | ')}`);
             }
@@ -155,7 +156,7 @@ export async function generateAndShowSuggestion(): Promise<void> {
         if (++tries > MAX_SUGGEST_TRIES) return;   // a cosmetic follow-up is not worth a billable request on every model of a long list (ZE33 PS1)
         let raw = '';
         try {
-            raw = await callLLMComplete(prompt, { maxTokens: 40, temperature: 0.4, maxAttempts: 1, label: 'suggest', endpoint: ep, allowPartial: true });
+            raw = await callLLMComplete(prompt, { maxTokens: 40, temperature: 0.4, maxAttempts: 1, label: 'suggest', endpoint: ep, allowPartial: true }, NULL_TASK_HANDLE);   // no step box: one would appear in a turn that started while this ran
         } catch (err: any) {
             // withRetry throws immediately on the first error when maxAttempts:1, so the
             // _makeOAIRetryHandler inside callLLMComplete never runs its removal/cooldown
