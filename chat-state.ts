@@ -19,14 +19,14 @@ function getChatList() {
     try { return JSON.parse(localStorage.getItem(KEYS.CHAT_LIST) || '[]'); } catch { return []; }
 }
 
-function saveChatList(list) {
+function saveChatList(list: any) {
     localStorage.setItem(KEYS.CHAT_LIST, JSON.stringify(list));
     // Additive: also mirror to the session-store adapter (SQLite in daemon/headless mode).
     // No-op when no adapter is injected — behavior for plain browser mode is unchanged.
     sessionSyncChatList?.(list);
 }
 
-function fmtTime(ts) {
+function fmtTime(ts: any) {
     if (!ts) return '';
     const d   = new Date(ts);
     const now = new Date();
@@ -36,9 +36,9 @@ function fmtTime(ts) {
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + time;
 }
 
-function updateChatMetaLastAt(id) {
+function updateChatMetaLastAt(id: any) {
     const list  = getChatList();
-    const entry = list.find(c => c.id === id);
+    const entry = list.find((c: any) => c.id === id);
     // The time is for the list's order only: a full localStorage must not throw out of the end of a turn (R23c-13: it stalled the post-turn queue).
     if (entry) { entry.lastAt = Date.now(); try { saveChatList(list); } catch (e: any) { console.warn('[chats] chat list not saved:', e?.message ?? e); } }
 }
@@ -73,7 +73,7 @@ function _openIDB() {
     }).finally(() => { _idbOpening = null; });
 }
 
-async function _idbPut(chatId, html) {
+async function _idbPut(chatId: any, html: any) {
     try {
         const db = await _openIDB();
         await new Promise((resolve, reject) => {
@@ -87,7 +87,7 @@ async function _idbPut(chatId, html) {
     } catch (e) { console.warn('[idb] put failed:', e); return false; }
 }
 
-async function _idbGet(chatId) {
+async function _idbGet(chatId: any) {
     try {
         const db = await _openIDB();
         return await new Promise(resolve => {
@@ -100,7 +100,7 @@ async function _idbGet(chatId) {
     } catch (e) { console.warn('[idb] get failed:', e); return null; }
 }
 
-async function _idbDelete(chatId) {
+async function _idbDelete(chatId: any) {
     try {
         const db = await _openIDB();
         await new Promise(resolve => {
@@ -119,13 +119,13 @@ async function _idbDelete(chatId) {
 // view is rebuilt from the history.
 const _STALE_SNAPSHOT = '<!--fg-stale-snapshot-->';
 
-async function _saveHtml(chatId, html): Promise<boolean> {
+async function _saveHtml(chatId: any, html: any): Promise<boolean> {
     // Persist to IDB — durable local store with no hard size limit.
     // localStorage is written synchronously by saveHistory() before this is called.
     return await _idbPut(chatId, html);
 }
 
-async function _loadHtml(chatId) {
+async function _loadHtml(chatId: any) {
     // localStorage first: written synchronously by saveHistory() so it always reflects the most
     // recent turn, even when the async IDB save was interrupted by a screen lock or browser suspension.
     const fromLs = localStorage.getItem(chatKey.msgs(chatId));
@@ -134,7 +134,7 @@ async function _loadHtml(chatId) {
     return await _idbGet(chatId) ?? null;
 }
 
-async function _deleteHtml(chatId) {
+async function _deleteHtml(chatId: any) {
     await _idbDelete(chatId);
     localStorage.removeItem(chatKey.msgs(chatId));
 }
@@ -576,7 +576,7 @@ function _reattachStepGraphHandlers(msgs: HTMLElement) {
     });
 }
 
-async function restoreChatMessages(id, seq?: number) {
+async function restoreChatMessages(id: any, seq?: number) {
     try {
         const saved = await _loadHtml(id);
         if (!saved || saved === _STALE_SNAPSHOT) return false;
@@ -587,10 +587,10 @@ async function restoreChatMessages(id, seq?: number) {
         const msgs = getMessagesEl();
         if (!msgs) return false;
         msgs.innerHTML = saved;
-        msgs.querySelectorAll('.seq-selected-detail').forEach(el => { el.innerHTML = ''; });
-        msgs.querySelectorAll('.seq-live-detail').forEach(el => { el.innerHTML = ''; });
-        msgs.querySelectorAll('.seq-task.seq-selected').forEach(el => el.classList.remove('seq-selected'));
-        msgs.querySelectorAll('.seq-task.seq-running').forEach(el => { el.classList.remove('seq-running'); el.classList.add('seq-stopped'); (el as HTMLElement).title = 'Interrupted: the page closed, reloaded or crashed while this step ran'; });
+        msgs.querySelectorAll('.seq-selected-detail').forEach((el: any) => { el.innerHTML = ''; });
+        msgs.querySelectorAll('.seq-live-detail').forEach((el: any) => { el.innerHTML = ''; });
+        msgs.querySelectorAll('.seq-task.seq-selected').forEach((el: any) => el.classList.remove('seq-selected'));
+        msgs.querySelectorAll('.seq-task.seq-running').forEach((el: any) => { el.classList.remove('seq-running'); el.classList.add('seq-stopped'); (el as HTMLElement).title = 'Interrupted: the page closed, reloaded or crashed while this step ran'; });
         // Re-attach onclick handlers to checkpoint buttons — not preserved in serialized HTML.
         // Buttons may live in .agent-ckpt-row (workflowMode) or .agent-ckpt-group (normal flow,
         // where createResponsePlaceholder moves them into the model response div).
@@ -626,7 +626,7 @@ async function restoreChatMessages(id, seq?: number) {
     return false;
 }
 
-function clearChatStorage(id) {
+function clearChatStorage(id: any) {
     chatKey.all(id).forEach(k => localStorage.removeItem(k));
     _deleteHtml(id);
     sessionDeleteChat?.(id);
@@ -730,23 +730,23 @@ function updateChatNameBar() {
     const el    = document.getElementById('chat-name-display');
     if (!el) return;
     const list  = getChatList();
-    const entry = list.find(c => c.id === activeChatId);
+    const entry = list.find((c: any) => c.id === activeChatId);
     const name  = entry ? entry.name : 'New Chat';
     el.textContent = name;
     el.title       = name;
 }
 
-function setChatName(id, name) {
+function setChatName(id: any, name: any) {
     const list  = getChatList();
-    const entry = list.find(c => c.id === id);
+    const entry = list.find((c: any) => c.id === id);
     if (entry) { entry.name = name; saveChatList(list); }
     if (id === activeChatId) updateChatNameBar();
     renderChatsDropdown();
 }
 
-function promptRenameChat(id) {
+function promptRenameChat(id: any) {
     const list  = getChatList();
-    const entry = list.find(c => c.id === id);
+    const entry = list.find((c: any) => c.id === id);
     const cur   = entry?.name || '';
     const next  = prompt('Rename chat:', cur);
     if (next !== null && next.trim()) setChatName(id, next.trim());
@@ -756,7 +756,7 @@ function startInlineRenameCurrentChat() {
     if (!activeChatId) return;
     const nameEl = document.getElementById('chat-name-display');
     if (!nameEl || nameEl.tagName === 'INPUT') return;
-    const entry = getChatList().find(c => c.id === activeChatId);
+    const entry = getChatList().find((c: any) => c.id === activeChatId);
     const currentName = entry?.name || nameEl.textContent;
 
     const input = document.createElement('input');
@@ -1123,7 +1123,7 @@ async function viewChatReadOnly(id: string) {
     chatViewerShowQuestion((window as any).getRunnerPauseReason?.() ?? null);   // opened while a task already waits for an answer
 }
 
-async function switchToChat(id, force = false) {
+async function switchToChat(id: any, force = false) {
     if (id === activeChatId && !force) { closeChatViewer(); return; }
     const runnerOther = typeof isRunnerRunning === 'function' && isRunnerRunning()
         && id !== (typeof getRunnerChatId === 'function' ? getRunnerChatId() : null);
@@ -1182,11 +1182,11 @@ async function switchToChat(id, force = false) {
     (window as any).resumePendingReads?.(id);   // the attachments chosen in this chat before leaving it
 }
 
-async function deleteChat(id) {
+async function deleteChat(id: any) {
     // Deleting the chat a turn is running in: stop it first. Left running, the turn kept an ownerless history (activeChatId null)
     // and the next message was answered but never saved (codex PW-05).
     if (id === activeChatId && (await (window as any).stopTurnAndWait?.({ onlyOpenChat: true })) === false) return;
-    const list = getChatList().filter(c => c.id !== id);
+    const list = getChatList().filter((c: any) => c.id !== id);
     saveChatList(list);
     clearChatStorage(id);
     (window as any).msgQueue?.dropChat?.(id); setTimeout(() => (window as any)._processQueue?.(), 0);   // its queued messages would sit at the head and hold back the other chats'
@@ -1211,7 +1211,7 @@ const _NAME_CHECKS = [{
     llmPrompt: 'Is this text a meta-commentary or rephrasing of a task instruction rather than a proper short chat title? Answer YES if it is not a valid title.',
 }];
 
-async function autoNameChat(chatId, firstUserMessage) {
+async function autoNameChat(chatId: any, firstUserMessage: any) {
     if (!firstUserMessage || !chatId) return;
     // Immediately set a draft name from the first words — guarantees naming even if the API call fails.
     const draft = firstUserMessage.trim().replace(/\s+/g, ' ').split(' ').slice(0, 7).join(' ');

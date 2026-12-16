@@ -99,13 +99,13 @@ function saveCheckpoint(userText: string): string {
     // Capture attachments. A binary file >500 KB is not copied into the checkpoint: one with a workspace path is
     // re-attached from the workspace on rerun, one without is reported as omitted.
     const { images: _snapImages, files: _snapFiles } = getPendingAttachments();
-    const images = _snapImages.map(img => ({ mimeType: img.mimeType, base64: img.base64, ...(img.name ? { name: img.name } : {}), ...(img.workspacePath ? { workspacePath: img.workspacePath } : {}) }));
+    const images = _snapImages.map((img: any) => ({ mimeType: img.mimeType, base64: img.base64, ...(img.name ? { name: img.name } : {}), ...(img.workspacePath ? { workspacePath: img.workspacePath } : {}) }));
     const files  = _snapFiles
-        .map(f => f.contentType === 'text' || f.size < _ATTACH_BINARY_MAX
+        .map((f: any) => f.contentType === 'text' || f.size < _ATTACH_BINARY_MAX
             ? { name: f.name, mimeType: f.mimeType, contentType: f.contentType, content: f.content, size: f.size, ...(f.workspacePath ? { workspacePath: f.workspacePath } : {}) }
             : { name: f.name, mimeType: f.mimeType, contentType: f.contentType, content: '', size: f.size, bytesNotKept: true, ...(f.workspacePath ? { workspacePath: f.workspacePath } : {}) });
 
-    const _commit = data => {
+    const _commit = (data: any) => {
         localStorage.setItem(ckptKey(id), JSON.stringify(data));
         // Re-read the list immediately before writing (minimises concurrent-tab overwrite window).
         // Skip if already present (idempotent under concurrent saves of the same checkpoint).
@@ -492,7 +492,7 @@ async function showCheckpointDiff(ckptId: string, forChatId: string | null = nul
     const chatId = forChatId ?? activeChatId;
     if (!chatId || typeof getCheckpointDiff !== 'function') return;
     const diff = await getCheckpointDiff(chatId, ckptId);
-    const _sz  = n => n >= 1048576 ? `${(n/1048576).toFixed(1)}MB` : n >= 1024 ? `${(n/1024).toFixed(1)}KB` : `${n}B`;
+    const _sz  = (n: any) => n >= 1048576 ? `${(n/1048576).toFixed(1)}MB` : n >= 1024 ? `${(n/1024).toFixed(1)}KB` : `${n}B`;
 
     let bodyHtml, all = [];
     if (!diff || (!diff.idbDelta.length && !diff.localDelta.length)) {
@@ -500,13 +500,13 @@ async function showCheckpointDiff(ckptId: string, forChatId: string | null = nul
     } else {
         all = [
             ...diff.idbDelta,
-            ...diff.localDelta.map(f => ({ ...f, name: 'local/' + f.name })),
+            ...diff.localDelta.map((f: any) => ({ ...f, name: 'local/' + f.name })),
         ];
-        const byOp = op => all.filter(f => f.op === op);
-        const section = (label, cls, files) => {
+        const byOp = (op: any) => all.filter(f => f.op === op);
+        const section = (label: any, cls: any, files: any) => {
             if (!files.length) return '';
             return `<div class="fg-diff-section"><div class="fg-diff-label ${cls}">${label} (${files.length})</div>`
-                + files.map(f => {
+                + files.map((f: any) => {
                     const idx = all.indexOf(f);
                     const clickable = (f.op === 'modify' || f.op === 'add') ? ' fg-diff-file-clickable' : '';
                     const hint = f.op === 'modify' ? ' title="Double-click to view diff"' : f.op === 'add' ? ' title="Double-click to open file"' : '';
@@ -623,7 +623,7 @@ async function _rerunCheckpointLeased(ckptId: string, checkpointRow: HTMLElement
 function clearCheckpoints(): void {
     try {
         const list = JSON.parse(localStorage.getItem(KEYS.CKPT_LIST) || '[]');
-        list.forEach(id => localStorage.removeItem(ckptKey(id)));
+        list.forEach((id: any) => localStorage.removeItem(ckptKey(id)));
         localStorage.removeItem(KEYS.CKPT_LIST);
         if (typeof sessionDeleteCheckpointAttachments === 'function') sessionDeleteCheckpointAttachments(list);
     } catch {}
@@ -1649,10 +1649,10 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // which drops the notes of this chat: taken after it they were always empty (commit review of 674ef5a, issue 1).
     const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
     clearImageAttachments(); // clears both _pendingImages and _pendingFiles
-    const _thumbsHtml = sendImages.map(img =>
+    const _thumbsHtml = sendImages.map((img: any) =>
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');
-    const _fileChipsHtml = sendFiles.map(f =>
+    const _fileChipsHtml = sendFiles.map((f: any) =>
         `<span class="chat-file-chip">${_fileIcon(f.mimeType, f.name)} ${escapeHtml(f.name)}</span>`
     ).join('');
     const _failedHtml = _failedReadNotes.map(n => `<span class="chat-file-chip media-warn-chip">⚠ ${escapeHtml(n)}</span>`).join('');
@@ -1707,27 +1707,27 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // tool-call steps of this turn. Always-on skills stay in the system prompt.
     // A parked or checkpointed attachment can name a workspace copy another chat has since renamed or deleted: do not
     // tell the model its original is there, or its file tools follow the path into "File not found".
-    if (sendImages.some(i => i.workspacePath) || sendFiles.some(f => f.workspacePath)) {
+    if (sendImages.some((i: any) => i.workspacePath) || sendFiles.some((f: any) => f.workspacePath)) {
         try {
             const present = new Set((await agentListFilesNoStat()).map(f => f.name));
             for (const a of [...sendImages, ...sendFiles]) if (a.workspacePath && !present.has(a.workspacePath)) a.workspacePath = undefined;
         } catch {}
     }
     // Build text-file attachment blocks (injected for all providers)
-    const _attachText = attachmentTextBlocks(sendFiles.filter(f => f.contentType === 'text'), attachmentBudgetChars(getContextThreshold()));
+    const _attachText = attachmentTextBlocks(sendFiles.filter((f: any) => f.contentType === 'text'), attachmentBudgetChars(getContextThreshold()));
 
     // Guidance + memory/project context blocks (turn-context.js). Attached file names
     // enrich the semantic-recall query. Shared with runAgentTurn.
     const _prelude = await buildTurnPrelude({
         text,
         isFirstTurn: _isFirstTurn,
-        fileNames:   sendFiles.map(f => f.name),
+        fileNames:   sendFiles.map((f: any) => f.name),
     });
 
     const _failedNote = _failedReadNotes.length ? `[Attachments that could not be read and are not included: ${_failedReadNotes.join('; ')}]` : '';
     const historyText = [_prelude, _attachText, _failedNote, text].filter(Boolean).join('\n\n');
 
-    const _binaryFiles = sendFiles.filter(f => f.contentType === 'binary');
+    const _binaryFiles = sendFiles.filter((f: any) => f.contentType === 'binary');
 
     // The reader left this chat while the message was prepared (Stop, then another chat): the message must not be added to the chat they are in now, nor the turn run
     // there. Whatever turn owns the controller now is another one and is left alone (L1).

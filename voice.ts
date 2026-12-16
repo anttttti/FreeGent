@@ -15,7 +15,7 @@ function _releaseTtsAudio() {
 
 // ── Provider routing ─────────────────────────────────────────────────────────
 
-function _providerKey(provider) {
+function _providerKey(provider: any) {
     switch (provider) {
         case 'groq':       return typeof getGroqKey       === 'function' ? getGroqKey()       : null;
         case 'openrouter': return typeof getOpenRouterKey === 'function' ? getOpenRouterKey() : null;
@@ -23,7 +23,7 @@ function _providerKey(provider) {
     }
 }
 
-function _transcribeUrl(provider) {
+function _transcribeUrl(provider: any) {
     switch (provider) {
         case 'groq':       return 'https://api.groq.com/openai/v1/audio/transcriptions';
         case 'openrouter': return 'https://openrouter.ai/api/v1/audio/transcriptions';
@@ -31,7 +31,7 @@ function _transcribeUrl(provider) {
     }
 }
 
-function _speechUrl(provider) {
+function _speechUrl(provider: any) {
     switch (provider) {
         case 'openrouter': return 'https://openrouter.ai/api/v1/audio/speech';
         default:           return null;
@@ -118,7 +118,7 @@ async function toggleVoiceInput() {
     _micNotice('No speech-to-text provider available. Add a Groq or OpenRouter key in Settings → Credentials, or add Web Speech to the STT list.');
 }
 
-async function _startMediaRecorder(key, provider, model) {
+async function _startMediaRecorder(key: any, provider: any, model: any) {
     let stream: MediaStream;
     const owner = _activeChat();   // the chat the dictation was started in: taken at the click, before the permission prompt (codex R481, M25)
     _micPending = true; _micCancelled = false;
@@ -173,12 +173,12 @@ function _startWebSpeech() {
         if (ev?.error && ev.error !== 'aborted' && ev.error !== 'no-speech') _micNotice(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? _micErrorText({ name: 'NotAllowedError' }) : `Voice input failed (${ev.error}).`);
     };
     const owner = _activeChat();
-    rec.onresult = e => _insertVoiceText(e.results[0][0].transcript, owner);
+    rec.onresult = (e: any) => _insertVoiceText(e.results[0][0].transcript, owner);
     _speechRec = rec;
     try { rec.start(); } catch (e) { _speechRec = null; _micNotice(_micErrorText(e)); }
 }
 
-async function _apiTranscribe(blob, key, provider, model) {
+async function _apiTranscribe(blob: any, key: any, provider: any, model: any) {
     const url = _transcribeUrl(provider);
     if (!url) return '';
     const form = new FormData();
@@ -201,7 +201,7 @@ async function _apiTranscribe(blob, key, provider, model) {
 }
 
 const _activeChat = (): string | null => (typeof window !== 'undefined' ? (window as any).activeChatId ?? null : null);
-function _insertVoiceText(text, owner: string | null = null) {
+function _insertVoiceText(text: any, owner: string | null = null) {
     // The composer shows the chat that is open now: a transcript that finished after a switch would be sent in the wrong conversation (codex R481).
     if (owner && _activeChat() && owner !== _activeChat()) { _micNotice('Voice input finished in another chat, so it was not inserted here.'); return; }
     const el = document.getElementById('agent-input');
@@ -213,7 +213,7 @@ function _insertVoiceText(text, owner: string | null = null) {
     el.focus();
 }
 
-function _setMicState(recording) {
+function _setMicState(recording: any) {
     const btn = document.getElementById('agent-mic-btn');
     if (!btn) return;
     const MIC_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`;
@@ -224,7 +224,7 @@ function _setMicState(recording) {
 
 // ── TTS ──────────────────────────────────────────────────────────────────────
 
-async function speakText(text) {
+async function speakText(text: any) {
     stopSpeaking();
     const clean = _cleanForSpeech(text);
     for (const entry of _getTtsList()) {
@@ -235,7 +235,7 @@ async function speakText(text) {
     }
 }
 
-function _webSpeechSpeak(text): boolean {
+function _webSpeechSpeak(text: any): boolean {
     if (!window.speechSynthesis) return false;
     const utt = new SpeechSynthesisUtterance(text);
     const voiceName = localStorage.getItem(KEYS.VOICE_TTS_VOICE);
@@ -250,12 +250,12 @@ function _webSpeechSpeak(text): boolean {
 }
 
 let _ttsSeq = 0;   // the newest speech request: an older one that answers late, or one made before Stop, does not play (review of de28506)
-async function _apiSpeak(text, key, provider, model, entryKey) {
+async function _apiSpeak(text: any, key: any, provider: any, model: any, entryKey: any) {
     const url = _speechUrl(provider);
     if (!url) return;
     const mine = ++_ttsSeq;
     const voiceId = localStorage.getItem(voiceApivKey(entryKey))
-                 || _TTS_VOICE_DEFAULTS[entryKey]
+                 || (_TTS_VOICE_DEFAULTS as Record<string, string>)[entryKey]
                  || 'alloy';
     try {
         const r = await fetch(url, {
@@ -278,7 +278,7 @@ async function _apiSpeak(text, key, provider, model, entryKey) {
     }
 }
 
-function _cleanForSpeech(text) {
+function _cleanForSpeech(text: any) {
     return text
         .replace(/```[\s\S]*?```/g,              'code block.')
         .replace(/`([^`]+)`/g,                   '$1')

@@ -1034,7 +1034,7 @@ export const _STEP_CHECKS = [
         // _isComplete short-circuits ONLY when there is no tool-JSON in the text.
         // A COMPLETED+{"name":"execute_code",...} response must not pass unchecked —
         // the re_fail below catches the JSON syntax and fires the nudge instead.
-        re_pass: t => (_isComplete(t) && !new RegExp(`"(?:${_TOOL_KEY_ALT})"\\s*:\\s*"(?:${_toolNamesRe()})"`).test(t))
+        re_pass: (t: any) => (_isComplete(t) && !new RegExp(`"(?:${_TOOL_KEY_ALT})"\\s*:\\s*"(?:${_toolNamesRe()})"`).test(t))
             // Strip inline code spans (`…`) before the tool-name check so that documentation
             // like "`update_task_status(path, status)` to mark" is not treated as suspicious.
             // Code fences (``` … ```) are intentionally preserved — tool calls inside a fence
@@ -1048,7 +1048,7 @@ export const _STEP_CHECKS = [
         // Returns the matched tool name (string) when recognisable, true for generic
         // pseudo-call formats (invoke/tool_name XML), false when no violation found.
         // step-validator.ts preserves the string and exposes it as vc.toolName.
-        re_fail: t => {
+        re_fail: (t: any) => {
             // Strip inline code spans so "`update_task_status(path, status)`" in
             // documentation does not trigger a deterministic pseudo-call nudge.
             // Code fences are NOT stripped — a tool call inside ``` is a real pseudo-call.
@@ -1063,7 +1063,7 @@ export const _STEP_CHECKS = [
             const goal = ctx?.taskGoal ? `\nCurrent task: ${ctx.taskGoal}\n` : '';
             return `An autonomous agent must invoke tools via structured tool calls; plain text output is never executed.${goal} Does the output below try to run a command or invoke a tool by writing it as text (a pseudo-call, or a code block it expects to be executed), instead of stating a final answer or explanation? Answer YES or NO on the first line. If YES and you can identify the command it wanted to run, add a second line: payload: <the command> If YES and you can identify the specific tool name, add a third line: tool: <toolname>`;
         },
-        nudge: (text, payload, n, toolName) => {
+        nudge: (text: any, payload: any, n: any, toolName: any) => {
             const cmd = payload ? payload.split('\n')[0].slice(0, 160) : '';
             // Build a concrete call example from detected tool + payload so the model
             // sees exactly which parameters to fill in, not just the tool name.
@@ -1101,10 +1101,10 @@ export const _STEP_CHECKS = [
         // "| **Models**                          |") which incorrectly triggers [\s\S]\1{24,},
         // sending good output to the LLM judge and starting a false COMPLETED-loop.
         name: 'gibberish_output', phase: 'pre-state', max: 3,
-        re_pass: t => _isComplete(t)
+        re_pass: (t: any) => _isComplete(t)
             || t.trim().length < 40
             || new Set([...t.trim()].filter(c => !/\s/.test(c))).size > 3,
-        re_fail: t => /(\S)\1{24,}/.test(t)
+        re_fail: (t: any) => /(\S)\1{24,}/.test(t)
             || /<\/?(?:think|thinking)>?\s*$/i.test(t.trim())
             || /^\s*<\/?(?:think|thinking)>?\s*$/i.test(t),
         llmPrompt: 'The output below is either meaningful text or degenerate garbage (repetitive/repetitive/repetitive... loops, stray markup tags, or meaningless tokens). Does it look like degenerate/meaningless output that should be suppressed? Answer YES if it is degenerate garbage.',
@@ -1128,8 +1128,8 @@ export const _STEP_CHECKS = [
         // role but has no outer loop: unchecked, mid-task narration ("Let me do…") after tool
         // calls ended the turn with the work half done (Cowork game build, 2026-09).
         name: 'missing_state_line', phase: 'post-state', max: 5,
-        re_pass: t => _isComplete(t),   // already has COMPLETED/BLOCKED — pass
-        re_fail: t => !_isComplete(t) && !(workflowMode && mainAgentRole?.name === 'director'),
+        re_pass: (t: any) => _isComplete(t),   // already has COMPLETED/BLOCKED — pass
+        re_fail: (t: any) => !_isComplete(t) && !(workflowMode && mainAgentRole?.name === 'director'),
         llmPrompt: '',                   // deterministic: no LLM judge needed
         nudge: (_text: string, _payload: any, n: number) => {
             if ((n ?? 1) >= 5) return 'You have written text five times in a row without a terminal state token. Declare COMPLETED: <answer> or BLOCKED: <reason> immediately — no further narration.';
@@ -1343,7 +1343,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     const _emptyListTargets = new Map(); // path → count of consecutive empty list_files results
     let _nudgeFn;
     const _oaiAdapter = {
-        pushNudge: text => _emitNudge('turn_state', _nudgeFn(text)),
+        pushNudge: (text: any) => _emitNudge('turn_state', _nudgeFn(text)),
         // The reply to the reminder was COMPLETED (or an acknowledgement): the reminder goes, and with it the reply when it carried no answer. The reminder is found by
         // its event: a model that did work in answer to it (a check run, a file read) has tool results between the two, and removing "the second-last message" took
         // the check's result instead and left its call unanswered (codex R79).
@@ -1363,7 +1363,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 return true;
             } catch (_e) { console.warn('[session-event] spliceReminder failed:', _e); return false; }
         },
-        spliceFromSecondLast: count => {
+        spliceFromSecondLast: (count: any) => {
             // Drop the splice from the session surface via a tombstone replace.
             // Splices always start at history[length-2] and remove 'count' items.
             // In the session surface the same items are at surf[surfLen-2] .. surf[surfLen-2+(count-1)].
@@ -1781,7 +1781,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }
         }
 
-        const _nudge = text => {
+        const _nudge = (text: any) => {
             const role = _nudgeRole(ep.provider ?? getProvider());
             return { role, content: role === 'user' ? `<nudge>${text}</nudge>` : text };
         };
@@ -1872,11 +1872,11 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _makeOAIRetryHandler({
                     wait429: _wait429,
                     getEp:         () => activeEndpoint ?? oaiEndpoint(),
-                    setEp:         ep => { activeEndpoint = ep; },
-                    setFallback:   fb => { _sessionFallback = fb; },
-                    onNote:        msg => thinkTask.append(`\n${msg}\n`, 'error'),
-                    onModelChange: key => thinkTask.setModel(modelFriendlyName(key)),
-                    onContextOverflow: max => {
+                    setEp:         (ep: any) => { activeEndpoint = ep; },
+                    setFallback:   (fb: any) => { _sessionFallback = fb; },
+                    onNote:        (msg: any) => thinkTask.append(`\n${msg}\n`, 'error'),
+                    onModelChange: (key: any) => thinkTask.setModel(modelFriendlyName(key)),
+                    onContextOverflow: (max: any) => {
                         oaiMaxTokens = max;
                         _forceCompact = true;
                         if (max < MIN_USEFUL_OUTPUT) _promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
@@ -1884,8 +1884,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     }
                 }),
                 Infinity,
-                e => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(activeEndpoint ?? oaiEndpoint()) || isModelGone(e, activeEndpoint ?? oaiEndpoint()),
-                e => {
+                (e: any) => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(activeEndpoint ?? oaiEndpoint()) || isModelGone(e, activeEndpoint ?? oaiEndpoint()),
+                (e: any) => {
                     const ep = activeEndpoint ?? oaiEndpoint();
                     sessionSaveRawMessage?.(activeChatId, {
                         role: 'assistant', kind: 'request_failed',
@@ -2207,7 +2207,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             const sameCalls = Array.isArray(_last?.tool_calls) && _last.tool_calls.length === calls.length && calls.every((c: any, i: number) => c?.function?.name === _last.tool_calls[i]?.function?.name && c?.function?.arguments === _last.tool_calls[i]?.function?.arguments);
             if (_last && !sameCalls) _replaceLastAssistantSurface(_s, step, m => ({ ...m, tool_calls: calls.map((c: any) => ({ ...c, function: { ...c.function } })) }), 'call-repair');
         }
-        const labels    = calls.map(tc => toolLabel(tc.function.name, parseArgs(tc.function.arguments)));
+        const labels    = calls.map((tc: any) => toolLabel(tc.function.name, parseArgs(tc.function.arguments)));
         const toolTasks = placeholder.addToolStep(labels, { main: true });
 
         const oaiOldContents = await Promise.all(_normCalls.map((nc, i) => {
@@ -2311,7 +2311,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const rewriteNudge = noteRewrites(_rewrites, results);
 
         const resSig = JSON.stringify(results.map(r => ({ n: r.name, res: r.result })), _fpTrunc);
-        const stalledPaths = new Set(calls.map(tc => parseArgs(tc.function.arguments)?.path).filter(Boolean).map(_normPath)) as Set<string>;
+        const stalledPaths = new Set(calls.map((tc: any) => parseArgs(tc.function.arguments)?.path).filter(Boolean).map(_normPath)) as Set<string>;
         let stuckNudge;
         ({ resultHashes, stuckMsg: stuckNudge } = _updateStuckDetector(resSig, stalledPaths, resultHashes));
         _stuckCallSigs = [..._stuckCallSigs, _thisCallSig].slice(-3);
