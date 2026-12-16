@@ -57,6 +57,10 @@ export function createNativeExec({ workspaceRoot, targetContainer }: { workspace
             try { return new Set(readdirSync(hooksDir).filter(f => !f.endsWith('.sample'))); }
             catch { return null; }
         })() : null;
+        // An existing hook or .git/config can be edited as well (core.hooksPath, core.fsmonitor and core.sshCommand run programs): their size and time are noted to say so after the run.
+        const _gitStamp = (f: string) => { try { const st = statSync(f); return `${st.size}:${st.mtimeMs}`; } catch { return null; } };
+        const _guarded = (!targetContainer && workspaceRoot) ? [join(workspaceRoot, '.git', 'config'), ...(hooksDir ? (() => { try { return readdirSync(hooksDir).filter(f => !f.endsWith('.sample')).map(f => join(hooksDir, f)); } catch { return []; } })() : [])] : [];
+        const _guardedBefore = new Map(_guarded.map(f => [f, _gitStamp(f)] as const));
         const out: OutBuf = { text: '', dropped: 0 }, err: OutBuf = { text: '', dropped: 0 };
         let done = false;
         // Head + tail of each stream (exec-output.ts); curl's progress meter is dropped from stderr.
@@ -119,6 +123,8 @@ export function createNativeExec({ workspaceRoot, targetContainer }: { workspace
                     }
                 } catch {}
             }
+            const _edited = [..._guardedBefore].filter(([f, before]) => before !== null && _gitStamp(f) !== before).map(([f]) => f.slice(f.indexOf('.git')));
+            if (_edited.length) result.warning = `${result.warning ? result.warning + ' ' : ''}execute_code changed ${_edited.join(', ')}: these can run programs, check them.`;
             return result;
         };
         child.on('close', async (exitCode, signal) => {
