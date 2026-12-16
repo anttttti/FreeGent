@@ -129,16 +129,14 @@
    "version": "marked 4.3.0"
   },
   {
-   "file": "pdf.min.js",
-   "sha256": "6c339beabbb74a9705608284b97155113bbefe1ce0011dc0bf3d25b8dc6b32ee",
-   "version": "PDF.js 2.16.105",
-   "eol": "PDF.js 2.x is end of life"
+   "file": "pdf.min.mjs",
+   "sha256": "27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c",
+   "version": "PDF.js 4.10.38 (pdfjs-dist build)"
   },
   {
-   "file": "pdf.worker.min.js",
-   "sha256": "19bf7ed5cdfdbe980a68e5096bb20ab9862be8e65d9ae4f82ac18d2bcfacbb40",
-   "version": "PDF.js 2.16.105",
-   "eol": "PDF.js 2.x is end of life"
+   "file": "pdf.worker.min.mjs",
+   "sha256": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
+   "version": "PDF.js 4.10.38 (pdfjs-dist build)"
   },
   {
    "file": "purify.min.js",

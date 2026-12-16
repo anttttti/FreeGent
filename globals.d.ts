@@ -669,7 +669,7 @@ declare global {
     var loadPyodide: any; // pyodide CDN
     var mammoth: any; // mammoth, vendored (public/vendor/)
     var marked: any; // marked, vendored (public/vendor/)
-    var pdfjsLib: any; // pdf.js, vendored (public/vendor/pdf.min.js)
+    var pdfjsLib: any; // pdf.js, vendored (public/vendor/pdf.min.mjs, an ES module imported on demand)
 
     // ── File System Access API — not (yet) in lib.dom.d.ts ──
     var showDirectoryPicker: ((opts?: any) => Promise<any>) | undefined;

@@ -3382,8 +3382,23 @@ async function _gunzipToJson(buffer: any) {
     return JSON.parse(text);
 }
 
-const _DOCUMENT_LIBRARY_FILE = { pdfjsLib: 'vendor/pdf.min.js', mammoth: 'vendor/mammoth.browser.min.js', XLSX: 'vendor/xlsx.full.min.js' } as const;
+const _DOCUMENT_LIBRARY_FILE = { mammoth: 'vendor/mammoth.browser.min.js', XLSX: 'vendor/xlsx.full.min.js' } as const;
+// PDF.js 4 is an ES module (no global script): it is imported when a PDF first needs it and kept on globalThis.pdfjsLib, where the 2.x script used to put it.
+async function _pdfLibrary(): Promise<any> {
+    const g = globalThis as any;
+    if (g.pdfjsLib) return g.pdfjsLib;
+    const url = new URL('vendor/pdf.min.mjs', document.baseURI).href;
+    try {
+        const mod = await Promise.race([
+            import(/* @vite-ignore */ url),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('did not load within 20 seconds')), 20_000)),
+        ]);
+        g.pdfjsLib = mod;
+        return mod;
+    } catch (e: any) { throw new Error(`pdfjsLib document reader could not load (${e?.message ?? e}); check the connection and attach again`); }
+}
 async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector: string): Promise<any> {
+    if (name === 'pdfjsLib') return _pdfLibrary();
     const value = () => (globalThis as any)[name];
     if (value()) return value();
     let script = document.querySelector(selector) as HTMLScriptElement | null;
@@ -3401,7 +3416,7 @@ async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector:
     if (!script) {
         script = document.createElement('script');
         script.async = true;
-        script.src = new URL(_DOCUMENT_LIBRARY_FILE[name], document.baseURI).href;
+        script.src = new URL(_DOCUMENT_LIBRARY_FILE[name as 'mammoth' | 'XLSX'], document.baseURI).href;
         script.onerror = () => { script!.dataset.loadFailed = '1'; };
         document.head.appendChild(script);
     }
@@ -3425,7 +3440,7 @@ export async function extractDocumentText(name: string, base64Content: string): 
     if (ext === '.pdf') {
         const lib = await _documentLibrary('pdfjsLib', 'script[src*="vendor/pdf.min"]');
         if (!lib.GlobalWorkerOptions.workerSrc)
-            lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.js', document.baseURI).href;
+            lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', document.baseURI).href;
         const task = lib.getDocument({ data: bytes, isEvalSupported: false });
         let pdf: any;
         try {

@@ -9,8 +9,6 @@
  "katex/katex.min.js": "a29d2961d3146de5949d78ac7c1a9d93ae54955bad22a6db4fbe836e88e8bf48",
  "mammoth.browser.min.js": "f9465c0e4b91c6ab5fe03db285aa3c5bd33a1d20da781b8dffc5676bc9689a95",
  "marked.min.js": "c68075672d976e4777390560baa112194855bd4404b13647da4855aae1f9360c",
- "pdf.min.js": "6c339beabbb74a9705608284b97155113bbefe1ce0011dc0bf3d25b8dc6b32ee",
- "pdf.worker.min.js": "19bf7ed5cdfdbe980a68e5096bb20ab9862be8e65d9ae4f82ac18d2bcfacbb40",
  "purify.min.js": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
  "turndown.js": "c97187f436d41638bf7acf346a39d9d42f2f2c02af18245a297c09e796f8e46f",
  "xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
