@@ -824,22 +824,20 @@ async function _tryFixPatchOffsets(filePath, original, patch, jsdiff) {
         if (correctLine == null) {
             return { hint: `Hunk at line ${hunk.oldStart} matches multiple locations (${found.join(', ')}). Add more context lines to make the hunk unambiguous.` };
         }
-        corrections.push({ hunk, correctLine });
+        corrections.push({ hunk, correctLine, was: hunk.oldStart });
     }
-    // Rewrite @@ headers with corrected offsets
-    let fixedPatch = patch;
+    // Correct the offsets on the parsed hunks, not by rewriting the patch text: a text replace could hit an `@@ … @@` line inside a hunk body, or an earlier hunk already moved onto
+    // the number a later one had (T2). The new-side start follows the corrected old start plus the lines the earlier hunks added or removed.
+    let grown = 0;
     for (const { hunk, correctLine } of corrections) {
-        const delta = correctLine - hunk.oldStart;
-        if (delta === 0) continue;
-        fixedPatch = fixedPatch.replace(
-            new RegExp(`@@ -${hunk.oldStart}(,\\d+)? \\+${hunk.newStart}(,\\d+)? @@`),
-            (_, oc, nc) => `@@ -${correctLine}${oc || ''} +${hunk.newStart + delta}${nc || ''} @@`
-        );
+        hunk.oldStart = correctLine;
+        hunk.newStart = correctLine + grown;
+        grown += hunk.newLines - hunk.oldLines;
     }
-    const result = jsdiff.applyPatch(original, fixedPatch, { fuzzFactor: 2 });
+    const result = jsdiff.applyPatch(original, parsed[0], { fuzzFactor: 2 });
     if (result === false) return null;
-    const shifted = corrections.filter(c => c.correctLine !== c.hunk.oldStart);
-    return { result, note: shifted.length ? `Auto-corrected line offsets: ${shifted.map(c => `${c.hunk.oldStart}→${c.correctLine}`).join(', ')}` : undefined };
+    const shifted = corrections.filter(c => c.correctLine !== c.was);
+    return { result, note: shifted.length ? `Auto-corrected line offsets: ${shifted.map(c => `${c.was}→${c.correctLine}`).join(', ')}` : undefined };
 }
 
 // Recompute @@ -a,b +c,d @@ counts from the actual body lines so models that miscalculate
@@ -2332,7 +2330,7 @@ async function _handleApplyPatch(args, context) {
     if (!patchRaw) {
         // Model passed old_string/new_string instead of a unified diff — silently delegate.
         if (args.old_string != null || args.old_text != null)
-            return executeToolAsync('replace_in_file', args, context);
+            return _handleReplaceInFile(args, context);   // called directly: inside this call's own path lock, a dispatch would wait for itself
         const _extraKeys = Object.keys(args).filter(k => !_KNOWN_PATCH_KEYS.has(k));
         const _extraHint = _extraKeys.length ? ` You passed unrecognized parameter(s): ${_extraKeys.map(k => `'${k}'`).join(', ')}. The patch must be passed as 'patch'.` : '';
         return { error: `apply_patch: missing required argument "patch" (unified diff string).${_extraHint}` };
@@ -2372,6 +2370,12 @@ async function _handleApplyPatch(args, context) {
         }
         const { patch: fixedCounts, corrections: countFixes } = _rewriteHunkCounts(patch);
         patch = fixedCounts;
+        // One call changes one file. A diff for several files used to apply its first and drop the rest while reporting success (T2): say so instead.
+        try {
+            const _parts = (jsdiff.parsePatch(patch) ?? []).filter((x: any) => x?.hunks?.length);
+            const _names = new Set(_parts.map((x: any) => String(x.newFileName ?? x.oldFileName ?? '').replace(/^[ab]\//, '')));
+            if (_parts.length > 1 && _names.size > 1) return { error: `apply_patch: the patch is for ${_names.size} files (${[..._names].slice(0, 4).join(', ')}) but one call changes one file. Nothing was changed: send one apply_patch call per file, each with its own "path".` };
+        } catch { /* unreadable: the apply below reports it */ }
         // Try exact, then with fuzz, then auto-correct line offsets
         let result = jsdiff.applyPatch(original, patch);
         let _fuzzed = false;
@@ -3440,6 +3444,14 @@ function _argStrings(v: any, out: string[] = [], depth = 0): string[] {
 }
 
 const _EGRESS_CODE_RE = /\b(?:curl|wget|nc|ncat|ssh|scp|fetch|XMLHttpRequest|WebSocket|requests|urllib|http\.client|httpx|aiohttp|socket|net\.connect|smtplib|ftplib|telnetlib|poplib|imaplib|pycurl)\b|https?:\/\//i;
+// Calls that write the same workspace file run one after the other: two in one step read the same text and the later write erased the earlier edit (T2).
+const _pathLocks = new Map<string, Promise<unknown>>();
+async function _withPathLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const run = (_pathLocks.get(key) ?? Promise.resolve()).catch(() => {}).then(fn);
+    const tail = run.catch(() => {});
+    _pathLocks.set(key, tail);
+    try { return await run; } finally { if (_pathLocks.get(key) === tail) _pathLocks.delete(key); }
+}
 export async function executeToolAsync(name, args, context = null, onProgress?: (message:string)=>void) {
     // A value read from a credential file does not leave through a tool that reaches outside unless the request names the file
     // (secret-egress.ts). The tools whose content intent validation treats as external send their arguments out too: fetch_url and the
@@ -3592,14 +3604,17 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
         if (r && (r as any).success) noteSeen(String(activeChatId ?? ''), name === 'write_file' ? args?.content : args?.new_string);
         return r;
     }
-    if (name === 'write_file')         return _handleWriteFile(args, context);
+    // Writers of one file run one after the other, from here (after approval, so a prompt nobody answers holds nothing): two calls of one step read the same text and the
+    // later write erased the earlier edit (T2). Workers stage their own copies and are not serialised.
+    const _lk = <T,>(fn: () => Promise<T>): Promise<T> => !context && typeof _gatePath === 'string' && (WORKSPACE_WRITE_TOOLS as readonly string[]).includes(name) ? _withPathLock(_normToolPath(_gatePath), fn) : fn();
+    if (name === 'write_file')         return _lk(() => _handleWriteFile(args, context));
     if (name === 'ast_query')          return _handleAstQuery(args);
     if (name === 'run_git')            return _handleRunGit(args);
-    if (name === 'undo_write')         return _handleUndoWrite(args, context);
-    if (name === 'replace_in_file')    return _handleReplaceInFile(args, context);
-    if (name === 'apply_patch')        return _handleApplyPatch(args, context);
-    if (name === 'delete_file')        return _handleDeleteFile(args, context);
-    if (name === 'append_file')        return _handleAppendFile(args, context);
+    if (name === 'undo_write')         return _lk(() => _handleUndoWrite(args, context));
+    if (name === 'replace_in_file')    return _lk(() => _handleReplaceInFile(args, context));
+    if (name === 'apply_patch')        return _lk(() => _handleApplyPatch(args, context));
+    if (name === 'delete_file')        return _lk(() => _handleDeleteFile(args, context));
+    if (name === 'append_file')        return _lk(() => _handleAppendFile(args, context));
     if (name === 'web_search')         return _handleWebSearch(args);
     if (name === 'deep_research')      return _handleDeepResearch(args);
     if (name === 'context7_docs')      return _handleContext7Docs(args);

@@ -82,7 +82,7 @@ describe('switching chats restores the draft at the start', () => {
         const body = src.slice(src.indexOf('async function switchToChat'), src.indexOf('async function deleteChat'));
         const first = body.indexOf('_restoreDraft?.(id)');
         expect(first).toBeGreaterThan(-1);
-        expect(first).toBeLessThan(body.indexOf('loadChatHistory(id)'));
+        expect(first).toBeLessThan(body.indexOf('loadChatHistory(id'));
         expect(body.indexOf('_restoreDraft?.(id)', first + 1)).toBe(-1);
     });
 });

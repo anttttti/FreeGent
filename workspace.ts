@@ -145,6 +145,11 @@ async function _pollFsaChangesOnce() {
         await Promise.all(changed.map(async ({ name, mtime }) => {
             try {
                 const content = await readFsaFile(name);
+                // A bare path the workspace store mirrors was edited on disk: the store's copy is refreshed, or the next read answers with the old text and the next write puts it
+                // back over the person's edit (T1). Text only; a binary or document record is left to its own readers.
+                if (typeof content === 'string' && !_isDocExt(name)) {
+                    try { const rec = await readWorkspaceFile(name); if (rec && rec.encoding !== 'base64' && rec.content !== content) await writeWorkspaceFile(name, content, null, undefined); } catch {}
+                }
                 fsaSyncMtimes.set(name, mtime);
                 notifyLocalFileChanged?.('local/' + name, content);
                 if (isTaskPath(name))  taskFileChanged  = true;
@@ -367,9 +372,11 @@ function fsaSupported() {
 async function saveFsaHandle(handle) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
-        const req = db.transaction(HDL_STORE, 'readwrite').objectStore(HDL_STORE).put({ id: 'localFolder', handle });
-        req.onsuccess = () => resolve();
-        req.onerror   = () => reject(req.error);
+        const tx = db.transaction(HDL_STORE, 'readwrite');
+        tx.objectStore(HDL_STORE).put({ id: 'localFolder', handle });
+        tx.oncomplete = () => resolve();   // committed, not just queued (T1)
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
     });
 }
 
@@ -385,9 +392,11 @@ async function loadFsaHandle() {
 async function clearFsaHandle() {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
-        const req = db.transaction(HDL_STORE, 'readwrite').objectStore(HDL_STORE).delete('localFolder');
-        req.onsuccess = () => resolve();
-        req.onerror   = () => reject(req.error);
+        const tx = db.transaction(HDL_STORE, 'readwrite');
+        tx.objectStore(HDL_STORE).delete('localFolder');
+        tx.oncomplete = () => resolve();   // committed, not just queued (T1)
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
     });
 }
 
@@ -436,8 +445,9 @@ async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
     const prev = (await _getCkptsForChat(chatId)).slice(-1)[0];
     // Sort order is the replay order: never at or before the snapshot this one is a delta against.
     const ts = Math.max(parseInt(ckptId, 10) || Date.now(), (prev?.ts ?? 0) + 1);
-    const prevIdbH   = prev?.idbHashes   || {};
-    const prevLocalH = prev?.localHashes || {};
+    // Null-prototype copies: a file called toString or constructor found a function on a plain object and read as already seen (T1).
+    const prevIdbH   = Object.assign(Object.create(null), prev?.idbHashes);
+    const prevLocalH = Object.assign(Object.create(null), prev?.localHashes);
 
     // IDB delta
     const idbFiles = await listWorkspaceFiles();
@@ -769,7 +779,7 @@ async function listFsaFiles(dirHandle = null, prefix = '', depth = 0, strict = f
         for await (const [name, handle] of dir.entries()) {
             if (handle.kind === 'file') {
                 if (name !== '.DS_Store') files.push(prefix + name);   // the OS's own file, not the person's
-            } else if (handle.kind === 'directory' && depth < 4 && !BROWSER_FOLDER_SKIP_DIRS.has(name)) {
+            } else if (handle.kind === 'directory' && depth < 12 && !BROWSER_FOLDER_SKIP_DIRS.has(name)) {
                 const sub = await listFsaFiles(handle, prefix + name + '/', depth + 1, strict);
                 if (sub.length) for (const f of sub) files.push(f);
                 else files.push(prefix + name + '/'); // empty directory sentinel
@@ -1686,7 +1696,10 @@ export async function readWorkspaceRecord(name: string): Promise<any> {
     if (path.startsWith('local/') && fsaHandle) {
         try { return { name: path, content: await readFsaFile(path.slice(6), true), encoding: 'base64' }; } catch { return null; }
     }
-    return readWorkspaceFile(path);
+    const rec = await readWorkspaceFile(path);
+    if (rec || !fsaHandle || path.startsWith('local/')) return rec;
+    // A bare path only the synced folder has (agentReadFile reads it from there): the shell must see it too, or it answers ENOENT for a file read_file can read (T1).
+    try { return { name: path, content: await readFsaFile(path, true), encoding: 'base64' }; } catch { return null; }
 }
 
 export async function agentReadFileBytes(path: string): Promise<Uint8Array> {
@@ -3170,7 +3183,7 @@ async function downloadWorkspaceFolder(btn?: HTMLButtonElement): Promise<void> {
 
 async function downloadFile(name) {
     try {
-        const rec = await readWorkspaceFile(name) ?? (() => { throw new Error(`File not found: ${name}`); })();
+        const rec = await readWorkspaceRecord(name) ?? (() => { throw new Error(`File not found: ${name}`); })();   // a local/ file lives in the folder, not the store (T1)
         let blob: Blob;
         if (rec.encoding === 'base64') {
             const mime = mimeOfName(name);
@@ -3602,9 +3615,11 @@ async function _idbGetProject(id) {
 async function _idbDeleteProject(id) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
-        const req = db.transaction(PROJ_STORE, 'readwrite').objectStore(PROJ_STORE).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror   = () => reject(req.error);
+        const tx = db.transaction(PROJ_STORE, 'readwrite');
+        tx.objectStore(PROJ_STORE).delete(id);
+        tx.oncomplete = () => resolve();   // committed, not just queued (T1)
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
     });
 }
 
@@ -3972,9 +3987,11 @@ async function clearProject() {
             // Clear workspace files
         await ensureDB();
         await new Promise<void>((resolve, reject) => {
-            const req = db.transaction(STORE, 'readwrite').objectStore(STORE).clear();
-            req.onsuccess = () => resolve();
-            req.onerror   = () => reject(req.error);
+            const tx = db.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).clear();
+            tx.oncomplete = () => resolve();   // committed, not just queued (T1)
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
         });
         _hasImportedLocal = false;
         // Close local folder

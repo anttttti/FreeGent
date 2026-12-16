@@ -47,13 +47,15 @@ function updateChatMetaLastAt(id) {
 const _IDB_NAME  = 'fg_msgs_store';
 const _IDB_STORE = 'html';
 let   _idb       = null;
+let   _idbOpening: Promise<any> | null = null;   // one open in flight: parallel callers shared none, and a blocked upgrade left each of them waiting
 
 function _openIDB() {
     if (_idb) {
         try { _idb.transaction(_IDB_STORE, 'readonly').abort(); return Promise.resolve(_idb); }
         catch { _idb = null; }   // closed by the browser (iOS backgrounding): reopen
     }
-    return new Promise((resolve, reject) => {
+    if (_idbOpening) return _idbOpening;
+    return _idbOpening = new Promise((resolve, reject) => {
         const req = indexedDB.open(_IDB_NAME, 1);
         req.onupgradeneeded = () => req.result.createObjectStore(_IDB_STORE);
         req.onsuccess  = () => {
@@ -63,7 +65,8 @@ function _openIDB() {
             resolve(d);
         };
         req.onerror    = () => reject(req.error);
-    });
+        req.onblocked  = () => reject(new Error('IndexedDB is blocked by another tab holding an older version open'));   // else the open waited for ever and chat switching with it (U4)
+    }).finally(() => { _idbOpening = null; });
 }
 
 async function _idbPut(chatId, html) {
@@ -88,6 +91,7 @@ async function _idbGet(chatId) {
             const req = tx.objectStore(_IDB_STORE).get(chatId);
             req.onsuccess = () => resolve(req.result ?? null);
             req.onerror   = () => resolve(null);
+            tx.onabort    = () => resolve(null);   // a transaction the browser aborts fires neither of the above: the switch waited for ever and the chat stayed "loading" (U4)
         });
     } catch (e) { console.warn('[idb] get failed:', e); return null; }
 }
@@ -100,6 +104,7 @@ async function _idbDelete(chatId) {
             tx.objectStore(_IDB_STORE).delete(chatId);
             tx.oncomplete = resolve;
             tx.onerror    = resolve;
+            tx.onabort    = resolve;
         });
     } catch {}
 }
@@ -390,7 +395,7 @@ function markChatCacheUnacknowledged(id: string): void {
 }
 (window as any).markChatCacheUnacknowledged = markChatCacheUnacknowledged;
 
-async function loadChatHistory(id: string): Promise<boolean> {
+async function loadChatHistory(id: string, seq?: number): Promise<boolean> {   // seq: the load that asked; a later one (A → B → A) has overtaken it even though the active chat is A again (U4)
     _noteSeenRev(id);
     try {
         // Try SQLite session store first (available when an adapter is injected).
@@ -401,7 +406,7 @@ async function loadChatHistory(id: string): Promise<boolean> {
         catch (e) { console.warn('[loadChatHistory] session store read failed, using the cache:', (e as any)?.message); }
         // Another chat became active during the await (New Chat, runner episode): assigning
         // now would put this chat's history into that one.
-        if (activeChatId !== id) return false;
+        if (activeChatId !== id || (seq !== undefined && _loadSeq !== seq)) return false;
         if (sqliteHistory && sqliteHistory.length > 0 && !chatCacheIsNewer(id)) {
             setChatHistory(sqliteHistory);
             return true;
@@ -566,14 +571,14 @@ function _reattachStepGraphHandlers(msgs: HTMLElement) {
     });
 }
 
-async function restoreChatMessages(id) {
+async function restoreChatMessages(id, seq?: number) {
     try {
         const saved = await _loadHtml(id);
         if (!saved || saved === _STALE_SNAPSHOT) return false;
         // If the active chat changed while the HTML was loading (e.g. user clicked
         // "+ New Chat" during the async fetch), discard the stale result so we don't
         // overwrite the now-current chat's empty UI with the old chat's messages.
-        if (activeChatId !== id) return false;
+        if (activeChatId !== id || (seq !== undefined && _loadSeq !== seq)) return false;
         const msgs = getMessagesEl();
         if (!msgs) return false;
         msgs.innerHTML = saved;
@@ -1129,6 +1134,7 @@ async function switchToChat(id, force = false) {
     setActiveChatId(id);
     setSessionToolFilter?.(null);   // tools the keyword matcher added for the chat being left are not this chat's (codex R551)
     const endLoad       = beginChatLoad(id);
+    const mySeq         = _loadSeq;   // beginChatLoad counted this switch
     localStorage.setItem(KEYS.ACTIVE_CHAT, id);
     setChatHistory([]);
     setLastProvider('');
@@ -1145,13 +1151,13 @@ async function switchToChat(id, force = false) {
         // The messages on screen are the saved markup (localStorage, else IndexedDB); they do not depend on the history or
         // the turn log, which come from the session store and can take a second. They are drawn first, and the two reads run
         // meanwhile, so opening a chat never shows an empty view while the store answers.
-        const historyP = loadChatHistory(id);
+        const historyP = loadChatHistory(id, mySeq);
         // Restore the per-chat turn log alongside the LLM history so the log viewer and exports
         // reflect the exact session history, not just what survived in the ephemeral sessionStorage.
         // A storage failure here must not abandon the switch half-done (chat id changed, view blank,
         // composer left disabled): the chat opens with whatever loaded.
         const logP = Promise.resolve().then(() => loadChatLog?.(id)).catch(e => console.warn('[switchToChat] log restore failed:', (e as any)?.message));
-        try { restored = await restoreChatMessages(id); } catch (e) { console.warn('[switchToChat] message restore failed:', (e as any)?.message); }
+        try { restored = await restoreChatMessages(id, mySeq); } catch (e) { console.warn('[switchToChat] message restore failed:', (e as any)?.message); }
         loaded = await historyP;
         await logP;
     } finally {
@@ -1159,7 +1165,7 @@ async function switchToChat(id, force = false) {
     }
     // Guard: if another chat switch (or createNewChat) fired during the async restore,
     // this switchToChat is now stale — don't touch UI or state further.
-    if (activeChatId !== id) return;
+    if (activeChatId !== id || _loadSeq !== mySeq) return;
     (window as any).refreshGoalStatus?.();   // a /goal left over from an earlier visit is shown (paused) in the chat that is now open
     setTimeout(() => (window as any)._processQueue?.(), 0);   // a message parked for this chat while another was open can run now (codex M11)
     if (!restored && loaded) renderHistoryFallback();

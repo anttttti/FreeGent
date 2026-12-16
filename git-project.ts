@@ -28,8 +28,8 @@ export async function snapshot(files: Record<string, Uint8Array>): Promise<Recor
 
 export function statusOf(base: Record<string, string>, local: Record<string, LocalFile>): GitStatus {
     const st: GitStatus = { added: [], modified: [], deleted: [] };
-    for (const [p, f] of Object.entries(local)) { if (!(p in base)) st.added.push(p); else if (base[p] !== f.sha) st.modified.push(p); }
-    for (const p of Object.keys(base)) if (tracked(p) && !(p in local)) st.deleted.push(p);
+    for (const [p, f] of Object.entries(local)) { if (!Object.hasOwn(base, p)) st.added.push(p); else if (base[p] !== f.sha) st.modified.push(p); }
+    for (const p of Object.keys(base)) if (tracked(p) && !Object.hasOwn(local, p)) st.deleted.push(p);
     for (const k of Object.keys(st) as (keyof GitStatus)[]) st[k].sort();
     return st;
 }
@@ -108,7 +108,8 @@ export function loadBinding(projectId: string): GitBinding | null {
     try { const v = JSON.parse(localStorage.getItem(key(projectId)) || 'null'); return v && typeof v.repo === 'string' && validRepo(v.repo) && typeof v.base === 'string' && v.files && typeof v.files === 'object' ? v : null; } catch { return null; }
 }
 export function saveBinding(projectId: string, b: GitBinding | null): void {
-    try { if (b) localStorage.setItem(key(projectId), JSON.stringify(b)); else localStorage.removeItem(key(projectId)); } catch {}
+    try { if (b) localStorage.setItem(key(projectId), JSON.stringify(b)); else localStorage.removeItem(key(projectId)); }
+    catch (e: any) { console.warn('[git] the link to the repository could not be saved (storage full?); the next status may list files that were already pushed:', e?.message); }   // said, not swallowed (T3)
 }
 
 // The project's files as the workspace holds them (not the imported local/ folder).

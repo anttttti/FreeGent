@@ -113,7 +113,7 @@ export async function runJs(code: string, files: Record<string, WorkspaceFileDat
         const fn = new Function('fs', 'require', 'console', 'process', 'Buffer', 'setTimeout', 'clearTimeout', 'tool', `return (async()=>{ ${code}\n})()`);
         await fn(fs, require, con, process, Buffer, timeout, clearTimer, loadTool);
         const end = Date.now() + 10000;
-        for (let i = 0; i < 3 || (owned.size > 0 && exited === undefined && Date.now() < end); i++) await new Promise(r => setTimeout(r, 0));
+        for (let i = 0; i < 3 || (owned.size > 0 && exited === undefined && Date.now() < end); i++) await new Promise(r => setTimeout(r, i < 3 ? 0 : 10));   // the first ticks flush microtasks; waiting for a timer is not a spin (U-perf)
         for (const h of owned) clearTimeout(h);   // what is still pending after the deadline does not fire into the next run
         owned.clear();
         if (exited !== undefined) return result(exited & 0xff);

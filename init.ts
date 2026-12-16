@@ -260,8 +260,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 e.target.matches('input.settings-input:not(.model-combo-input), select.settings-input, input[name="provider"]'))
                 saveSettings();
         };
-        settingsPanel.addEventListener('change', autoSave);
-        settingsPanel.addEventListener('input',  autoSave);
+        // A keystroke saved (and re-rendered the catalog) at once, and the change event of the same edit saved again: typing waits for a pause, a committed change saves now.
+        let _autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+        settingsPanel.addEventListener('change', e => { clearTimeout(_autoSaveTimer); autoSave(e); });
+        settingsPanel.addEventListener('input',  e => { clearTimeout(_autoSaveTimer); _autoSaveTimer = setTimeout(() => autoSave(e), 400); });
     }
 
     initModalA11y();

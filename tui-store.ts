@@ -194,10 +194,23 @@ export function lastOriginTurn(): TurnState | null {
 export function askConfirm(c: Confirm | null): void { _state.confirm = c; _notify(); }
 
 /** Stop or New Chat answered a tool-approval question: take it off the screen (any other question stays). */
-export function dismissToolApproval(): void { if (_state.confirm?.onCancel) askConfirm(null); }
+export function dismissToolApproval(): void {
+    _approvalGen++;   // questions still waiting behind this one are denied unasked
+    const c = _state.confirm;
+    if (c?.onCancel) { askConfirm(null); c.onCancel(); }   // the caller's promise settles as a denial: it used to stay pending for ever
+}
+let _approvalGen = 0;
+let _approvalChain: Promise<unknown> = Promise.resolve();
 
 /** The tool-approval question: Allow once (y), Allow for the session (s), Deny (n, Esc or Ctrl+C). The summary is one line: the prompt has one row. */
 export function askToolApproval(req: { toolName: string; summary: string }): Promise<'once' | 'session' | 'deny'> {
+    // One question on screen at a time: a second one used to replace the first, whose promise then never settled (U5). The rest wait their turn.
+    const gen = _approvalGen;
+    const p = _approvalChain.then(() => gen !== _approvalGen ? 'deny' as const : _askToolApproval(req));
+    _approvalChain = p.then(() => {}, () => {});
+    return p;
+}
+function _askToolApproval(req: { toolName: string; summary: string }): Promise<'once' | 'session' | 'deny'> {
     const one = req.summary.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();   // model-written paths and code must not repaint the line the person answers (an ESC sequence, a carriage return)
     const tool = req.toolName.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();   // the same for the name: it sits in the label of the prompt
     return new Promise(resolve => {

@@ -20,6 +20,7 @@ const held = new Map<string, ReturnType<typeof setInterval>>();
 // acquired it, and the two kept overwriting each other's record (opencode §7).
 const tokens = new Map<string, string>();
 const lost = new Set<string>();
+const seenOurs = new Set<string>();   // chats whose record this tab has read back as its own: only then is a missing record a loss (with storage blocked no record is ever readable)
 
 function read(chatId: string): { tab: string; token?: string; at: number } | null {
     try { return JSON.parse(localStorage.getItem(KEY(chatId)) || 'null'); } catch { return null; }
@@ -36,7 +37,10 @@ function beat(chatId: string): void {
     if (lost.has(chatId)) { const t = held.get(chatId); if (t) { clearInterval(t); held.delete(chatId); } return; }
     const cur = read(chatId);
     // Someone else's fresh lease: ours is gone. Say so once; do not write over it.
-    if (cur && !(cur.tab === TAB_ID && cur.token === tokens.get(chatId)) && Date.now() - cur.at < LEASE_TTL_MS) {
+    // No record at all is the same loss: this tab stalled past the TTL, another took the chat, finished and removed its record. Writing ours again would put it
+    // back over the work that tab saved (U3).
+    if (cur && cur.tab === TAB_ID && cur.token === tokens.get(chatId)) seenOurs.add(chatId);
+    if ((!cur && seenOurs.has(chatId)) || (cur && !(cur.tab === TAB_ID && cur.token === tokens.get(chatId)) && Date.now() - cur.at < LEASE_TTL_MS)) {
         if (!lost.has(chatId)) {
             lost.add(chatId);
             try { console.warn(`[lease] the lease on chat ${chatId} was taken by another tab while this one was not running; this tab's turn may not be saved`); } catch {}
@@ -64,9 +68,10 @@ export function acquireChatLease(chatId: string | null): boolean {
     if (!held.has(chatId)) tokens.set(chatId, `${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`);
     stamp(chatId);
     // Two tabs that read "free" in the same instant both write; the read-back tells the one whose write did not stand.
-    if (!ours(chatId) && read(chatId) && read(chatId)!.tab !== TAB_ID && Date.now() - read(chatId)!.at < LEASE_TTL_MS) { if (!held.has(chatId)) tokens.delete(chatId); return false; }
+    const now = read(chatId);   // once: a second read could find the record gone
+    if (!ours(chatId) && now && now.tab !== TAB_ID && Date.now() - now.at < LEASE_TTL_MS) { if (!held.has(chatId)) tokens.delete(chatId); return false; }
     if (!held.has(chatId)) held.set(chatId, setInterval(() => beat(chatId), BEAT_MS));
-    lost.delete(chatId);   // only an acquire that stands: after a failed one the other tab still owns the chat and the save gate stays closed
+    lost.delete(chatId); seenOurs.delete(chatId);   // only an acquire that stands: after a failed one the other tab still owns the chat and the save gate stays closed
     return true;
 }
 
@@ -124,7 +129,7 @@ export function releaseChatLease(chatId: string | null): void {
     if (t) { clearInterval(t); held.delete(chatId); }
     // Only a record that is still ours is removed: another tab's lease is not ours to delete.
     if (ours(chatId)) { try { localStorage.removeItem(KEY(chatId)); } catch {} }
-    tokens.delete(chatId); lost.delete(chatId);
+    tokens.delete(chatId); lost.delete(chatId); seenOurs.delete(chatId);
 }
 
 if (typeof window !== 'undefined') {

@@ -222,11 +222,11 @@ export class IDBSessionAdapter {
 
     /** Deletes the turn-log rows older than `keepDays`; returns how many. */
     async pruneOldTurnLog(keepDays = 30): Promise<number> {
-        const cutoff = new Date(Date.now() - keepDays * 86_400_000).toISOString();
+        const cutoff = Date.now() - keepDays * 86_400_000;   // ms: a row's ts may be an ISO string or an epoch number, compared as times, not as text (an epoch string sorts before any ISO date: every row was deleted; U4)
         const tx = this._db.transaction('turn_log', 'readwrite');
         let n = 0;
         const cur = tx.objectStore('turn_log').openCursor();
-        cur.onsuccess = () => { const c = cur.result; if (c) { if (c.value?.ts && String(c.value.ts) < cutoff) { c.delete(); n++; } c.continue(); } };
+        cur.onsuccess = () => { const c = cur.result; if (c) { const t = typeof c.value?.ts === 'number' ? c.value.ts : Date.parse(String(c.value?.ts ?? '')); if (Number.isFinite(t) && t < cutoff) { c.delete(); n++; } c.continue(); } };
         await _commit(tx);
         return n;
     }
@@ -235,7 +235,7 @@ export class IDBSessionAdapter {
     async loadTurnLog(chatId: string, limit: number): Promise<any[]> {
         const rows: any[] = await _req(this._db.transaction('turn_log', 'readonly')
             .objectStore('turn_log').index('chatId').getAll(IDBKeyRange.only(chatId)));
-        return rows.slice(-limit);
+        return limit > 0 ? rows.slice(-limit) : [];   // slice(-0) is the whole array
     }
 
     async pruneTurnLogFrom(chatId: string, sinceMs: number) {

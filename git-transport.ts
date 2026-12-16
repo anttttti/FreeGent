@@ -70,7 +70,10 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
         // Through a proxy a refusal arrives as {error}: show its words, not a bare status.
         if ((auth.mode === 'shared' || (auth.mode === 'own' && auth.via)) && json && typeof json.error === 'string' && resp.status >= 400) json = { ...json, message: json.error };   // the Worker and the dev proxy answer {error}
         const etag = resp.headers.get('etag');
-        if (method === 'GET' && resp.status === 200 && etag) etags.set(path, { etag, json });
+        if (method === 'GET' && resp.status === 200 && etag) {
+            etags.delete(path); etags.set(path, { etag, json });
+            while (etags.size > 300) etags.delete(etags.keys().next().value as string);   // every blob ever fetched stayed for the life of the page (T3)
+        }
         return { status: resp.status, json };
     };
 }

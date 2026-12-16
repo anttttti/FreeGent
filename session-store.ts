@@ -87,17 +87,8 @@ function _enqueueChatOp(chatId: string, op: _ChatOp): void {
     if (!_store) return;
     let st = _chatOps.get(chatId);
     if (!st) { st = { active: false, queue: [] }; _chatOps.set(chatId, st); }
-    // Nothing ahead of a compaction or a deletion for this chat: the adapter takes it at once. Its transactions are atomic and IndexedDB runs overlapping ones
-    // in the order they were created, so only an operation that has to wait for an earlier save needs the queue.
-    if (op.kind !== 'save' && !st.active && !st.queue.length) {
-        _chatOps.delete(chatId);
-        const method = op.kind === 'compact' ? 'compactHistory' : 'deleteChat';
-        try {
-            const p = op.kind === 'compact' ? (_store as any)?.compactHistory?.(chatId, op.pre, op.post) : (_store as any)?.deleteChat?.(chatId);
-            if (p?.catch) p.catch((e: any) => { console.warn(`[session-store] ${method} failed:`, e?.message); if (op.kind === 'compact') _announceSaveFailed(chatId, e); });
-        } catch (e: any) { console.warn(`[session-store] ${method} failed:`, e?.message); if (op.kind === 'compact') _announceSaveFailed(chatId, e); }
-        return;
-    }
+    // Every operation goes through the queue, also one with nothing ahead of it: the pump starts it at once, but the chat is then marked busy while the adapter works, so a save that
+    // arrives meanwhile waits for it instead of running beside it (a deleted chat came back, a compaction's seal was overwritten; U2).
     if (op.kind === 'save') {
         const last = st.queue[st.queue.length - 1];
         if (last?.kind === 'save') { last.history = op.history; last.waiters.push(...op.waiters); }

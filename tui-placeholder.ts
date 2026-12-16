@@ -12,6 +12,7 @@ function _makeStepHandle(step: Store.StepState) {
     const timer = setInterval(() => {
         step.elapsed = (Date.now() - step.startTime) / 1000;
     }, 200);
+    (timer as any)?.unref?.();   // a turn aborted without finalize() must not keep the process alive (U5)
 
     const _finish = (status: Store.StepStatus, truncatedReason?: string) => {
         if (done) return;

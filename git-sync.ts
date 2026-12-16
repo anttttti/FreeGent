@@ -41,7 +41,7 @@ async function materialise(call: GhCall, repo: string, to: Files, put: string[],
     const blobs = new Map<string, Uint8Array>();
     for (const p of need_) blobs.set(p, await fetchBlob(call, repo, to[p]));
     for (const [p, bytes] of blobs) await ws.write(p, bytes);
-    for (const p of del) if (p in local) await ws.remove(p);
+    for (const p of del) if (Object.hasOwn(local, p)) await ws.remove(p);
 }
 
 export type CheckoutResult = { ok: true; binding: GitBinding } | { ok: false; reason: 'dirty'; status: GitStatus } | { ok: false; reason: 'missing' };
@@ -122,14 +122,14 @@ export type PopResult = { ok: true; paths: string[] } | { ok: false; reason: 'mi
 export async function stashPop(store: KV, projectId: string, b: GitBinding, local: Record<string, LocalFile>, ws: Workspace, id: string): Promise<PopResult> {
     const key = `stash/${projectId}/${id}`, e: StashEntry | undefined = await store.get(key);
     if (!e) return { ok: false, reason: 'missing' };
-    const applied = async (p: string, v: string | null) => v === null ? !(p in local) : local[p]?.sha === await gitBlobSha(b64decode(v));
+    const applied = async (p: string, v: string | null) => v === null ? !Object.hasOwn(local, p) : local[p]?.sha === await gitBlobSha(b64decode(v));
     const conflicts: string[] = [];
     for (const [p, v] of Object.entries(e.changes))
         if ((b.files[p] ?? null) !== e.baseShas[p] || ((local[p]?.sha ?? undefined) !== (b.files[p] ?? undefined) && !await applied(p, v))) conflicts.push(p);
     conflicts.sort();
     if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
     for (const [p, v] of Object.entries(e.changes)) if (v !== null) await ws.write(p, b64decode(v));
-    for (const [p, v] of Object.entries(e.changes)) if (v === null && p in local) await ws.remove(p);
+    for (const [p, v] of Object.entries(e.changes)) if (v === null && Object.hasOwn(local, p)) await ws.remove(p);
     await store.del(key);
     return { ok: true, paths: Object.keys(e.changes).sort() };
 }

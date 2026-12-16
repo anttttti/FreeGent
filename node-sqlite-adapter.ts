@@ -172,7 +172,8 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             db.prepare('DELETE FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0 AND seq >= ?').run(chatId, gen, keep);
             this._insertRows(db, chatId, gen, rows, keep);
             db.exec('COMMIT');
-            this._saved.set(chatId, { gen, rows });
+            this._saved.delete(chatId); this._saved.set(chatId, { gen, rows });
+            while (this._saved.size > 8) this._saved.delete(this._saved.keys().next().value as string);   // the rows of every chat ever saved stayed in memory for the life of the process; a chat past the newest few is re-read on its next save (U4)
         } catch (e) { db.exec('ROLLBACK'); this._saved.delete(chatId); throw e; }
     }
 

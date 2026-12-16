@@ -215,6 +215,7 @@ export class SessionPersistence {
                 await mkdir(this.dir, { recursive: true, mode: 0o700 });   // the logs are transcripts: the user's alone (a directory or file that already exists keeps its mode)
                 while (todo.length) {
                     const [id, events] = todo[0];
+                    if (events.length && (!/^[\w.-]+$/.test(id) || id.includes('..'))) { todo.shift(); continue; }   // an id is a file name here: the same rule as load() (U4)
                     if (events.length) {
                         const path  = join(this.dir, `${id}.jsonl`);
                         if (!this.capped.has(id)) {

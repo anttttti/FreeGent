@@ -195,7 +195,8 @@ dom.window._onQueueDequeue = async (msg: { text: string }) => {
 // carries that as its origin (tui-store.ts TurnOrigin), which is what the Rewind and Rerun buttons of a turn, and a step's Rerun, go back to.
 // The conversation can always be taken back; the workspace copies are kept for the last few messages only, in a temporary folder.
 const _CKPT_KEEP = 10;
-const _ckptStore = mkdtempSync(joinPath(tmpdir(), 'fg-tui-ckpt-'));   // a fresh private folder: a name that others can guess (the pid) could be a symlink planted beforehand (ZE35 SM-3)
+let _ckptDir = '';
+const _ckptStore = (): string => _ckptDir ||= mkdtempSync(joinPath(tmpdir(), 'fg-tui-ckpt-'));   // made at the first message, not at start-up: --help and a bad argument left one behind each time (U5). A fresh private folder: a name that others can guess (the pid) could be a symlink planted beforehand (ZE35 SM-3)
 interface Ckpt { id: number; snap: Snapshot | null; historyLen: number }
 const _ckpts: Ckpt[] = [];
 let _ckptSeq = 0;
@@ -209,12 +210,12 @@ async function _takeCheckpoint(text?: string): Promise<void> {
     const ck: Ckpt = { id, snap: null, historyLen };
     _ckpts.push(ck);
     while (_ckpts.length > _CKPT_KEEP) { const old = _ckpts.shift()!; if (old.snap) void dropSnapshot(old.snap); }
-    try { ck.snap = await takeSnapshot(opts.workspaceRoot, _ckptStore, String(id)); } catch { /* no workspace copy: the conversation can still be taken back */ }
+    try { ck.snap = await takeSnapshot(opts.workspaceRoot, _ckptStore(), String(id)); } catch { /* no workspace copy: the conversation can still be taken back */ }
     if (!_ckpts.includes(ck) && ck.snap) void dropSnapshot(ck.snap);   // evicted while its copy was being made
     // A turn the person did not start (a /goal turn) has a copy of the files but no message to rewind to or rerun.
     if (text !== undefined) Store.setNextTurnOrigin({ text, historyLen, ckptId: id, model: _modelLabel() });
 }
-const _dropCheckpoints = () => { try { rmSync(_ckptStore, { recursive: true, force: true }); } catch {} };
+const _dropCheckpoints = () => { if (!_ckptDir) return; try { rmSync(_ckptDir, { recursive: true, force: true }); } catch {} };
 
 // Wire up sendMessage for use by the Ink input handler.
 // Called once per user message; agent state is preserved across turns via
