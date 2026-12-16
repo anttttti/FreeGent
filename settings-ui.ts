@@ -2608,16 +2608,21 @@ async function submitAddMcpServer() {
     onPrefChange(k => !/^fg_(chat|draft|ckpt|active_chat|project)/.test(k), (_keys, origin) => {
         if (origin !== 'remote') return;
         if (_t) clearTimeout(_t);
-        _t = setTimeout(() => {
+        const refresh = (attempt: number) => {
             _t = null;
             try {
                 const panel = document.querySelector('#tab-content [data-panel="settings"].active');
                 if (!panel) return;   // a hidden form is filled in again when Settings is opened
                 const a = document.activeElement as HTMLElement | null;
-                if (a && panel.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test((a as HTMLInputElement).type)))) return;
+                if (a && panel.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test((a as HTMLInputElement).type)))) {
+                    // A field is being typed in: its text is not replaced under the cursor, and the refresh is tried again shortly (it was dropped for good, so another tab's change never arrived).
+                    if (attempt < 20) _t = setTimeout(() => refresh(attempt + 1), 1500);
+                    return;
+                }
                 populateSettingsForm();
             } catch (err) { console.warn('[settings] refresh after another tab changed a setting failed:', (err as any)?.message); }
-        }, 150);
+        };
+        _t = setTimeout(() => refresh(0), 150);
     });
     // The model button names the first usable model: it follows the list, pauses and custom models, here and in other tabs.
     onPrefChange(/^fg_(main_models|paused_main|custom_models)$/, () => { try { updateInputModelBtn(); } catch {} });
