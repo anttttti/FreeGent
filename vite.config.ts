@@ -50,6 +50,8 @@ function _resolveBind(): string {
     return process.env.FG_BIND ?? '127.0.0.1';
 }
 const BIND = _resolveBind();
+// This machine only: `--host localhost` and `--host ::1` are as local as 127.0.0.1 (they were taken for LAN mode: a certificate, no access token).
+const LOOPBACK = /^(?:127\.0\.0\.1|localhost|\[?::1\]?)$/.test(BIND);
 
 // When binding to all interfaces, auto-detect LAN IPv4 addresses so the
 // phone's browser can hit /api/* without CORS rejection. Covers both http
@@ -70,7 +72,7 @@ export default defineConfig(() => {
     `https://localhost:${PORT}`,
     `https://127.0.0.1:${PORT}`,
     // Bind to all interfaces → auto-allow every local LAN IP (enables phone access)
-    ...(BIND === '0.0.0.0' ? _lanOrigins(PORT) : []),
+    ...(BIND === '0.0.0.0' || BIND === '::' ? _lanOrigins(PORT) : []),
     // An explicit interface address serves the UI from that address, so the page's own origin has to be accepted too (explorations 2026-11-10 N021).
     ...(BIND !== '0.0.0.0' && BIND !== '::' && !/^(?:localhost|127\.0\.0\.1)$/.test(BIND) ? ['http', 'https'].map(scheme => { const host = BIND.includes(':') ? `[${BIND}]` : BIND; try { return new URL(`${scheme}://${host}:${PORT}`).origin; } catch { return `${scheme}://${host}:${PORT}`; } }) : []),   // the browser sends the canonical form: `0:0:0:0:0:0:0:1` is `[::1]` (review of 71928f3)
     // FG_ALLOWED_ORIGINS=http://192.168.1.50:5000,http://... for explicit overrides
@@ -87,7 +89,7 @@ export default defineConfig(() => {
   // Under bubblewrap the sandboxed code shares this machine's loopback (--share-net) and could fetch the page, read the token out of it and call /api/*: there the
   // token is delivered the LAN way too (the printed URL, kept in localStorage) unless FG_EMBED_TOKEN=1. Without bubblewrap /api/execute runs as the user and can read
   // the token file itself, so embedding adds nothing to reach (security review 2026-12-05 H-6).
-  const embedToken = BIND === '127.0.0.1' && (isolation !== 'bwrap' || process.env.FG_EMBED_TOKEN === '1');
+  const embedToken = LOOPBACK && (isolation !== 'bwrap' || process.env.FG_EMBED_TOKEN === '1');
   const clientScript = buildClientScript(embedToken ? token : null, serverKeyStatus(keys),
     { execIsolated: isolation === 'bwrap' });
 
@@ -100,7 +102,7 @@ export default defineConfig(() => {
     // an empty JS module so the browser never opens the WebSocket, achieving true
     // request-response isolation between clients.
     // Localhost is single-user by definition; HMR is preserved there.
-    if (BIND !== '127.0.0.1' && url.startsWith('/@vite/client')) {
+    if (!LOOPBACK && url.startsWith('/@vite/client')) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
       // IMPORTANT: must still export every named symbol the real client exports so
       // that Vite-transformed modules that do `import { injectQuery } from '/@vite/client'`
@@ -122,11 +124,11 @@ export default defineConfig(() => {
   }
 
   function printLanUrls(server: any, https: boolean) {
-    if (BIND === '127.0.0.1' && embedToken) return;
+    if (LOOPBACK && embedToken) return;
     server.httpServer?.once('listening', () => setTimeout(() => {
-      console.log(BIND === '127.0.0.1' ? '\n  FreeGent: open this URL once (it carries the access token the page keeps; code run in the sandbox cannot read it from the page):' : '\n  FreeGent: open one of these URLs on each device:');
+      console.log(LOOPBACK ? '\n  FreeGent: open this URL once (it carries the access token the page keeps; code run in the sandbox cannot read it from the page):' : '\n  FreeGent: open one of these URLs on each device:');
       const _urls = lanUrls(PORT, https, token, (process.env.FG_ALLOWED_ORIGINS ?? '').split(',').map(x => x.trim()).filter(Boolean));
-      for (const u of BIND === '127.0.0.1' ? _urls.slice(0, 1) : _urls) console.log(`    ${u}`);   // a localhost-bound server is reached on this machine only
+      for (const u of LOOPBACK ? _urls.slice(0, 1) : _urls) console.log(`    ${u}`);   // a localhost-bound server is reached on this machine only
       console.log('');
     }, 50));
   }
@@ -263,7 +265,7 @@ export default defineConfig(() => {
   //   mkcert 192.168.x.x localhost 127.0.0.1 ::1     # cert valid for your LAN IP
   //   FG_CERT=192.168.x.x+3.pem FG_KEY=192.168.x.x+3-key.pem npm run dev:lan
   //   # On iOS: share the rootCA.pem via AirDrop → install in Settings → trust in Settings
-  const useSsl = BIND !== '127.0.0.1' && !FG_HTTP;
+  const useSsl = !LOOPBACK && !FG_HTTP;
   const FG_CERT = process.env.FG_CERT;
   const FG_KEY  = process.env.FG_KEY;
   const useCustomCert = useSsl && !!FG_CERT && !!FG_KEY;
@@ -305,7 +307,7 @@ export default defineConfig(() => {
       //     session cannot affect another's. Hot-reload is unavailable in this mode,
       //     but the developer can still open localhost in their own browser (which
       //     benefits from browser cache) and manually reload after edits.
-      hmr: BIND === '127.0.0.1' ? { overlay: false } : false,
+      hmr: LOOPBACK ? { overlay: false } : false,
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
@@ -317,7 +319,7 @@ export default defineConfig(() => {
         // COOP/COEP only work on secure origins (HTTPS or localhost).
         // On plain-HTTP LAN (FG_HTTP=1) browsers log a warning and ignore them,
         // so we only send them when we know the origin is trustworthy.
-        ...((BIND === '127.0.0.1' || !FG_HTTP) ? {
+        ...((LOOPBACK || !FG_HTTP) ? {
           'Cross-Origin-Opener-Policy': 'same-origin',
           'Cross-Origin-Embedder-Policy': 'credentialless',
         } : {}),
