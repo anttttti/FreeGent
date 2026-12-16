@@ -6,14 +6,15 @@
 //
 // Returns "path:line:col: SyntaxError: message" plus the offending line, or null when the text parses or cannot be checked.
 
-// Browser: the CDN, as for the diff library in apply_patch (a bare-specifier import makes Vite inject its client into the importer);
-// Node (headless, TUI): the npm package, named through a variable so Vite leaves it alone. Offline the check is unavailable.
-const ACORN_CDN = 'https://esm.sh/acorn@8.19.0';
+// Browser: the copy served from our own origin (public/vendor/acorn.mjs, the pinned npm package's ES build; tests/syntax-check-vendor.test.ts keeps them identical), never a CDN module
+// in the page origin (S2). A bare-specifier import would make Vite inject its client into the importer.
+// Node (headless, TUI): the npm package, named through a variable so Vite leaves it alone.
+const ACORN_LOCAL = 'vendor/acorn.mjs';
 let _acorn: Promise<any> | null = null;
 function loadAcorn(): Promise<any> {
     if (!_acorn) {
         const inNode = !!(globalThis as any).process?.versions?.node;
-        const spec = inNode ? 'acorn' : ACORN_CDN;
+        const spec = inNode ? 'acorn' : new URL(ACORN_LOCAL, document.baseURI).href;
         _acorn = import(/* @vite-ignore */ spec).catch(() => { _acorn = null; return null; });
     }
     return _acorn;

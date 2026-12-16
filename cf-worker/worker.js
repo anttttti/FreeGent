@@ -609,7 +609,8 @@ export default {
                 // the Developer key (_unlocked), or as the guest quota (a guest provider, FG_GUEST_QUOTA on, and a
                 // Turnstile session); otherwise no secret is ever used. The per-IP rate limit (FG_RATE_LIMITER in
                 // wrangler.toml) caps both.
-                const auth = headers['Authorization'] || headers['authorization'] || '';
+                const authKeys = Object.keys(headers).filter(k => k.toLowerCase() === 'authorization');   // any spelling of the name: a second 'AUTHORIZATION' beside ours would be a duplicate the upstream may read first
+                const auth = authKeys.map(k => headers[k]).find(v => v) || '';
                 const isEmpty = !auth || auth === 'Bearer' || auth === 'Bearer ' || auth === 'Bearer public';
                 const { hostname } = new URL(target);
                 const unlocked = await _unlocked(request, env);
@@ -651,7 +652,7 @@ export default {
                 const injecting = (envKey && env[envKey]) || (searchMissing && env[search.envKey]);
                 if (injecting && !rateChecked && await _rateLimited(request, env, 'key'))
                     return _err(429, 'Worker-key rate limit exceeded — add your own API key in Settings, or try again in a minute');
-                if (envKey && env[envKey]) headers['Authorization'] = `Bearer ${env[envKey]}`;
+                if (envKey && env[envKey]) { for (const k of authKeys) delete headers[k]; headers['Authorization'] = `Bearer ${env[envKey]}`; }
                 // Search providers that use non-standard auth headers.
                 if (searchMissing && env[search.envKey]) headers[search.header] = env[search.envKey];
 
@@ -663,7 +664,7 @@ export default {
                         const j = JSON.parse(outBody);
                         if (j && typeof j === 'object' && !Array.isArray(j)) {
                             // `model` is checked above; OpenRouter's fallback list, routing and plugins could still reach a paid model or a billed plugin with the operator's key.
-                            delete j.models; delete j.plugins; delete j.route; delete j.provider;
+                            delete j.models; delete j.plugins; delete j.route; delete j.provider; delete j.web_search_options;   // web search is billed on top of the model
                             j.user = 'fg-guest-' + (request.headers.get('X-FG-Session') || '').split('.')[1].slice(0, 16);
                             outBody = JSON.stringify(j);
                         }

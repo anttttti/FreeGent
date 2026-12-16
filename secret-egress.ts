@@ -93,7 +93,11 @@ export function noteCredentialInputs(files: Record<string, unknown>): void {
     for (const [name, v] of Object.entries(files)) if (isCredentialPath(name) && typeof v === 'string') noteSecrets(name, v);
 }
 
-const _b64 = (s: string) => { try { return btoa(String.fromCharCode(...new TextEncoder().encode(s))); } catch { return ''; } };
+const _b64 = (s: string) => {   // chunked: a spread of a long value overflowed the stack and returned '', and text.includes('') is always true (S4)
+    try { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(bin); } catch { return ''; }
+};
+// Percent-decoding that survives a stray '%': each valid %XX run is decoded on its own, so one bad escape cannot switch the check off (S4).
+const _pctDecode = (s: string) => s.replace(/\+/g, ' ').replace(/(?:%[0-9a-fA-F]{2})+/g, m => { try { return decodeURIComponent(m); } catch { return m; } });
 const _named = (file: string, request: string) => {
     const base = String(file).split(/[/\\]/).pop() ?? '';
     if (!base) return false;
@@ -107,9 +111,10 @@ const _named = (file: string, request: string) => {
 export function secretEgressReason(tool: string, outgoing: string, request: string): string | null {
     if (!_seen.size) return null;
     const text = String(outgoing ?? '');
-    let decoded = text; try { decoded = decodeURIComponent(text.replace(/\+/g, ' ')); } catch { /* keep the raw text */ }
+    const decoded = _pctDecode(text);
     for (const [v, files] of _seen) {
-        if (!(text.includes(v) || decoded.includes(v) || text.includes(encodeURIComponent(v)) || (v.length >= 8 && (text.includes(_b64(v)) || text.includes(_b64(v).replace(/=+$/, '')) || text.includes(_b64(v).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))))))   // base64 and base64url (JWT segments, many SDKs)
+        const b64 = v.length >= 8 ? _b64(v) : '';
+        if (!(text.includes(v) || decoded.includes(v) || text.includes(encodeURIComponent(v)) || (b64 !== '' && (text.includes(b64) || text.includes(b64.replace(/=+$/, '')) || text.includes(b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))))))   // base64 and base64url (JWT segments, many SDKs)
             continue;
         // Which file of a joint output the value came from is not known: every one must be named.
         const unnamed = files.filter(f => !_named(f, String(request ?? '')));

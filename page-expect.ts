@@ -51,6 +51,16 @@ export function unsafePatternReason(pattern: string): string | null {
     if (pattern.length > 300) return 'longer than 300 characters';
     if (/\\[1-9]|\\k</.test(pattern)) return 'it uses a back-reference';
     if (repeatsRepetition(pattern)) return 'a repeated group contains a repetition or alternation, which can take very long';
+    // Adjacent open-ended repetitions (`a+a+a+a+b`) cost a power of the text's length without any group: more than three of them are refused.
+    let open = 0, cls = false;
+    for (let i = 0; i < pattern.length; i++) {
+        const c = pattern[i];
+        if (c === '\\') { i++; continue; }
+        if (cls) { if (c === ']') cls = false; continue; }
+        if (c === '[') cls = true;
+        else if (c === '+' || c === '*' || (c === '{' && /^\{\d+,\}/.test(pattern.slice(i)))) open++;
+    }
+    if (open > 3) return 'it has more than three open-ended repetitions, which can take very long';
     return null;
 }
 

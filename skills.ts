@@ -1451,6 +1451,8 @@ function _appendAddRow(tbody, isRule) {
         const err = (t) => { msg.textContent = t; msg.style.color = '#d32f2f'; msg.style.display = ''; };
         if (!name) return err('Name is required.');
         if (!body) return err('Content is required.');
+        const unsafe = unsafeSkillName(name);   // `../x` would write outside skills/ and rules/
+        if (unsafe) return err(unsafe);
         const fm  = buildFrontmatter({ name, description: desc, trigger }) + '\n';
         const path = isRule ? `rules/${name}/RULE.md` : `skills/${name}/SKILL.md`;
         try {

@@ -407,7 +407,8 @@ export function renderMarkdown(text: any): any {
                     ? DOMPurify.sanitize(raw, { ADD_ATTR: ['target'], FORBID_ATTR: ['data-tab-name'] })
                     : escapeHtml(raw);
             } finally { if (local) DOMPurify.removeHook('afterSanitizeAttributes'); }
-            html = html.replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=');
+            // Every link opens in a new tab without the opener, whatever order DOMPurify left its attributes in (target before href used to miss the rel).
+            html = html.replace(/<a(\s[^>]*)?>/gi, (_m: string, attrs = '') => `<a${String(attrs).replace(/\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')} target="_blank" rel="noopener noreferrer">`);
             // Restore pre-rendered math (%%FWMATH0%% placeholders survive DOMPurify as text)
             if (_mathParts.length) {
                 html = html.replace(new RegExp(`%%FWMATH${_nonce}_(\\d+)%%`, 'g'), (_, i) => _mathParts[+i] ?? '');

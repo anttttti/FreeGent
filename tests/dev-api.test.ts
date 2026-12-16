@@ -722,11 +722,11 @@ describe('hermes C5 and opencode §3.2: the read-only git gate', () => {
     });
     it('diff, show and log never run a program named by repository config', async () => {
         const { hardenGitArgs } = await import('../dev-api.ts');
-        expect(hardenGitArgs(['diff', 'HEAD'])).toEqual(['-c', 'core.fsmonitor=false', 'diff', '--no-ext-diff', '--no-textconv', 'HEAD']);
-        expect(hardenGitArgs(['--no-pager', 'log', '-1'])).toEqual(['-c', 'core.fsmonitor=false', '--no-pager', 'log', '--no-ext-diff', '--no-textconv', '-1']);
-        expect(hardenGitArgs(['status'])).toEqual(['-c', 'core.fsmonitor=false', 'status']);
-        expect(hardenGitArgs(['blame', 'f.bin'])).toEqual(['-c', 'core.fsmonitor=false', 'blame', '--no-textconv', 'f.bin']);
-        expect(hardenGitArgs(['annotate', 'f.bin'])).toEqual(['-c', 'core.fsmonitor=false', 'annotate', '--no-textconv', 'f.bin']);
+        expect(hardenGitArgs(['diff', 'HEAD'])).toEqual(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never', 'diff', '--no-ext-diff', '--no-textconv', 'HEAD']);
+        expect(hardenGitArgs(['--no-pager', 'log', '-1'])).toEqual(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never', '--no-pager', 'log', '--no-ext-diff', '--no-textconv', '-1']);
+        expect(hardenGitArgs(['status'])).toEqual(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never', 'status']);
+        expect(hardenGitArgs(['blame', 'f.bin'])).toEqual(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never', 'blame', '--no-textconv', 'f.bin']);
+        expect(hardenGitArgs(['annotate', 'f.bin'])).toEqual(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never', 'annotate', '--no-textconv', 'f.bin']);
     });
 });
 

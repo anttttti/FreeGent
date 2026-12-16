@@ -154,7 +154,10 @@ export default defineConfig(() => {
         let html: string;
         try { html = readFileSync(join(server.config.build.outDir, 'index.html'), 'utf-8'); }
         catch { next(); return; }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        // The same security headers as preview.headers: writeHead here bypasses them (S11).
+        const sec: Record<string, string> = {};
+        for (const [k, v] of Object.entries((server.config.preview?.headers ?? {}) as Record<string, string | string[]>)) sec[k] = Array.isArray(v) ? v.join(', ') : String(v);
+        res.writeHead(200, { ...sec, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(injectClientScript(html, clientScript));
       });
       printLanUrls(server, useSsl);

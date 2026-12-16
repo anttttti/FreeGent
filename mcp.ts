@@ -120,8 +120,8 @@ function _conn(server: { url: string; headers?: Record<string, string> }) {
 // The local dev server's proxy, or '' where there is none (static host, headless): see proxy.ts.
 function _proxyUrl(): string { return resolveProxy('local'); }
 
-const _PROTOCOL_HEADERS = new Set(['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
-/** True when the request has a header beyond the protocol's own: that is the server's credential, and it must not follow a redirect to another host. */
+const _PROTOCOL_HEADERS = new Set(['content-type', 'accept', 'mcp-protocol-version', 'last-event-id']);
+/** True when the request has a header beyond the protocol's own (Mcp-Session-Id is one: it identifies a session on this host only): that is the server's credential, and it must not follow a redirect to another host. */
 export function _carriesCredentials(headers: Record<string, string>): boolean { return Object.keys(headers).some(k => !_PROTOCOL_HEADERS.has(k.toLowerCase())); }
 
 async function _send(url: string, headers: Record<string, string>, body: string, viaProxy: boolean): Promise<Response> {
@@ -556,7 +556,7 @@ export function plainHttpAllowed(hostname: string): boolean {
         const a = Number(m[1]), b = Number(m[2]);
         return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);   // not 169.254/16: that is where cloud metadata services answer (dev-api's proxy refuses it too)
     }
-    if (h.includes(':')) return /^f[cd]/.test(h);   // IPv6 unique-local (fe80::/10 link-local is refused like 169.254/16)
+    if (h.includes(':')) return /^f[cd][0-9a-f]{2}:/.test(h);   // IPv6 unique-local (fe80::/10 link-local is refused like 169.254/16)
     return !h.includes('.') || h.endsWith('.local') || h.endsWith('.lan') || h.endsWith('.internal');
 }
 
@@ -674,13 +674,17 @@ function _resolveRef(ref: string, root: any): any {
     try { decoded = decodeURIComponent(ptr); } catch { return undefined; }
     for (const part of decoded.slice(1).split('/')) {
         if (node == null || typeof node !== 'object') return undefined;
-        node = node[part.replace(/~1/g, '/').replace(/~0/g, '~')];
+        const key = part.replace(/~1/g, '/').replace(/~0/g, '~');
+        if (!Object.hasOwn(node, key)) return undefined;   // '#/__proto__' and '#/constructor/prototype' are not schema
+        node = node[key];
     }
     return node;
 }
 
+let _schemaBudget = 0;   // nodes one schema may expand to: a few shared definitions referenced from many places multiply to billions otherwise
 function sanitizeMcpSchema(schema: any, depth = 0, root: any = schema, refStack: string[] = []): any {
-    if (!schema || typeof schema !== 'object' || depth > 8) return { type: 'string' };
+    if (depth === 0 && refStack.length === 0) _schemaBudget = 5000;
+    if (!schema || typeof schema !== 'object' || depth > 8 || --_schemaBudget < 0) return { type: 'string' };
     // Local $ref: follow it (depth- and cycle-bounded) instead of dropping it, which used to turn a
     // referenced object or array argument into a string. A reference that can't be followed is
     // said so in the description rather than given an invented type.
@@ -701,7 +705,9 @@ function sanitizeMcpSchema(schema: any, depth = 0, root: any = schema, refStack:
         const merged: any = { ...rest };
         for (const part of allOf) {
             if (!part || typeof part !== 'object') continue;
+            if (typeof part.$ref === 'string' && refStack.includes(part.$ref)) continue;   // a reference already being followed: recursive
             const p = typeof part.$ref === 'string' ? (_resolveRef(part.$ref, root) ?? {}) : part;
+            if (typeof part.$ref === 'string') refStack = [...refStack, part.$ref];
             for (const [k, v] of Object.entries(p)) {
                 if (k === 'properties') merged.properties = { ...(merged.properties ?? {}), ...(v as object) };
                 else if (k === 'required' && Array.isArray(v)) merged.required = [...new Set([...(merged.required ?? []), ...v])];

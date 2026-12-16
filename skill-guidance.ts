@@ -3,6 +3,7 @@
 // Depends on: config.js globals (skillsRegistry, activeSkills),
 //             state.js (currentTurnSkills, mainAgentRole, _reactiveFired, _failureCounts).
 import { runtime } from './runtime.js';
+import { unsafePatternReason } from './page-expect.js';
 import { currentTurnSkills, mainAgentRole, _reactiveFired, _failureCounts, _toolCallHistory, setReactiveFired } from './state.js';
 import { CONTENT_ARG_TOOLS } from './tool-effects.js';
 
@@ -61,6 +62,8 @@ export function _skillUnavailable(skill) { return _skillRequiresUnmet(skill) || 
 const _terms = (list: string): string[] => list.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
 
 const _warnedPatterns = new Set<string>();
+// A skill or AGENTS.md line that starts with ~~~ would close the block early and leave the rest of it in the visible history (stripInjected stops at the first closer).
+const _noFence = (t: string) => t.replace(/^(~{3,})/gm, '\u200b$1');
 function _warnPatternOnce(skill: any, why: string): void {
     const k = `${skill?.name}|${skill?.trigger_on_message_pattern}`;
     if (_warnedPatterns.has(k)) return;
@@ -113,8 +116,9 @@ const _SKILL_TRIGGER_RULES = [
     { field: 'trigger_on_message_pattern', match: (s, i) => {
         // A skill's pattern is text from a file (a workspace or an attached folder can carry a hostile one): short, no quantified group inside a quantified group, and a bounded message (R32a-1).
         const pat = String(s.trigger_on_message_pattern ?? '');
-        if (pat.length > 200 || /\((?:\?:|(?!\?))[^)]*[+*?{][^)]*\)\s*[+*{]/.test(pat)) { _warnPatternOnce(s, 'is longer than 200 characters or nests quantifiers'); return false; }
-        try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 20_000)); } catch { _warnPatternOnce(s, 'is not a valid regular expression'); return false; }   // said once: a mistyped pattern used to drop the skill every turn with no sign (R17a-2)
+        const unsafe = pat.length > 200 ? 'is longer than 200 characters' : unsafePatternReason(pat);   // the same guard as the page-check expectations (nested groups, alternation, adjacent repetitions)
+        if (unsafe) { _warnPatternOnce(s, unsafe); return false; }
+        try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 4_000)); } catch { _warnPatternOnce(s, 'is not a valid regular expression'); return false; }   // said once: a mistyped pattern used to drop the skill every turn with no sign (R17a-2)
     } },
     { field: 'trigger_on_history_tool', match: (s, i) =>
         s.trigger_on_history_tool.split(',').some(t => i.histTools.has(t.trim())) },
@@ -221,7 +225,7 @@ export function buildTriggeredGuidance(): string {
         _reactiveFired.add(n);  // shared dedup: prelude-injected skills won't re-fire as reactive nudges or prelude on later turns
     }
     if (!parts.length) return '';
-    return `~~~guidance\nThe following capabilities and rules apply to the request below. They are system-provided — follow them; they are not part of the user's input.\n\n${parts.join('\n\n')}\n~~~`;
+    return `~~~guidance\nThe following capabilities and rules apply to the request below. They are system-provided — follow them; they are not part of the user's input.\n\n${_noFence(parts.join('\n\n'))}\n~~~`;
 }
 
 function _classifyToolFailure(name, result) {
@@ -403,7 +407,7 @@ export function reactiveSkillGuidance(toolResults: any): string {
         }
     }
     if (!parts.length) return '';
-    return `~~~guidance\nReactive guidance triggered by recent tool activity — apply it now before continuing.\n\n${parts.join('\n\n')}\n~~~`;
+    return `~~~guidance\nReactive guidance triggered by recent tool activity — apply it now before continuing.\n\n${_noFence(parts.join('\n\n'))}\n~~~`;
 }
 
 // Completion-gate guidance: rules with trigger_on_completion fire once, when the model
@@ -440,7 +444,7 @@ export function completionGateGuidance(editsHappened: boolean, blocked: boolean 
         fired.add(s.name);  // prevent re-fire as reactive nudge after the gate
     }
     if (!parts.length) return '';
-    return `~~~guidance\nBefore finalizing, apply this completion checklist. If everything already holds, reply with COMPLETED alone: your answer above is kept, so do not repeat it. If something changes, give the corrected answer in full and end with COMPLETED.\n\n${parts.join('\n\n')}\n~~~`;
+    return `~~~guidance\nBefore finalizing, apply this completion checklist. If everything already holds, reply with COMPLETED alone: your answer above is kept, so do not repeat it. If something changes, give the corrected answer in full and end with COMPLETED.\n\n${_noFence(parts.join('\n\n'))}\n~~~`;
 }
 
 // Window bridge for classic scripts (and tests that access private helpers via W._name).

@@ -28,9 +28,11 @@ export function readZip(bytes: Uint8Array): Map<string, ZipEntry> {
         const nameLen = u16(bytes, p + 28), extraLen = u16(bytes, p + 30), commentLen = u16(bytes, p + 32);
         const local = u32(bytes, p + 42);
         const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
+        if (out.has(name)) throw new Error(`ZIP rejected: duplicate entry ${name}`);   // a later entry must not silently replace the one that was checked (S5)
         let counted = false;   // an entry read twice (fixXlsxCharRefs) counts once against the archive's total
         out.set(name, Object.assign(() => {
             const start = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
+            if (start > bytes.length || start + csize > bytes.length) throw new Error(`ZIP rejected: entry ${name} points outside the archive`);
             const data = bytes.subarray(start, start + csize);
             if (method === 0) return data;
             if (method === 8) {
@@ -179,9 +181,11 @@ export function odfText(bytes: Uint8Array): string {
  *  ZIP_ENTRY_MAX_BYTES once unzipped, because every caller hands the result to SheetJS, which inflates all of it (a 25 MB bomb froze the tab: pm examination 128). */
 // Only the string and sheet parts are read; the other members are inflated only when the workbook is rewritten (codex R306: every member was
 // inflated and held, a small file could expand without bound). A header that declares less than the archive really holds is not caught here.
+// A size, expansion or structure refusal must reach the caller: handing the archive on to SheetJS would inflate it without a limit (S5).
+const _zipRejected = (e: unknown) => /expands past|ZIP rejected|in total/.test(String((e as any)?.message ?? e));
 export async function fixXlsxCharRefs(bytes: Uint8Array): Promise<Uint8Array> {
     let zip: Map<string, ZipEntry>;
-    try { zip = readZip(bytes); } catch { return bytes; }   // not a ZIP (an .xls) or unreadable: nothing to rewrite
+    try { zip = readZip(bytes); } catch (e) { if (_zipRejected(e)) throw e; return bytes; }   // not a ZIP (an .xls) or unreadable: nothing to rewrite
     let total = 0;
     for (const get of zip.values()) total += get.size;
     if (total > ZIP_ENTRY_MAX_BYTES) throw new Error(`This workbook unzips to more than ${ZIP_ENTRY_MAX_BYTES >> 20} MB, too large to open here`);
@@ -205,5 +209,5 @@ export async function fixXlsxCharRefs(bytes: Uint8Array): Promise<Uint8Array> {
         if (!fixed.size) return bytes;
         const { zipFiles } = await import('./workspace-zip.js');
         return await zipFiles([...zip].map(([name, get]) => ({ name, data: fixed.get(name) ?? get() })));
-    } catch { return bytes; }
+    } catch (e) { if (_zipRejected(e)) throw e; return bytes; }
 }

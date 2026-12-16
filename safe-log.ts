@@ -46,5 +46,5 @@ export function defaultLogPath(name: string): string {
     const uid = typeof process.getuid === 'function' ? String(process.getuid()) : 'user';
     const tmp = join(tmpdir(), `freegent-${uid}`);
     if (ownedDir(tmp)) return join(tmp, name);
-    return join(tmp, name);   // unusable directory: opening it fails, and the log is simply not written
+    return '';   // neither directory is ours (S3): no log path, so nothing is written into a directory another user may control
 }

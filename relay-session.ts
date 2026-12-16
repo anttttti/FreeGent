@@ -6,6 +6,8 @@
 // Turnstile script loads only there, and only when a request first needs it. The header is added only for a Worker
 // that asked for it, so an older Worker without it in its CORS list keeps working.
 
+import { isWorkerUrl } from './proxy.js';
+
 const TURNSTILE_JS = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 // The whole session setup (script load, challenge, /session exchange): long enough for the visitor to click the checkbox when one is
 // shown. It bounded only the widget, so a script that never loaded or a /session reply that never came hung every fetch to that Worker (codex DR-08).
@@ -23,7 +25,7 @@ export function relayOrigin(input: any, init?: any): string | null {
     const method = String(init?.method || 'GET').toUpperCase();
     try {
         const u = new URL(String(input), window.location.href);
-        if (u.origin === window.location.origin) return null;
+        if (u.origin === window.location.origin || !isWorkerUrl(u.origin)) return null;   // only our Workers may ask for a Turnstile session (S9)
         if (method === 'GET' ? u.searchParams.has('url') : method === 'POST' && typeof init?.body === 'string') return u.origin;
         return null;
     } catch { return null; }

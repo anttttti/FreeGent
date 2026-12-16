@@ -7,7 +7,7 @@ import { assignmentValue } from './secret-egress.js';
 
 // Reads KEY=VALUE pairs and sets any key not already in process.env, so the shell always wins.
 /** Names a project's own `.env` may not set: they steer the process itself (where it connects, what it loads), not an application's settings. */
-const _PROCESS_VARS = /^(?:(?:HTTPS?|ALL|NO)_PROXY|NODE_(?:OPTIONS|EXTRA_CA_CERTS|PATH|TLS_REJECT_UNAUTHORIZED)|SSL_CERT_(?:FILE|DIR)|REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|LD_[A-Z_]+|DYLD_[A-Z_]+|PATH|HOME|SHELL|BROWSER|PYTHON[A-Z_]*|GIT_[A-Z_]+|XDG_[A-Z_]+|FG_(?:EXEC_ISOLATION|EXEC_BIND|EXEC_KEEP_ENV|EMBED_TOKEN|ALLOWED_ORIGINS|PROXY_POST_ALLOW|TOKEN|CERT|KEY|DISABLE_GUARDS)|BASH_ENV|SSH_ASKPASS(?:_REQUIRE)?|PIP_[A-Z_]+|NPM_CONFIG_[A-Z_]+)$/i;   // XDG_CONFIG_HOME would move the credentials file to the repository; the FG_ ones are the server's own security switches
+const _PROCESS_VARS = /^(?:(?:HTTPS?|ALL|NO)_PROXY|NODE_(?:OPTIONS|EXTRA_CA_CERTS|PATH|TLS_REJECT_UNAUTHORIZED)|SSL_CERT_(?:FILE|DIR)|REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|LD_[A-Z_]+|DYLD_[A-Z_]+|PATH|HOME|SHELL|BROWSER|PYTHON[A-Z_]*|GIT_[A-Z_]+|XDG_[A-Z_]+|FG_(?:EXEC_ISOLATION|EXEC_BIND|EXEC_KEEP_ENV|EMBED_TOKEN|ALLOWED_ORIGINS|PROXY_POST_ALLOW|TOKEN|CERT|KEY|DISABLE_GUARDS)|OPENSSL_(?:CONF|ENGINES|MODULES)|ENV|ZDOTDIR|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|RUBYOPT|PERL5OPT|PERL5LIB|TMPDIR|EDITOR|VISUAL|PAGER|BASH_ENV|SSH_ASKPASS(?:_REQUIRE)?|PIP_[A-Z_]+|NPM_CONFIG_[A-Z_]+)$/i;   // XDG_CONFIG_HOME would move the credentials file to the repository; the FG_ ones are the server's own security switches
 export function parseDotenvFile(envPath: string, { processVars = true }: { processVars?: boolean } = {}): void {
     try {
         if (!existsSync(envPath)) return;
@@ -27,10 +27,10 @@ export function configDir(): string {
     return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'freegent');
 }
 
-// Precedence: shell env, then <cwd>/.env, then ~/.config/freegent/credentials.
+// Precedence: shell env, then ~/.config/freegent/credentials, then <cwd>/.env (an untrusted repository's .env must not replace the user's own keys, S-review 2026-12-15).
 export function loadDotenv(): void {
-    parseDotenvFile(join(process.cwd(), '.env'), { processVars: false });   // run inside someone else's repository, its .env must not redirect the server's connections (security review 2026-12-05 Low 5)
     parseDotenvFile(join(configDir(), 'credentials'));
+    parseDotenvFile(join(process.cwd(), '.env'), { processVars: false });   // run inside someone else's repository, its .env must not redirect the server's connections (security review 2026-12-05 Low 5)
 }
 
 // Provider/key detection is shared with the TUI so an explicit provider cannot inherit

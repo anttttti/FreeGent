@@ -326,6 +326,9 @@ export async function unlockKeyVault(): Promise<void> {
     const ls = _ls();
     for (let i = 0; ls && i < ls.length; i++) { const k = ls.key(i); const v = k && isVaultName(k) && !values.has(k) ? _rawGet(k) : null; if (k && v !== null) plain.set(k, v); }
     for (const [k, v] of plain) values.set(k, v);
+    // A plain copy of a name the vault already holds (the dev server's page script writes fg_server_token before this module's getItem/setItem patch exists) is stale: the vault's value wins and the copy goes (S10).
+    const stray: string[] = [];
+    for (let i = 0; ls && i < ls.length; i++) { const k = ls.key(i); if (k && isVaultName(k) && values.has(k) && !plain.has(k) && _rawGet(k) !== null) stray.push(k); }
     _lockGen++;
     _pending.clear();
     _mem = new Map();
@@ -335,7 +338,7 @@ export async function unlockKeyVault(): Promise<void> {
     // A plain copy goes only once its encrypted copy has been written (enableKeyVault writes the blob first too): a reload or a quota error while the save is queued must not leave
     // the value in neither place (review of f68cde7). A save that failed stays in _pending, and its plain copy stays.
     for (const [k, v] of plain) _persist(k, v);
-    const moved = [...plain.keys()];
+    const moved = [...plain.keys(), ...stray];
     _writeChain = _writeChain.then(() => { for (const k of moved) if (!_pending.has(k)) _rawRemove(k); });
     _announce(changed, 'unlock');
 }

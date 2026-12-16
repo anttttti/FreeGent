@@ -12,6 +12,7 @@
 //    quota is off. A refusal for the day's limit pauses the guest models until 00:00 UTC.
 import { isStaticHost } from './static-hosts.js';
 import { getPrivacyLevel } from './privacy.js';
+import { isWorkerUrl } from './proxy.js';
 import { guestQuotaOn, guestModeOn, getCfKeysDiagnostics, loadCfWorkerKeys, guestQuotaDaily, guestQuotaPausedUntil, pauseGuestQuota, cfWorkerKeysAttemptedAt } from './config.js';
 
 const DIALOG_ID = 'fg-guest-quota-dialog';
@@ -112,7 +113,7 @@ export function installGuestQuotaWatch(): void {
     window.fetch = async function (input: any, init?: any) {
         const resp = await inner.call(window, input, init);
         try {   // a failing watcher must never break the request the person is waiting on
-            const kind = resp.headers?.get?.('X-FG-Guest');
+            const kind = isWorkerUrl(typeof input === 'string' ? input : input?.url ?? String(input)) ? resp.headers?.get?.('X-FG-Guest') : null;   // another origin cannot pause our guest quota (S9)
             if (kind === 'limit') { pauseGuestQuota(_utcMidnight()); _refresh(true); }
             else if (kind === 'off') _refresh(true);
         } catch (e: any) { console.warn('[guest-quota] watcher failed:', e?.message); }

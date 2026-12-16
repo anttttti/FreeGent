@@ -123,10 +123,16 @@ function _hostAllowed(host: string, allowed: string[]): boolean {
 const _tokenFailures = new Map<string, { count: number; resetAt: number }>();
 const _TOKEN_FAIL_MAX = 30;
 const _TOKEN_FAIL_WINDOW_MS = 60_000;
+// A key with a forwarded address ("127.0.0.1|203.0.113.7") also counts against its loopback peer as a whole, at ten times the limit: the header is the proxy's
+// to set, but a sandboxed process on this machine reaches the server from the same loopback address and could otherwise try a new "address" per request (S11).
+const _LOOPBACK_FAIL_MAX = _TOKEN_FAIL_MAX * 10;
+const _peerKey = (ip: string): string | null => ip.includes('|') ? `loopback:${ip.split('|')[0]}` : null;
 export function _checkTokenThrottle(ip: string): boolean {
     const now = Date.now();
     const rec = _tokenFailures.get(ip);
-    return !!(rec && now < rec.resetAt && rec.count >= _TOKEN_FAIL_MAX);
+    if (rec && now < rec.resetAt && rec.count >= _TOKEN_FAIL_MAX) return true;
+    const pk = _peerKey(ip), agg = pk ? _tokenFailures.get(pk) : undefined;
+    return !!(agg && now < agg.resetAt && agg.count >= _LOOPBACK_FAIL_MAX);
 }
 // The throttle's key. A client chooses its own X-Forwarded-For, so the header counts only when the peer is a reverse proxy on this machine (the
 // loopback), and then it is the address that proxy appended last; from any other peer it is ignored. Keyed on the header alone, every request got
@@ -140,6 +146,8 @@ export function _throttleKey(peer: string | undefined, forwardedFor: string | st
 const _TOKEN_MAP_MAX = 5000;
 let _lastTokenPrune = 0;
 export function _recordTokenFailure(ip: string): void {
+    const pk = _peerKey(ip);
+    if (pk) _recordTokenFailure(pk);
     const now = Date.now();
     // Expired entries go at most once a second (a scan per failed request was a cost of its own); the map has a hard size.
     if (_tokenFailures.size > 1000 && now - _lastTokenPrune > 1000) { _lastTokenPrune = now; for (const [k, v] of _tokenFailures) if (now >= v.resetAt) _tokenFailures.delete(k); }
@@ -150,6 +158,8 @@ export function _recordTokenFailure(ip: string): void {
 }
 
 export class ProxyRefusal extends Error {}
+/** Headers a server key may be substituted into: the per-provider auth slots. */
+const _AUTH_HEADER_RE = /^(?:authorization|proxy-authorization|x-api-key|api-key|x-subscription-token|x-goog-api-key|x-[\w-]*(?:key|token))$/i;
 
 // Replace placeholders in the URL, header values and a string body with the real keys.
 // Throws ProxyRefusal when a placeholder names a key that isn't loaded or isn't allowed for the
@@ -171,13 +181,20 @@ export function substituteServerKeys(
         return val;
     });
     // The URL is checked on its own first: its host decides where every other value may go.
+    // A key goes in the query string only (?key=…), never the path or fragment, and in an auth header only, never in a body: an upstream that echoes its input
+    // (a markdown renderer, a model asked to repeat its prompt) would otherwise hand the key to whoever composed the request (S1).
+    const qEnd = url.search(/[?#]/), frag = url.indexOf('#');
+    if (/__fgsk__/.test(qEnd < 0 ? url : url.slice(0, qEnd)) || (frag >= 0 && /__fgsk__/.test(url.slice(frag)))) throw new ProxyRefusal('a server-key placeholder is only accepted in the query string or an auth header');
     const outUrl = sub(url);
     // A key with a URL delimiter ('@', '/') in its bytes could move the host once substituted: the request goes where the checked URL said (night exploration D040).
     if (used && outUrl !== url) { let o: URL | null = null; try { o = new URL(outUrl); } catch {} if (!o || o.origin !== origin) throw new ProxyRefusal(`the substituted URL no longer points at ${host}`); }
     const outHeaders: Record<string, string> = {};
-    for (const [k, v] of Object.entries(headers)) outHeaders[k] = typeof v === 'string' ? sub(v) : v;
-    const outBody = typeof body === 'string' ? sub(body) : body;
-    return { url: outUrl, headers: outHeaders, body: outBody, used };
+    for (const [k, v] of Object.entries(headers)) {
+        if (typeof v === 'string' && /__fgsk__/.test(v) && !_AUTH_HEADER_RE.test(k)) throw new ProxyRefusal(`a server-key placeholder is not accepted in the ${k} header`);
+        outHeaders[k] = typeof v === 'string' ? sub(v) : v;
+    }
+    if (typeof body === 'string' && /__fgsk__/.test(body)) throw new ProxyRefusal('a server-key placeholder is not accepted in a request body');
+    return { url: outUrl, headers: outHeaders, body, used };
 }
 
 // ── Token ─────────────────────────────────────────────────────────────────────
@@ -596,7 +613,9 @@ export function bwrapArgs(workDir: string, pathVar: string, home: string): strin
     try {
         const resolv = realpathSync('/etc/resolv.conf');
         args.push('--ro-bind-try', resolv, '/etc/resolv.conf');
-        if (!resolv.startsWith('/etc/')) args.push('--ro-bind-try', dirname(resolv), dirname(resolv));
+        // The file itself is bound above; its directory too only when that is a small one of its own (/run/systemd/resolve), never /run or /var/run, which hold the sockets of other services (S11).
+        const rdir = dirname(resolv);
+        if (!resolv.startsWith('/etc/') && !['/', '/run', '/var/run', '/var', '/tmp'].includes(rdir)) args.push('--ro-bind-try', rdir, rdir);
     } catch { /* no resolv.conf */ }
     for (const d of toolchainBinds(pathVar, home)) args.push('--ro-bind-try', d, d);
     args.push('--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp');
@@ -705,9 +724,13 @@ export function gitReadOnlyRefusal(args: string[]): string | null {
  *  conversion filter, a filesystem monitor hook) is run by diff, show, log or status (opencode §3.2). */
 export function hardenGitArgs(args: string[]): string[] {
     const { sub, index } = gitSubcommand(args);
-    const out = ['-c', 'core.fsmonitor=false', ...args];
-    if (sub === 'diff' || sub === 'show' || sub === 'log') out.splice(2 + index + 1, 0, '--no-ext-diff', '--no-textconv');
-    else if (sub === 'blame' || sub === 'annotate') out.splice(2 + index + 1, 0, '--no-textconv');   // blame (and its alias annotate) runs a repo-configured textconv by default; grep only with --textconv, which gitArgsRefusal refuses (night exploration D047, D048, D050)
+    // Never a hook, an external pager, or an external transport from the repository's own config (S11).
+    const pre = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'protocol.ext.allow=never'];
+    const out = [...pre, ...args];
+    const at = pre.length + index + 1;
+    if (sub === 'diff' || sub === 'show' || sub === 'log' || sub === 'diff-tree' || sub === 'diff-index' || sub === 'diff-files' || sub === 'whatchanged' || sub === 'range-diff') out.splice(at, 0, '--no-ext-diff', '--no-textconv');
+    else if (sub === 'stash') out.push('--no-ext-diff', '--no-textconv');   // `stash show -p` renders a diff
+    else if (sub === 'blame' || sub === 'annotate') out.splice(at, 0, '--no-textconv');   // blame (and its alias annotate) runs a repo-configured textconv by default; grep only with --textconv, which gitArgsRefusal refuses (night exploration D047, D048, D050)
     return out;
 }
 
@@ -796,6 +819,33 @@ export function redactServerKeys(text: string, keys: Record<string, string> = se
     let out = String(text);
     for (const v of Object.values(keys)) if (v.length >= 8) for (const form of new Set([v, encodeURIComponent(v)])) out = out.split(form).join('[server key]');
     return out;
+}
+
+// Byte-level redaction for upstream replies (any content type, so a binary or odd-typed body that echoes a key is covered too): each key in its plain and
+// URL-encoded spelling. The stream form holds back the last (longest form - 1) bytes between chunks so a key split across two chunks is still found.
+function _keyForms(keys: Record<string, string>): Buffer[] {
+    const forms: Buffer[] = [];
+    for (const v of Object.values(keys)) if (v.length >= 8) for (const f of new Set([v, encodeURIComponent(v)])) forms.push(Buffer.from(f));
+    return forms;
+}
+function _redactBuf(buf: Buffer, forms: Buffer[]): Buffer {
+    let out = buf;
+    for (const f of forms) { let i = out.indexOf(f); if (i < 0) continue; const parts: Buffer[] = []; let at = 0; while (i >= 0) { parts.push(out.subarray(at, i), Buffer.from('[server key]')); at = i + f.length; i = out.indexOf(f, at); } parts.push(out.subarray(at)); out = Buffer.concat(parts); }
+    return out;
+}
+function _streamRedactor(keys: Record<string, string>): { push(chunk: Uint8Array): Buffer; end(): Buffer } {
+    const forms = _keyForms(keys), hold = forms.reduce((m, f) => Math.max(m, f.length), 1) - 1;
+    let tail: Buffer = Buffer.alloc(0);
+    return {
+        push(chunk) {
+            if (!forms.length) return Buffer.from(chunk);
+            const all = _redactBuf(Buffer.concat([tail, Buffer.from(chunk)]), forms);
+            const cut = Math.max(0, all.length - hold);
+            tail = all.subarray(cut);
+            return all.subarray(0, cut);
+        },
+        end() { const t = _redactBuf(tail, forms); tail = Buffer.alloc(0); return t; },
+    };
 }
 
 // Same shape as the CF Worker's proxy errors: X-FG-Proxy-Error tells them apart from upstream responses.
@@ -989,7 +1039,8 @@ export function createDevApi(opts: DevApiOptions) {
         try {
             const s = substituteServerKeys(target, headers, undefined, keys);
             const up = await publicGet(s.url, s.headers, port, s.used);
-            for (const [k, v] of Object.entries(up.headers)) {
+            for (const [k, v0] of Object.entries(up.headers)) {
+                const v = s.used && typeof v0 === 'string' ? redactServerKeys(v0, keys) : v0;   // headers can echo the key too (S1)
                 // publicGet passes bytes through undecoded, so Content-Encoding (if the upstream
                 // ignored the identity request) must travel with them.
                 if (k === 'content-encoding' && v) { res.setHeader(k, v as any); continue; }
@@ -998,7 +1049,9 @@ export function createDevApi(opts: DevApiOptions) {
             }
             res.setHeader('Content-Type', (up.headers['content-type'] as string) ?? 'text/plain');
             // An upstream that echoes the request headers or query in its answer must not hand the real key to the page (R96c-1).
-            const out = s.used && !up.headers['content-encoding'] && /text|json|xml/i.test(String(up.headers['content-type'] ?? 'text/plain')) ? Buffer.from(redactServerKeys(up.body.toString('utf8'), keys)) : up.body;
+            // (S1) Any type is redacted by bytes; a reply that stayed compressed despite the identity request cannot be searched, so it is not passed on.
+            if (s.used && up.headers['content-encoding'] && !/^identity$/i.test(String(up.headers['content-encoding']))) throw new ProxyRefusal('the upstream compressed a reply that carries a server key; it cannot be checked for the key');
+            const out = s.used ? _redactBuf(up.body, _keyForms(keys)) : up.body;
             res.setHeader('Content-Length', out.length);
             res.writeHead(up.status);
             res.end(out);
@@ -1036,6 +1089,7 @@ export function createDevApi(opts: DevApiOptions) {
             const upstream = await guardedFetch(s.url, { method, headers: s.headers, body: reqBody as any, signal: upstreamAbort.signal }, port, s.used, fetchImpl,
                 next => postTargetRefusal(next, process.env.FG_PROXY_POST_ALLOW), body.noRedirect === true);
             _copyRespHeaders(upstream, res);
+            if (s.used) for (const k of Object.keys(res.getHeaders())) { const hv = res.getHeader(k); if (typeof hv === 'string') res.setHeader(k, redactServerKeys(hv, keys)); }   // (S1)
             res.setHeader('Content-Type', upstream.headers.get('Content-Type') ?? 'application/octet-stream');
             res.writeHead(upstream.status);
             res.flushHeaders();
@@ -1043,12 +1097,15 @@ export function createDevApi(opts: DevApiOptions) {
 
             if (upstream.body) {
                 const reader = upstream.body.getReader();
+                const red = s.used ? _streamRedactor(keys) : null;   // a key echoed by the upstream never reaches the page (S1)
                 try {
                     while (true) {
                         const { done, value } = await reader.read();
-                        if (done) break;
+                        if (done) { const rest = red?.end(); if (rest?.length) res.write(rest); break; }
+                        const piece = red ? red.push(value) : value;
+                        if (!piece.length) continue;
                         // Wait for a slow reader instead of queueing the whole response in memory (N002); a closed client ends the wait.
-                        if (!res.write(value) && !res.destroyed && !res.writableEnded)
+                        if (!res.write(piece) && !res.destroyed && !res.writableEnded)
                             await new Promise<void>(r => { const f = () => { res.off('drain', f); res.off('close', f); r(); }; res.once('drain', f); res.once('close', f); });
                     }
                 } catch (streamErr: any) {
@@ -1197,6 +1254,7 @@ try{
   else if(!token){token=localStorage.getItem('fg_server_token')||'';}
 }catch(e){}
 // With the key lock on, the saved token is in the vault and unreadable until it is unlocked: read at each request, not once at load (the vault module installs its own getItem later).
+window.addEventListener('fg-vault-change',function(e){if(e&&e.detail&&e.detail.reason==='lock')token='';});   // locking the keys ends this page's access to /api/* until they are unlocked (S10)
 function tok(){if(!token){try{token=localStorage.getItem('fg_server_token')||'';}catch(e){}}return token;}
 var PH=/__fgsk__fg_[a-z0-9_]+?__/;
 var orig=window.fetch.bind(window);

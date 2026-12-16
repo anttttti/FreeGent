@@ -28,6 +28,17 @@ export function resolveProxy(kind: ProxyKind, manual = ''): string {
     } catch { return ''; }
 }
 
+/** The origins of the Workers this app talks to: the default one and the one set in Settings → Privacy (a bare host is read as https://, codex R764). */
+export function workerOrigins(): string[] {
+    let manual = '';
+    try { const v = (localStorage.getItem('fg_search_proxy') || '').trim(); if (v) manual = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin; } catch { /* unusable setting */ }
+    return [new URL(DEFAULT_CF_WORKER).origin, manual].filter(Boolean);
+}
+/** True when `url` is on one of our Workers' origins: only those may answer with X-FG-Session-Required or X-FG-Guest (S9). */
+export function isWorkerUrl(url: string): boolean {
+    try { return workerOrigins().includes(new URL(url).origin); } catch { return false; }
+}
+
 /** True when `url` is on the default Worker's origin. A string prefix test also matched
  *  https://proxy.freegent.ai.example.com and would have sent the Developer key there. */
 export function isDefaultWorkerUrl(url: string): boolean {
@@ -83,13 +94,14 @@ export function installPrivacyGuard(): void {
     (window as any)._fgPrivacyGuard = true;
     const _origFetch = window.fetch;
     window.fetch = function (input: any, init?: any) {
+        let guarded = false;
         try {
             const level = getPrivacyLevel();
             if (level !== 'routed') {
+                guarded = true;
                 const url = typeof input === 'string' ? input : input?.url ?? String(input);
                 const pageOrigin = window.location.origin;
-                const manual = (() => { try { const v = (localStorage.getItem('fg_search_proxy') || '').trim(); return v ? new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin : ''; } catch { return ''; } })();   // a bare host is normalised to https:// where the setting is read (codex R764)
-                const ctx = { pageOrigin, workerOrigins: [DEFAULT_CF_WORKER, manual].filter(Boolean) };
+                const ctx = { pageOrigin, workerOrigins: [DEFAULT_CF_WORKER, ...workerOrigins()] };
                 const refuse = (why: string) => { const e = new Error(why); e.name = 'PrivacyBlockedError'; return Promise.reject(e); };
                 const check = (body: unknown) => { const all = proxiedTargets(url, body, pageOrigin); for (const t of all.length ? all : [url]) { const r = privacyBlockReason(t, level, ctx); if (r) return r; } return null; };
                 // A call to the local proxy whose envelope is not in init.body as a string: a prebuilt Request carries it inside, and its
@@ -102,7 +114,11 @@ export function installPrivacyGuard(): void {
                 const why = check(init?.body);
                 if (why) return refuse(why);
             }
-        } catch (e: any) { console.warn('[privacy] the guard failed on a request and let it through:', e?.message); }
+        } catch (e: any) {
+            // Below Routed a request the guard could not judge is refused, not sent (S11); at Routed there was nothing to judge.
+            if (guarded) { console.warn('[privacy] the guard failed on a request and refused it:', e?.message); const err = new Error('Blocked by Settings → Privacy: the request could not be checked.'); err.name = 'PrivacyBlockedError'; return Promise.reject(err); }
+            console.warn('[privacy] the guard failed on a request:', e?.message);
+        }
         return _origFetch.call(window, input, init);
     } as typeof window.fetch;
 }

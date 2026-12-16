@@ -21,7 +21,7 @@ import { checkFetchAllowed, isFetchAllowActive } from './fetch-allow.js';
 import { checkWriteAllowed, isWriteAllowActive } from './write-allow.js';
 import { isCredentialPath, credentialFilesIn, noteSecrets, noteCredentialInputs, secretEgressReason } from './secret-egress.js';
 import { _invalidateReadDedup } from './history.js';
-import { sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
+import { sandboxCall, EXEC_FILE_MAX_CHARS, mentionsServerKey } from './exec-sandbox-host.js';
 import { omittedFileWriteMessage, omittedFileDeleteMessage, namesFile, EXEC_COPY_MAX_CHARS, planWorkspaceCopy, shrinkNote, snapshotEpoch, snapshotWorkspace, staleGuard, workspaceEpoch, addLiveFolderInput, withLiveFiles } from './exec-limits.js';
 import { bytesToBase64, isTextBytes } from './shiro/utils/bytes.js';
 import { DISPLAY_LIBS_RE, UNREADABLE_BINARY_RE, isBinaryExt, isDocExt } from './mime.js';
@@ -2569,6 +2569,8 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
             ? `fetch_url cannot read file:// URLs. Use read_file with path "${_p}" instead.`
             : `fetch_url cannot read file:// URLs and read_file is not in your tool set. BLOCKED: cannot read "${_p}" — no file-reading tool available in this role.` };
     }
+    // A server-key placeholder in the URL would be filled in by the dev server and sent to the host the model chose (S1).
+    if (mentionsServerKey(args.url)) return { error: 'fetch_url: a server-key placeholder cannot be used in a fetched URL' };
     // Sandboxed run: refuse anything outside the --fetch-allow origins before any request.
     // The GitHub rewrites, README fallback and CORS proxy below all fetch other hosts, so they
     // are skipped while the allowlist is active, and redirects are not followed.

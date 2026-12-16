@@ -78,7 +78,7 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
         html += `<div class="model-priority-row${rankCls}">
   <span class="model-priority-rank">${i + 1}</span>
   <span class="model-priority-label">${escapeHtml(entry.label)}</span>
-  <span class="model-priority-provider">${_providerLabel(entry.provider)}</span>
+  <span class="model-priority-provider">${escapeHtml(_providerLabel(entry.provider))}</span>
   <span class="model-priority-cool" style="font-size:10px;color:var(--muted)">${escapeHtml(entry.note)}</span>
   <span class="model-priority-actions">
     ${i > 0 ? `<button class="model-table-btn" title="Move to the top" onclick="_moveVoiceItem('${storageKey}',${i},-1,'${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">↑</button>` : '<span class="model-table-btn-placeholder"></span>'}
@@ -93,7 +93,7 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
     html += `<div style="margin-top:6px;display:flex;gap:8px;align-items:center">
   <select class="settings-input model-priority-add-select" id="${containerId}-add-sel" style="flex:1">
     <option value="">— Add model —</option>
-    ${available.map(e => `<option value="${e.key}">${_providerLabel(e.provider)} — ${e.label}</option>`).join('')}
+    ${available.map(e => `<option value="${escapeHtml(e.key)}">${escapeHtml(_providerLabel(e.provider))} — ${escapeHtml(e.label)}</option>`).join('')}
   </select>
   <button class="ws-action-btn" onclick="_addVoiceItem('${storageKey}','${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">Add</button>
 </div>`;

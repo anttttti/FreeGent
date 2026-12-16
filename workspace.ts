@@ -3411,8 +3411,14 @@ function initDragAndDrop() {
             collected = Array.from(e.dataTransfer.files || []).map(f => ({ path: f.name, file: f }));
         }
 
+        // A dropped folder can hold a whole dependency tree or repository: git metadata and node_modules are skipped, and the count and size are capped.
+        const DROP_MAX_FILES = 2000, DROP_MAX_BYTES = 200 * 1024 * 1024;
+        let dropBytes = 0, dropFiles = 0, dropSkipped = 0;
         for (const { path, file } of collected) {
             try {
+                if (path.split(/[\\/]+/).some((seg: string) => seg === 'node_modules' || seg.toLowerCase() === '.git')) { dropSkipped++; continue; }
+                if (dropFiles >= DROP_MAX_FILES || (dropBytes += file.size || 0) > DROP_MAX_BYTES) { dropSkipped++; continue; }
+                dropFiles++;
                 if (_isBinaryExt(path)) {
                     const buf     = await file.arrayBuffer();
                     const content = _uint8ToBase64(new Uint8Array(buf));
@@ -3424,6 +3430,7 @@ function initDragAndDrop() {
                 console.error('[workspace] drop error:', path, err);
             }
         }
+        if (dropSkipped) console.warn(`[workspace] drop: ${dropSkipped} file(s) skipped (.git, node_modules, or past ${DROP_MAX_FILES} files / ${DROP_MAX_BYTES >> 20} MB)`);
         if (collected.length) await renderFileList();
     });
 }
@@ -3751,6 +3758,8 @@ export function validateProjectData(data: any): void {
         // A name with a `..` segment cannot be addressed by any file operation (they canonicalise it): the record would sit in the store unreadable (codex R820).
         // Backslashes count as separators too: workspace lookups turn them into slashes (review of a15a727).
         if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(f.name)) throw new Error(`Workspace file "${f.name}" has a path that leaves the workspace.`);
+        // Git metadata is off limits to every other write path; an imported project must not plant a hook (.git/hooks/*) or config that the next git command runs.
+        _refuseGitMetadata(f.name, 'Import');
         if (typeof f.content !== 'string') throw new Error(`Workspace file "${f.name}" has no text content.`);
         if (f.encoding != null && f.encoding !== 'base64') throw new Error(`Workspace file "${f.name}" has an unknown encoding.`);
     }
@@ -4032,10 +4041,10 @@ async function loadProjectUI() {
     const ov = document.createElement('div');
     ov.className = 'fg-modal-overlay';
     const rows = projects.map(p =>
-        `<div class="fg-proj-row" data-id="${p.id}">
+        `<div class="fg-proj-row" data-id="${escapeHtml(String(p.id))}">
            <button class="fg-proj-name fg-proj-load" title="Load this project" style="background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer">${escapeHtml(p.name)}</button>
            <span class="fg-proj-date">${p.savedAt?.slice(0,16).replace('T',' ') || ''}</span>
-           <button class="fg-proj-delete ws-action-btn" data-del="${p.id}" aria-label="Delete ${escapeHtml(p.name)}" title="Delete this saved project">✕</button>
+           <button class="fg-proj-delete ws-action-btn" data-del="${escapeHtml(String(p.id))}" aria-label="Delete ${escapeHtml(p.name)}" title="Delete this saved project">✕</button>
          </div>`
     ).join('');
     ov.innerHTML = `<div class="fg-modal"><div class="fg-modal-header"><span class="fg-modal-title">Load Project</span><button class="fg-modal-close">✕</button></div>

@@ -547,7 +547,7 @@ async function _doTUIWarmup(): Promise<void> {
 async function main() {
     // Redirect console output to log file immediately — before Ink or setup,
     // so nothing from module initialisation leaks to stdout/stderr.
-    const appendFileSync = (p: string, line: string, _enc?: string) => logAppend(p, line);   // never through a symlink, private to the user (hermes C10)
+    const appendFileSync = (p: string, line: string, _enc?: string) => { if (p) logAppend(p, line); };   // no path (safe-log: no directory of ours): no log   // never through a symlink, private to the user (hermes C10)
     rotateLog(opts.logFile);   // this run's log starts empty; the last five runs' stay beside it
     // Warnings and errors carry a level (the same field headless runs write), so they can be told from the rest without reading every line.
     const _log = (level?: 'warn' | 'error') => (...a: any[]) =>
