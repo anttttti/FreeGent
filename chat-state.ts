@@ -377,7 +377,8 @@ function saveHistory() {
             // Fire-and-forget to server (no size limit) and IDB (durable, survives server restarts). When neither store holds this snapshot, an older one must not be
             // taken for it later.
             _saveHtml(id, html).then(ok => {
-                if (!ok && !cached) { try { localStorage.setItem(chatKey.msgs(id), _STALE_SNAPSHOT); } catch {} }
+                // Not for a chat that was deleted meanwhile: the marker would bring a storage key back for it.
+                if (!ok && !cached && getChatList().some((c: any) => c.id === id)) { try { localStorage.setItem(chatKey.msgs(id), _STALE_SNAPSHOT); } catch {} }
             }).catch((e: any) => console.warn('[saveHistory] html save failed:', e?.message));
         }
     } catch {}
@@ -1192,7 +1193,7 @@ async function deleteChat(id) {
     if (id === activeChatId) {
         setActiveChatId(null);
         if (list.length > 0) {
-            switchToChat(list[list.length - 1].id);
+            await switchToChat(list[list.length - 1].id);   // awaited: the dropdown below and the next deletion see the chat that is open
         } else {
             createNewChat();
         }
