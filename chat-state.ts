@@ -50,7 +50,7 @@ function updateChatMetaLastAt(id: any) {
 
 const _IDB_NAME  = 'fg_msgs_store';
 const _IDB_STORE = 'html';
-let   _idb       = null;
+let   _idb: IDBDatabase | null = null;
 let   _idbOpening: Promise<any> | null = null;   // one open in flight: parallel callers shared none, and a blocked upgrade left each of them waiting
 
 function _openIDB() {
@@ -419,7 +419,7 @@ async function loadChatHistory(id: string, seq?: number): Promise<boolean> {   /
         // Fall back to localStorage (always written alongside SQLite via saveHistory()).
         const oh = localStorage.getItem(chatKey.oh(id));
         if (oh) { const parsed = JSON.parse(oh); setChatHistory(parsed); return getChatHistory().length > 0; }
-    } catch (e) { console.warn('[loadChatHistory] restore failed:', e?.message); }
+    } catch (e: any) { console.warn('[loadChatHistory] restore failed:', e?.message); }
     return false;
 }
 
@@ -754,8 +754,9 @@ function promptRenameChat(id: any) {
 
 function startInlineRenameCurrentChat() {
     if (!activeChatId) return;
-    const nameEl = document.getElementById('chat-name-display');
-    if (!nameEl || nameEl.tagName === 'INPUT') return;
+    const nameEl0 = document.getElementById('chat-name-display');
+    if (!nameEl0 || nameEl0.tagName === 'INPUT') return;
+    const nameEl: HTMLElement = nameEl0;   // a const of the narrowed type: the closures below keep it
     const entry = getChatList().find((c: any) => c.id === activeChatId);
     const currentName = entry?.name || nameEl.textContent;
 
@@ -763,7 +764,7 @@ function startInlineRenameCurrentChat() {
     input.type      = 'text';
     input.value     = currentName;
     input.className = 'chat-inline-rename';
-    nameEl.parentNode.insertBefore(input, nameEl);
+    nameEl.parentNode?.insertBefore(input, nameEl);
     nameEl.style.display = 'none';
     input.focus();
     input.select();
@@ -1241,7 +1242,7 @@ async function autoNameChat(chatId: any, firstUserMessage: any) {
                 : (_NAME_ECHO_RE.test(name) || name.split(/\s+/).length > 8) || null;
             if (!fired && title.valid()) setChatName(chatId, name);
         }
-    } catch (e) { console.warn('[autoNameChat]', e.message); }
+    } catch (e: any) { console.warn('[autoNameChat]', e.message); }
     finally { title.finish(); }
 }
 
