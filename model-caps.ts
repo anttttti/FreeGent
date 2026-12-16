@@ -82,7 +82,7 @@ export function isToolsRejectedError(e: any): boolean {
 export function getModelToolFormat(provider: any, model: any): any {
     const key = `${provider}/${model}`;
     if (key in _TOOL_FORMATS) return _TOOL_FORMATS[key];
-    const entry = typeof getAllModels === 'function' ? getAllModels().find(m => m.provider === provider && m.model === model) : null;
+    const entry = typeof getAllModels === 'function' ? getAllModels().find((m: any) => m.provider === provider && m.model === model) : null;
     if (entry?.tools === false) return 'none';
     const l = _readLearned()[key];
     if (l && !(l.fmt === 'none' && Date.now() - l.at > _NONE_TTL_MS)) return l.fmt;
@@ -264,7 +264,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Formats E/A start with { or <function=.
     cleaned = cleaned.replace(
         /<tool_call>[ \t]*(\w+)\s*((?:<arg_key>[\s\S]*?)?)(?:<\/tool_call>|(?=<tool_call>)|$)/g,
-        (full, name, body, offset) => {
+        (full: any, name: any, body: any, offset: any) => {
             if (_inFrame(offset)) return full;
             const args = {};
             const pairRe = /<arg_key>\s*([\s\S]*?)\s*<\/arg_key>\s*<arg_value>([\s\S]*?)(?:<\/arg_value>|(?=<arg_key>)|$)/g;
@@ -283,7 +283,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Some models use "parameters" instead of "arguments"; both are accepted.
     cleaned = cleaned.replace(
         /<tool_call>\s*(\{[\s\S]*?\})\s*<\/tool_call>/g,
-        (_, jsonBody) => {
+        (_: any, jsonBody: any) => {
             try {
                 const parsed = JSON.parse(jsonBody);
                 const name = parsed.name || parsed.function;
@@ -299,7 +299,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Format A — <tool_call><function=name><parameter=k>v</parameter>...</function></tool_call>
     cleaned = cleaned.replace(
         /<tool_call>\s*<function=([\w-]+)>([\s\S]*?)<\/function>\s*<\/tool_call>/g,
-        (_, name, body) => {
+        (_: any, name: any, body: any) => {
             pushCall(name, JSON.stringify(_paramTagArgs(body)));
             return '';
         }
@@ -327,7 +327,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     };
     cleaned = cleaned.replace(
         /<(invoke|call)\s+name="(\w+)">([\s\S]*?)<\/\1>/g,
-        (_, _tag, name, body) => {
+        (_: any, _tag: any, name: any, body: any) => {
             pushCall(name, JSON.stringify(_parseInvokeBody(body)));
             return '';
         }
@@ -336,7 +336,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Unknown tool names with a run/command/cmd/code parameter are mapped to execute_code bash.
     cleaned = cleaned.replace(
         /<(invoke|call)\s+(\w+)\s*>([\s\S]*?)<\/\1>/g,
-        (full, _tag, name, body) => {
+        (full: any, _tag: any, name: any, body: any) => {
             const args = _parseInvokeBody(body);
             let resolvedName = name;
             let resolvedArgs = args;
@@ -355,7 +355,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Matches greedily to the last ) on the line so code="cmd(a,b)" is captured whole.
     cleaned = cleaned.replace(
         new RegExp(`^(${_knownAlt})\\((.*)\\)\\s*$`, 'gm'),
-        (full, name, argsStr) => {
+        (full: any, name: any, argsStr: any) => {
             const args: Record<string, any> = {};
             const attrRe = /(\w+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g;
             let m: RegExpExecArray | null;
@@ -396,7 +396,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Format B — <function=name>{"k":"v"}</function> or bare <function=name />
     cleaned = cleaned.replace(
         /<function=([\w-]+)>([\s\S]*?)<\/function>|<function=([\w-]+)\s*\/?>/g,
-        (_, name1, args, name2) => {
+        (_: any, name1: any, args: any, name2: any) => {
             const name = name1 || name2;
             let parsedArgs = '{}';
             if (args && args.trim()) {
@@ -411,7 +411,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Format C — GLM: <tool_use>...<tool_name>name</tool_name>...<arguments>{json}</arguments>...</tool_use>
     cleaned = cleaned.replace(
         /<tool_use>[\s\S]*?<tool_name>([\w]+)<\/tool_name>[\s\S]*?<arguments>([\s\S]*?)<\/arguments>[\s\S]*?<\/tool_use>/g,
-        (_, name, argsText) => {
+        (_: any, name: any, argsText: any) => {
             let parsedArgs = '{}';
             if (argsText.trim()) {
                 try { JSON.parse(argsText.trim()); parsedArgs = argsText.trim(); }
@@ -427,7 +427,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // <execute_code language="bash" code="..."/>). Only matches known tool names.
     cleaned = cleaned.replace(
         /<(\w[\w-]*)(\s+\w+=(?:"[^"]*"|'[^']*')(?:\s+\w+=(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>([\s\S]*?)<\/\1>)/g,
-        (full, name, attrStr, body) => {
+        (full: any, name: any, attrStr: any, body: any) => {
             if (!_known.has(name)) return full; // unknown tag — leave as-is
             const args: Record<string, any> = {};
             const attrRe = /(\w+)=(?:"([^"]*)"|'([^']*)')/g;
@@ -445,7 +445,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
 
     // Format D — DeepSeek: <tool_name><param>value</param>...</tool_name>
     // Restricted to known tool names to avoid matching arbitrary XML in responses.
-    cleaned = cleaned.replace(new RegExp(`<(${_knownAlt})>([\\s\\S]*?)<\\/\\1>`, 'g'), (_, name, body) => {
+    cleaned = cleaned.replace(new RegExp(`<(${_knownAlt})>([\\s\\S]*?)<\\/\\1>`, 'g'), (_: any, name: any, body: any) => {
         const args = {};
         const paramRe = /<(\w+)>([\s\S]*?)<\/\1>/g;
         let m: RegExpExecArray | null;
@@ -461,7 +461,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     // Used by models trained on AgentBench's original masked-completion format.
     cleaned = cleaned.replace(
         /<\|mask_start\|>([\s\S]*?)<\|mask_end\|>/g,
-        (_, code) => {
+        (_: any, code: any) => {
             pushCall('execute_code', JSON.stringify({ language: 'bash', code: code.trim() }));
             return '';
         }
@@ -475,7 +475,7 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
     if (opts.fenceRescue !== false && !tool_calls.length && !/```(?:markdown|md|text|txt)\b/i.test(cleaned) && !/^#{1,6}[ \t]+\S/m.test(cleaned)) {
         cleaned = cleaned.replace(
             /```(?:bash|sh|shell)\n([\s\S]*?)\n```/g,
-            (_, code) => {
+            (_: any, code: any) => {
                 pushCall('execute_code', JSON.stringify({ language: 'bash', code: code.trim() }));
                 return '';
             }

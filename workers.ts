@@ -491,13 +491,13 @@ export function _roleSkillBodies(roleName: string, toolSet?: Set<string>): strin
     const parts = [];
     for (const skill of skillsRegistry.values()) {
         if (!skill.roles) continue;
-        const names = skill.roles.split(',').map(s => s.trim().toLowerCase());
+        const names = skill.roles.split(',').map((s: any) => s.trim().toLowerCase());
         if (!names.includes(roleName.toLowerCase())) continue;
         // The exclusions every other skill path applies: exclude_roles names main-agent roles (here the one that launched the worker),
         // exclude_mode the runtime (codex R222/R223).
         if (_skillExcludedForRole(skill, mainAgentRole?.name?.toLowerCase() ?? null) || _skillExcludedForMode(skill)) continue;
         if (skill.requires && _skillRequiresUnmet(skill)) continue;   // the one rule, with its storage guard (codex R567)
-        if (skill.requires_tools && skill.requires_tools.split(',').some(t => !_toolCheck(t.trim()))) continue;
+        if (skill.requires_tools && skill.requires_tools.split(',').some((t: any) => !_toolCheck(t.trim()))) continue;
         const body = skillBody(skill);
         if (body) parts.push('\n\n' + _filterRoleBody(body, toolSet));
     }
@@ -948,7 +948,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
         return new Set(specs.map(t => t.name));
     };
 
-    const localOH   = [];
+    const localOH: any[] = [];
     let _taskMsg: any = null;   // the delegated subtask, found by identity: message 0 can be the surrounding conversation's request or a forked parent's history
     const localSeenRF = new Map(); // per-worker read-file dedup (isolates from main agent globals)
     const localSeenLF = new Set(); // per-worker list-files dedup
@@ -996,13 +996,13 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
         withRetry(fn,
             _capWorkerRetryWait(_makeOAIRetryHandler({
                 getEp: () => endpoint ?? oaiEndpoint(),
-                setEp: ep => { endpoint = ep; taskHandle.setModel(modelFriendlyName(`${ep.provider}|${ep.model}`)); },
+                setEp: (ep: any) => { endpoint = ep; taskHandle.setModel(modelFriendlyName(`${ep.provider}|${ep.model}`)); },
                 forWorker: explicitModel,
-                onNote: msg => { console.warn(`[${noteTag}] ${msg}`); taskHandle.append(`\n${msg}\n`, 'thinking'); },
+                onNote: (msg: any) => { console.warn(`[${noteTag}] ${msg}`); taskHandle.append(`\n${msg}\n`, 'thinking'); },
                 ...extra,
             }), msg => { console.warn(`[${waitTag}] ${msg}`); taskHandle.append(`\n${msg}\n`, 'thinking'); }),
             100,
-            e => parseContextOverflow(e) !== null || isCustomEndpoint(endpoint ?? oaiEndpoint()) || (!explicitModel && isModelGone(e, endpoint ?? oaiEndpoint())));
+            (e: any) => parseContextOverflow(e) !== null || isCustomEndpoint(endpoint ?? oaiEndpoint()) || (!explicitModel && isModelGone(e, endpoint ?? oaiEndpoint())));
 
     const maxSteps = _WORKER_MAX_STEPS;
     // Match the main loop: keep a per-worker rotation counter and advance through the
@@ -1088,7 +1088,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 _workerInputThisRun += Number(_u?.prompt_tokens) || 0;
                 console.log(`[worker:${_wRole}:step${step}] callOAI done, tool_calls=${(message?.tool_calls||[]).length}${isFork ? ' fork' : ''} prompt_tokens=${_u?.prompt_tokens ?? '?'} cached_tokens=${_u?.prompt_tokens_details?.cached_tokens ?? '?'}`);
                 recordSuccess(endpoint ?? oaiEndpoint());
-            } catch (e) { console.error(`[worker:${_wRole}:step${step}] callOAI threw: ${e.message}`); _wSessionClose({ kind: 'error', message: String(e?.message ?? e).slice(0, 200) }); throw e; }   // the retry in executeWorkers starts a session of its own (codex R1188)
+            } catch (e: any) { console.error(`[worker:${_wRole}:step${step}] callOAI threw: ${e.message}`); _wSessionClose({ kind: 'error', message: String(e?.message ?? e).slice(0, 200) }); throw e; }   // the retry in executeWorkers starts a session of its own (codex R1188)
 
             // Cut off at the token cap (or filtered, or a tool call closed after the cap): nothing of it runs, as in the main loop.
             const _cut = responseCutOff(message);
@@ -1175,16 +1175,16 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 ? _normCalls.map(({ name, args }) => ({ name, args, result: _repeatRefusalResult(_repeatCount(_wRepeatGuard, _wCallSig)) }))
                 : await _runToolCalls(_normCalls, null, {
                     forWorker: true, context, repeatCache: _workerRepeatCache, signal: _workerTurnSignal,
-                    onStart: (name, args) => taskHandle.append(`→ ${toolLabel(name, args)}\n`, 'thinking'),
+                    onStart: (name: any, args: any) => taskHandle.append(`→ ${toolLabel(name, args)}\n`, 'thinking'),
                 });
             _wRepeatGuard = _wRefused
                 ? { ..._wRepeatGuard, refused: _wRepeatGuard.refused + 1 }
                 : _updateRepeatGuard(_wRepeatGuard, _wCallSig, _resultSig(_exec));
             // Record every tool call this step into the per-worker log (name + compact label).
             for (const c of _normCalls) _wToolCalls.push({ name: c.name, label: toolLabel(c.name, c.args) });
-            const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
+            const results = _exec.map((r: any, i: any) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
             // Shell sent as Python ran as bash: record the call as bash (see the main loop).
-            recordCallsAsBash(localOH, collectRanAsBash(results.map(r => ({ tc: r.tc, result: r.result }))));
+            recordCallsAsBash(localOH, collectRanAsBash(results.map((r: any) => ({ tc: r.tc, result: r.result }))));
             const _wsbc = parseInt((typeof ls === 'function' ? ls(KEYS.AGENT_STEP_BUDGET, String(getAgentMaxToolResult())) : '100000'), 10);
             const wStepBudgetChars = Number.isFinite(_wsbc) && _wsbc > 0 ? _wsbc : 100000;
             const wStepBudget = { remaining: wStepBudgetChars };
@@ -1205,7 +1205,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
 
             // Stuck + env-failure detection (shared). Nudges go AFTER tool results (OAI ordering).
             // _fpTrunc keeps signatures cheap on large results — same fingerprinting as the main loop.
-            const resSig = JSON.stringify(results.map(r => ({ n: r.name, res: r.result })), _fpTrunc);
+            const resSig = JSON.stringify(results.map((r: any) => ({ n: r.name, res: r.result })), _fpTrunc);
             const stalledPaths = new Set(_normCalls.map(c => c.args?.path).filter(Boolean).map(_normPath)) as Set<string>;
             let _stuckMsg: string | null;
             ({ resultHashes: wResultHashes, stuckMsg: _stuckMsg } = _updateStuckDetector(resSig, stalledPaths, wResultHashes, _wSeen));
@@ -1245,7 +1245,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
             }),
             `worker:${localRole?.name ?? 'anon'}:step-cap:retry`, 'worker:step-cap:retry');
         _report = typeof _m?.content === 'string' ? _m.content.trim() : '';
-    } catch (e) { console.error(`[worker:step-cap report] ${e.message}`); }
+    } catch (e: any) { console.error(`[worker:step-cap report] ${e.message}`); }
     if (!_report) {
         const _lastSaid = [...localOH].reverse().find(m => m.role === 'assistant' && typeof m.content === 'string' && m.content.trim())?.content?.trim();
         // The last few calls with their (clipped) results — the labels alone ("exec(bash)") say nothing.
@@ -1306,7 +1306,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
     ] : [{ role: 'user', content: prompt }];
     const _buildPayload = (tokens: number) => buildChatPayload(ep, {
         messages: _judgeMsgs,
-        temperature,
+        temperature: temperature as number,
         maxTokens: tokens,
         stream: true,
         thinkingBudget: 0,
@@ -1369,9 +1369,9 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
             }
         }, _makeOAIRetryHandler({
             getEp: () => ep,
-            setEp: e => { ep = e; handle.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); },
+            setEp: (e: any) => { ep = e; handle.setModel(modelFriendlyName(`${e.provider}|${e.model}`)); },
             onNote: () => {},
-        }), maxAttempts, e => e.isTruncated || isCustomEndpoint(ep) || isModelGone(e, ep));
+        }), maxAttempts, (e: any) => e.isTruncated || isCustomEndpoint(ep) || isModelGone(e, ep));
         result = data.content || '';
         handle.setOutput(result || '(empty)');
         if (_own) result.trim() ? handle.complete() : handle.abort();
@@ -1389,7 +1389,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
                 cachedTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003, codex M04)
             });
         }
-    } catch (e) {
+    } catch (e: any) {
         handle.setOutput(`Error: ${e.message}`);
         if (_own) handle.abort();
         throw e;
@@ -1588,7 +1588,7 @@ const REDUCE_PER_WORKER_CHARS = 12000;
 const _WORKER_STATUS_CHECKS = [{
     name: 'missing_status_footer',
     // A STATUS line inside a fenced example is not the worker's footer (parseWorkerStatus ignores fences too): without this a fenced example skipped the judge (codex R505).
-    re_pass: t => /STATUS:\s*(complete|blocked|partial)/im.test(String(t).replace(/```[\s\S]*?```/g, '')),
+    re_pass: (t: any) => /STATUS:\s*(complete|blocked|partial)/im.test(String(t).replace(/```[\s\S]*?```/g, '')),
     llmPrompt: 'A worker agent ended its turn with the output below, without the required STATUS footer. Does the output indicate the worker FAILED to complete its assigned work — it stalled, gave up, asked a question instead of acting, or only partially finished? Answer YES (incomplete) or NO (the work appears done).',
 }];
 
@@ -1629,7 +1629,7 @@ export async function executeWorkers(args: any): Promise<any> {
         try { rawAgents = JSON.parse(rawAgents); } catch { rawAgents = []; }
     }
     if (!Array.isArray(rawAgents) || !rawAgents.length) rawAgents = _agentsFromMangledArgs(args) ?? [];
-    let agents = rawAgents.filter(a => a && a.id && a.task);
+    let agents = rawAgents.filter((a: any) => a && a.id && a.task);
     if (!agents.length) return { error: 'No workers specified. Call run_workers with {"agents": [{"id": "short-name", "role": "researcher", "task": "what to do"}]}.' };
     {
         const stop = workerBudgetStop((runtime.hasNativeExec && workflowMode) || !!(globalThis as any).isRunnerRunning?.());
@@ -1640,14 +1640,14 @@ export async function executeWorkers(args: any): Promise<any> {
         return { error: `run_workers: ${agents.length} workers requested, the limit is ${MAX_WORKERS_PER_CALL} per call. Nothing was started. Call again with at most ${MAX_WORKERS_PER_CALL}: merge related subtasks, or run the rest in a later call.` };
     // Role names arrive quoted or capitalised ('"researcher"', "'Coder'" — 3–4 per SWE run in
     // v0.55/v0.56); the registry lookup then missed and the worker ran with no role prompt.
-    agents = agents.map(a => typeof a.role === 'string' ? { ...a, role: _normWorkerRole(a.role, rolesRegistry) } : a);
+    agents = agents.map((a: any) => typeof a.role === 'string' ? { ...a, role: _normWorkerRole(a.role, rolesRegistry) } : a);
 
     // Two workers with the same id would collapse into one entry in the reports and in the file-conflict table (the first one's edit vanished while
     // the run reported complete: codex R24-001). Every worker keeps its task; a repeated id gets a suffix, and the result says so.
     const idsRenamed: Record<string, string> = {};
     {
-        const used = new Set(agents.map(a => String(a.id))), seen = new Set<string>();
-        agents = agents.map(a => {
+        const used = new Set(agents.map((a: any) => String(a.id))), seen = new Set<string>();
+        agents = agents.map((a: any) => {
             const id = String(a.id);
             if (!seen.has(id)) { seen.add(id); return a; }
             let k = 2, nid = `${id}-${k}`;
@@ -1659,18 +1659,18 @@ export async function executeWorkers(args: any): Promise<any> {
 
     // Dedup: block an identical run_workers call if the last one failed due to context overflow.
     // Fingerprint = sorted agent ids + task strings (model/role changes are allowed to retry).
-    const _callSig = JSON.stringify(agents.map(a => ({ id: a.id, task: a.task })).sort((a, b) => a.id < b.id ? -1 : 1));
+    const _callSig = JSON.stringify(agents.map((a: any) => ({ id: a.id, task: a.task })).sort((a: any, b: any) => a.id < b.id ? -1 : 1));
     if ((executeWorkers as any)._lastOverflowSig === _callSig) {
         (executeWorkers as any)._lastOverflowSig = null; // clear so it only blocks once per failure
         return { error: 'Blocked: identical run_workers call failed due to context window overflow on the previous attempt. The workers read too much context to fit in the 20k token limit. Split the task into smaller steps that read fewer/smaller files, use path_filter with repo_map, or read specific line ranges with start_line/end_line.' };
     }
 
     // Assign default role to any worker missing one.
-    agents = agents.map(a => a.role ? a : { ...a, role: 'director' });
+    agents = agents.map((a: any) => a.role ? a : { ...a, role: 'director' });
     // Clamp to known roles: if the model hallucinated a non-existent role name (e.g. "Weather",
     // "kissat"), fall back to director. isRoleEnabled() only checks disabledRoles — it does NOT
     // validate that the name is a known/registered role. rolesRegistry.has() is the correct check.
-    agents = agents.map(a => {
+    agents = agents.map((a: any) => {
         if (!a.role || (rolesRegistry.has(a.role) && isRoleEnabled(a.role))) return a;
         console.warn(`[executeWorkers] agent ${a.id} has unknown/disabled role "${a.role}" — falling back to director`);
         return { ...a, role: 'director' };
@@ -1689,7 +1689,7 @@ export async function executeWorkers(args: any): Promise<any> {
     // Strip agent model specs that aren't available (e.g. model names hallucinated by LLM).
     // An unavailable model causes the worker's LLM call to 404-loop indefinitely.
     const _activePool = new Set(getActiveMainModelList());
-    agents = agents.map(a => {
+    agents = agents.map((a: any) => {
         if (!a.model || _activePool.has(a.model)) return a;
         console.warn(`[executeWorkers] agent ${a.id} requested unavailable model ${a.model} — falling back to default`);
         const { model: _m, ...rest } = a;
@@ -1697,7 +1697,7 @@ export async function executeWorkers(args: any): Promise<any> {
     });
 
     // Sub-worker calls reuse the parent's snapshot so they share the same consistent view.
-    console.log(`[executeWorkers] starting ${agents.length} agents: ${agents.map(a=>a.id).join(',')}`);
+    console.log(`[executeWorkers] starting ${agents.length} agents: ${agents.map((a: any) =>a.id).join(',')}`);
     // The project this run belongs to. Its edits are staged and applied at the end; if the project was cleared or replaced meanwhile (another tab, Load),
     // they are not applied to the new one (codex R7-001).
     const epoch = workspaceEpoch();
@@ -1705,11 +1705,11 @@ export async function executeWorkers(args: any): Promise<any> {
     const _turnSignal = activeAbortController?.signal;
     const snapshot = args._parentSnapshot || await takeWorkspaceSnapshot();
     console.log(`[executeWorkers] snapshot taken (${snapshot.size} files), launching workers`);
-    const labels   = agents.map(a => a.role ? `worker:${a.id}:${a.role}` : `worker:${a.id}`);
+    const labels   = agents.map((a: any) => a.role ? `worker:${a.id}:${a.role}` : `worker:${a.id}`);
 
     // activePlaceholder may be null when executeWorkers is called from a background/post-turn
     // context; fall back to no-op stubs so workers run silently without touching the chat UI.
-    const ph = activePlaceholder || { addToolStep: labels => labels.map(() => NULL_TASK_HANDLE) };
+    const ph = activePlaceholder || { addToolStep: (labels: any) => labels.map(() => NULL_TASK_HANDLE) };
     const handles  = ph.addToolStep(labels);
 
     // Pre-assign rotation endpoints to workers that have no explicit model.
@@ -1734,7 +1734,7 @@ export async function executeWorkers(args: any): Promise<any> {
         ?? (typeof getLastMainRequest === 'function' ? getLastMainRequest() : null);
 
     const _workerContexts: any[] = [];   // kept so a Stop can put back what a finished worker's execute_code wrote to the workspace
-    const agentResults = await Promise.all(agents.map(async (agent, i) => {
+    const agentResults = await Promise.all(agents.map(async (agent: any, i: any) => {
         const staging = new Map();
         // binary: base64 write_file content, held back like staging (which holds text only).
         const binary = new Map<string, string>();
@@ -1779,7 +1779,7 @@ export async function executeWorkers(args: any): Promise<any> {
                 // that did not finish would otherwise be committed, and could override or conflict with a sibling that did (harness review 4.4).
                 if (isFailed) { await _revertWorkerDiskEdits(context, epoch); staging.clear(); binary.clear(); }
                 return { id: agent.id, output: output || '', staging, binary, codeBinary: [...context.codeBinary] as string[], error: isFailed ? output : null, status: _agentStatus, note, toolCalls: _wCalls };
-            } catch (e) {
+            } catch (e: any) {
                 lastError = e;
                 // Permanent failures (bad auth, model discontinued, no tool support) — don't retry.
                 const isPermanent = /HTTP (?:40[14]|410)\b|no endpoints found|invalid model|model.*not.*exist|does not exist/i.test(e.message ?? '');
@@ -1882,7 +1882,7 @@ export async function executeWorkers(args: any): Promise<any> {
             if (content === null) await agentDeleteFile(path, { epoch });
             else {
                 const disk = encoding === 'base64' || !isTaskPath(path) ? null : await agentReadFile(path).catch(() => null);
-                await agentWriteFile(path, typeof disk === 'string' ? keepTaskFrontMatter(path, disk, content) : content, encoding, { epoch });
+                await agentWriteFile(path, typeof disk === 'string' ? keepTaskFrontMatter(path, disk, content) : content, encoding as any, { epoch });
             }
             return true;
         } catch (e: any) { failedCommits.push({ path, error: String(e?.message ?? e) }); return false; }
@@ -1916,8 +1916,8 @@ export async function executeWorkers(args: any): Promise<any> {
 
     const clean: Record<string, string | null> = Object.create(null), conflicts: Record<string, Record<string, string | null>> = Object.create(null);   // a file named __proto__ must stay an own key (codex R625)
     for (const [path, authors] of fileAuthors) {
-        if (authors.length === 1 || authors.every(a => a.content === authors[0].content)) clean[path] = authors[0].content;   // same text: no conflict
-        else conflicts[path] = Object.fromEntries(authors.map(a => [a.id, a.content]));
+        if (authors.length === 1 || authors.every((a: any) => a.content === authors[0].content)) clean[path] = authors[0].content;   // same text: no conflict
+        else conflicts[path] = Object.fromEntries(authors.map((a: any) => [a.id, a.content]));
     }
 
     const cleanApplied: string[] = [];
@@ -1953,7 +1953,7 @@ export async function executeWorkers(args: any): Promise<any> {
             if (stats.picked > 0) parts.push(`not merged, one version kept: ${stats.picked}`);
             if (unresolved.length) parts.push(`unresolved: ${unresolved.length}`);
             mergeHandle.setOutput(`${Object.keys(resolved).join(', ')} (${parts.join(' · ')})`);
-        } catch (e) {
+        } catch (e: any) {
             unresolvedFiles = Object.keys(conflicts);
             mergeHandle.setOutput(`Conflict resolution failed: ${e.message}`);
         }
@@ -1980,7 +1980,7 @@ export async function executeWorkers(args: any): Promise<any> {
                     reduceHandle.complete();
                     outputField = { outputs: Object.fromEntries(outputs.map(o => [o.id, o.text])) };
                 }
-            } catch (e) {
+            } catch (e: any) {
                 reduceHandle.setOutput(`Reduce failed: ${e.message}`);
                 reduceHandle.complete();
                 outputField = { outputs: Object.fromEntries(outputs.map(o => [o.id, o.text])) };

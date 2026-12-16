@@ -303,7 +303,7 @@ const BUILTIN_RULES = [
         body: '',
         body_fn: () => {
             const n = new Date();
-            const pad = x => String(x).padStart(2, '0');
+            const pad = (x: any) => String(x).padStart(2, '0');
             const tz = n.toTimeString().match(/GMT[+-]\d{4}/)?.[0] ?? '';
             return `Current date and time: ${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())} ${pad(n.getHours())}:${pad(n.getMinutes())} local (${tz})`;
         },
@@ -1029,18 +1029,18 @@ export async function loadSkills() {
             }
         } else {
             const files = await agentListFiles();
-            skillFiles = files.filter(f =>
+            skillFiles = files.filter((f: any) =>
                 /^(?:local\/)?skills\/[^/]+\/SKILL\.md$/i.test(f.name) ||
                 /^(?:local\/)?skills\/[^/]+\.skill\.md$/i.test(f.name)
             );
-            ruleFiles = files.filter(f =>
+            ruleFiles = files.filter((f: any) =>
                 /^(?:local\/)?rules\/[^/]+\/RULE\.md$/i.test(f.name) ||
                 /^(?:local\/)?rules\/[^/]+\.rule\.md$/i.test(f.name)
             );
         }
 
         // Helper: parse and register one markdown file
-        const _load = async (f, type): Promise<any> => {
+        const _load = async (f: any, type: any): Promise<any> => {
             try {
                 const content = await agentReadFile(f.name);
                 const fm = parseFrontmatter(content);
@@ -1063,7 +1063,7 @@ export async function loadSkills() {
         // Registered in a fixed order (skills, then rules, each by path) once all are read. Each file used to register itself as its read
         // finished, so a skill and a rule with one name replaced each other in whatever order the reads ended (codex R266). The first one
         // keeps the name; the others are reported and left out. A workspace file still replaces a built-in of that name.
-        const byPath = (a, b) => a.name.localeCompare(b.name);
+        const byPath = (a: any, b: any) => a.name.localeCompare(b.name);
         const loaded = await Promise.all([
             ...[...finalSkillFiles].sort(byPath).map(f => _load(f, 'skill')),
             ...[...finalRuleFiles].sort(byPath).map(f => _load(f, 'rule')),
@@ -1160,7 +1160,7 @@ function _getSkillTriggerOverrides() {
     try { return JSON.parse(localStorage.getItem('fg_skill_triggers') || '{}'); } catch { return {}; }
 }
 
-function _resetSkillTriggerOverrides(skillName) {
+function _resetSkillTriggerOverrides(skillName: any) {
     const all = _getSkillTriggerOverrides();
     delete all[skillName];
     localStorage.setItem('fg_skill_triggers', JSON.stringify(all));
@@ -1168,7 +1168,7 @@ function _resetSkillTriggerOverrides(skillName) {
 
 // Build the trigger-editor block for one skill in the checklist.
 // Shows each trigger field as a compact chip when collapsed, inline textarea when expanded.
-function _buildSkillTriggerEditor(skill) {
+function _buildSkillTriggerEditor(skill: any) {
     const overrides = _getSkillTriggerOverrides()[skill.name] || {};
     const wrap = document.createElement('div');
     wrap.className = 'skill-trigger-wrap';
@@ -1185,7 +1185,7 @@ function _buildSkillTriggerEditor(skill) {
     editor.style.display = 'none';
 
     // Helper: one labelled textarea field
-    const _field = (key, label, rows) => {
+    const _field = (key: any, label: any, rows: any) => {
         const row = document.createElement('div');
         row.style.cssText = 'margin-bottom:10px';
         const lbl = document.createElement('label');
@@ -1278,12 +1278,12 @@ function _buildSkillTriggerEditor(skill) {
 
 // ── Skills / Rules table renderer ─────────────────────────────────────────
 
-function _skillIsOn(skill, isBuiltin) {
+function _skillIsOn(skill: any, isBuiltin: any) {
     if (isBuiltin) return skill.type === 'rule' ? enabledBuiltinRules.has(skill.name) : enabledBuiltinSkills.has(skill.name);
     return activeSkills.has(skill.name);
 }
 
-function _skillSetOn(skill, isBuiltin, on) {
+function _skillSetOn(skill: any, isBuiltin: any, on: any) {
     rehydrateSkillPrefs();   // another tab may have toggled a different entry since this tab loaded its sets (case 253)
     if (isBuiltin) {
         if (skill.type === 'rule') {
@@ -1300,7 +1300,7 @@ function _skillSetOn(skill, isBuiltin, on) {
     }
 }
 
-async function _deleteSkillEntry(skill) {
+async function _deleteSkillEntry(skill: any) {
     const isRule = skill.type === 'rule';
     try {
         // The file it was loaded from (a `local/` skill, a `.skill.md` file), not the path a new one would be given (W3).
@@ -1315,7 +1315,7 @@ async function _deleteSkillEntry(skill) {
     } catch (e) { alert(`Could not delete "${skill.name}": ${(e as any).message}`); }
 }
 
-function _buildSkillTableRow(skill, isBuiltin, tbody) {
+function _buildSkillTableRow(skill: any, isBuiltin: any, tbody: any) {
     const live = skillsRegistry.get(skill.name) || skill;
 
     const tr = document.createElement('tr');
@@ -1351,7 +1351,7 @@ function _buildSkillTableRow(skill, isBuiltin, tbody) {
     tdTrig.className = 'sr-td-trigger';
     const trigRaw = live.trigger || live.trigger_on_filetype || live.trigger_on_tool || live.trigger_on_event || '';
     if (trigRaw) {
-        const parts = trigRaw.split(',').map(s => s.trim()).filter(Boolean);
+        const parts = trigRaw.split(',').map((s: any) => s.trim()).filter(Boolean);
         tdTrig.textContent = parts.slice(0, 4).join(', ') + (parts.length > 4 ? ' …' : '');
     } else {
         tdTrig.textContent = '—';
@@ -1395,7 +1395,7 @@ function _buildSkillTableRow(skill, isBuiltin, tbody) {
     tbody.appendChild(trEd);
 }
 
-function _appendAddRow(tbody, isRule) {
+function _appendAddRow(tbody: any, isRule: any) {
     const tr = document.createElement('tr');
     tr.className = 'sr-add-row';
     const tdSpacer = document.createElement('td');
@@ -1413,7 +1413,7 @@ function _appendAddRow(tbody, isRule) {
     form.className = 'sr-add-form';
     form.style.display = 'none';
 
-    const mk = (tag, cls, placeholder?) => {
+    const mk = (tag: any, cls: any, placeholder?: any) => {
         const el = document.createElement(tag) as any;
         el.className = cls;
         if (placeholder) el.placeholder = placeholder;
@@ -1450,7 +1450,7 @@ function _appendAddRow(tbody, isRule) {
         const desc    = descIn.value.trim();
         const trigger = trigIn.value.trim();
         const body    = bodyIn.value.trim();
-        const err = (t) => { msg.textContent = t; msg.style.color = '#d32f2f'; msg.style.display = ''; };
+        const err = (t: any) => { msg.textContent = t; msg.style.color = '#d32f2f'; msg.style.display = ''; };
         if (!name) return err('Name is required.');
         if (!body) return err('Content is required.');
         const unsafe = unsafeSkillName(name);   // `../x` would write outside skills/ and rules/
@@ -1467,7 +1467,7 @@ function _appendAddRow(tbody, isRule) {
     });
 }
 
-function _buildSkillTable(entries, isBuiltin, isRule) {
+function _buildSkillTable(entries: any, isBuiltin: any, isRule: any) {
     const wrap = document.createElement('div');
     wrap.className = 'sr-table-wrap' + (isBuiltin ? ' sr-table-builtin' : ' sr-table-custom');
     const table = document.createElement('table');
@@ -1532,7 +1532,7 @@ function renderSkillsChecklist() {
     const fileSkills = [...skillsRegistry.values()].filter(s => s.path !== 'builtin' && s.type !== 'rule');
     const fileRules  = [...skillsRegistry.values()].filter(s => s.path !== 'builtin' && s.type === 'rule');
 
-    const section = (title, hint) => {
+    const section = (title: any, hint: any) => {
         const h = document.createElement('div');
         h.className = 'sr-section-hdr';
         h.textContent = title;
@@ -1598,7 +1598,7 @@ function renderToolsChecklist() {
             if (cbChat.checked) enabledTools.add(name);
             else enabledTools.delete(name);
             localStorage.setItem('fg_disabled_tools',
-                JSON.stringify(ALL_TOOL_NAMES.filter(t => !enabledTools.has(t))));
+                JSON.stringify(ALL_TOOL_NAMES.filter((t: any) => !enabledTools.has(t))));
         });
 
         const cbCowork = document.createElement('input');
@@ -1608,7 +1608,7 @@ function renderToolsChecklist() {
             if (cbCowork.checked) coworkEnabledTools.add(name);
             else coworkEnabledTools.delete(name);
             localStorage.setItem('fg_disabled_tools_cowork',
-                JSON.stringify(ALL_TOOL_NAMES.filter(t => !coworkEnabledTools.has(t))));
+                JSON.stringify(ALL_TOOL_NAMES.filter((t: any) => !coworkEnabledTools.has(t))));
         });
 
         const cellChat   = document.createElement('div');
@@ -1641,7 +1641,7 @@ function setupSkillAutocomplete() {
 
     function getItems() { return [...dropdown.querySelectorAll('.skill-ac-item')]; }
 
-    function showDropdown(matches) {
+    function showDropdown(matches: any) {
         dropdown.innerHTML = '';
         selectedIdx = -1;
         for (const skill of matches) {
@@ -1686,7 +1686,7 @@ function setupSkillAutocomplete() {
         selectedIdx = -1;
     }
 
-    function applySkill(name) {
+    function applySkill(name: any) {
         _setInputText(input, '/' + name + ' ');
         hideDropdown();
         input.focus();
