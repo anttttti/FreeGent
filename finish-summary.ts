@@ -58,7 +58,7 @@ export async function checkChangedFiles(root: string, files: Iterable<string>, o
         if (seen.has(shown)) continue;
         seen.add(shown);
         if (opts.onDisk === false) { out.push({ path: shown, problem: null }); continue; }
-        if (opts.deleted?.has(f) && !existsSync(abs)) { out.push({ path: `${shown} (deleted)`, problem: null }); continue; }
+        if ((opts.deleted?.has(f) || opts.deleted?.has(shown)) && !existsSync(abs)) { out.push({ path: `${shown} (deleted)`, problem: null }); continue; }
         out.push({ path: shown, problem: await problemWith(abs) });
     }
     return out;

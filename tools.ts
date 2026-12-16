@@ -2775,9 +2775,7 @@ async function _handleGenerateImage(args) {
         if (!resp.ok || ct.includes('application/json')) return null;
         const buf    = await resp.arrayBuffer();
         const bytes  = new Uint8Array(buf);
-        let binary   = '';
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-        const b64     = btoa(binary);
+        const b64     = bytesToBase64(bytes);   // not a string built one character at a time (quadratic on an image)
         const imgType = ct.startsWith('image/') ? ct.split(';')[0].trim() : 'image/png';
         const dataUri = `data:${imgType};base64,${b64}`;
         const imgKey  = `fg_img_${Date.now()}`;

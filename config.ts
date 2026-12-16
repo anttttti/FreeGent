@@ -609,11 +609,11 @@ function _readCreatedCache(): Record<string, number> {
 function rememberModelCreated(map: Record<string, number>) {
     try { localStorage.setItem(_CREATED_CACHE_KEY, JSON.stringify({ ..._readCreatedCache(), ...map })); } catch { /* best effort */ }
 }
-const _monthOf = (secs: number) => new Date(secs * 1000).toISOString().slice(0, 7);
+const _monthOf = (secs: number) => { const d = new Date(secs * 1000); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 7); };   // a malformed date is no month (toISOString threw a RangeError)
 function _monthMinus(ym: string, n: number): string {
     const [y, m] = ym.split('-').map(Number);
     const d = new Date(Date.UTC(y, m - 1 - n, 1));
-    return d.toISOString().slice(0, 7);
+    return Number.isNaN(d.getTime()) ? ym : d.toISOString().slice(0, 7);
 }
 // "google/gemini-3.5-flash-lite:free" → { family: "gemini flash lite", ver: [3, 5] }
 function _modelFamily(model: string): { family: string; ver: number[] } {

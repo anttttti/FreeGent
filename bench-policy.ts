@@ -122,7 +122,7 @@ export function retryDirective(hist: any[], task: string): string | null {
         if (/passed|failed|PASSED|FAILED|ERROR|pytest|Error\b|no tests ran/.test(c)) { testOutput = c; break; }
     }
     // Pass: at least one "N passed" with no "N failed" / "N error"
-    const testPassed = !!testOutput && /\d+ passed/.test(testOutput) && !/\d+ (failed|error)/.test(testOutput);
+    const testPassed = !!testOutput && /\b[1-9]\d* passed/.test(testOutput) && !/\b[1-9]\d* (failed|error)/.test(testOutput);   // "0 passed" is no pass, and "0 failed" is no failure
     // Bounce again only when no test was run, or a graded test ran and failed. Anything else
     // cannot be fixed by the model: v0.66 SWE sent "still failed" 32 times, 4 of them for a
     // test that ran and failed; the rest were collection or import errors from the image

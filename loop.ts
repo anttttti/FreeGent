@@ -107,7 +107,7 @@ export function stopLoop(why = 'stopped'): boolean {
  */
 export function nextLoopPrompt(chatId: string | null, now: number = Date.now()): string | null {
     const l = _loop;
-    if (!l || (l.chatId && chatId && l.chatId !== chatId)) return null;
+    if (!l || (l.chatId && l.chatId !== chatId)) return null;   // a loop bound to a chat does not fire where no chat is known (null)
     if (l.maxRuns !== null && l.runs >= l.maxRuns) { _loop = null; _notify(`finished: ${l.runs} run${l.runs === 1 ? '' : 's'}`); return null; }
     if (l.deadline !== null && now >= l.deadline) { _loop = null; _notify(`finished: time limit reached after ${l.runs} run${l.runs === 1 ? '' : 's'}`); return null; }
     l.runs++;

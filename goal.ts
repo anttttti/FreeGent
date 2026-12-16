@@ -175,6 +175,7 @@ async function _loop(r: Run, resuming: boolean): Promise<GoalRecord> {
             const prompt = verifying ? verifyPrompt(rec, notes) : first ? (resuming ? resumePrompt(rec, notes) : firstPrompt(rec.text, notes)) : continuePrompt(rec, notes);
             const visible = verifying ? 'Goal: checking that it is met…' : first ? (resuming ? `Goal (resumed): ${rec.text}` : `Goal: ${rec.text}`) : `Goal: turn ${rec.turns + 1} of ${rec.maxTurns}…`;
             if (!verifying) rec.turns++;
+            const wasFirst = first;
             first = false;
 
             let t: GoalTurn;
@@ -192,8 +193,10 @@ async function _loop(r: Run, resuming: boolean): Promise<GoalRecord> {
             if (signal === 'stopped') { await _save(r, { status: 'paused', note: t.text.trim().slice(0, 120) || 'stopped' }); break; }
             if (signal === 'error') {
                 if (!verifying) rec.turns--;   // a failed request is not a turn of work
+                if (wasFirst) first = true;     // and a failed first request is sent again as the first prompt, not as a continuation
                 if (++errors >= MAX_ERRORS_IN_A_ROW) { await _save(r, { status: 'paused', note: `the model failed ${errors} turns in a row: ${line}` }); break; }
-                await (host.sleep ?? (ms => new Promise(res => setTimeout(res, ms))))(3000 * errors);
+                // The back-off ends as soon as the goal is stopped: one sleep of up to 3 s per failure kept /goal stop waiting.
+                for (let waited = 0; waited < 3000 * errors && !r.stop; waited += 250) await (host.sleep ?? (ms => new Promise(res => setTimeout(res, ms))))(250);
                 continue;
             }
             errors = 0;

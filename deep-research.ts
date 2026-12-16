@@ -23,13 +23,27 @@ function _drDateContext() {
 }
 
 // Tolerant JSON extraction: fenced block first, then first bracket-balanced candidate.
+function _balanced(text: string, open: string, close: string): string | null {
+    const start = text.indexOf(open);
+    if (start < 0) return null;
+    let depth = 0, str = false;
+    for (let i = start; i < text.length; i++) {
+        const c = text[i];
+        if (str) { if (c === '\\') i++; else if (c === '"') str = false; continue; }
+        if (c === '"') str = true;
+        else if (c === open) depth++;
+        else if (c === close && --depth === 0) return text.slice(start, i + 1);
+    }
+    return null;
+}
 function _drJson(text, want = 'any') {
     if (typeof text !== 'string' || !text) return null;
     const fenced = text.match(/```(?:json)?\s*\n?([\s\S]*?)```/);
     const candidates = [];
     if (fenced) candidates.push(fenced[1].trim());
-    const arr = text.match(/\[[\s\S]*\]/);  if (arr) candidates.push(arr[0]);
-    const obj = text.match(/\{[\s\S]*\}/);  if (obj) candidates.push(obj[0]);
+    // The first balanced array or object, not first-opening to LAST-closing: prose after the JSON that holds a `]` or `}` broke the greedy match.
+    const arr = _balanced(text, '[', ']');  if (arr) candidates.push(arr);
+    const obj = _balanced(text, '{', '}');  if (obj) candidates.push(obj);
     for (const c of candidates) {
         try {
             const v = JSON.parse(c);

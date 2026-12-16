@@ -51,7 +51,7 @@ export function setFmLines(lines: string[], fields: Record<string, unknown>, opt
     const out: string[] = [];
     for (const l of lines) {
         const k = l.slice(0, Math.max(l.indexOf(':'), 0)).trim();
-        if (k && k in fields) { if (!seen.has(k)) { out.push(_line(k, fields[k], quote)); seen.add(k); } }
+        if (k && Object.hasOwn(fields, k)) { if (!seen.has(k)) { out.push(_line(k, fields[k], quote)); seen.add(k); } }
         else out.push(l);
     }
     const added = Object.keys(fields).filter(k => !seen.has(k)).map(k => _line(k, fields[k], quote));

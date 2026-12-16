@@ -51,7 +51,7 @@ function _prune(): Record<string, number> {
     const data = _load();
     let dirty  = false;
     for (const host of Object.keys(data)) {
-        if (data[host] < now) { delete data[host]; dirty = true; }
+        if (!(data[host] >= now)) { delete data[host]; dirty = true; }   // an expired entry, and one whose time is not a number
     }
     if (dirty) _save(data);
     return data;
@@ -80,7 +80,7 @@ export function blacklistRemove(url: string): void {
     const host = _hostname(url);
     if (!host) return;
     const data = _load();
-    if (host in data) {
+    if (Object.hasOwn(data, host)) {
         delete data[host];
         _save(data);
         console.info(`[fetch-blacklist] removed ${host} (fetch succeeded)`);

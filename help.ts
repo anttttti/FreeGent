@@ -152,7 +152,7 @@ function buildTours(): Record<string, Step[]> {
               html: `${hosted ? 'You start on the guest models. ' : ''}Click the model name to change models or add providers. Your own keys under <b>Settings → Credentials</b> are always used before the guest quota.` },
             { sel: ['#hdr-mode'], place: ['bottom', 'top'], title: 'Chat or Cowork',
               html: '<b>Chat</b> is a normal conversation. <b>Cowork</b> adds task tracking on a kanban board, and Autopilot can work through the tasks for you.' },
-            { sel: ['.left-rail [data-onclick^="newChat"]', '.rail-nav-btn[data-tab="workspace"]', '.rail-nav-btn[data-tab="tasks"]', '.rail-nav-btn[data-tab="chat"]'],
+            { sel: ['.left-rail [data-onclick^="newChat"]', '.rail-nav-btn[data-tab="workspace"]', '.rail-nav-btn[data-tab="tasks"]', '.rail-nav-btn[data-tab="chats"]'],
               place: ['right', 'bottom'], title: 'Projects, tasks and chats',
               html: '<b>New Chat</b> starts a conversation. <b>Project</b> holds the files the agent works on. <b>Tasks</b> is the board and Autopilot. <b>Chats</b> lists your past conversations.' },
             { sel: ['#privacy-btn', '#dark-mode-btn'], place: ['right', 'top'], title: 'Privacy and theme',

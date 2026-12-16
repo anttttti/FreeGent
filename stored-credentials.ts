@@ -45,7 +45,8 @@ function _structuredValues(name: string, raw: string | null): string[] {
     try {
         if (name === 'fg_mcp_servers') {
             for (const s of JSON.parse(raw) || []) {
-                for (const v of Object.values(s?.headers || {})) if (v) out.push(String(v));
+                // Only the headers that can carry a secret: Content-Type: application/json would be redacted out of every message otherwise.
+                for (const [h, v] of Object.entries(s?.headers || {})) if (v && !/^(?:content-type|accept|accept-language|user-agent|cache-control|mcp-protocol-version|x-requested-with)$/i.test(h)) out.push(String(v));
                 if (typeof s?.url === 'string') out.push(..._urlSecrets(s.url));
             }
         } else if (name === 'fg_custom_models') {
