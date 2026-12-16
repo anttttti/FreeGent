@@ -2,14 +2,14 @@
 // Provides ast_query(path, query) used by coder agents to locate symbols precisely.
 // Pure functions — no state.js deps.
 
-function _astLineOf(content, idx) {
+function _astLineOf(content: any, idx: any) {
     // Most patterns begin with a `[\s;{}]` prefix that can be the newline before the symbol: count from the symbol itself.
     while (idx < content.length && /\s/.test(content[idx])) idx++;
     return content.substring(0, idx).split('\n').length;
 }
 
 // Escape a string for use in a RegExp
-function _astEscape(s) {
+function _astEscape(s: any) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
@@ -300,7 +300,7 @@ const _AST_LANG_DISPATCH: Record<string, (ctx: AstCtx) => void> = {
 // Returns array of { name, type, line } sorted by line.
 // Supported queries: functions, classes, imports, exports, symbols, calls:NAME,
 //                    references:NAME, symbol_at:LINE
-export function _astQueryContent(content, lang, query) {
+export function _astQueryContent(content: any, lang: any, query: any) {
     if (!content || !lang) return [];
 
     // The newline offsets once, then a binary search per match: counting from the start of the file for every match took 4.6 s on 20,000 functions (R33b).
@@ -350,12 +350,12 @@ export function _astQueryContent(content, lang, query) {
 
 // Format results as a concise readable string for tool output.
 // references and calls get a compact line-number list; others get name:line pairs grouped by type.
-export function _astFormatResults(results, query, path) {
+export function _astFormatResults(results: any, query: any, path: any) {
     if (!results.length) return `No ${query} found in ${path}.`;
 
     const isFlat = query.startsWith('calls:') || query.startsWith('references:');
     if (isFlat) {
-        const lines = results.map(r => r.line).join(', ');
+        const lines = results.map((r: any) => r.line).join(', ');
         return `${query} in ${path} — lines: ${lines} (${results.length} occurrences)`;
     }
 
@@ -368,7 +368,7 @@ export function _astFormatResults(results, query, path) {
 
     const parts = [];
     for (const [type, items] of byType) {
-        const entries = items.map(r => `  ${r.line}: ${r.name}`).join('\n');
+        const entries = items.map((r: any) => `  ${r.line}: ${r.name}`).join('\n');
         parts.push(`${type}s:\n${entries}`);
     }
     return `${path}:\n${parts.join('\n')}`;

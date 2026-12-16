@@ -6,7 +6,7 @@ import { workspaceEpoch } from './exec-limits.js';
 import { lease } from './lease.js';
 import { canonTaskStatus, columnOfStatus, dedupeTasksByTitle, isTaskFile, newTaskRoot, taskIdOf } from './task-status.js';
 
-function parseLastLogEntry(content) {
+function parseLastLogEntry(content: any) {
     const logIdx = content.search(/^## Log/im);
     if (logIdx === -1) return '';
     const logSection = content.slice(logIdx);
@@ -23,8 +23,8 @@ async function loadTaskFiles({ strict = false, all = false }: { strict?: boolean
         const files = await agentListFiles();
         await Promise.all(
             files
-                .filter(f => isTaskFile(f.name))
-                .map(async f => {
+                .filter((f: any) => isTaskFile(f.name))
+                .map(async (f: any) => {
                     let content: string;
                     try {
                         // One retry: a transient read failure (IndexedDB hiccup on a low-memory device)
@@ -53,7 +53,7 @@ async function loadTaskFiles({ strict = false, all = false }: { strict?: boolean
 
 let taskPreviewEditor: any = null;
 let _previewSeq = 0;   // the newest preview request: a slower earlier one must not destroy the editor of the card opened since (codex N04)
-async function previewTask(path) {
+async function previewTask(path: any) {
     const previewEl = document.getElementById('task-preview');
     if (!previewEl) return;
     const mine = ++_previewSeq;
@@ -85,7 +85,7 @@ async function previewTask(path) {
         const editor = await createEditor(body, path, content, { readOnly: true });
         if (mine !== _previewSeq) { editor?.destroy?.(); return; }   // another card was opened while the editor was being made
         taskPreviewEditor = editor;
-    } catch (e) {
+    } catch (e: any) {
         if (mine !== _previewSeq) return;
         const err = document.createElement('div');
         err.className = 'workspace-empty';
@@ -96,7 +96,7 @@ async function previewTask(path) {
     }
 }
 
-function makeKanbanCard(task) {
+function makeKanbanCard(task: any) {
     const card = document.createElement('div');
     card.className = 'kanban-card';
     card.draggable = true;
@@ -492,7 +492,7 @@ function openTaskDialog(opts: { status?: string; path?: string; content?: string
                 const _lines = (t: string) => t.split('\n').map(l => l.trim()).filter(Boolean).join('\n');   // a blank line added or removed is not an edit of a criterion
                 const critEdited = _lines($('atd-criteria').value) !== _lines(parsed.criteria.map(c => c.text).join('\n'));   // the raw box against what it was filled with: a criterion that starts with `*` or `-` is changed by stripBullet (Codex review of 7200042)
                 const out = `---\n${lines.join('\n')}\n---\n# ${titleOut}\n${descOut}\n## Acceptance Criteria\n`
-                    + (critEdited ? crit.map(c => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '') : latest.critBlock)
+                    + (critEdited ? crit.map((c: any) => `- [${checked.has(c) ? 'x' : ' '}] ${c}`).join('\n') + (crit.length ? '\n' : '') : latest.critBlock)
                     + attachmentsBlock(attachedOut)
                     + (latest.rest || '## Log\n');
                 await agentWriteFile(opts.path, out, null, { epoch });

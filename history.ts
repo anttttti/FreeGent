@@ -61,24 +61,24 @@ function _extractCodeBlocks(result: any, threshold: number): any {
 
     const lines = content.split('\n');
 
-    const isDefLine = l =>
+    const isDefLine = (l: any) =>
         /^(async\s+)?def\s+\w/.test(l) ||                                              // Python def
         /^class\s+\w/.test(l) ||                                                        // Python/JS class
         /^(export\s+)?(default\s+)?(async\s+)?function[* ]\w/.test(l) ||               // JS function
         /^(export\s+)?(const|let|var)\s+\w+\s*=\s*(async\s*)?(function|\()/.test(l);  // JS arrow/const fn
 
-    const defIdxs = lines.reduce((acc, l, i) => { if (isDefLine(l)) acc.push(i); return acc; }, []);
+    const defIdxs = lines.reduce((acc: any, l: any, i: any) => { if (isDefLine(l)) acc.push(i); return acc; }, []);
 
     if (!defIdxs.length) {
         // No block structure — return with line numbers, hard-truncated to threshold
-        const numbered = lines.map((l, i) => `${startLine + i}: ${l}`).join('\n');
+        const numbered = lines.map((l: any, i: any) => `${startLine + i}: ${l}`).join('\n');
         const note = `[${path}: no block structure detected. Showing with line numbers.]\n`;
         const full = note + numbered;
         if (full.length <= threshold) return { ...result, content: full };
         return { ...result, content: full.slice(0, threshold) + `\n[…truncated. Use start_line/end_line to read more.]` };
     }
 
-    const blocks = defIdxs.map((di, i) => {
+    const blocks = defIdxs.map((di: any, i: any) => {
         const endIdx = i + 1 < defIdxs.length ? defIdxs[i + 1] - 1 : lines.length - 1;
         return {
             absStart: startLine + di,
@@ -88,7 +88,7 @@ function _extractCodeBlocks(result: any, threshold: number): any {
         };
     });
 
-    const index = blocks.map(b => `  L${b.absStart}: ${b.sig}`).join('\n');
+    const index = blocks.map((b: any) => `  L${b.absStart}: ${b.sig}`).join('\n');
     let out = `[${path} (L${startLine}–${startLine + lines.length - 1}). Definitions:\n${index}\n]\n\n`;
 
     const omitted = [];
@@ -103,7 +103,7 @@ function _extractCodeBlocks(result: any, threshold: number): any {
     // If every block was omitted the model will loop forever re-reading the same range.
     // Fall back to hard-truncating the raw content so at least some code is visible.
     if (omitted.length === blocks.length) {
-        const numbered = lines.map((l, i) => `${startLine + i}: ${l}`).join('\n');
+        const numbered = lines.map((l: any, i: any) => `${startLine + i}: ${l}`).join('\n');
         const note = `[${path} (L${startLine}–${startLine + lines.length - 1}). Content too large for block extraction — showing raw with line numbers.]\n`;
         const full = note + numbered;
         return { ...result, path, start_line: startLine, content: full.length <= threshold

@@ -120,7 +120,7 @@ export function convoLogTurn(entry: Partial<ConvoLogEntry>): void {
     const record = {
         ts:             new Date().toISOString(),
         chatId:         activeChatId ?? null,
-        chatName:       (() => { try { return getChatList().find(c => c.id === activeChatId)?.name ?? null; } catch { return null; } })(),
+        chatName:       (() => { try { return getChatList().find((c: any) => c.id === activeChatId)?.name ?? null; } catch { return null; } })(),
         ...entry,
     };
     commitLogRecord(record);
@@ -234,7 +234,7 @@ export function fullerHistory(cached: any[] | null, stored: any[] | null): any[]
 
 // ── Download helpers ───────────────────────────────────────────────────────
 
-function _downloadBlob(blob, filename) {
+function _downloadBlob(blob: any, filename: any) {
     const a = document.createElement('a');
     a.href  = URL.createObjectURL(blob);
     a.download = filename;
@@ -257,9 +257,9 @@ export function mergeTurnLogs(memory: ConvoLogEntry[], persisted: ConvoLogEntry[
     return [...byKey.values()].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
 }
 
-async function _buildChatPayload(id) {
+async function _buildChatPayload(id: any) {
     const list = getChatList();
-    const meta = list.find(c => c.id === id);
+    const meta = list.find((c: any) => c.id === id);
     const oai = await _chatHistoryFor(id);
     // conversationLog holds only chats opened this session and is itself capped, so a non-empty memory
     // subset can be a tail of the chat: merge it with the persisted log instead of preferring it.
@@ -290,7 +290,7 @@ async function _buildChatPayload(id) {
     return payload;
 }
 
-async function exportChat(id) {
+async function exportChat(id: any) {
     if (!id) { alert('No chat to export.'); return; }
     try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }   // with the key lock closed the saved values cannot be removed from the file
     _downloadBlob(
@@ -323,7 +323,7 @@ export async function buildRedactedChatJson(id: string): Promise<string> {
     assertCredentialsReadable();
     return redactSecrets(JSON.stringify(await _buildChatPayload(id)), storedSecretValues());
 }
-async function sendChatLog(id) {
+async function sendChatLog(id: any) {
     if (!id) { alert('No chat to send.'); return; }
     const url = 'https://proxy.freegent.ai/log';
     if (getPrivacyLevel() !== 'routed') { alert('Sending logs is off at the Provider-only and Local privacy levels (Settings → Privacy). Download the chat instead.'); return; }
@@ -341,11 +341,11 @@ async function sendChatLog(id) {
 
 // ── Markdown export ───────────────────────────────────────────────────────
 
-async function exportChatMarkdown(id) {
+async function exportChatMarkdown(id: any) {
     if (!id) { alert('No chat to export.'); return; }
     try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }
     const list = getChatList();
-    const meta = list.find(c => c.id === id);
+    const meta = list.find((c: any) => c.id === id);
     const history: any[] = (await _chatHistoryFor(id)) ?? [];
 
     const lines: string[] = [`# ${meta?.name ?? 'Chat'}\n`];

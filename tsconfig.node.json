@@ -170,6 +170,11 @@
     "pyodide-worker.ts",
     "search-providers.ts",
     "system-prompt.ts",
-    "tui-local-model.ts"
+    "tui-local-model.ts",
+    "ast.ts",
+    "convo-log.ts",
+    "history.ts",
+    "post-turn.ts",
+    "tasks.ts"
   ]
 }

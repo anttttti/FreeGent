@@ -7,7 +7,7 @@ import { isTaskFile, dedupeTasksByTitle, taskRootOf } from './task-status.js';
 
 export async function runPostTurnAgents(): Promise<void> {
     if (getAgentReviewLogs()) {
-        try { await _saveLogAndCreateReviewTask(); } catch (e) { console.warn('[post-turn] log review:', e.message); }
+        try { await _saveLogAndCreateReviewTask(); } catch (e: any) { console.warn('[post-turn] log review:', e.message); }
     }
 }
 
@@ -17,14 +17,14 @@ const LEDGER_HEADER = '| ID  | Status       | Priority | Title |\n|-----|-------
 async function _saveLogAndCreateReviewTask() {
     if (typeof conversationLog === 'undefined' || !conversationLog.length) return;
 
-    const allTurns = conversationLog.filter(e => e.chatId === activeChatId);
+    const allTurns = conversationLog.filter((e: any) => e.chatId === activeChatId);
     if (!allTurns.length) return;
     // Only log the last run — if the conversation was rewound/rerun, earlier attempts
     // have their own Step 0 start; find the last one and discard everything before it.
-    const lastRun0 = allTurns.reduceRight((idx, t, i) => idx === -1 && (t.step === 0 || t.round === 0) ? i : idx, -1);
+    const lastRun0 = allTurns.reduceRight((idx: any, t: any, i: any) => idx === -1 && (t.step === 0 || t.round === 0) ? i : idx, -1);
     const turns = (lastRun0 > 0 ? allTurns.slice(lastRun0) : allTurns)
-        .filter(t => t.type !== 'validation');
-    if (!turns.some(t => (t.response?.length ?? 0) >= 80)) return;
+        .filter((t: any) => t.type !== 'validation');
+    if (!turns.some((t: any) => (t.response?.length ?? 0) >= 80)) return;
 
     const now      = new Date();
     const iso      = now.toISOString();
@@ -68,9 +68,9 @@ async function _saveLogAndCreateReviewTask() {
     if (filesResult.status !== 'fulfilled') { console.warn('[post-turn] review task not created: the task files could not be listed'); return; }
     {
         const ids = (filesResult.value || [])
-            .map(f => (f.name || f).match(/^(?:local\/)?(?:fg-)?tasks\/(\d+)-/))
+            .map((f: any) => (f.name || f).match(/^(?:local\/)?(?:fg-)?tasks\/(\d+)-/))
             .filter(Boolean)
-            .map(m => parseInt(m[1], 10));
+            .map((m: any) => parseInt(m[1], 10));
         if (ids.length) nextId = String(Math.max(...ids) + 1).padStart(3, '0');
     }
 
@@ -280,7 +280,7 @@ Omit sections where no information was found. Do not invent commands.`;
     try {
         await executeWorkers({ agents: [{ id: 'init', task, role: 'coder' }] });
         loadAgentsContext?.();
-    } catch (e) {
+    } catch (e: any) {
         console.warn('[init] background init failed:', e.message);
     } finally {
         setAiJob('');
