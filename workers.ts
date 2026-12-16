@@ -803,9 +803,24 @@ export class LazySnapshot {
 
 /** A worker's execute_code writes its staged edits into the real workspace. When the worker is retried or gives up, those files go back to the
  *  run-start content (or are deleted when the run created them), so a failed attempt leaves no edit that nothing reports (opencode §19). */
-export async function _revertWorkerDiskEdits(context: any, epoch: number): Promise<void> {
+export async function _revertWorkerDiskEdits(context: any, epoch: number, textOnly = false): Promise<void> {
     const paths: Set<string> | undefined = context?.onDisk;
     if (!paths?.size) return;
+    // textOnly: another worker's code is about to run, and must not see this worker's staged text in the shared workspace (W1). Only what the staging wrote is put back, and
+    // forgotten as written (the next run writes it again); a binary file this worker's code made stays, it is reported by the worker.
+    if (textOnly) {
+        for (const p of [...paths]) {
+            if (context.codeBinary?.has(p) || !context.diskWrote?.has(p)) continue;
+            try {
+                const pre = context.snapshot ? await context.snapshot.preimage(p) : { kind: 'unknown' as const };
+                if (pre.kind === 'absent') await agentDeleteFile(p, { epoch });
+                else if (pre.kind === 'content') await agentWriteFile(p, pre.text, null, { epoch });
+                else continue;   // no run-start copy: left as it is
+                paths.delete(p); context.diskWrote.delete(p);
+            } catch { /* best effort: it stays as the run left it */ }
+        }
+        return;
+    }
     const snap: LazySnapshot | undefined = context.snapshot;
     const unrestored: string[] = (context.unrestored ??= []);
     for (const p of [...paths]) {
@@ -1762,7 +1777,7 @@ export async function executeWorkers(args: any): Promise<any> {
         // binary: base64 write_file content, held back like staging (which holds text only).
         const binary = new Map<string, string>();
         // codeBinary: binary files the worker's own code wrote. They are on disk already, so they are reported, not applied.
-        const context = { snapshot, staging, binary, depth, codeBinary: new Set<string>() } as any;
+        const context = { snapshot, staging, binary, depth, codeBinary: new Set<string>(), peers: _workerContexts, epoch } as any;   // peers: the workers of this run, so one run's code does not see another's staged edits
         _workerContexts.push(context);
         const handle  = handles[i];
         handle.setPrompt(agent.task);

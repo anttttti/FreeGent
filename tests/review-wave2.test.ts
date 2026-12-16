@@ -1,4 +1,5 @@
 // Regression tests for the 2026-12-15 deep review, wave 2 (core loop).
+import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { _isComplete, _stripTerminal } from '../turn-protocol.js';
 import { nonStreamOAICompat } from '../stream-decode.js';
@@ -18,5 +19,22 @@ describe('L8: Stop ends a non-streamed reply at once', () => {
         const p = nonStreamOAICompat(resp, () => {}, ctl.signal);
         ctl.abort();
         await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    });
+});
+
+describe('W1: another worker\'s staged text is put back before this worker\'s code runs', () => {
+    it('textOnly revert restores the staged file and forgets it as written, and leaves a binary the code made', async () => {
+        const W: any = window;
+        await import('../workers.js');
+        const { _revertWorkerDiskEdits } = await import('../workers.js');
+        await W.agentWriteFile('w1-a.txt', 'staged');
+        await W.agentWriteFile('w1-b.bin', 'made by code');
+        const ctx: any = { onDisk: new Set(['w1-a.txt', 'w1-b.bin']), diskWrote: new Map([['w1-a.txt', 'staged'], ['w1-b.bin', 'made by code']]), codeBinary: new Set(['w1-b.bin']),
+            snapshot: { preimage: async () => ({ kind: 'content', text: 'orig' }) } };
+        await _revertWorkerDiskEdits(ctx, W.workspaceEpoch?.() ?? 0, true);
+        expect(await W.agentReadFile('w1-a.txt')).toBe('orig');
+        expect(await W.agentReadFile('w1-b.bin')).toBe('made by code');
+        expect([...ctx.onDisk]).toEqual(['w1-b.bin']);
+        expect(ctx.diskWrote.has('w1-a.txt')).toBe(false);
     });
 });

@@ -3021,6 +3021,8 @@ async function _handleExecuteCode(args, context, onProgress?: (message:string)=>
     // apply → run → collect sequence therefore holds a lock; main-agent runs (no staging) don't.
     const result = context?.staging
         ? await _withWorkspaceRunLock(async () => {
+            // Another worker's staged edits are still in the shared workspace from its last run: put them back before this code runs (W1); that worker's next run writes them again.
+            if (context.peers?.length) { const { _revertWorkerDiskEdits } = await import('./workers.js'); for (const peer of context.peers) if (peer !== context && peer.onDisk?.size) await _revertWorkerDiskEdits(peer, context.epoch, true); }
             // The files the code names are copied (or found absent) before it can change them: a failed worker is put back from these.
             try { await context.snapshot?.pinMentioned?.(_rawCode, { eager: !workspaceUsesAbsolutePaths?.() }); } catch {}
             const stamps = await _applyStagingForRun(context.staging, context.snapshot);
