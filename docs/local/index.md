@@ -61,7 +61,7 @@ The variable names for each provider are in [Default providers](../models/provid
 Where the local tools look for keys, highest priority first:
 
 1. Variables already set in your shell
-2. `.env` in the directory you start from (gitignored)
-3. `~/.config/freegent/credentials` (or `$XDG_CONFIG_HOME/freegent/credentials`)
+2. `~/.config/freegent/credentials` (or `$XDG_CONFIG_HOME/freegent/credentials`)
+3. `.env` in the directory you start from (gitignored). A repository's `.env` never replaces a key from your credentials file, and cannot set variables that steer the process itself (proxy, `PATH`, `NODE_OPTIONS` …)
 
 Keys loaded from the credentials file stay on the server: the page receives a placeholder and the server swaps in the real key only for requests to that provider's own host (see [Security](https://github.com/anttttti/FreeGent/blob/main/SECURITY.md)).

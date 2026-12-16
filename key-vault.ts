@@ -324,7 +324,8 @@ export async function unlockKeyVault(): Promise<void> {
     // hide: move it into the vault, as enableKeyVault does for the names it knew (review of ed290fa).
     const plain = new Map<string, string>();
     const ls = _ls();
-    for (let i = 0; ls && i < ls.length; i++) { const k = ls.key(i); const v = k && isVaultName(k) && !values.has(k) ? _rawGet(k) : null; if (k && v !== null) plain.set(k, v); }
+    // fg_server_token: the dev server's page script writes a token from a #fg_token URL as plain text, so a plain copy is the newer one (a rotated token), not a stale one.
+    for (let i = 0; ls && i < ls.length; i++) { const k = ls.key(i); const v = k && isVaultName(k) && (!values.has(k) || k === 'fg_server_token') ? _rawGet(k) : null; if (k && v !== null) plain.set(k, v); }
     for (const [k, v] of plain) values.set(k, v);
     // A plain copy of a name the vault already holds (the dev server's page script writes fg_server_token before this module's getItem/setItem patch exists) is stale: the vault's value wins and the copy goes (S10).
     const stray: string[] = [];

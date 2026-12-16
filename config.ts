@@ -250,7 +250,7 @@ export function getGeminiModel()    {
 function getOAIUrl()         { return ls('fg_openai_url', 'https://api.openai.com/v1').replace(/\/$/, ''); }
 function getOAIKey()         { return ls('fg_openai_key'); }
 function getOAIModel()       { return ls('fg_openai_model', 'gpt-5.4-mini'); }
-/** The input window for a request to this endpoint: the smaller of the shared "max input tokens" setting and the model's own window when the catalog knows it. A small
+/** The input window for a request to this endpoint: for a custom or vLLM endpoint the smaller of the shared "max input tokens" setting and the model's own window when the catalog knows it; for a hosted model its own catalog window (the setting is the local server's, not a cap on theirs). A small
  *  custom model (8K) behind a shared setting of 50,000 was asked for an output larger than its whole context (codex R5-001). */
 export function getEndpointContextTokens(ep: { provider?: string; model?: string } | null | undefined): number {
     const shared = getOAIContextTokens();

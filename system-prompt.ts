@@ -208,7 +208,7 @@ export function buildSystemPrompt(): string {
         for (const s of skillsRegistry.values()) {
             if (!activeSkills.has(s.name)) continue;
             if (s.requires_tools && s.requires_tools.split(',').some(t => !isToolActive(t.trim()) || (_effectiveToolSet && !_effectiveToolSet.has(t.trim())))) continue;   // and inside the role's own tool ceiling (W3)
-            if (_skillExcludedForRole(s, mainAgentRole.name) || _skillExcludedForMode(s)) continue;   // an always-on skill is excluded for a role or a mode like a triggered one (W3)
+            if (_skillExcludedForRole(s, mainAgentRole.name?.toLowerCase() ?? null) || _skillExcludedForMode(s)) continue;   // an always-on skill is excluded for a role or a mode like a triggered one (W3)
             if (_skillRequiresUnmet(s)) continue;   // a required setting is off: the same rule as for a triggered skill (codex R37-001)
             // skillBody: a dynamic (body_fn) skill has body '' and is rendered by its function (a saved body still wins). buildTriggeredGuidance skips the
             // always-on ones, so reading s.body here left a body_fn skill switched on in neither place.

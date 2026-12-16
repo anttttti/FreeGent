@@ -76,3 +76,31 @@ describe('one reading of a workspace path (path-norm.ts)', () => {
         } finally { setWriteAllow(null); }
     });
 });
+
+describe('message HTML cannot carry an inline action (a29e061 review, P1)', () => {
+    it('data-onclick written by a model is dropped by the sanitizer, a plain attribute is kept', async () => {
+        const { readFileSync } = await import('node:fs');
+        const W: any = window;
+        W.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+        await import('../settings-ui.ts');
+        await import('../chat-render.ts');
+        (0, eval)(readFileSync('public/vendor/purify.min.js', 'utf8'));
+        W.marked = { parse: (t: string) => t };
+        const html = W.renderMarkdown('<button data-onclick="deleteCurrentChat()" data-onchange="x()" title="t" data-ok="1">go</button>');
+        expect(html).not.toMatch(/data-on/i);
+        expect(html).toContain('title="t"');
+    });
+});
+
+describe('review follow-ups', () => {
+    it('one pasted Google key fills one slot, not GEMINI_API_KEY and GOOGLE_API_KEY both', async () => {
+        const W: any = window; W.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+        const { findKeysInText } = await import('../settings-ui.js');
+        const found = findKeysInText('GOOGLE_API_KEY=AIzaSyDUMMYDUMMYDUMMYDUMMYDUMMYDUMMY12345');
+        expect(Object.keys(found).length).toBe(1);
+    });
+    it('--write-allow refuses a NUL in an entry instead of becoming an empty list', async () => {
+        const { parseWriteAllow } = await import('../write-allow.js');
+        expect(() => parseWriteAllow('out/\u0000x')).toThrow(/NUL/);
+    });
+});

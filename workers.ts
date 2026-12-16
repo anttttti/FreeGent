@@ -175,8 +175,9 @@ ${toolSection}`;
             // The Director's own write tools: enabled AND inside its ceiling. Headless runs enable all three
             // edit tools for the coder workers, so enabledTools alone listed tools the Director cannot call.
             const _dirCeiling = rolesRegistry.get('director')?.tools;
+            // Not generate_image or update_task_status: file-writing tools for the approval and path policy, on in every mode, and no way to edit code.
             const writeTools = WORKSPACE_WRITE_TOOLS
-                .filter(t => _has(t) && (!_dirCeiling || _dirCeiling.has(t)));
+                .filter(t => t !== 'generate_image' && t !== 'update_task_status' && _has(t) && (!_dirCeiling || _dirCeiling.has(t)));
             const hasExec    = _has('execute_code');
             const hasGit     = _has('run_git') && getSandboxProvider() === 'local';
             const hasAst     = _has('ast_query');
@@ -742,12 +743,12 @@ export class LazySnapshot {
     // undefined when the file isn't in the listing or can't be read (e.g. a directory).
     get(name: string): Promise<string | undefined> {
         if (!this._sizes.has(name)) return Promise.resolve(undefined);
-        // Code changed it before its run-start text was read: the disk now holds the changed file, which is no base for a merge (it was cached as one; W1).
-        if (this._lost.has(name) && !this._content.has(name)) return Promise.resolve(undefined);
         let p = this._content.get(name);
         if (!p) { p = agentReadFile(name).catch(() => undefined); this._content.set(name, p); }
         return p;
     }
+    /** True when code changed this file before its run-start text was read: the disk holds the changed file, which is no base for a 3-way merge (W1). get() still reads the disk for the tools that need some text. */
+    isLost(name: string): boolean { return this._lost.has(name) && !this._content.has(name); }
     /** Code changed or deleted this file. If its run-start content was never read, it can no longer be (the first read would see the changed file). */
     noteMutated(name: string): void {
         if (this._initial.has(name) && !this._content.has(name)) this._lost.add(name);
@@ -1416,7 +1417,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         const sides = [...new Set(Object.values(versions))];
         if (sides.length < 2) { autoMerged[path] = sides[0] ?? ''; continue; }
         if (sides.length === 2) {
-            const base = (await snapshot.get(path)) ?? '';
+            const base = ((snapshot instanceof LazySnapshot && snapshot.isLost(path)) ? undefined : await snapshot.get(path)) ?? '';
             const { merged, conflicts: hasConflicts } = tryMerge(base, sides[0], sides[1]);
             if (!hasConflicts) { autoMerged[path] = merged; continue; }
             needsLLM[path] = { merged, versions };
@@ -1891,7 +1892,7 @@ export async function executeWorkers(args: any): Promise<any> {
             if (encoding !== 'base64' && cur === content) return false;      // already what the worker wants
             const mt = await agentFileMtime(path).catch(() => null);
             if (mt !== null && stamp.mtime !== null) return _slack ? mt > stamp.mtime + _slack : mt !== stamp.mtime;
-            const base = await snapshot.get(path);                           // no timestamps: the text the worker started from, if it was read
+            const base = snapshot.isLost(path) ? undefined : await snapshot.get(path);   // no timestamps: the text the worker started from, if it was read
             return base !== undefined && cur !== null && cur !== base;
         } catch { return false; }
     };

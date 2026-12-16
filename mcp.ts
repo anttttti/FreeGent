@@ -703,11 +703,12 @@ export function sanitizeMcpSchema(schema: any, depth = 0, root: any = schema, re
     if (Array.isArray(schema.allOf) && schema.allOf.length) {
         const { allOf, ...rest } = schema;
         const merged: any = { ...rest };
+        const seenHere = [...refStack];   // the references being followed on the way here, plus those this allOf merged: a sibling branch's property that names the same definition is not recursion
         for (const part of allOf) {
             if (!part || typeof part !== 'object') continue;
-            if (typeof part.$ref === 'string' && refStack.includes(part.$ref)) continue;   // a reference already being followed: recursive
+            if (typeof part.$ref === 'string' && seenHere.includes(part.$ref)) continue;   // a reference already being followed: recursive
             const p = typeof part.$ref === 'string' ? (_resolveRef(part.$ref, root) ?? {}) : part;
-            if (typeof part.$ref === 'string') refStack = [...refStack, part.$ref];
+            if (typeof part.$ref === 'string') seenHere.push(part.$ref);
             for (const [k, v] of Object.entries(p)) {
                 if (k === 'properties') merged.properties = { ...(merged.properties ?? {}), ...(v as object) };
                 else if (k === 'required' && Array.isArray(v)) merged.required = [...new Set([...(merged.required ?? []), ...v])];

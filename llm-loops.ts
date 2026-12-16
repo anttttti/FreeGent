@@ -1975,7 +1975,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             if ((_is429 || _isErr) && ++_outerFailStreak > _MAX_OUTER_FAILS) throw e;   // the retry layer gave up this many times in a row: report it instead of starting its budget over
             // withRetry has marked this endpoint already when it gave up; a second mark would lengthen the cooldown it just set.
             const _alreadyCooling = getCooldownRemaining(`${_oEp.provider}|${_oEp.model}`) > 0;
-            if (_is429) { if (!_alreadyCooling) _markCooldown(_oEp, e.retryAfterMs ?? null, e); }
+            if (_is429) { if (!_alreadyCooling && !e.preFlight) _markCooldown(_oEp, e.retryAfterMs ?? null, e); }   // a proactive refusal set no cooldown on purpose (retry.ts)
             else if (_isErr) {
                 // 4xx without a Retry-After header on custom/vLLM endpoints = transient
                 // per-request state (e.g. vLLM spec-decode returning 400 under load,

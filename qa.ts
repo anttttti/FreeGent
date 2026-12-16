@@ -78,6 +78,7 @@ function parseWorkflowMd(text) {
 
 const _isMissingFile = (e: any): boolean => /not found|ENOENT|no such file|does not exist/i.test(String(e?.message ?? e));
 async function setTaskStatus(taskPath, newStatus) {
+    _dropStaleQaCaches();
     try {
         let content: string;
         try {
@@ -164,7 +165,8 @@ function _setFrontmatterField(content, key, value) {
 }
 
 // A write for a task goes to the project the task's gates started in: after the workspace was replaced meanwhile it is refused instead of landing in the new project (W4).
-const _taskWriteOpts = (taskPath: string) => { const e = _taskStartDataEpoch.get(taskPath); return e === undefined ? undefined : { epoch: e }; };
+const _taskGateEpoch = new Map<string, number>();   // the project each task's gates started in (set when a transition begins; the snapshot epoch below only exists after in-progress)
+const _taskWriteOpts = (taskPath: string) => { const e = _taskGateEpoch.get(taskPath) ?? _taskStartDataEpoch.get(taskPath); return e === undefined ? undefined : { epoch: e }; };
 
 async function appendGateNote(taskPath, text) {
     try {
@@ -957,6 +959,7 @@ const _SOFT_GATES = new Set(['test-runner', 'page-check', 'acceptance-review', '
 
 // The user moves a card over the gates that refused it (the board asks first): the status is written, a `done` is marked unverified, and the file says who did it.
 export async function forceTaskStatus(taskPath: string, toStatus: string, because: string): Promise<void> {
+    _dropStaleQaCaches();
     const to = canonTaskStatus(toStatus);
     // A task deleted while the review was pending is not made again as a stub by an override (review of b0c3c0f).
     try { await agentReadFile(taskPath); } catch (e) { if (_isMissingFile(e)) return; }
@@ -975,12 +978,13 @@ let _qaCachesEpoch = -1;
 function _dropStaleQaCaches(): void {
     const e = workspaceEpoch();
     if (_qaCachesEpoch === e) return;
-    if (_qaCachesEpoch !== -1) for (const c of [_qaBounced, _taskStartIds, _taskStartData, _taskStartDataEpoch, _taskStartPageErrors, _taskStartFiles, _gatesPassedDone, _lastBounce, _failChallenged] as Array<{ clear(): void }>) c.clear();
+    if (_qaCachesEpoch !== -1) for (const c of [_qaBounced, _taskStartIds, _taskStartData, _taskStartDataEpoch, _taskGateEpoch, _taskStartPageErrors, _taskStartFiles, _gatesPassedDone, _lastBounce, _failChallenged] as Array<{ clear(): void }>) c.clear();
     _qaCachesEpoch = e;
 }
 
 async function _transitionTask(taskPath, toStatus) {
     _dropStaleQaCaches();
+    _taskGateEpoch.set(taskPath, workspaceEpoch());
     const _turnSignal = activeAbortController?.signal;
     _qaSignal = _turnSignal;   // the gates' model calls end with this turn   // this call's own turn: the next one replaces activeAbortController while a gate is still settling
     // fg-tasks/current.md is a chat's scratch note, not a board task: the review, test and page gates are for tasks someone plans and

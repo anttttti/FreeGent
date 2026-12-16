@@ -27,7 +27,7 @@ const COMPACT_SUMMARY_TOKENS    = 2000;
 // dynamic budget from _tailTokenBudget().
 const COMPACT_TAIL_TOKEN_BUDGET = 48000;
 
-// The window of the endpoint the summary goes to (its own model's, when the catalog knows it, under the shared setting): an 8K model behind a shared 50K setting
+// The window of the endpoint the summary goes to (its own model's, when the catalog knows it; under the shared setting for a custom or vLLM endpoint): an 8K model behind a shared 50K setting
 // was asked for a summary and a tail that do not fit it (codex R60).
 const _window = (ep?: any): number => ep ? getEndpointContextTokens(ep) : getOAIContextTokens();
 function _effectiveSummaryTokens(ep?: any): number {

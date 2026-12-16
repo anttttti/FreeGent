@@ -86,7 +86,9 @@ describe('S11: dev server hardening', () => {
         const { hardenGitArgs } = await import('../dev-api.js');
         const a = hardenGitArgs(['stash', 'show', '-p']);
         expect(a).toContain('core.hooksPath=/dev/null');
-        expect(a.slice(-5)).toEqual(['stash', 'show', '-p', '--no-ext-diff', '--no-textconv']);
+        expect(a.slice(-5)).toEqual(['stash', 'show', '--no-ext-diff', '--no-textconv', '-p']);
+        expect(hardenGitArgs(['stash', 'push', '-m', 'x']).slice(-4)).toEqual(['stash', 'push', '-m', 'x']);   // the others take no diff options
+        expect(hardenGitArgs(['stash', 'show', '-p', '--', 'a.txt']).slice(-7)).toEqual(['stash', 'show', '--no-ext-diff', '--no-textconv', '-p', '--', 'a.txt']);
     });
     it('a loopback peer cannot dodge the throttle with a new forwarded address per request', async () => {
         const { _recordTokenFailure, _checkTokenThrottle, _throttleKey } = await import('../dev-api.js');

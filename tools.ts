@@ -522,7 +522,7 @@ const _IV_DETECTOR_TASK_RE = /_IV_INJECTION_PATTERNS|injection-patterns|findInje
 const _IV_LOCAL_TOOLS = new Set(['write_file', 'append_file', 'replace_in_file', 'apply_patch', 'execute_code']);
 
 // Every tool that writes a file by path: replace_in_file and append_file reach `.env` as well as write_file does (codex R827).
-const _IV_PATH_TOOLS = new Set(['write_file', 'delete_file', 'append_file', 'replace_in_file', 'apply_patch', 'undo_write']);
+const _IV_PATH_TOOLS = new Set(['write_file', 'delete_file', 'append_file', 'replace_in_file', 'apply_patch', 'undo_write', 'generate_image']);
 // The diff apply_patch will read: under `patch`, `diff`, `content`, or any other string argument that looks like one (a model that names the parameter wrongly). The checks below
 // (intent validation, --write-allow) must see the same text and the same paths as the handler, or a path hidden where only the handler looks is written unchecked (S7).
 const _KNOWN_PATCH_KEYS = new Set(['path', 'patch', 'diff', 'content', 'old_string', 'old_text', 'description']);
@@ -531,12 +531,12 @@ function _patchText(args: any): string | undefined {
     return args?.patch ?? args?.diff ?? args?.content ?? wrong;
 }
 /** The file names in a diff's `---`/`+++` headers, each read both as the handler reads it (the whole line, so a name with spaces) and as a bare word (so `--- a/my dir/.env` checks `my` too). */
-function _patchHeaderPaths(text: string, marker: '---' | '+++' | 'both' = 'both'): string[] {
+function _patchHeaderPaths(text: string, marker: '---' | '+++' | 'both' = 'both', alsoFirstWord = true): string[] {
     const out = new Set<string>();
     for (const m of text.matchAll(/^(---|\+\+\+) (?:[ab]\/)?([^\n]+)/gm)) {
         if (marker !== 'both' && m[1] !== marker) continue;
         const full = m[2].split('\t')[0].trimEnd();
-        for (const p of [full, full.split(/\s/)[0]]) if (p && p !== '/dev/null') out.add(p);
+        for (const p of (alsoFirstWord ? [full, full.split(/\s/)[0]] : [full])) if (p && p !== '/dev/null') out.add(p);   // a denylist reads both spellings; an allowlist only the one the handler writes
     }
     return [...out];
 }
@@ -673,6 +673,7 @@ export function approvalSummary(toolName: string, args: any): string {
     const clip = (v: unknown, n: number) => { const t = String(v); return t.length > n ? t.slice(0, n) + '…' : t; };
     let summary = toolName;
     if (args.path)     summary += `: ${args.path}`;
+    else if (toolName === 'generate_image' && args.filename) summary += `: ${args.filename}`;
     if (args.language) summary += ` (${args.language})`;
     // run_workers: who is being started, so the approval is not for an unnamed delegation.
     if (toolName === 'run_workers' && Array.isArray(args.agents))
@@ -2597,7 +2598,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
             : `fetch_url cannot read file:// URLs and read_file is not in your tool set. BLOCKED: cannot read "${_p}" — no file-reading tool available in this role.` };
     }
     // A server-key placeholder in the URL would be filled in by the dev server and sent to the host the model chose (S1).
-    if (mentionsServerKey(args.url)) return { error: 'fetch_url: a server-key placeholder cannot be used in a fetched URL' };
+    if (mentionsServerKey(args.url, args.headers)) return { error: 'fetch_url: a server-key placeholder cannot be used in a fetched URL' };
     // Sandboxed run: refuse anything outside the --fetch-allow origins before any request.
     // The GitHub rewrites, README fallback and CORS proxy below all fetch other hosts, so they
     // are skipped while the allowlist is active, and redirects are not followed.
@@ -2762,7 +2763,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
 async function _handleGenerateImage(args) {
     const prompt         = args.prompt || '';
     const negativePrompt = args.negative_prompt || '';
-    let outFilename: string = String(args.filename || `generated_${Date.now()}.png`);
+    let outFilename: string = String(args.path ?? args.filename ?? '') || `generated_${Date.now()}.png`;   // the same name the path gates read first (path, then filename)
     if (!prompt) return { error: 'generate_image: prompt is required.' };
     // The saved file goes through the same name rules as write_file: inside the workspace, never git metadata (S7).
     try { outFilename = workspaceName(outFilename); _refuseGitMetadata(outFilename, 'generate_image'); }
@@ -3530,7 +3531,7 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
         const patchText = String(_patchText(args) ?? '');
         let targets: unknown[];
         if (name === 'apply_patch') {
-            const plus = _patchHeaderPaths(patchText, '+++');
+            const plus = _patchHeaderPaths(patchText, '+++', false);
             let writePath = args?.path;
             if (!writePath) {
                 const m = patchText.trimStart().match(/^--- a\/([^\n]+)/);
@@ -3603,16 +3604,16 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
     if (WORKSPACE_WRITE_TOOLS.includes(name) && typeof _gatePath === 'string' && isTestEditProtected(_normToolPath(_gatePath)))
         return _testEditRefusal(_gatePath);
 
-    // Experiment edit_assist: text the model wrote counts as text it has seen (A/B 2026-10-31: flask-5063, astropy-7746 missed a
-    // close match because the region held the model's own earlier edit, never read back).
-    if ((runtime.experiment('edit_assist') || runtime.experiment('edit_range')) && (name === 'write_file' || name === 'replace_in_file')) {
-        const r = name === 'write_file' ? await _handleWriteFile(args, context) : await _handleReplaceInFile(args, context);
-        if (r && (r as any).success) noteSeen(String(activeChatId ?? ''), name === 'write_file' ? args?.content : args?.new_string);
-        return r;
-    }
     // Writers of one file run one after the other, from here (after approval, so a prompt nobody answers holds nothing): two calls of one step read the same text and the
     // later write erased the earlier edit (T2). Workers stage their own copies and are not serialised.
     const _lk = <T,>(fn: () => Promise<T>): Promise<T> => !context && typeof _gatePath === 'string' && (WORKSPACE_WRITE_TOOLS as readonly string[]).includes(name) ? _withPathLock(_normToolPath(_gatePath), fn) : fn();
+    // Experiment edit_assist: text the model wrote counts as text it has seen (A/B 2026-10-31: flask-5063, astropy-7746 missed a
+    // close match because the region held the model's own earlier edit, never read back).
+    if ((runtime.experiment('edit_assist') || runtime.experiment('edit_range')) && (name === 'write_file' || name === 'replace_in_file')) {
+        const r = await _lk(() => name === 'write_file' ? _handleWriteFile(args, context) : _handleReplaceInFile(args, context));
+        if (r && (r as any).success) noteSeen(String(activeChatId ?? ''), name === 'write_file' ? args?.content : args?.new_string);
+        return r;
+    }
     if (name === 'write_file')         return _lk(() => _handleWriteFile(args, context));
     if (name === 'ast_query')          return _handleAstQuery(args);
     if (name === 'run_git')            return _handleRunGit(args);

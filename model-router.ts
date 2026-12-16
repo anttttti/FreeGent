@@ -587,7 +587,7 @@ export function getRateLimitFallbackEndpoint(): any {
 export function _switchToFreeModel(): boolean {
     const list = getActiveMainModelList();
     if (!list.length) return false;
-    const key = list.find(k => _takesTools(k) && getCooldownRemaining(k) === 0);
+    const key = list.find(k => _takesTools(k) && _unavailableMs(k) === 0);
     if (!key) return false;
     // Reorder the saved list, not the active subset: saving only `list` would silently drop
     // paused and keyless models from the user's priority list.
@@ -713,7 +713,7 @@ export function firstFreeEndpoint(): any {
 export function utilityEndpoint(): any {
     const spec = typeof getEffectiveUtilityModel === 'function' ? getEffectiveUtilityModel() : '';
     if (!spec || spec === 'none') return null; // 'none' = disabled; callers fall back to firstFreeEndpoint
-    if (getCooldownRemaining(spec) > 0) return null; // cooling — callers fall back
+    if (_unavailableMs(spec) > 0) return null; // cooling, or its quota spent — callers fall back
     // Skip if the model's provider key isn't available (e.g. CF Worker keys not yet loaded)
     if (typeof specHasKey === 'function' && !specHasKey(spec)) return null;
     return specToEndpoint(spec);

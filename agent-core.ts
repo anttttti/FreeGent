@@ -1734,7 +1734,8 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     if (activeChatId !== _chatAtSend) {
         if (_earlyPlaceholder) { try { (_earlyPlaceholder as any).div?.remove(); } catch {} _earlyPlaceholder = null; }
         _tearDownTurn(undefined, _prepCtrl ?? undefined);
-        if (_unsentText) { const box = document.getElementById('agent-input') as HTMLTextAreaElement | null; if (box && !(box.textContent || '').trim()) { box.textContent = _unsentText; try { autoResizeTextarea(box); } catch {} } }
+        // The text goes back to the chat it was written in (its draft), not into the composer of the chat that is open now.
+        if (_unsentText && _chatAtSend) { try { localStorage.setItem(chatKey.draft(_chatAtSend as string), _unsentText); } catch {} }
         _unsentText = null;
         return;
     }

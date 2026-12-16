@@ -647,7 +647,10 @@ export function hardenGitArgs(args: string[]): string[] {
     const out = [...pre, ...args];
     const at = pre.length + index + 1;
     if (sub === 'diff' || sub === 'show' || sub === 'log' || sub === 'diff-tree' || sub === 'diff-index' || sub === 'diff-files' || sub === 'whatchanged' || sub === 'range-diff') out.splice(at, 0, '--no-ext-diff', '--no-textconv');
-    else if (sub === 'stash') out.push('--no-ext-diff', '--no-textconv');   // `stash show -p` renders a diff
+    else if (sub === 'stash') {   // only `stash show` renders a diff; the others do not take diff options, and nothing may follow a `--`
+        const showAt = out.indexOf('show', at);
+        if (showAt >= 0) out.splice(showAt + 1, 0, '--no-ext-diff', '--no-textconv');
+    }
     else if (sub === 'blame' || sub === 'annotate') out.splice(at, 0, '--no-textconv');   // blame (and its alias annotate) runs a repo-configured textconv by default; grep only with --textconv, which gitArgsRefusal refuses (night exploration D047, D048, D050)
     return out;
 }
@@ -957,6 +960,8 @@ export function createDevApi(opts: DevApiOptions) {
         try {
             const s = substituteServerKeys(target, headers, undefined, keys);
             const up = await publicGet(s.url, s.headers, port, s.used);
+            // Before any header is copied: the refusal is an uncompressed JSON body and must not carry the upstream's Content-Encoding.
+            if (s.used && up.headers['content-encoding'] && !/^identity$/i.test(String(up.headers['content-encoding']))) throw new ProxyRefusal('the upstream compressed a reply that carries a server key; it cannot be checked for the key');
             for (const [k, v0] of Object.entries(up.headers)) {
                 const v = s.used && typeof v0 === 'string' ? redactServerKeys(v0, keys) : v0;   // headers can echo the key too (S1)
                 // publicGet passes bytes through undecoded, so Content-Encoding (if the upstream
@@ -968,7 +973,6 @@ export function createDevApi(opts: DevApiOptions) {
             res.setHeader('Content-Type', (up.headers['content-type'] as string) ?? 'text/plain');
             // An upstream that echoes the request headers or query in its answer must not hand the real key to the page (R96c-1).
             // (S1) Any type is redacted by bytes; a reply that stayed compressed despite the identity request cannot be searched, so it is not passed on.
-            if (s.used && up.headers['content-encoding'] && !/^identity$/i.test(String(up.headers['content-encoding']))) throw new ProxyRefusal('the upstream compressed a reply that carries a server key; it cannot be checked for the key');
             const out = s.used ? _redactBuf(up.body, _keyForms(keys)) : up.body;
             res.setHeader('Content-Length', out.length);
             res.writeHead(up.status);
@@ -1172,7 +1176,8 @@ try{
   else if(!token){token=localStorage.getItem('fg_server_token')||'';}
 }catch(e){}
 // With the key lock on, the saved token is in the vault and unreadable until it is unlocked: read at each request, not once at load (the vault module installs its own getItem later).
-window.addEventListener('fg-vault-change',function(e){if(e&&e.detail&&e.detail.reason==='lock')token='';});   // locking the keys ends this page's access to /api/* until they are unlocked (S10)
+var cfgToken=token;   // the one this page was served with: with the token embedded it is in no storage to read back after an unlock
+window.addEventListener('fg-vault-change',function(e){var r=e&&e.detail&&e.detail.reason;if(r==='lock')token='';else if(r==='unlock'&&!token)token=cfgToken;});   // locking the keys ends this page's access to /api/* until they are unlocked (S10)
 function tok(){if(!token){try{token=localStorage.getItem('fg_server_token')||'';}catch(e){}}return token;}
 var PH=/__fgsk__fg_[a-z0-9_]+?__/;
 var orig=window.fetch.bind(window);

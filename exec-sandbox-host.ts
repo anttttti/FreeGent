@@ -79,14 +79,16 @@ function _onMessage(e: MessageEvent): void {
 }
 
 // The frame is one long-lived page: a timer or listener that code left behind must not keep using the host's network or package cache once its call ended (S6).
+// A Pyodide worker started through createSandboxedPyodideWorker is alive until it is terminated: its package installs (micropip, pyfetch) happen between calls, when nothing is pending.
+let _pyWorkersLive = 0;
 function _requireRunning(what: string): void {
-    if (!pending.size) throw new Error(`no command is running: ${what} is not available to the sandbox`);
+    if (!pending.size && !_pyWorkersLive) throw new Error(`no command is running: ${what} is not available to the sandbox`);
 }
 // The path as the workspace will read it (`.env/`, `./.env`, `a/../.env` all name the same file); credential checks look at it and at the raw string.
 // Windows drops trailing dots and spaces: `.env.` is `.env`. On Linux a real file named `.env.` is refused too: the guard takes the stricter reading.
 function _wsNorm(path: string): string {
     const r = normalizeWorkspacePath(path);
-    return (r.error ? path : r.path).split('/').map(seg => seg.trim().replace(/[. ]+$/, '') || seg.trim()).join('/');
+    return (r.error ? path.replace(/\\/g, '/') : r.path).split('/').map(seg => seg.trim().replace(/[. ]+$/, '') || seg.trim()).filter(seg => seg && seg !== '.').join('/');
 }
 const _isCred = (path: unknown): boolean => typeof path === 'string' && (isCredentialPath(path) || isCredentialPath(_wsNorm(path)));
 
@@ -258,6 +260,7 @@ export function sandboxBusy(): boolean { return !!boot || pending.size > 0; }
 
 // Tear the frame down (stuck code, or a fresh start). Pending calls fail; the next call reloads it.
 export function resetSandbox(reason = 'the code sandbox was reset', errorName = 'Error'): void {
+    _pyWorkersLive = 0;   // the frame and the Python worker in it are gone
     const error = new Error(reason); error.name = errorName;
     if (boot) {
         const loading = boot; boot = null;
@@ -341,6 +344,7 @@ function _on(name: string, fn: (data: any) => void): () => void {
 // its postMessage / onmessage / onerror code.
 export function createSandboxedPyodideWorker(): { postMessage(msg: any): void; onmessage: ((e: { data: any }) => void) | null; onerror: ((e: any) => void) | null; terminate(): void } {
     const handle: any = { onmessage: null, onerror: null };
+    _pyWorkersLive++; let _counted = true;
     const offMsg = _on('py', data => handle.onmessage?.({ data }));
     const offErr = _on('py-error', message => handle.onerror?.({ message }));
     const offReset = _on('py-reset', message => handle.onerror?.({ message, reset: true }));
@@ -348,6 +352,6 @@ export function createSandboxedPyodideWorker(): { postMessage(msg: any): void; o
     handle.postMessage = (msg: any) => { void started.then(() => sandboxCall('py-post', { msg })).catch(err => handle.onerror?.({ message: String(err?.message ?? err) })); };
     // Sent at once, not after `started`: a replacement worker's py-start is issued right after this, and the frame must see the stop first
     // (chained, the stop arrived second and ended the new worker, so Python never became ready again after Stop).
-    handle.terminate = () => { offMsg(); offErr(); offReset(); void sandboxCall('py-stop').catch(() => {}); };
+    handle.terminate = () => { if (_counted) { _counted = false; _pyWorkersLive = Math.max(0, _pyWorkersLive - 1); } offMsg(); offErr(); offReset(); void sandboxCall('py-stop').catch(() => {}); };
     return handle;
 }

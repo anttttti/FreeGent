@@ -21,6 +21,7 @@ export function parseWriteAllow(spec: string): string[] {
     const raw = spec.split(',').map(s => s.trim()).filter(Boolean);
     // An entry is written as it is meant: `out/../src` is a mistake to refuse, not a spelling of `src`.
     for (const e of raw) if (e.replace(/\\/g, '/').split('/').includes('..')) throw new Error(`--write-allow: ".." is not allowed in ${e}`);
+    for (const e of raw) { const r = normalizeWorkspacePath(e); if (r.error) throw new Error(`--write-allow: ${r.error}`); }   // a NUL or a stray surrogate is a mistake to refuse, not an empty list
     const entries = raw.map(_norm).filter(Boolean);
     if (!entries.length) throw new Error('--write-allow: no paths given');
     return entries.map(e => e.replace(/\/+$/, ''));

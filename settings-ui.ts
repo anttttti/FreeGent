@@ -301,12 +301,14 @@ export function findKeysInText(text: string): Record<string, string> {
         .flatMap(([env, { prefixes }]) => prefixes.map(p => ({ env, p })))
         .sort((a, b) => b.p.length - a.p.length);
     const found: Record<string, string> = {};
+    // Several variable names write one slot (GEMINI_API_KEY and GOOGLE_API_KEY): one key per slot, or the paste box listed it twice and asked to overwrite itself.
+    const slotTaken = (env: string) => Object.keys(found).some(e => ENV_KEY_MAP[e].ls === ENV_KEY_MAP[env].ls);
     for (const tok of text.match(/[A-Za-z0-9_-]{20,}/g) || []) {
         const hit = prefixes.find(({ p }) => tok.startsWith(p));
-        if (hit && !found[hit.env]) found[hit.env] = tok;
+        if (hit && !found[hit.env] && !slotTaken(hit.env)) found[hit.env] = tok;
     }
     for (const [env, val] of Object.entries(parseEnvText(text))) {
-        if (!found[env]) found[env] = val;
+        if (!found[env] && !slotTaken(env)) found[env] = val;
     }
     return found;
 }

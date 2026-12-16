@@ -71,7 +71,7 @@ export function acquireChatLease(chatId: string | null): boolean {
     const now = read(chatId);   // once: a second read could find the record gone
     if (!ours(chatId) && now && now.tab !== TAB_ID && Date.now() - now.at < LEASE_TTL_MS) { if (!held.has(chatId)) tokens.delete(chatId); return false; }
     if (!held.has(chatId)) held.set(chatId, setInterval(() => beat(chatId), BEAT_MS));
-    lost.delete(chatId); seenOurs.delete(chatId);   // only an acquire that stands: after a failed one the other tab still owns the chat and the save gate stays closed
+    lost.delete(chatId); if (ours(chatId)) seenOurs.add(chatId); else seenOurs.delete(chatId);   // only an acquire that stands; a record read back as ours counts at once, so a stall before the first beat is still noticed: after a failed one the other tab still owns the chat and the save gate stays closed
     return true;
 }
 

@@ -171,7 +171,7 @@ Write only the updated report followed by the GAPS line — no preamble.`;
     if (typeof validateOutput === 'function') {
         const _vc = await validateOutput(
             state.gaps || '(the report did not include a GAPS line)', _DR_GAPS_CHECKS,
-            { llm: typeof callLLMComplete === 'function' ? callLLMComplete : null });
+            { llm: typeof callLLMComplete === 'function' ? (p: string, o: any) => callLLMComplete(p, { ...o, signal: state.signal }) : null });
         return !_vc;                                                       // fires → open questions remain
     }
     return false;                                                          // engine unavailable → old behavior

@@ -31,7 +31,8 @@ export function headCloseStart(html: string): number {
     for (let m; (m = _TOKEN.exec(html)); ) if (m[3]?.toLowerCase() === 'head' && m[2]) return m.index;
     return -1;
 }
-const _PRELUDE = /^(?:﻿)?(?:\s|<!--[\s\S]*?(?:-->|--!>))*(?:<!doctype[^>]*>)?(?:\s|<!--[\s\S]*?(?:-->|--!>))*(?:<html(?:\s[^>]*)?>)?/i;
+const _COMMENT = '<!--[\\s\\S]*?(?:-->|--!>)';
+const _PRELUDE = new RegExp(`^(?:\\uFEFF)?(?:\\s|${_COMMENT})*(?:<!doctype[^>]*>)?(?:\\s|${_COMMENT})*(?:<html(?:\\s${_ATTRS})?>)?`, 'i');   // an attribute value of <html> may hold `>`
 export function injectIntoHead(html: string, markup: string): string {
     const end = headOpenEnd(html);
     if (end >= 0) return html.slice(0, end) + markup + html.slice(end);

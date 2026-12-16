@@ -400,15 +400,18 @@ export function renderMarkdown(text: any): any {
             // At Local privacy a remote image would be fetched by the browser itself, which the fetch guard cannot see: its address and the URL's query go to a public host (codex R912).
             const local = typeof DOMPurify !== 'undefined' && getPrivacyLevel() === 'local';
             if (local) DOMPurify.addHook('afterSanitizeAttributes', _dropRemoteMedia);
+            // Message HTML cannot carry an event handler of ours: a data-on* attribute is run by inline-actions.ts as a call of a global function of the app, and DOMPurify lets data-* through.
+            const _dropActions = (_node: any, data: any) => { if (/^data-on/i.test(String(data?.attrName ?? ''))) data.keepAttr = false; };
+            if (typeof DOMPurify !== 'undefined') DOMPurify.addHook?.('uponSanitizeAttribute', _dropActions);
             // data-tab-name marks the step panes the saved copy may trim (request-trim.ts): message HTML cannot carry it (Z015).
             let html: string;
             try {
                 html = (typeof DOMPurify !== 'undefined')
                     ? DOMPurify.sanitize(raw, { ADD_ATTR: ['target'], FORBID_ATTR: ['data-tab-name'] })
                     : escapeHtml(raw);
-            } finally { if (local) DOMPurify.removeHook('afterSanitizeAttributes'); }
+            } finally { if (local) DOMPurify.removeHook('afterSanitizeAttributes'); if (typeof DOMPurify !== 'undefined') DOMPurify.removeHook?.('uponSanitizeAttribute'); }
             // Every link opens in a new tab without the opener, whatever order DOMPurify left its attributes in (target before href used to miss the rel).
-            html = html.replace(/<a(\s[^>]*)?>/gi, (_m: string, attrs = '') => `<a${String(attrs).replace(/\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')} target="_blank" rel="noopener noreferrer">`);
+            html = html.replace(/<a(\s(?:"[^"]*"|'[^']*'|[^>"'])*)?>/gi, (_m: string, attrs = '') => `<a${String(attrs).replace(/\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')} target="_blank" rel="noopener noreferrer">`);
             // Restore pre-rendered math (%%FWMATH0%% placeholders survive DOMPurify as text)
             if (_mathParts.length) {
                 html = html.replace(new RegExp(`%%FWMATH${_nonce}_(\\d+)%%`, 'g'), (_, i) => _mathParts[+i] ?? '');

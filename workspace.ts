@@ -3739,6 +3739,7 @@ function _importedCheckpoint(r: any, i: number): any {
     if (!Array.isArray(r.idbDelta)) throw bad('has no file list');
     const idbDelta = r.idbDelta.map((f: any) => {
         if (!f || typeof f.name !== 'string' || !f.name.trim() || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(f.name)) throw bad('names a file outside the workspace');
+        _refuseGitMetadata(f.name, 'Import');   // a snapshot restore writes these files: no hook or config through it either
         if (f.op !== 'add' && f.op !== 'modify' && f.op !== 'delete') throw bad(`has an unknown change for "${f.name}"`);
         if (f.op === 'delete' ? f.content !== null : typeof f.content !== 'string') throw bad(`has no text for "${f.name}"`);
         if (f.encoding != null && f.encoding !== 'base64') throw bad(`has an unknown encoding for "${f.name}"`);
