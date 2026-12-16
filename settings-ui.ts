@@ -15,6 +15,8 @@ import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
 import { clearAllCooldowns, modelFriendlyName, firstFreeEndpoint } from './model-router.js';
 import { fmtDelay } from './retry.js';
 import { bestLadder, formatLadder, MODEL_LADDER_DATE } from './ladder-info.js';
+import { renderRoleTemplate } from './role-template.js';
+import { getRoleBodyTpl, setRoleBodyTpl } from './config.js';
 import { parseParamsB, buildModelRankGroups, sortModelRankGroupsNewestFirst, type ModelRankGroup } from './model-rank-groups.js';
 export { parseParamsB, buildModelRankGroups, sortModelRankGroupsNewestFirst, type ModelRankGroup };
 import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
@@ -2096,22 +2098,21 @@ function renderRolesTab() {
         }
 
         // ── System prompt ──
-        // Dynamic roles (body_fn): show the JS source so the user can read and edit the code
-        // that generates the prompt.  Saved JS source takes precedence over body_fn() at
-        // runtime.  Static roles (body string): show the plain text as before.
-        const isDynamic  = typeof role.body_fn === 'function';
-        const isCustomFn = isDynamic && !!getRoleBodyFn(role.name);  // saved JS source
-        const isCustom   = !isDynamic && !!getRoleBody(role.name);   // saved plain text
+        // A dynamic role (body_fn) adapts its prompt to the tools that are on. Its text is shown as it reads now, and a saved edit is a TEMPLATE (role-template.ts):
+        // plain text with {{#if tool:NAME}} … {{else}} … {{/if}} blocks, rendered against the tools that are on. No code runs: an older saved JavaScript prompt is not run any
+        // more. Static roles (body string) show their plain text as before.
+        const isDynamic   = typeof role.body_fn === 'function';
+        const legacyFn    = isDynamic ? getRoleBodyFn(role.name) : null;   // saved JavaScript of an older version: ignored
+        const isCustom    = !isDynamic && !!getRoleBody(role.name);   // saved plain text
 
-        // For dynamic roles, the default display is the full body_fn source (body_fn.toString()).
-        // new Function(extractedBody)() at runtime; window globals (enabledTools etc.) are accessible.
-        const defaultFnSrc: string | null = isDynamic ? role.body_fn.toString() : null;
+        // For a dynamic role the starting text is what the built-in function renders now.
+        const defaultTpl: string = (() => { if (!isDynamic) return ''; try { return String(role.body_fn() ?? ''); } catch { return ''; } })();
         const defaultPlain: string = isDynamic ? '' : ((role as any).body || '');
 
         const promptLabel = document.createElement('div');
         promptLabel.className = 'settings-input-label';
         function _promptLabelText() {
-            if (isDynamic) return 'System prompt JS' + (isCustomFn ? ' (customised)' : '');
+            if (isDynamic) return 'System prompt' + (getRoleBodyTpl(role.name) ? ' (customised template)' : ' (built-in, adapts to your tools)');
             return 'System prompt' + (isCustom ? ' (customised)' : '');
         }
         promptLabel.textContent = _promptLabelText();
@@ -2120,10 +2121,11 @@ function renderRolesTab() {
         const hint = document.createElement('p');
         hint.className = 'settings-hint';
         hint.style.cssText = 'margin:0 0 6px';
+        const _tplHint = () => getRoleBodyTpl(role.name)
+            ? 'Your template replaces the built-in prompt. Use {{#if tool:run_workers}} … {{else}} … {{/if}} and {{#unless tool:NAME}} … {{/unless}} to follow the tools that are on. Reset to go back to the built-in one.'
+            : 'This is the built-in prompt as it reads with your tools now. Edit it and save to replace it; wrap tool-dependent parts in {{#if tool:NAME}} … {{else}} … {{/if}} to keep them adapting.';
         if (isDynamic) {
-            hint.textContent = isCustomFn
-                ? 'Custom JS source — executed at runtime to produce this role\'s system prompt. Reset to revert to the built-in source.'
-                : 'Built-in JS source — executed at runtime; segments adapt to your enabled tools. Edit and save to override.';
+            hint.textContent = _tplHint() + (legacyFn ? ' A JavaScript prompt saved by an older version is no longer run.' : '');
         } else {
             hint.hidden = true;
         }
@@ -2133,9 +2135,9 @@ function renderRolesTab() {
         textarea.className = 'settings-input';
         textarea.rows = isDynamic ? 20 : 10;
         textarea.style.cssText = 'resize:vertical;font-family:"SF Mono","Fira Code",monospace;font-size:12px;line-height:1.5;width:100%;box-sizing:border-box';
-        if (isCustomFn || isCustom) textarea.style.borderColor = 'var(--accent)';
+        if ((isDynamic && getRoleBodyTpl(role.name)) || isCustom) textarea.style.borderColor = 'var(--accent)';
         textarea.value = isDynamic
-            ? (getRoleBodyFn(role.name) || defaultFnSrc || '')
+            ? (getRoleBodyTpl(role.name) || defaultTpl)
             : (getRoleBody(role.name) || defaultPlain);
         card.appendChild(textarea);
 
@@ -2147,14 +2149,11 @@ function renderRolesTab() {
         saveBtn.className = 'btn-save';
         saveBtn.textContent = 'Save';
         saveBtn.addEventListener('click', () => {
-            if (isDynamic) {
-                setRoleBodyFn(role.name, textarea.value);
-            } else {
-                setRoleBody(role.name, textarea.value);
-            }
+            if (isDynamic) setRoleBodyTpl(role.name, textarea.value);
+            else setRoleBody(role.name, textarea.value);
             textarea.style.borderColor = 'var(--accent)';
-            promptLabel.textContent = isDynamic ? 'System prompt JS (customised)' : 'System prompt (customised)';
-            if (isDynamic) hint.textContent = 'Custom JS source — executed at runtime to produce this role\'s system prompt. Reset to revert to the built-in source.';
+            promptLabel.textContent = _promptLabelText();
+            if (isDynamic) hint.textContent = _tplHint();
             saveBtn.textContent = 'Saved!';
             setTimeout(() => { saveBtn.textContent = 'Save'; }, 1500);
         });
@@ -2164,15 +2163,15 @@ function renderRolesTab() {
         resetBtn.textContent = 'Reset to default';
         resetBtn.addEventListener('click', () => {
             if (isDynamic) {
-                setRoleBodyFn(role.name, null);
-                textarea.value = defaultFnSrc || '';
-                hint.textContent = 'Built-in JS source — executed at runtime; segments adapt to your enabled tools. Edit and save to override.';
-                promptLabel.textContent = 'System prompt JS';
+                setRoleBodyTpl(role.name, null);
+                setRoleBodyFn(role.name, null);   // the ignored JavaScript of an older version goes too
+                textarea.value = defaultTpl;
+                hint.textContent = _tplHint();
             } else {
                 setRoleBody(role.name, null);
                 textarea.value = defaultPlain;
-                promptLabel.textContent = 'System prompt';
             }
+            promptLabel.textContent = _promptLabelText();
             textarea.style.borderColor = '';
             resetBtn.textContent = 'Reset!';
             setTimeout(() => { resetBtn.textContent = 'Reset to default'; }, 1500);
@@ -2181,25 +2180,16 @@ function renderRolesTab() {
         btnRow.append(saveBtn, resetBtn);
 
         if (isDynamic) {
-            // Preview button: runs the current textarea source and shows the rendered output.
+            // Preview: the template as it renders with the tools that are on now.
             const previewBtn = document.createElement('button');
             previewBtn.className = 'ws-action-btn';
             previewBtn.textContent = 'Preview rendered';
             previewBtn.addEventListener('click', () => {
                 try {
-                    const _b = textarea.value.indexOf('{');
-                    const _e = textarea.value.lastIndexOf('}');
-                    const _fnBody = (_b !== -1 && _e > _b) ? textarea.value.slice(_b + 1, _e) : textarea.value;
-                    // The shipped source is run as the function it came from: its text is body_fn.toString(), and in the minified
-                    // bundle that text names bundle-scoped identifiers (`Pa`) that new Function cannot see (opencode bug #7).
-                    // Only an edited source is evaluated from text, against the window globals.
-                    // eslint-disable-next-line no-new-func
-                    const rendered = (defaultFnSrc !== null && textarea.value.trim() === defaultFnSrc.trim()
-                        ? role.body_fn() : new Function(_fnBody)()) as string;
+                    const rendered = renderRoleTemplate(textarea.value, (t: string) => isToolActive(t));
                     const pre = document.createElement('pre');
                     pre.style.cssText = 'background:var(--bg2,#f5f5f5);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:11px;line-height:1.5;overflow:auto;max-height:300px;white-space:pre-wrap;margin-top:8px';
                     pre.textContent = rendered || '(empty)';
-                    // Replace any existing preview
                     const existing = card.querySelector('.fg-role-preview');
                     if (existing) existing.remove();
                     pre.className = 'fg-role-preview';
