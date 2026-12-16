@@ -137,7 +137,7 @@ const _TRUNCATION_RE = [
     /\.\.\.\s*(\/\/|#)\s*(rest|same|more|end\s+of)/i,
 ];
 
-function _hasTruncationMarkers(content) {
+function _hasTruncationMarkers(content: any) {
     return _TRUNCATION_RE.some(re => re.test(content));
 }
 
@@ -181,7 +181,7 @@ const _SEARCH_LINE_DISPLAY   = 500;
 // ceiling, else (no role restriction, e.g. the WebUI) everything. Recovery advice must only name
 // these — v0.64: the headless Director has write_file but not replace_in_file/apply_patch, and the
 // guard below told it to use them: 28 attempts in the SWE runs, all rejected, 77 shrink rejections.
-export function _callerHasTool(context): (tool: string) => boolean {
+export function _callerHasTool(context: any): (tool: string) => boolean {
     if (context?.allowedTools instanceof Set) return t => context.allowedTools.has(t);
     // The main agent: what its schema actually offers this turn — enabled tools, the role ceiling and the per-turn filter.
     // (v0.70 review: advice named replace_in_file after it had been disabled.) Without activeTools, the role ceiling alone.
@@ -213,7 +213,7 @@ function _nulReport(text: any): string | null {
 }
 
 /** What a write_file call copied from how history abbreviates earlier writes, or null. */
-function _historyLookalike(args): string | null {
+function _historyLookalike(args: any): string | null {
     if (Object.keys(args).some(k => /^_?content_?compressed$/i.test(k))) return 'the history abbreviation of an earlier write (a "_contentCompressed" call)';
     const text = String(args.content ?? '').trimStart();
     if (/^\[write_file:\s/.test(text)) return 'the placeholder that stands for an earlier write';
@@ -239,7 +239,7 @@ function _shrinkNeedsConfirm(path: string, old: string, content: string, context
     return true;
 }
 
-function _shrinkError(path, oldLen, newLen, has: (tool: string) => boolean = () => true) {
+function _shrinkError(path: any, oldLen: any, newLen: any, has: (tool: string) => boolean = () => true) {
     const surgical = ['replace_in_file', 'apply_patch'].filter(has);
     const advice = surgical.length
         ? `Use ${surgical.join(' or ')} for targeted edits, or read the file first and include ALL existing sections in your write.`
@@ -293,7 +293,7 @@ function _realHit(re: RegExp, line: string): boolean {
 const _REPO_MAP_LIMIT_UNFILTERED = 50;
 const _REPO_MAP_LIMIT_FILTERED   = 300;
 
-function _changeRatio(oldContent, newContent) {
+function _changeRatio(oldContent: any, newContent: any) {
     // Multiset Jaccard: count each line occurrence so duplicate lines aren't collapsed.
     // A file with 100 identical lines produces 100 counts, not 1.
     const toCounts = (s: string) => {
@@ -316,7 +316,7 @@ function _changeRatio(oldContent, newContent) {
     return union === 0 ? 0 : 1 - inter / union;
 }
 
-async function _reviewFileEdit(path, oldContent, newContent) {
+async function _reviewFileEdit(path: any, oldContent: any, newContent: any) {
     // Deterministic bands before the LLM review: unmistakable truncation-style
     // content loss → REJECT free; content grew → APPROVE free (no truncation possible);
     // everything between → LLM review as before.
@@ -325,7 +325,7 @@ async function _reviewFileEdit(path, oldContent, newContent) {
         return { approved: false, reason: 'new content is a small fraction of the original and contains placeholder markers — content was dropped' };
     if (newContent.length >= oldContent.length)
         return { approved: true };
-    const trunc = (s, n) => s.length <= n ? s : s.slice(0, n - 120) + '\n...[truncated]...\n' + s.slice(-120);
+    const trunc = (s: any, n: any) => s.length <= n ? s : s.slice(0, n - 120) + '\n...[truncated]...\n' + s.slice(-120);
     const intent = _currentUserIntent
         ? `\nUser intent: "${_currentUserIntent.slice(0, 200)}"` : '';
     const prompt =
@@ -347,7 +347,7 @@ async function _reviewFileEdit(path, oldContent, newContent) {
             return { approved: false, reason };
         }
         return { approved: true };
-    } catch (e) {
+    } catch (e: any) {
         return { approved: true }; // fail open — don't block on reviewer errors
     }
 }
@@ -466,7 +466,7 @@ function _ivPathCheck(name: string, args: any): { level: string; reason: string;
     return null;
 }
 
-export function _ivCheck(name, args): { level: string; reason: string; quiet?: boolean } | null {
+export function _ivCheck(name: any, args: any): { level: string; reason: string; quiet?: boolean } | null {
     const argsStr = JSON.stringify(args);
     // A phrase the person typed in their own request is theirs (a test fixture for an injection detector, a document about prompt
     // injection): the check is for text that came from somewhere else. The message names the phrase that matched, so a refusal
@@ -503,7 +503,7 @@ export function _ivCheck(name, args): { level: string; reason: string; quiet?: b
 
 // The destination only: a refused write of a secret must not copy the secret (its content, or a patch's text) into a memory file the model reads (review of 6ecd069).
 const _ivArgs = (args: any): string => JSON.stringify(Object.fromEntries(['path', 'filename', 'file', 'url'].filter(k => typeof args?.[k] === 'string').map(k => [k, String(args[k]).slice(0, 120)]))).slice(0, 200);
-async function _ivLog(name, args, check) {
+async function _ivLog(name: any, args: any, check: any) {
     try {
         const line = `${new Date().toISOString()}  [${check.level.toUpperCase()}]  ${name}(${_ivArgs(args)})  — ${check.reason}\n`;
         const existing = await agentReadFile('memory/injection-attempts.md').catch(() => '');
@@ -611,7 +611,7 @@ export function approvalSummary(toolName: string, args: any): string {
     return summary;
 }
 
-export function requestToolApproval(toolName, args) {
+export function requestToolApproval(toolName: any, args: any) {
     if (!_approvalHandler && !document.getElementById('tool-approval-toast')) return Promise.resolve(true);
     if (_approvalsGated) return Promise.resolve(false);
     const summary = approvalSummary(toolName, args);
@@ -622,7 +622,7 @@ export function requestToolApproval(toolName, args) {
     });
 }
 
-function resolveToolApproval(allowed) {
+function resolveToolApproval(allowed: any) {
     const toast = document.getElementById('tool-approval-toast');
     const sesCb = document.getElementById('tool-approval-session') as HTMLInputElement | null;
     const label = document.getElementById('tool-approval-session-name');
@@ -695,11 +695,11 @@ const _APPROVAL_ALL_WRITE = new Set<string>([...MAY_WRITE_TOOLS, 'browser_naviga
 
 // ── apply_patch helpers: fuzzy offset correction + LLM disambiguation ────────
 
-function _hunkOriginalLines(hunk) {
-    return hunk.lines.filter(l => l[0] === ' ' || l[0] === '-').map(l => l.slice(1)).join('\n');
+function _hunkOriginalLines(hunk: any) {
+    return hunk.lines.filter((l: any) => l[0] === ' ' || l[0] === '-').map((l: any) => l.slice(1)).join('\n');
 }
 
-function _findNeedleInFile(fileLines, needle) {
+function _findNeedleInFile(fileLines: any, needle: any) {
     if (!needle) return [];
     const nl = needle.split('\n');
     const results = [];
@@ -710,11 +710,11 @@ function _findNeedleInFile(fileLines, needle) {
 }
 
 
-async function _disambiguatePatchHunk(filePath, hunk, candidateLines, fileLines) {
+async function _disambiguatePatchHunk(filePath: any, hunk: any, candidateLines: any, fileLines: any) {
     if (candidateLines.length === 0 || typeof callLLMComplete !== 'function') return null;
-    const removed = hunk.lines.filter(l => l[0] === '-').map(l => l.slice(1)).join('\n');
-    const added   = hunk.lines.filter(l => l[0] === '+').map(l => l.slice(1)).join('\n');
-    const candidateBlocks = candidateLines.map((ln, i) => {
+    const removed = hunk.lines.filter((l: any) => l[0] === '-').map((l: any) => l.slice(1)).join('\n');
+    const added   = hunk.lines.filter((l: any) => l[0] === '+').map((l: any) => l.slice(1)).join('\n');
+    const candidateBlocks = candidateLines.map((ln: any, i: any) => {
         const ctx = fileLines.slice(Math.max(0, ln - 3), ln + 5).join('\n');
         return `Candidate ${i + 1} (line ${ln}):\n${ctx}`;
     }).join('\n\n');
@@ -726,7 +726,7 @@ async function _disambiguatePatchHunk(filePath, hunk, candidateLines, fileLines)
     } catch { return null; }
 }
 
-async function _tryFixPatchOffsets(filePath, original, patch, jsdiff) {
+async function _tryFixPatchOffsets(filePath: any, original: any, patch: any, jsdiff: any) {
     let parsed;
     try { parsed = jsdiff.parsePatch(patch); } catch { return null; }
     if (!parsed?.length) return null;
@@ -857,7 +857,7 @@ async function _handleAstQuery(args: any) {
         const results = _astQueryContent(content, lang, args.query || 'symbols');
         const text = _astFormatResults(results, args.query || 'symbols', args.path);
         return { results, text, count: results.length };
-    } catch (e) { return { error: `ast_query: ${e.message}` }; }
+    } catch (e: any) { return { error: `ast_query: ${e.message}` }; }
 }
 
 /** The argv run_git sends to /api/git: `args`, `command`, `cmd` or `arguments`, a string or a list, a leading "git" dropped.
@@ -892,7 +892,7 @@ async function _handleRunGit(args: any) {
         const hideUserinfo = (v: any) => typeof v === 'string' ? v.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1***@') : v;
         if (gitResult && typeof gitResult === 'object') for (const k of ['stdout', 'stderr', 'output']) if (typeof gitResult[k] === 'string') gitResult[k] = hideUserinfo(gitResult[k]);
         return gitResult;
-    } catch (e) { return { error: `run_git: ${e.message}` }; }
+    } catch (e: any) { return { error: `run_git: ${e.message}` }; }
 }
 
 async function _handleUndoWrite(args: any, context: any = null) {
@@ -948,7 +948,7 @@ async function _handleUndoWrite(args: any, context: any = null) {
         await agentWriteFile(args.path, previous.content, null, { epoch: previous.epoch });
         stack.pop(); if (!stack.length) _fileCheckpoints.delete(args.path); if (runtime.experiment('syntax_watch')) _noteSyntax(args.path, await _syntaxCheck(args.path).catch(() => null));
         return { success: true, path: args.path, bytes: _byteLen(previous.content), note: 'Restored previous content.' };
-    } catch (e) { return { error: `undo_write: ${e.message}` }; }
+    } catch (e: any) { return { error: `undo_write: ${e.message}` }; }
 }
 
 async function _handleDeleteFile(args: any, context: any) {
@@ -968,7 +968,7 @@ async function _handleDeleteFile(args: any, context: any) {
         _noteSyntax(args.path, null);
         return { success: true };
     }
-    catch (e) { return { error: e.message }; }
+    catch (e: any) { return { error: e.message }; }
 }
 
 async function _handleAppendFile(args: any, context: any) {
@@ -1005,7 +1005,7 @@ async function _handleAppendFile(args: any, context: any) {
             async () => (before = await agentReadFile(args.path)),
             async c => { await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before ?? '', before != null, c, _ep); }
         );
-    } catch (e) { return { error: e.message }; }
+    } catch (e: any) { return { error: e.message }; }
 }
 
 async function _handleDeepResearch(args: any) {
@@ -1027,7 +1027,7 @@ async function _handleContext7Docs(args: any) {
         }
         const result = await callMCPTool(MCP_CONTEXT7_URL, 'query-docs', { libraryId, query });
         return { content: result };
-    } catch (e) { return { error: `context7_docs: ${e.message}` }; }
+    } catch (e: any) { return { error: `context7_docs: ${e.message}` }; }
 }
 
 async function _handleAcademicSearch(args: any) {
@@ -1049,14 +1049,14 @@ async function _handleAcademicSearch(args: any) {
             // A response that is not an Atom feed (a parse error, an HTML error page) is a failed search, not an empty one (codex R131).
             if (doc.getElementsByTagName('parsererror').length || doc.documentElement?.localName !== 'feed' || doc.documentElement?.namespaceURI !== NS)
                 return { error: 'arXiv: the response was not a valid Atom feed (malformed XML or an error page)' };
-            const get = (el, tag) => el.getElementsByTagNameNS(NS, tag)[0]?.textContent?.trim() || '';
+            const get = (el: any, tag: any) => el.getElementsByTagNameNS(NS, tag)[0]?.textContent?.trim() || '';
             return { results: [...doc.getElementsByTagNameNS(NS, 'entry')].map(e => ({
                 title: get(e, 'title').replace(/\s+/g, ' '),
                 authors: [...e.getElementsByTagNameNS(NS, 'author')].map(a => get(a, 'name')).slice(0, 3).join(', '),
                 abstract: get(e, 'summary').replace(/\s+/g, ' ').slice(0, 350),
                 url: get(e, 'id'), published: get(e, 'published').slice(0, 10)
             })) };
-        } catch (e) { return { error: `academic_search/arxiv: ${e.message}` }; }
+        } catch (e: any) { return { error: `academic_search/arxiv: ${e.message}` }; }
     }
     if (src === 'semantic_scholar') {
         try {
@@ -1066,13 +1066,13 @@ async function _handleAcademicSearch(args: any) {
             const resp  = await fetch(proxy ? `${proxy}?url=${encodeURIComponent(url)}` : url, { signal: _searchSignal() });
             if (!resp.ok) return { error: await _relayHttpError('Semantic Scholar', resp) };
             const data  = await resp.json();
-            return { results: (data.data || []).map(p => ({
-                title: p.title, authors: (p.authors || []).map(a => a.name).slice(0, 3).join(', '),
+            return { results: (data.data || []).map((p: any) => ({
+                title: p.title, authors: (p.authors || []).map((a: any) => a.name).slice(0, 3).join(', '),
                 abstract: (p.abstract || '').slice(0, 350),
                 url: p.url || `https://www.semanticscholar.org/paper/${p.paperId}`,
                 year: p.year, citations: p.citationCount
             })) };
-        } catch (e) { return { error: `academic_search/semantic_scholar: ${e.message}` }; }
+        } catch (e: any) { return { error: `academic_search/semantic_scholar: ${e.message}` }; }
     }
     if (src === 'crossref') {
         try {
@@ -1080,8 +1080,8 @@ async function _handleAcademicSearch(args: any) {
             const resp = await fetch(`https://api.crossref.org/works?query=${q}&rows=${n}`, { signal: _searchSignal() });
             if (!resp.ok) return { error: `CrossRef HTTP ${resp.status}` };
             const data = await resp.json();
-            return { results: (data.message?.items || []).map(i => `\n1. [${i.title?.[0]}] — ${i.DOI || 'N/A'}\n   ${i.author?.map(a => a.family).slice(0, 3).join(', ') || ''} | ${i.published?.['date-parts']?.[0]?.[0] || ''} | citations: ${i['is-referenced-by-count'] || 0}`).join('') };
-        } catch (e) { return { error: `academic_search/crossref: ${e.message}` }; }
+            return { results: (data.message?.items || []).map((i: any) => `\n1. [${i.title?.[0]}] — ${i.DOI || 'N/A'}\n   ${i.author?.map((a: any) => a.family).slice(0, 3).join(', ') || ''} | ${i.published?.['date-parts']?.[0]?.[0] || ''} | citations: ${i['is-referenced-by-count'] || 0}`).join('') };
+        } catch (e: any) { return { error: `academic_search/crossref: ${e.message}` }; }
     }
     if (src === 'pubmed') {
         try {
@@ -1097,7 +1097,7 @@ async function _handleAcademicSearch(args: any) {
             if (doc.getElementsByTagName('parsererror').length || !/^PubmedArticleSet$/i.test(doc.documentElement?.localName ?? ''))
                 return { error: 'PubMed: the response was not a valid PubmedArticleSet (malformed XML or an error page)' };
             return { results: [...doc.getElementsByTagName('PubmedArticle')].map(a => `\n1. [${a.getElementsByTagName('ArticleTitle')[0]?.textContent || ''}] — PMID:${a.getElementsByTagName('PMID')[0]?.textContent || ''}\n   ${a.getElementsByTagName('AbstractText')[0]?.textContent?.slice(0, 150) || ''}`).join('') };
-        } catch (e) { return { error: `academic_search/pubmed: ${e.message}` }; }
+        } catch (e: any) { return { error: `academic_search/pubmed: ${e.message}` }; }
     }
     return { error: `academic_search: unknown source "${args.source}"` };
 }
@@ -1110,8 +1110,8 @@ async function _handlePackageSearch(args: any) {
             const resp = await fetch(`https://registry.npmjs.org/-/v1/search?text=${q}&size=10`, { signal: _searchSignal() });
             if (!resp.ok) return { error: `npm HTTP ${resp.status}` };
             const data = await resp.json();
-            return { results: (data.objects || []).map(o => `\n1. [${o.package.name}] — ${o.package.links.npm}\n   ${o.package.description || 'N/A'} | Version: ${o.package.version}`).join('') };
-        } catch (e) { return { error: `package_search/npm: ${e.message}` }; }
+            return { results: (data.objects || []).map((o: any) => `\n1. [${o.package.name}] — ${o.package.links.npm}\n   ${o.package.description || 'N/A'} | Version: ${o.package.version}`).join('') };
+        } catch (e: any) { return { error: `package_search/npm: ${e.message}` }; }
     }
     if (reg === 'pypi') {
         try {
@@ -1121,7 +1121,7 @@ async function _handlePackageSearch(args: any) {
             if (!resp.ok) return { error: `PyPI HTTP ${resp.status}` };
             const data = await resp.json();
             return { results: `\n1. [${data.info.name}] — ${data.info.package_url}\n   ${data.info.summary || 'N/A'} | Version: ${data.info.version} | Homepage: ${data.info.home_page || 'N/A'}` };
-        } catch (e) { return { error: `package_search/pypi: ${e.message}` }; }
+        } catch (e: any) { return { error: `package_search/pypi: ${e.message}` }; }
     }
     return { error: `package_search: unknown registry "${args.registry}"` };
 }
@@ -1133,7 +1133,7 @@ async function _handleRepoMap(args: any) {
         // Without a path_filter, cap to avoid multi-minute scans on large repos.
         // With a filter, allow more — the user has already narrowed the scope.
         const FILE_LIMIT = filter ? _REPO_MAP_LIMIT_FILTERED : _REPO_MAP_LIMIT_UNFILTERED;
-        const eligible = files.filter(f => (!filter || f.name.toLowerCase().includes(filter)) && rmLang(f.name));
+        const eligible = files.filter((f: any) => (!filter || f.name.toLowerCase().includes(filter)) && rmLang(f.name));
         const truncated = eligible.length > FILE_LIMIT;
         const toScan = truncated ? eligible.slice(0, FILE_LIMIT) : eligible;
         const lines = [];
@@ -1147,7 +1147,7 @@ async function _handleRepoMap(args: any) {
         }
         if (!lines.length) return { map: '(no code symbols found)', files_scanned: toScan.length };
         return { map: lines.join('\n'), files_mapped: lines.length, files_scanned: toScan.length, ...(truncated && { note: `Scanned first ${FILE_LIMIT} of ${eligible.length} matching files. Use path_filter to narrow the scope (e.g. "src/components").` }) };
-    } catch (e) { return { error: `repo_map: ${e.message}` }; }
+    } catch (e: any) { return { error: `repo_map: ${e.message}` }; }
 }
 
 async function _handleSearchWorkspace(args: any) {
@@ -1157,7 +1157,7 @@ async function _handleSearchWorkspace(args: any) {
         const pattern      = args.pattern || '';
         const isRegex      = !!args.is_regex;
         const caseSensitive = args.is_regex ? (args.case_sensitive !== false) : !!args.case_sensitive;
-        const pathFilter   = (args.path_filter ?? args.path ?? '').toString().toLowerCase().split('|').map(s => s.trim().replace(/^\.\//, '')).filter(s => s && !/^\.\/?$/.test(s));   // `path: "."` is the whole workspace, not a substring that extensionless files lack
+        const pathFilter   = (args.path_filter ?? args.path ?? '').toString().toLowerCase().split('|').map((s: any) => s.trim().replace(/^\.\//, '')).filter((s: any) => s && !/^\.\/?$/.test(s));   // `path: "."` is the whole workspace, not a substring that extensionless files lack
         const ctxLines     = Math.min(Math.max(0, args.context_lines || 0), 50);
         const maxMatches   = _SEARCH_MAX_MATCHES;
         // scope: 'both' (default) matches filenames AND contents; 'contents' is a plain grep;
@@ -1178,7 +1178,7 @@ async function _handleSearchWorkspace(args: any) {
         const matches = [];
 
         for (const f of files) {
-            if (pathFilter.length && !pathFilter.some(p => f.name.toLowerCase().includes(p))) continue;
+            if (pathFilter.length && !pathFilter.some((p: any) => f.name.toLowerCase().includes(p))) continue;
             // Skip log files by default — they contain historical tool call names that cause false positives
             if (!pathFilter.length && /^logs\//.test(f.name)) continue;
             // Fast-path: skip files whose IDB size metadata is already over 300KB (name-only search skips this
@@ -1260,7 +1260,7 @@ async function _handleSearchWorkspace(args: any) {
             ...(note && !_capped && { note }),
             ...(_capped && { note: `Results capped at ${maxMatches} matches — there may be more. Narrow your search with path_filter or a more specific pattern. Do not repeat this exact search.` }),
         };
-    } catch (e) { return { error: `search_workspace: ${e.message}` }; }
+    } catch (e: any) { return { error: `search_workspace: ${e.message}` }; }
 }
 
 async function _handleSubmitAnswer(args: any) {
@@ -1297,7 +1297,7 @@ async function _handleCheckPage(args: any) {
         if (asked(args.actions) > 20) cut.push(`${asked(args.actions) - 20} actions after the first 20 were not run`);
         if (asked(args.probes) > 10) cut.push(`${asked(args.probes) - 10} probes after the first 10 were not read`);
         return cut.length && res && typeof res === 'object' ? { ...res, not_run: cut.join('; ') } : res;
-    } catch (e) {
+    } catch (e: any) {
         const msg = String((e as any)?.message ?? e);
         return { error: /not found/i.test(msg)
             ? `check_page: "${path}" is not in the workspace. check_page, read_file and the bash shell's /workspace are the same files — write the page under /workspace (not /tmp or /home), then pass its path, e.g. "${path.split('/').pop()}" or "app/index.html".`
@@ -1379,7 +1379,7 @@ async function _handleUpdateTaskStatus(args: any) {
                 const date = new Date().toISOString().slice(0, 10);
                 await agentWriteFile(path,
                     (await agentReadFile(path)).trimEnd() + `\n### ${date}\n${log_entry}\n`);
-            } catch (e) { logFailed = `The status was changed, but the log note was not added: ${e.message}`; }
+            } catch (e: any) { logFailed = `The status was changed, but the log note was not added: ${e.message}`; }
         }
         // Always sync ledger directly — guards against any call-chain path that skips _updateLedgerRow
         await _updateLedgerRow(path, status);
@@ -1390,7 +1390,7 @@ async function _handleUpdateTaskStatus(args: any) {
             ? { ok: true, path, status, unverified,
                 note: `The task is ${status}, but not verified: ${unverified.join('; ')}. Say so in your answer; do not describe it as checked.` }
             : { ok: true, path, status };
-    } catch (e) { return { error: e.message }; }
+    } catch (e: any) { return { error: e.message }; }
 }
 
 
@@ -1410,7 +1410,7 @@ const _SYNTAX_HINT_NO_UNDO = 'The file no longer parses. Fix the line in syntax_
 // for a worker's staged edit (nothing on disk yet) and for write_file; otherwise it is read back. JS and Python go to the native
 // toolchain where there is one; JS, JSON and HTML inline scripts are checked in-process everywhere else (syntax-check.ts), so
 // the WebUI catches a broken edit too.
-async function _syntaxCheck(path, text: string | null = null, { staged = false } = {}) {
+async function _syntaxCheck(path: any, text: string | null = null, { staged = false } = {}) {
     const ext = (path.match(/\.([^./\\]+)$/) ?? [])[1]?.toLowerCase();
     if (!ext) return null;
     // Experiment syntax_watch: shell scripts too, and a worker's staged text (not on disk) through a temporary copy.
@@ -1518,7 +1518,7 @@ function _withSyntaxError(result: any, synErr: string | null, context: any = nul
 
 // Image / SVG inline-display helper for write_file.
 // An image or SVG file written or read in the browser is kept for the chat to show inline: returns its [IMAGE:…] marker and kind, or null.
-function _rememberFileImage(path, content): { display: string; svg: boolean } | null {
+function _rememberFileImage(path: any, content: any): { display: string; svg: boolean } | null {
     if (runtime.hasNativeExec) return null; // headless: no browser UI to display images
     const imgKey = `img_${path.replace(/\W/g, '_')}`;
     if (/^data:image\//i.test(content)) { rememberImage(imgKey, content); return { display: `[IMAGE:${imgKey}]`, svg: false }; }
@@ -1526,7 +1526,7 @@ function _rememberFileImage(path, content): { display: string; svg: boolean } | 
     return null;
 }
 // Returns a display object for image/SVG content, or {} for all other content.
-function _writeFileImageDisplay(path, content) {
+function _writeFileImageDisplay(path: any, content: any) {
     const img = _rememberFileImage(path, content);
     return img ? { display: img.display } : {};
 }
@@ -1541,7 +1541,7 @@ function _snapshotFiles(snap: any): Array<{ name: string; size: number }> {
 export function isTestEditProtected(path: unknown): boolean { return taskPolicy.isTestEditProtected(path); }
 const _testEditRefusal = (path: string) => taskPolicy.testEditRefusal(path);
 
-async function _handleRunWorkers(args, context) {
+async function _handleRunWorkers(args: any, context: any) {
     if (context) {
         const maxDepth = getAgentMaxDelegationDepth();
         if (maxDepth === 0 || context.depth >= maxDepth) {
@@ -1595,38 +1595,38 @@ async function _handleRunWorkers(args, context) {
 
 const WORKERS_DEADLINE_MS = 60 * 60_000;
 
-async function _handleListFiles(args, context) {
+async function _handleListFiles(args: any, context: any) {
     // Strip surrounding quotes — fn-tag models sometimes double-encode: path: '""' instead of ''
     // Then normalise current-directory forms: "." / "./" / "/" mean the workspace root
     // (list everything), and a leading "./" is dropped — the filter is a literal name
     // prefix, so an unnormalised "." only matched dotfiles and returned an empty list
     // for a populated workspace (fg-chat 2026-07-16).
-    const quoted = (args.path ?? args.dir ?? args.directory ?? '').trim().replace(/^(["']).*\1$/, m => m.slice(1, -1)).trim();
+    const quoted = (args.path ?? args.dir ?? args.directory ?? '').trim().replace(/^(["']).*\1$/, (m: any) => m.slice(1, -1)).trim();
     // Any form of a workspace path ("/workspace/src", "./src/", "src") names the same folder.
     const pathFilter = await _rootRelativeToolPath(_normToolPath(quoted));
     // Normalise both the filter and each filename by stripping the leading "local/" (or bare
     // "local") so that "fg-tasks/", "local/fg-tasks/", and "local" all work as filters.
     // "local" → "" (match all local files), "local/fg-tasks/" → "fg-tasks/", "fg-tasks/" → "fg-tasks/"
     const normFilter = pathFilter.replace(/^local(\/|$)/, '');
-    const normName   = f => (f.name || f).replace(/^local\//, '');
-    const applyFilter = files => {
+    const normName   = (f: any) => (f.name || f).replace(/^local\//, '');
+    const applyFilter = (files: any) => {
         // By name, so a listing reads the same every time (headless walks folders concurrently).
         files = [...files].sort((a, b) => normName(a) < normName(b) ? -1 : normName(a) > normName(b) ? 1 : 0);
         if (!pathFilter) return files;
         // A folder lists what is in it ("src" is not "src2/…"); a filter that names no file or
         // folder is a name prefix ("fg-tasks/04" → fg-tasks/042-…).
-        const inFolder = files.filter(f => normName(f) === normFilter || normName(f).startsWith(normFilter + '/'));
-        const filtered = inFolder.length ? inFolder : files.filter(f => normName(f).startsWith(normFilter));
+        const inFolder = files.filter((f: any) => normName(f) === normFilter || normName(f).startsWith(normFilter + '/'));
+        const filtered = inFolder.length ? inFolder : files.filter((f: any) => normName(f).startsWith(normFilter));
         // Sort so files directly at the requested path come before subdirectory files,
         // ensuring e.g. local/fg-tasks/038-*.md appears before local/fg-tasks/archive/*.md
         const base = normFilter.endsWith('/') ? normFilter : normFilter + '/';
-        return filtered.sort((a, b) => {
+        return filtered.sort((a: any, b: any) => {
             const aSub = normName(a).slice(base.length).includes('/');
             const bSub = normName(b).slice(base.length).includes('/');
             return aSub - bSub;
         });
     };
-    const _cap = (all) => {
+    const _cap = (all: any) => {
         // Chat 7s65e4 (2026-12-03): a bare word ("2026-12") matched nothing and the empty list gave the model no way to tell why; it tried again with other guesses.
         if (!all.length && pathFilter) return { files: all, note: `No file starts with "${pathFilter}" (a folder with no file in it is not listed). A path is a folder or the start of a name from the workspace root ("notes/2026-12"), not a word inside a name${_callerHasTool(context)('search_workspace') ? '; search_workspace finds names and contents' : ''}.` };
         if (all.length <= _LIST_FILES_CAP) return { files: all };
@@ -1655,10 +1655,10 @@ async function _handleListFiles(args, context) {
         const hiddenNote = `Not listed (build/cache/dependency/git-ignored directories that exist): ${hidden.map(d => d + '/').join(', ')}. Pass one as path to list it.`;
         return { path: pathFilter, ...listed, note: [listed.note, hiddenNote].filter(Boolean).join(' ') };
     }
-    catch (e) { return { error: e.message }; }
+    catch (e: any) { return { error: e.message }; }
 }
 
-async function _handleReadFile(args, context) {
+async function _handleReadFile(args: any, context: any) {
     args = { ...args, path: args.path ?? args.filename ?? args.file ?? args.filepath
                           ?? (typeof args.paths === 'string' ? (() => { try { return JSON.parse(args.paths)?.[0]; } catch { return args.paths; } })() : args.paths?.[0])   // a plain path in `paths` is the path; a malformed JSON string no longer throws
                           ?? '' };
@@ -1693,7 +1693,7 @@ async function _handleReadFile(args, context) {
         const lim = _lineNo(args.limit);
         if (lim) args.end_line = args.start_line + lim - 1;
     }
-    const _sliceLines = (text, start, end) => {
+    const _sliceLines = (text: any, start: any, end: any) => {
         if (!start && !end && text.length > _READ_INLINE_MAX) {
             const lines = text.split('\n');
             return lines.slice(0, 200).join('\n')
@@ -1719,7 +1719,7 @@ async function _handleReadFile(args, context) {
     // function context. Prevents the search-hit→narrow-read→re-read step pattern;
     // each saved re-read is worth ~8-16k prompt tokens (full history re-submission).
     if (sl && el && (el - sl + 1) < 50) { const mid = Math.round((sl + el) / 2); sl = Math.max(1, mid - 25); el = mid + 25; }
-    const _ret = (path, full, sliced) => {
+    const _ret = (path: any, full: any, sliced: any) => {
         const totalLines = full ? full.split('\n').length : 0;
         const _oob = sl && totalLines && sl > totalLines
             ? `start_line (${sl}) exceeds file length (${totalLines} lines) — no content returned.` : undefined;
@@ -1732,7 +1732,7 @@ async function _handleReadFile(args, context) {
             ...((_oob || _rangeNote) ? { note: [_rangeNote, _oob].filter(Boolean).join(' ') } : {}),
         };
     };
-    const _imgPreview = (path, content) => {
+    const _imgPreview = (path: any, content: any) => {
         const img = _rememberFileImage(path, content);
         return img && { path, display: img.display, length: content.length, note: img.svg ? 'SVG file — displayed inline above.' : 'Image file — displayed inline above.' };
     };
@@ -1772,7 +1772,7 @@ async function _handleReadFile(args, context) {
         try {
             const content = await agentReadFile(path);
             return _checkBinary(path, content) ?? _imgPreview(path, content) ?? _ret(path, content, _sliceLines(content, sl, el));
-        } catch (e) {
+        } catch (e: any) {
             if (_missingLedger(path, e)) return _ret(path, '', '');
             return { error: e.message };
         }
@@ -1781,7 +1781,7 @@ async function _handleReadFile(args, context) {
         const content = await agentReadFile(args.path);
         _requireReadBack.delete(args.path); // satisfied — allow edits again
         return _checkBinary(args.path, content) ?? _imgPreview(args.path, content) ?? _ret(args.path, content, _sliceLines(content, sl, el));
-    } catch (e) {
+    } catch (e: any) {
         // Ledger/progress files may not exist yet — return empty content so the agent
         // can continue without treating a missing ledger as a blocking error.
         if (_missingLedger(args.path, e)) return _ret(args.path, '', '');
@@ -1796,7 +1796,7 @@ const _missingLedger = (path: string | undefined, e: any): boolean => /\bledger\
 // A write_file that lost its path is refused with its content kept for the rest of the turn: the model re-sent the whole body (5-12k characters each, 15 times in one run) just
 // to add the path. A second call that names the path and no content writes what was kept (benchmark analysis v0.97 §6.1).
 let _lostPathWrite: string | null = null;
-async function _handleWriteFile(args, context) {
+async function _handleWriteFile(args: any, context: any) {
     const _sentContent = ['content', 'text', 'body', 'data'].some(k => args?.[k] !== undefined);   // `content: ""` sent on purpose is an empty file, not the retry the refusal asked for (review of a15a727)
     args = { ...args,
         path:    _normToolPath(args.path    ?? args.filename ?? args.file ?? args.filepath ?? ''),
@@ -1831,7 +1831,7 @@ async function _handleWriteFile(args, context) {
             }
             await agentWriteFile(args.path, args.content, 'base64', { epoch: workspaceEpoch() });
             return { success: true, path: args.path, bytes: _base64Len(args.content) };
-        } catch (e) { return { error: e.message }; }
+        } catch (e: any) { return { error: e.message }; }
     }
     if (!context && _requireReadBack.has(args.path)) {
         return { error: `write_file: "${args.path}" was written by a blocked worker and may be corrupt. Read it back first to verify its contents before making further edits.` };
@@ -1920,7 +1920,7 @@ async function _handleWriteFile(args, context) {
         if (isTaskFile(args.path) && !/^## Acceptance Criteria[ \t]*$/im.test(String(args.content)))
             wfResult.note = 'This task has no "## Acceptance Criteria" list, so nothing can check it is done. Add the list (- [ ] items) to the file.';
         return _withSyntaxError(wfResult, synErr, context);
-    } catch (e) { return { error: e.message }; }
+    } catch (e: any) { return { error: e.message }; }
 }
 
 const _RANGE_ECHO_MAX_LINES = 60;   // the most lines of the given range a failed replace_in_file shows back
@@ -1997,7 +1997,7 @@ async function _stagedStatusError(tool: string, path: string, next: string, cont
     return typeof prev === 'string' ? _statusChangeError(tool, path, prev, next) : null;
 }
 
-async function _handleReplaceInFile(args, context) {
+async function _handleReplaceInFile(args: any, context: any) {
     // Normalise parameter aliases that small models sometimes emit
     args = { ...args,
         path:       _normToolPath(args.path ?? ''),
@@ -2028,7 +2028,7 @@ async function _handleReplaceInFile(args, context) {
         return { error: `replace_in_file: Truncation placeholder detected in new_string (e.g. "// ... rest of code"). Provide the complete replacement text — no ellipsis or omission placeholders.` };
     }
     let _rangeEcho = '';
-    const _doReplace = async (read, write): Promise<any> => {
+    const _doReplace = async (read: any, write: any): Promise<any> => {
         const original = await read();
         const lines = original.split('\n');
         // Experiment edit_range: the lines start_line..end_line become old_string, so the edit goes through the same path as any other (checkpoint, parse check, notes).
@@ -2083,7 +2083,7 @@ async function _handleReplaceInFile(args, context) {
             // Fallback: allow trailing-whitespace differences per line (editor stripping vs LLM output)
             try {
                 const escaped = args.old_string.replace(/\r\n/g, '\n').split('\n')
-                    .map(l => l.trimEnd().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+                    .map((l: any) => l.trimEnd().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
                     .join('[ \\t]*\\r?\\n');   // \r?: a file with CRLF line ends matched exactly or not at all (harness review 5.2)
                 const re = new RegExp(escaped + (/\r?\n$/.test(args.old_string) ? '' : '[ \\t]*'), 'g');   // after a final newline the next line's own indentation is not trailing whitespace
                 const hits = [...searchText.matchAll(re)];
@@ -2169,13 +2169,13 @@ async function _handleReplaceInFile(args, context) {
                 const needle = args.old_string.split('\n')[0].trim().toLowerCase();
                 if (needle.length >= 4) {
                     const scored = lines
-                        .map((l, i) => ({ i, l, score: _fuzzyScore(needle, l.trim().toLowerCase()) }))
-                        .filter(x => x.score > 0)
-                        .sort((a, b) => b.score - a.score)
+                        .map((l: any, i: any) => ({ i, l, score: _fuzzyScore(needle, l.trim().toLowerCase()) }))
+                        .filter((x: any) => x.score > 0)
+                        .sort((a: any, b: any) => b.score - a.score)
                         .slice(0, 3);
                     if (scored.length > 0) {
                         hint = '\nClosest matches in file (adjust old_string to one of these):\n' +
-                            scored.map(x => `  L${x.i + 1}: ${x.l.length > 300 ? x.l.slice(0, 300) + ' […]' : x.l}`).join('\n');   // a minified line is not echoed whole
+                            scored.map((x: any) => `  L${x.i + 1}: ${x.l.length > 300 ? x.l.slice(0, 300) + ' […]' : x.l}`).join('\n');   // a minified line is not echoed whole
                     }
                 }
             }
@@ -2191,7 +2191,7 @@ async function _handleReplaceInFile(args, context) {
             // Experiment edit_range: for a long old_string, the first line that differs, and the smaller way to send it (R5, R7 2026-11-17: an 18-line old_string for a one-line change, retyped wrongly again after the refusal).
             const _oldLines = args.old_string.split('\n');
             if (runtime.experiment('edit_range') && region && _oldLines.length >= 8) {
-                const f = region.text.split('\n'), k = _oldLines.findIndex((l, i) => l.trim() !== (f[i] ?? '').trim());
+                const f = region.text.split('\n'), k = _oldLines.findIndex((l: any, i: any) => l.trim() !== (f[i] ?? '').trim());
                 if (k >= 0) hint += `\nLine ${k + 1} of old_string is the first that differs: you sent ${JSON.stringify(_oldLines[k].trim().slice(0, 100))}, the file has ${JSON.stringify((f[k] ?? '(past the end of that region)').trim().slice(0, 100))}. Next time send only the lines that change plus 1–2 lines of context, or give start_line and end_line without old_string.`;
             }
             return { error: `replace_in_file: old_string not found in "${args.path}"${args.start_line != null || args.end_line != null ? ` within lines ${args.start_line ?? 1}–${args.end_line ?? lines.length}` : ''}.${hint}` };
@@ -2226,7 +2226,7 @@ async function _handleReplaceInFile(args, context) {
                 ? `Change applied at line ${_line}: old_string was not in lines ${args.start_line ?? 1}–${args.end_line ?? lines.length}; but occurs exactly once in the file. No need to re-read the file to verify.`
                 : dupNote || 'Change applied. No need to re-read the file to verify.') + decodedNote };
     };
-    const doReplace = async (read, write): Promise<any> => { const out = await _doReplace(read, write); return out?.success && _rangeEcho ? { ...out, note: `${_rangeEcho}${out.note ?? ''}` } : out; };
+    const doReplace = async (read: any, write: any): Promise<any> => { const out = await _doReplace(read, write); return out?.success && _rangeEcho ? { ...out, note: `${_rangeEcho}${out.note ?? ''}` } : out; };
     if (context) {
       try {
         const rif = await doReplace(
@@ -2234,10 +2234,10 @@ async function _handleReplaceInFile(args, context) {
                 if (context.staging.has(args.path)) return context.staging.get(args.path) ?? '';
                 return (await context.snapshot.get(args.path)) ?? '';
             },
-            async c => { const moved = await _stagedStatusError('replace_in_file', args.path, c, context); if (moved) throw new Error(moved); context.binary?.delete(args.path); context.staging.set(args.path, c); }
+            async (c: any) => { const moved = await _stagedStatusError('replace_in_file', args.path, c, context); if (moved) throw new Error(moved); context.binary?.delete(args.path); context.staging.set(args.path, c); }
         );
         return rif.success ? _withSyntaxError(rif, await _syntaxCheck(args.path, context.staging.get(args.path) ?? '', { staged: true }), context) : rif;
-      } catch (e) { return { error: e.message }; }   // a refused status change
+      } catch (e: any) { return { error: e.message }; }   // a refused status change
     }
     try {
         let existed = true;
@@ -2245,13 +2245,13 @@ async function _handleReplaceInFile(args, context) {
         const _ep = workspaceEpoch();
         const rif = await doReplace(
             () => Promise.resolve(before),
-            async c => { const moved = existed ? _statusChangeError('replace_in_file', args.path, before, c) : null; if (moved) throw new Error(moved); await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, existed, c, _ep); }
+            async (c: any) => { const moved = existed ? _statusChangeError('replace_in_file', args.path, before, c) : null; if (moved) throw new Error(moved); await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, existed, c, _ep); }
         );
         return rif.success ? _withSyntaxError(rif, await _syntaxCheck(args.path), context) : rif;
-    } catch (e) { return { error: e.message }; }
+    } catch (e: any) { return { error: e.message }; }
 }
 
-async function _handleApplyPatch(args, context) {
+async function _handleApplyPatch(args: any, context: any) {
     // Resolve patchRaw and derive path from header before any I/O — fail fast, no pointless reads.
     // A patch string passed under a wrong parameter name (e.g., apply_patch(pixel=<diff>)) is found by _patchText.
     const patchRaw = _patchText(args);
@@ -2276,7 +2276,7 @@ async function _handleApplyPatch(args, context) {
     if (!context && _requireReadBack.has(args.path)) {
         return { error: `apply_patch: "${args.path}" was written by a blocked worker and may be corrupt. Read it back first to verify its contents before making further edits.` };
     }
-    const doApply = async (read, write) => {
+    const doApply = async (read: any, write: any) => {
         let jsdiff;
         try {
             // Browser: window.Diff from vendor/diff.min.js (a classic script in index.html, served from this origin: a CDN module here would run in
@@ -2329,22 +2329,22 @@ async function _handleApplyPatch(args, context) {
                 if (context.staging.has(args.path)) return context.staging.get(args.path) ?? '';
                 return (await context.snapshot.get(args.path)) ?? '';
             },
-            async c => { const moved = await _stagedStatusError('apply_patch', args.path, c, context); if (moved) throw new Error(moved); context.binary?.delete(args.path); context.staging.set(args.path, c); }
+            async (c: any) => { const moved = await _stagedStatusError('apply_patch', args.path, c, context); if (moved) throw new Error(moved); context.binary?.delete(args.path); context.staging.set(args.path, c); }
         );
-        return ap.success ? _withSyntaxError(ap, await _syntaxCheck(args.path, context.staging.get(args.path) ?? '', { staged: true }), context) : ap;      } catch (e) { return { error: e.message }; }   // a refused status change
+        return ap.success ? _withSyntaxError(ap, await _syntaxCheck(args.path, context.staging.get(args.path) ?? '', { staged: true }), context) : ap;      } catch (e: any) { return { error: e.message }; }   // a refused status change
     }
     try {
         const _ep = workspaceEpoch();
         let before = '';
         const ap = await doApply(
             async () => (before = await agentReadFile(args.path)),
-            async c => { const moved = _statusChangeError('apply_patch', args.path, before, c); if (moved) throw new Error(moved); await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, true, c, _ep); }
+            async (c: any) => { const moved = _statusChangeError('apply_patch', args.path, before, c); if (moved) throw new Error(moved); await agentWriteFile(args.path, c, null, { epoch: _ep }); _pushCheckpoint(args.path, before, true, c, _ep); }
         );
         return 'success' in ap && ap.success ? _withSyntaxError(ap, await _syntaxCheck(args.path), context) : ap;
-    } catch (e) { return { error: e.message }; }
+    } catch (e: any) { return { error: e.message }; }
 }
 
-async function _handleWebSearch(args) {
+async function _handleWebSearch(args: any) {
     const src = (args.source || 'web').toLowerCase();
     if (src === 'wikipedia') return wikipediaSearch(args.query);
     if (src === 'tavily') return tavilySearch(args.query);
@@ -2356,8 +2356,8 @@ async function _handleWebSearch(args) {
             if (!resp.ok) return { error: `Hacker News HTTP ${resp.status}` };
             const data = await resp.json();
             const _an = annotateUrl;
-            return { results: (data.hits || []).map(h => `\n1. [${h.title}] — ${_an(h.url)}\n   ${h.points} pts | ${h.num_comments} comments | ${h.author}`).join('') };
-        } catch (e) { return { error: `web_search/hackernews: ${e.message}` }; }
+            return { results: (data.hits || []).map((h: any) => `\n1. [${h.title}] — ${_an(h.url)}\n   ${h.points} pts | ${h.num_comments} comments | ${h.author}`).join('') };
+        } catch (e: any) { return { error: `web_search/hackernews: ${e.message}` }; }
     }
     if (src === 'github') {
         try {
@@ -2369,8 +2369,8 @@ async function _handleWebSearch(args) {
             if (!resp.ok) return { error: `GitHub HTTP ${resp.status}` };
             const data = await resp.json();
             const _an = annotateUrl;
-            return { results: (data.items || []).map(i => `\n1. [${i.full_name}] — ${_an(i.html_url)}\n   ${i.description || ''} | ★${i.stargazers_count} | ${i.language || 'N/A'}`).join('') };
-        } catch (e) { return { error: `web_search/github: ${e.message}` }; }
+            return { results: (data.items || []).map((i: any) => `\n1. [${i.full_name}] — ${_an(i.html_url)}\n   ${i.description || ''} | ★${i.stargazers_count} | ${i.language || 'N/A'}`).join('') };
+        } catch (e: any) { return { error: `web_search/github: ${e.message}` }; }
     }
     if (src === 'stackoverflow') {
         try {
@@ -2380,8 +2380,8 @@ async function _handleWebSearch(args) {
             if (!resp.ok) return { error: `Stack Overflow HTTP ${resp.status}` };
             const data = await resp.json();
             const _an = annotateUrl;
-            return { results: (data.items || []).map(i => `\n1. [${i.title}] — ${_an(i.link)}\n   Score: ${i.score} | Answers: ${i.answer_count}`).join('') };
-        } catch (e) { return { error: `web_search/stackoverflow: ${e.message}` }; }
+            return { results: (data.items || []).map((i: any) => `\n1. [${i.title}] — ${_an(i.link)}\n   Score: ${i.score} | Answers: ${i.answer_count}`).join('') };
+        } catch (e: any) { return { error: `web_search/stackoverflow: ${e.message}` }; }
     }
     if (src === 'devto') {
         try {
@@ -2390,8 +2390,8 @@ async function _handleWebSearch(args) {
             if (!resp.ok) return { error: `DEV.to HTTP ${resp.status}` };
             const data = await resp.json();
             const _an = annotateUrl;
-            return { results: (data || []).map(a => `\n1. [${a.title}] — ${_an(a.url)}\n   ${a.description || ''}`).join('') };
-        } catch (e) { return { error: `web_search/devto: ${e.message}` }; }
+            return { results: (data || []).map((a: any) => `\n1. [${a.title}] — ${_an(a.url)}\n   ${a.description || ''}`).join('') };
+        } catch (e: any) { return { error: `web_search/devto: ${e.message}` }; }
     }
     if (src === 'gdelt') {
         try {
@@ -2405,8 +2405,8 @@ async function _handleWebSearch(args) {
             const data = await resp.json().catch(e => { if (e?.name === 'AbortError' || e?.name === 'TimeoutError') throw e; return null; });   // a stalled body is a timeout, not a non-JSON reply
             if (!data) return { error: 'GDELT returned a non-JSON reply (usually a rate-limit or no-match message) — retry once or use another source.' };
             const _an = annotateUrl;
-            return { results: (data.articles || []).map(a => `\n1. [${a.title}] — ${_an(a.url)}\n   ${a.seendate}`).join('') };
-        } catch (e) { return { error: `web_search/gdelt: ${e.message}` }; }
+            return { results: (data.articles || []).map((a: any) => `\n1. [${a.title}] — ${_an(a.url)}\n   ${a.seendate}`).join('') };
+        } catch (e: any) { return { error: `web_search/gdelt: ${e.message}` }; }
     }
     if (src === 'duckduckgo') {
         try {
@@ -2414,8 +2414,8 @@ async function _handleWebSearch(args) {
             const resp = await fetch(`https://api.duckduckgo.com/?q=${q}&format=json&no_redirect=1`, { signal: _searchSignal() });
             if (!resp.ok) return { error: `DuckDuckGo HTTP ${resp.status}` };
             const data = await resp.json();
-            return { results: (data.RelatedTopics || []).map(t => `\n1. [${t.Text}] — ${t.FirstURL}`).join('') || data.AbstractText || 'No results' };
-        } catch (e) { return { error: `web_search/duckduckgo: ${e.message}` }; }
+            return { results: (data.RelatedTopics || []).map((t: any) => `\n1. [${t.Text}] — ${t.FirstURL}`).join('') || data.AbstractText || 'No results' };
+        } catch (e: any) { return { error: `web_search/duckduckgo: ${e.message}` }; }
     }
     return performWebSearch(args.query);
 }
@@ -2473,14 +2473,14 @@ export function _encodeDataHash(url: string): string {
 const _fetchNoStore = new WeakSet<object>();
 export function fetchSaidNoStore(result: any): boolean { return !!result && typeof result === 'object' && _fetchNoStore.has(result); }
 
-async function _handleFetchUrl(args) {
+async function _handleFetchUrl(args: any) {
     const meta = { noStore: false };
     const result = await _handleFetchUrlInner(args, meta);
     if (meta.noStore && result && typeof result === 'object') _fetchNoStore.add(result);
     return result;
 }
 
-async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
+async function _handleFetchUrlInner(args: any, meta: { noStore: boolean }) {
     args = { ...args, url: args.url ?? args.link ?? args.href ?? args.uri ?? '' };
     // Strip [UNAVAILABLE] suffix if the model passes an annotated URL from search results.
     args = { ...args, url: _encodeDataHash(stripUnavailable(args.url)) };
@@ -2606,7 +2606,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
                             return { status: _rawResp.status, content: _rawText.slice(0, _FETCH_TEXT_MAX),
                                      note: `github.com blocked (HTTP ${status}); served README from ${_rawUrl}` };
                         }
-                    } catch (_e) { /* try next branch */ }
+                    } catch (_e: any) { /* try next branch */ }
                 }
             }
             // The proxy itself refused (private address, the dev server, rate limit): say why, so
@@ -2633,7 +2633,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
         // The body is read with a bound (the result is cut to 50 000 characters afterwards, but resp.text() had read all of it first).
         const _readBody = () => readTextCapped(resp, _FETCH_BODY_MAX_BYTES, () => new Error(`the response is larger than ${_FETCH_BODY_MAX_BYTES / 1e6} MB: fetch a narrower URL, or download it with execute_code`));
         const _extractGoal = typeof args.extract === 'string' ? args.extract.trim() : '';
-        const _maybeExtract = async (fullText, srcLabel) => {
+        const _maybeExtract = async (fullText: any, srcLabel: any) => {
             if (!_extractGoal || fullText.length <= 4000 || typeof extractRelevant !== 'function') return null;
             const extracted = await extractRelevant(_extractGoal, fullText, srcLabel, { label: 'fetch:extract' });
             if (!extracted) return null;
@@ -2669,7 +2669,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
         const ex = await _maybeExtract(text, args.url);
         if (ex) return ex;
         return { status, content: text.slice(0, _FETCH_TEXT_MAX) };
-    } catch (e) {
+    } catch (e: any) {
         // Network-level failure (timeout, CORS, connection refused) on a plain GET —
         // treat as a temporary block and refresh the blacklist timer.
         const method = (args.method || 'GET').toUpperCase();
@@ -2681,7 +2681,7 @@ async function _handleFetchUrlInner(args, meta: { noStore: boolean }) {
     }
 }
 
-async function _handleGenerateImage(args) {
+async function _handleGenerateImage(args: any) {
     const prompt         = args.prompt || '';
     const negativePrompt = args.negative_prompt || '';
     let outFilename: string = String(args.path ?? args.filename ?? '') || `generated_${Date.now()}.png`;   // the same name the path gates read first (path, then filename)
@@ -2925,7 +2925,7 @@ export function _execView(args: any): { code: string; language: string } {
     return { code, language: _canonLanguage(lang ?? 'bash') };
 }
 
-async function _handleExecuteCode(args, context, onProgress?: (message:string)=>void) {
+async function _handleExecuteCode(args: any, context: any, onProgress?: (message:string)=>void) {
     const _rawCode = EXEC_CODE_ALIASES.map(k => args?.[k]).find(v => typeof v === 'string' && v) ?? '';
     // After the alias lookup above (a call that sent its code under `command` or `cmd` is still a shell command).
     if (_canonLanguage(String(args?.language ?? 'bash')) === 'bash') {
@@ -3027,11 +3027,11 @@ async function _stageRunChanges(staging: Map<string, string | null>, before: _Ru
     if (!truncated) for (const name of before.files.keys()) if (!seen.has(name)) { staging.set(name, null); codeBinary?.delete(name); _invalidateReadDedup(name); snapshot?.noteMutated?.(name); }
 }
 
-async function _handleExecuteCodeInner(args, context, onProgress?: (message:string)=>void) {
+async function _handleExecuteCodeInner(args: any, context: any, onProgress?: (message:string)=>void) {
     // Alias lists owned by tool-call-repair.ts — dispatch and pre-dispatch repair
     // must accept the same keys or they drift (pre-repair normally handles this;
     // dispatch aliasing is the backstop for paths that skip repair).
-    const _firstStr = (keys) => { for (const k of keys) { if (typeof args[k] === 'string' && args[k]) return args[k]; } return undefined; };
+    const _firstStr = (keys: any) => { for (const k of keys) { if (typeof args[k] === 'string' && args[k]) return args[k]; } return undefined; };
     let _code = _firstStr(EXEC_CODE_ALIASES) ?? '';
     let _lang = _firstStr(EXEC_LANG_ALIASES);   // undefined when the model omitted it
     // Malformed call: the script was written inside the language value ("bash\">\ncd /workspace…")
@@ -3055,7 +3055,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
     }
     if (args.language === 'bash' && _looksLikeJs(args.code))
         return { error: 'This is JavaScript, and bash would read its > and < as redirections and write files named after them. Send it with language "javascript" (workspace files: require("fs")), or save it as a file and run it with bash: node file.mjs.' };
-    let execResult = null;
+    let execResult: any = null;
     const _needsDisplay = DISPLAY_LIBS_RE.test(args.code);
     // Browser JavaScript: runs in the exec sandbox frame with a virtual fs shim (not headless).
     // (/api/execute runs only bash and python, so JavaScript uses the sandbox whatever the provider.)
@@ -3073,7 +3073,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                 sentSnap = snapshotWorkspace(_recs);
                 // What does not fit is listed with its size and refused on read, not silently absent: the run may not mistake it for a missing file.
                 const plan = planWorkspaceCopy(_recs, args.code, EXEC_FILE_MAX_CHARS);
-                for (const rec of plan.send) files[rec.name] = rec.encoding === 'base64' ? { base64: rec.content as string } : rec.content as string;
+                for (const rec of plan.send) files[rec.name as string] = rec.encoding === 'base64' ? { base64: rec.content as string } : rec.content as string;
                 for (const [n, size] of plan.omitted) { omitted.add(n); files[n] = { omitted: size, ...(plan.large.has(n) ? { large: true } : {}) }; }
                 const folderSizes = new Map<string, number>(), folderLarge = new Set<string>();
                 // The folder's files share the run's copy limit with the workspace's records: what the plan sent is spent, the rest is the folder's.
@@ -3092,20 +3092,20 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                 try { onProgress(`JS is still running after ${JS_SANDBOX_NOTICE_MS / 1000} s — press Stop to cancel it (it is ended automatically after ${JS_SANDBOX_TIMEOUT_MS / 1000} s)`); } catch {}
             }, JS_SANDBOX_NOTICE_MS) : null;
             try { run = await sandboxCall('js', { code: args.code, files }, args.timeout_s != null ? Math.min(JS_SANDBOX_TIMEOUT_MS, execTimeoutMs(args.timeout_s)) : JS_SANDBOX_TIMEOUT_MS, undefined, activeAbortController?.signal); }   // a tighter limit is honoured, the 60 s ceiling stays (E032)
-            catch (e) {
+            catch (e: any) {
                 const m = String(e.message ?? e);
                 return { stdout: '', stderr: `JS sandbox: ${m}${/timed out/.test(m) ? ' (an endless loop, or work that needs longer: run it as a background bash/Python job instead)' : ''}`, exit_code: 1 };
             }
             finally { if (_notice) clearTimeout(_notice); }
             const changedMeanwhile = await staleGuard(sentSnap, omitted, withLiveFiles(listWorkspaceFiles, agentReadFile, [...(run.deleted ?? []), ...Object.keys(run.written ?? {})]));
-            const write_errors = [];
+            const write_errors: any[] = [];
             const deletedOk: string[] = [];
             for (const path of (run.deleted ?? []) as string[]) {
                 if (omitted.has(path)) { write_errors.push(omittedFileDeleteMessage(path)); continue; }   // a file the run never saw is not deleted on its say-so
                 if (changedMeanwhile(path)) { write_errors.push(`${path}: not deleted, the file changed while the code ran; kept the newer version`); continue; }
                 // A deletion that failed is reported as one, not listed as done (codex R193).
                 try { await agentDeleteFile(path, { epoch: snapshotEpoch(sentSnap) }); }
-                catch (e) { write_errors.push(`${path}: not deleted: ${e.message ?? e}`); continue; }
+                catch (e: any) { write_errors.push(`${path}: not deleted: ${e.message ?? e}`); continue; }
                 if (context?.staging) context.staging.set(path, null);
                 _invalidateReadDedup(path);
                 deletedOk.push(path);
@@ -3124,7 +3124,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                         await agentWriteFile(path, bytesToBase64(content as Uint8Array), 'base64', { epoch: snapshotEpoch(sentSnap) });   // binary
                     }
                     _invalidateReadDedup(path);
-                } catch (e) {
+                } catch (e: any) {
                     write_errors.push(`${path}: ${e.message ?? e}`);
                 }
             }
@@ -3140,7 +3140,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
         // Must come before Pyodide and local-sandbox so headless runs never
         // hit localhost:5000 or the Pyodide-loading-forever path.
         try { execResult = await runtime.nativeExec(args.language, args.code, args.timeout_s != null ? { timeoutMs: execTimeoutMs(args.timeout_s) } : undefined); }
-        catch (e) { return { error: `nativeExec: ${e.message}` }; }
+        catch (e: any) { return { error: `nativeExec: ${e.message}` }; }
     } else if (_needsDisplay && args.language !== 'bash' && args.language !== 'javascript') {
         // pygame / tkinter / etc. need a real canvas — execute_code can't provide one.
         // The browser pygame runner (launched from the file panel) handles this: write
@@ -3150,7 +3150,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
             'the browser pygame runner provides a full canvas and synthesised audio.' };
     } else if (args.language !== 'bash' && args.language !== 'javascript' && (pyodideStatus === 'ready' || pyodideStatus === 'loading')) {
         try { execResult = await runWithPyodide(args.code, { signal: activeAbortController?.signal, ...(args.timeout_s != null ? { timeoutMs: execTimeoutMs(args.timeout_s) } : {}) }); }
-        catch (e) { return { error: `Pyodide: ${e.message}` }; }
+        catch (e: any) { return { error: `Pyodide: ${e.message}` }; }
     } else {
         const provider = getSandboxProvider();
         if (provider === 'local') {
@@ -3192,7 +3192,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                 for (const path of (execResult.files_deleted ?? []) as string[]) {
                     if (omitted.has(path)) { writeErrors.push(omittedFileDeleteMessage(path)); continue; }   // a file the run could not see is not deleted by it (review of d385ad1)
                     if (changedMeanwhile(path)) { writeErrors.push(`delete ${path}: the file changed while the command ran; kept the newer version`); continue; }
-                    try { await agentDeleteFile(path, { epoch: snapshotEpoch(sentSnap) }); } catch (e) { writeErrors.push(`delete ${path}: ${e.message ?? e}`); continue; }
+                    try { await agentDeleteFile(path, { epoch: snapshotEpoch(sentSnap) }); } catch (e: any) { writeErrors.push(`delete ${path}: ${e.message ?? e}`); continue; }
                     if (context?.staging) context.staging.set(path, null);
                     _invalidateReadDedup(path);
                     deletedPaths.push(path);
@@ -3206,7 +3206,7 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                         const enc   = isBin ? 'base64' : null;
                         const data  = isBin ? content.slice(5) : content;
                         try { await agentWriteFile(path, data, enc, { epoch: snapshotEpoch(sentSnap) }); }
-                        catch (e) { writeErrors.push(`${path}: ${e.message ?? e}`); continue; }   // not claimed as written
+                        catch (e: any) { writeErrors.push(`${path}: ${e.message ?? e}`); continue; }   // not claimed as written
                         // A binary file the command wrote is on disk already: it is reported as made by the code, never staged as text (its base64 would be written back over it by the commit; W1).
                         if (context?.staging) { if (isBin) { context.staging.delete(path); context.codeBinary?.add(path); } else context.staging.set(path, data); }
                         // Invalidate dedup so a subsequent read_file sees the new content
@@ -3233,11 +3233,11 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                     execResult = { ...execResult, stderr: (execResult.stderr ? execResult.stderr + '\n' : '') + writeErrors.map(m => `[write failed] ${m}`).join('\n'),
                         write_errors: writeErrors, exit_code: execResult.exit_code || (wrote ? 0 : 1) };
                 }
-            } catch (e) { return { error: `Local sandbox: ${e.message} — is the dev server (npm run dev) running?` }; }
+            } catch (e: any) { return { error: `Local sandbox: ${e.message} — is the dev server (npm run dev) running?` }; }
         } else if (args.language === 'bash' && provider === 'wasm' && typeof runWithWasm === 'function') {
             // Browser shell and lazy upstream runtimes, inside the opaque-origin frame.
             try { execResult = await runWithWasm(args.code, onProgress, args.timeout_s != null ? execTimeoutMs(args.timeout_s) : undefined); }
-            catch (e) { return { error: `WASM: ${e.message}` }; }
+            catch (e: any) { return { error: `WASM: ${e.message}` }; }
         } else {
             if (args.language === 'bash') return { error: 'Bash requires a sandbox — choose WASM or Local under Bash Sandbox in Settings → Tools.' };
             // The browser shell has python3 (pip install works), so the model can carry on without Pyodide.
@@ -3287,15 +3287,15 @@ function _base64Len(b64: string): number { const t = String(b64 ?? '').replace(/
 // Hallucinated tool names mapped to the real tool and its arguments. Module-level so the role
 // filter can check the target tool: an alias is a request for that tool (`bash` → execute_code).
 // Shared remap helpers — each maps the alias's argument bag to the canonical tool's args.
-const _rBash   = (a) => ({ language: 'bash',              code: a.command ?? a.code ?? a.cmd ?? '' });
-const _rPy     = (a) => ({ language: 'python',            code: a.code ?? a.command ?? '' });
-const _rLang   = (a) => ({ language: a.language ?? 'bash', code: a.code ?? a.command ?? a.cmd ?? '' });
-const _rRead   = (a) => ({ path: a.path ?? a.file ?? a.filename ?? '' });
-const _rSearch = (a) => ({ pattern: a.pattern ?? a.query ?? a.regex ?? '' });
+const _rBash   = (a: any) => ({ language: 'bash',              code: a.command ?? a.code ?? a.cmd ?? '' });
+const _rPy     = (a: any) => ({ language: 'python',            code: a.code ?? a.command ?? '' });
+const _rLang   = (a: any) => ({ language: a.language ?? 'bash', code: a.code ?? a.command ?? a.cmd ?? '' });
+const _rRead   = (a: any) => ({ path: a.path ?? a.file ?? a.filename ?? '' });
+const _rSearch = (a: any) => ({ pattern: a.pattern ?? a.query ?? a.regex ?? '' });
 
-const _PHANTOM_ALIASES = {
+const _PHANTOM_ALIASES: Record<string, { tool: string; remap: (a: any) => any; [k: string]: any }> = {
     // execute_code aliases — bash
-    execute_bash:    { tool: 'execute_code',     remap: a => ({ language: 'bash', code: a.command ?? a.code ?? a.cmd ?? a.bash ?? '' }), hint: "Use execute_code(language='bash', code=…)" },
+    execute_bash:    { tool: 'execute_code',     remap: (a: any) => ({ language: 'bash', code: a.command ?? a.code ?? a.cmd ?? a.bash ?? '' }), hint: "Use execute_code(language='bash', code=…)" },
     execute_shell:   { tool: 'execute_code',     remap: _rBash,  hint: "Use execute_code(language='bash', code=…)" },
     run_bash:        { tool: 'execute_code',     remap: _rBash,  hint: "Use execute_code(language='bash', code=…)" },
     run_shell:       { tool: 'execute_code',     remap: _rBash,  hint: "Use execute_code(language='bash', code=…)" },
@@ -3313,19 +3313,19 @@ const _PHANTOM_ALIASES = {
     read:            { tool: 'read_file',        remap: _rRead,  hint: "Use read_file(path=…)" },
     cat:             { tool: 'read_file',        remap: _rRead,  hint: "Use read_file(path=…)" },
     view:            { tool: 'read_file',        remap: _rRead,  hint: "Use read_file(path=…)" },
-    read_code:       { tool: 'read_file',        remap: a => ({ path: a.path ?? a.file ?? '' }), hint: "Use read_file(path=…)" },
+    read_code:       { tool: 'read_file',        remap: (a: any) => ({ path: a.path ?? a.file ?? '' }), hint: "Use read_file(path=…)" },
     // replace_in_file aliases
-    edit_file:       { tool: 'replace_in_file',  remap: a => ({ path: a.path ?? a.file ?? '', old_string: a.old_string ?? a.old ?? '', new_string: a.new_string ?? a.new ?? a.replacement ?? '' }), hint: "Use replace_in_file(path=…, old_string=…, new_string=…)" },
-    apply_change:    { tool: 'replace_in_file',  remap: a => ({ path: a.path ?? '',             old_string: a.old_string ?? a.old ?? '', new_string: a.new_string ?? a.new ?? '' }),                  hint: "Use replace_in_file(path=…, old_string=…, new_string=…)" },
+    edit_file:       { tool: 'replace_in_file',  remap: (a: any) => ({ path: a.path ?? a.file ?? '', old_string: a.old_string ?? a.old ?? '', new_string: a.new_string ?? a.new ?? a.replacement ?? '' }), hint: "Use replace_in_file(path=…, old_string=…, new_string=…)" },
+    apply_change:    { tool: 'replace_in_file',  remap: (a: any) => ({ path: a.path ?? '',             old_string: a.old_string ?? a.old ?? '', new_string: a.new_string ?? a.new ?? '' }),                  hint: "Use replace_in_file(path=…, old_string=…, new_string=…)" },
     // write_file alias
-    create_file:     { tool: 'write_file',       remap: a => ({ path: a.path ?? a.file ?? '', content: a.content ?? a.text ?? '' }), hint: "Use write_file(path=…, content=…)" },
+    create_file:     { tool: 'write_file',       remap: (a: any) => ({ path: a.path ?? a.file ?? '', content: a.content ?? a.text ?? '' }), hint: "Use write_file(path=…, content=…)" },
     // search_workspace aliases
     grep:            { tool: 'search_workspace', remap: _rSearch, hint: "Use search_workspace(pattern=…)" },
-    grep_files:      { tool: 'search_workspace', remap: a => ({ pattern: a.pattern ?? a.query ?? '' }), hint: "Use search_workspace(pattern=…)" },
+    grep_files:      { tool: 'search_workspace', remap: (a: any) => ({ pattern: a.pattern ?? a.query ?? '' }), hint: "Use search_workspace(pattern=…)" },
     grep_workspace:  { tool: 'search_workspace', remap: _rSearch, hint: "Use search_workspace(pattern=…)" },
 };
 
-async function _handlePhantomAlias(name, args, context, onProgress?: (message:string)=>void) {
+async function _handlePhantomAlias(name: any, args: any, context: any, onProgress?: (message:string)=>void): Promise<any> {
     const _alias = _PHANTOM_ALIASES[name];
     if (_alias) {
         const result = await executeToolAsync(_alias.tool, _alias.remap(args ?? {}), context, onProgress);
@@ -3384,7 +3384,7 @@ async function _withPathLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
     _pathLocks.set(key, tail);
     try { return await run; } finally { if (_pathLocks.get(key) === tail) _pathLocks.delete(key); }
 }
-export async function executeToolAsync(name, args, context = null, onProgress?: (message:string)=>void) {
+export async function executeToolAsync(name: any, args: any, context: any = null, onProgress?: (message:string)=>void): Promise<any> {
     // A value read from a credential file does not leave through a tool that reaches outside unless the request names the file
     // (secret-egress.ts). The tools whose content intent validation treats as external send their arguments out too: fetch_url and the
     // search tools, a browser page (browser_navigate's URL, browser_type's text) and any MCP server.
@@ -3413,7 +3413,7 @@ function _noteCredentialReads(name: string, args: any, result: any): void {
     }
 }
 
-async function _executeToolAsyncInner(name, args, context = null, onProgress?: (message:string)=>void) {
+async function _executeToolAsyncInner(name: any, args: any, context: any = null, onProgress?: (message:string)=>void): Promise<any> {
     // The turn this call belongs to: Stop followed by the turn's teardown clears or replaces the global controller before a pending judge or approval settles, and a stopped call must not run (review of de2c857).
     const _turnSignal = activeAbortController?.signal;
     // Role tool-filter enforcement: reject calls to tools outside the role's allowed set.
@@ -3565,7 +3565,7 @@ async function _executeToolAsyncInner(name, args, context = null, onProgress?: (
 }
 
 
-export function toolLabel(name, args) {
+export function toolLabel(name: any, args: any) {
     const a = args || {};
     if (name.startsWith('browser_')) return name + (a.ref ? ':' + a.ref : '');
     if (name === 'read_file')         return `read:${a.path}`;
@@ -3586,7 +3586,7 @@ export function toolLabel(name, args) {
     if (name === 'execute_code')      return `exec(${a.language})`;
     if (name === 'ast_query')         return `ast:${a.path}?${a.query || 'symbols'}`;
     if (name === 'run_git')           return ['git', ...runGitArgv(a)].join(' ');
-    if (name === 'run_workers')       return `workers(${(Array.isArray(a.agents) ? a.agents : []).map(w => w.role ? `${w.id}:${w.role}` : w.id).join(',')})`;
+    if (name === 'run_workers')       return `workers(${(Array.isArray(a.agents) ? a.agents : []).map((w: any) => w.role ? `${w.id}:${w.role}` : w.id).join(',')})`;
     if (name === 'repo_map')                  return `repo_map${a.path_filter ? ':' + a.path_filter : ''}`;
     if (name === 'search_workspace')            return `grep:${String(a.pattern ?? '').slice(0, 32)}${a.path_filter ? ' in ' + a.path_filter : ''}`;
     if (name === 'check_page')                return `check:${a.path || '?'}`;
