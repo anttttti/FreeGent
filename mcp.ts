@@ -623,7 +623,14 @@ export function removeMcpServer(id: string): void {
     _serverDownUntil.delete(id);
     const list = getMcpServers();
     const s = list.find(x => x.id === id);
-    if (s) _conns.delete(_connKey(s));
+    if (s) {
+        // Streamable HTTP: a client that is done with a session ends it with DELETE (best effort; a server may answer 405, or the page may be unable to reach it).
+        const c = _conns.get(_connKey(s));
+        if (c?.sessionId && !c.viaProxy) {
+            try { void fetch(s.url, { method: 'DELETE', headers: { ...(s.headers || {}), 'Mcp-Session-Id': c.sessionId } }).catch(() => {}); } catch { /* nothing to end */ }
+        }
+        _conns.delete(_connKey(s));
+    }
     saveMcpServers(list.filter(x => x.id !== id));
     (window as any).revokeToolApprovals?.(`mcp__${id}__`);   // a later server under this id must be approved again (codex R247)
 }

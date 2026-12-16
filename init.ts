@@ -886,10 +886,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         _startupDecided = true;
         if (!guestModeOn()) showSettings('credentials');
     };
-    const _startupRetry = () => { if (!_startupDecided) setTimeout(() => cfWorkerKeysSettled().then(_startupPrompt), 0); };
+    const _startupVisible = () => { if (document.visibilityState === 'visible') _startupRetry(); };
+    const _startupRetry = () => {
+        // Once the prompt has been decided the two listeners have nothing left to do: they were never removed.
+        if (_startupDecided) { window.removeEventListener('focus', _startupRetry); document.removeEventListener('visibilitychange', _startupVisible); return; }
+        setTimeout(() => cfWorkerKeysSettled().then(_startupPrompt), 0);
+    };
     workerKeys?.then(() => cfWorkerKeysSettled()).then(() => {   // the newest lookup: a refocus meanwhile may have superseded the first
         _startupPrompt();
-        if (!_startupDecided) { window.addEventListener('focus', _startupRetry); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _startupRetry(); }); }
+        if (!_startupDecided) { window.addEventListener('focus', _startupRetry); document.addEventListener('visibilitychange', _startupVisible); }
     });
 
     // ── Suspension detection — log only, do NOT abort ─────────────────────────
