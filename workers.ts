@@ -1464,7 +1464,9 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         const text = await llm(prompt, { temperature: 0.1, maxTokens: 16384, label: 'worker:resolve:resolve' }, handle ?? null);
         // The first complete JSON object, not "from the first { to the last }": a brace in prose after the answer made the greedy match span both and the whole
         // merge was discarded (hermes C17).
-        llmResolved = _firstJsonObject(text) as any;
+        // The answer is the object that names at least one of the conflicted files; prose before it may hold a small JSON object of its own.
+        const _conflictPaths = new Set(Object.keys(conflicts));
+        llmResolved = (_firstJsonObject(text, v => Object.keys(v).some(k => _conflictPaths.has(k))) ?? _firstJsonObject(text)) as any;
         if (!llmResolved || typeof llmResolved !== 'object') throw new Error('Could not parse conflict resolution response');
     } catch (e) {
         if (!Object.keys(autoMerged).length) throw e;
@@ -1587,7 +1589,7 @@ const REDUCE_PER_WORKER_CHARS = 12000;
  *  Bounded (hermes review §26: unmatched braces made it quadratic, 5.8 s on a 60k reply): no scan runs past the last `}`, and at most
  *  _JSON_START_LIMIT opening braces are tried as starts. */
 const _JSON_START_LIMIT = 256;
-export function _firstJsonObject(text: string): Record<string, any> | null {
+export function _firstJsonObject(text: string, accept?: (v: Record<string, any>) => boolean): Record<string, any> | null {   // accept: the answer's own shape; a small object in the preamble (an example, a note) is passed over
     const end = text.lastIndexOf('}') + 1;
     let tries = 0;
     for (let start = text.indexOf('{'); start !== -1 && start < end && tries++ < _JSON_START_LIMIT; start = text.indexOf('{', start + 1)) {
@@ -1598,7 +1600,7 @@ export function _firstJsonObject(text: string): Record<string, any> | null {
             if (c === '"') inStr = true;
             else if (c === '{') depth++;
             else if (c === '}' && --depth === 0) {
-                try { const v = JSON.parse(text.slice(start, i + 1)); if (v && typeof v === 'object') return v; } catch { /* not JSON: try the next brace */ }
+                try { const v = JSON.parse(text.slice(start, i + 1)); if (v && typeof v === 'object' && (!accept || accept(v))) return v; } catch { /* not JSON: try the next brace */ }
                 break;
             }
         }

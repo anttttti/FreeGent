@@ -38,3 +38,12 @@ describe('W1: another worker\'s staged text is put back before this worker\'s co
         expect(ctx.diskWrote.has('w1-a.txt')).toBe(false);
     });
 });
+
+describe('W1: the merge answer is the object that names the conflicted files', () => {
+    it('passes over a small JSON object in the preamble', async () => {
+        const { _firstJsonObject } = await import('../workers.js');
+        const text = 'Note {"ok": true}. Here: {"a.txt": "merged"}';
+        expect(_firstJsonObject(text)).toEqual({ ok: true });
+        expect(_firstJsonObject(text, v => 'a.txt' in v)).toEqual({ 'a.txt': 'merged' });
+    });
+});
