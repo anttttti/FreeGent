@@ -139,3 +139,19 @@ describe('wave 6: another tab\'s tool choice reaches this tab', () => {
         expect(enabledTools.has('read_file')).toBe(true);
     });
 });
+
+describe('wave 6: the fallback signal combiner lets go of the other signals', () => {
+    it('aborts with the reason of the signal that fired', async () => {
+        const { combineSignals } = await import('../abort.js');
+        const anyFn = (AbortSignal as any).any; (AbortSignal as any).any = undefined;
+        try {
+            const a = new AbortController();
+            const sig = combineSignals(a.signal, 60_000)!;
+            const sig2 = combineSignals(a.signal, undefined);
+            expect(sig2).toBe(a.signal);
+            a.abort(new Error('stop'));
+            expect(sig.aborted).toBe(true);
+            expect((sig.reason as Error).message).toBe('stop');
+        } finally { (AbortSignal as any).any = anyFn; }
+    });
+});

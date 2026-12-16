@@ -8,9 +8,13 @@ function anySignal(signals: AbortSignal[]): AbortSignal {
     if (typeof AbortSignal.any === 'function') return AbortSignal.any(signals);
     // Old Safari: no AbortSignal.any.
     const ctrl = new AbortController();
+    const off: Array<() => void> = [];
+    const fire = (s: AbortSignal) => { for (const f of off) f(); ctrl.abort(s.reason); };   // the listeners on the other signals go with the first abort
     for (const s of signals) {
-        if (s.aborted) { ctrl.abort(s.reason); break; }
-        s.addEventListener('abort', () => ctrl.abort(s.reason), { once: true });
+        if (s.aborted) { fire(s); break; }
+        const h = () => fire(s);
+        s.addEventListener('abort', h, { once: true });
+        off.push(() => s.removeEventListener('abort', h));
     }
     return ctrl.signal;
 }
