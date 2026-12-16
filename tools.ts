@@ -3295,7 +3295,8 @@ async function _handleExecuteCodeInner(args, context, onProgress?: (message:stri
                         const data  = isBin ? content.slice(5) : content;
                         try { await agentWriteFile(path, data, enc, { epoch: snapshotEpoch(sentSnap) }); }
                         catch (e) { writeErrors.push(`${path}: ${e.message ?? e}`); continue; }   // not claimed as written
-                        if (context?.staging) context.staging.set(path, data);
+                        // A binary file the command wrote is on disk already: it is reported as made by the code, never staged as text (its base64 would be written back over it by the commit; W1).
+                        if (context?.staging) { if (isBin) { context.staging.delete(path); context.codeBinary?.add(path); } else context.staging.set(path, data); }
                         // Invalidate dedup so a subsequent read_file sees the new content
                         _invalidateReadDedup(path);
                         writtenPaths.push(path);
