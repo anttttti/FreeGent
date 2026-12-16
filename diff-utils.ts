@@ -5,7 +5,7 @@
 //   - _lcsDiff, _diffContent: were in llm-loops.ts
 
 // Shared LCS DP core (backward-fill). dp[i][j] = length of LCS of A[i..] and B[j..].
-export function _lcsMatrix(A, B) {
+export function _lcsMatrix(A: string[], B: string[]) {
     const M = A.length, N = B.length;
     const dp = Array.from({ length: M + 1 }, () => new Int32Array(N + 1));
     for (let i = M - 1; i >= 0; i--)
@@ -40,7 +40,7 @@ function _lcsCore(a: string[], b: string[]): [number, number][] {
     if (M * N > 500000) {
         const idx = new Map();
         for (let j = 0; j < N; j++) { if (!idx.has(b[j])) idx.set(b[j], []); idx.get(b[j]).push(j); }
-        const matches = [];
+        const matches: [number, number][] = [];
         let jMin = 0;
         for (let i = 0; i < M; i++) {
             const cands = idx.get(a[i]); if (!cands) continue;
@@ -52,7 +52,7 @@ function _lcsCore(a: string[], b: string[]): [number, number][] {
         return matches;
     }
     const dp = _lcsMatrix(a, b);
-    const matches = []; let i = 0, j = 0;
+    const matches: [number, number][] = []; let i = 0, j = 0;
     while (i < M && j < N) {
         if (a[i] === b[j]) { matches.push([i, j]); i++; j++; }
         else if (dp[i+1][j] >= dp[i][j+1]) i++; else j++;
@@ -62,7 +62,7 @@ function _lcsCore(a: string[], b: string[]): [number, number][] {
 
 export function diffRegions(base: string[], side: string[]): Array<{type: 'eq'|'del'|'ins'|'rep'; baseStart: number; baseEnd: number; sideStart: number; sideEnd: number}> {
     const matches = lcsMatches(base, side);
-    const regions = []; let bi = 0, si = 0;
+    const regions: Array<{type: 'eq'|'del'|'ins'|'rep'; baseStart: number; baseEnd: number; sideStart: number; sideEnd: number}> = []; let bi = 0, si = 0;
     for (const [bm, sm] of matches) {
         if (bi < bm || si < sm) {
             regions.push({ type: bi < bm && si < sm ? 'rep' : bi < bm ? 'del' : 'ins',
@@ -81,7 +81,7 @@ export function diffRegions(base: string[], side: string[]): Array<{type: 'eq'|'
 function pushAll<T>(out: T[], items: readonly T[]): void { for (let i = 0; i < items.length; i++) out.push(items[i]); }
 
 function applyMergeHunks(baseLines: string[], hunks: Array<{bs: number; be: number; rep: string[]}>, start: number, end: number): string[] {
-    const out = []; let bi = start;
+    const out: any[] = []; let bi = start;
     for (const h of hunks) {
         if (h.bs > bi) pushAll(out, baseLines.slice(bi, h.bs));
         pushAll(out, h.rep); bi = h.be;
@@ -94,7 +94,7 @@ export function tryMerge(base: string, sideA: string, sideB: string): { merged: 
     const bLines = splitLines(base);
     const aLines = splitLines(sideA);
     const cLines = splitLines(sideB);
-    function extractHunks(baseArr, sideArr) {
+    function extractHunks(baseArr: string[], sideArr: string[]) {
         return diffRegions(baseArr, sideArr)
             .filter(r => r.type !== 'eq')
             .map(r => ({ bs: r.baseStart, be: r.baseEnd, rep: sideArr.slice(r.sideStart, r.sideEnd) }));
@@ -111,7 +111,7 @@ export function tryMerge(base: string, sideA: string, sideB: string): { merged: 
             if (bi < bLines.length) pushAll(out, bLines.slice(bi, Math.min(next, bLines.length)));
             bi = next; continue;
         }
-        const groupA = [], groupB = [];
+        const groupA: any[] = [], groupB: any[] = [];
         let spanEnd = bi, again = true;
         while (again) {
             again = false;
@@ -210,16 +210,16 @@ export function _diffContent(oldContent: string | null, newContent: string, path
     const changed = script.map((op, i) => op.type !== ' ' ? i : -1).filter(i => i >= 0);
     if (!changed.length) return `[write_file: ${path} — no changes]`;
 
-    const ranges = [];
-    let rFrom = null, rTo = null;
+    const ranges: [number, number][] = [];
+    let rFrom: number | null = null, rTo: number | null = null;
     for (const ci of changed) {
         const from = Math.max(0, ci - CTX);
         const to   = Math.min(script.length - 1, ci + CTX);
         if (rFrom === null) { rFrom = from; rTo = to; }
-        else if (from <= rTo + 1) { rTo = to; }
-        else { ranges.push([rFrom, rTo]); rFrom = from; rTo = to; }
+        else if (from <= (rTo as number) + 1) { rTo = to; }
+        else { ranges.push([rFrom, rTo as number]); rFrom = from; rTo = to; }
     }
-    if (rFrom !== null) ranges.push([rFrom, rTo]);
+    if (rFrom !== null) ranges.push([rFrom, rTo as number]);
 
     const lines = [`--- ${path}`, `+++ ${path}`];
     for (const [from, to] of ranges) {
