@@ -1574,14 +1574,14 @@ export function _capWorkerRetryWait(handler: (n: number, e: any, d: number) => a
 
 const WORKER_REDUCE_THRESHOLD = 2000; // chars; if total worker text output exceeds this, synthesise
 
-async function reduceWorkerOutputs(outputs: Array<{id: string; text: string}>, handle: any = null): Promise<string> {
+async function reduceWorkerOutputs(outputs: Array<{id: string; text: string}>, handle: any = null, signal?: AbortSignal): Promise<string> {
     // Each worker's text is capped: the prompt was every output in full, and a summary that ran into the 2,048-token limit was refused as truncated and asked for again 12 times (harness review 4.6).
     const _cap = (t: string) => t.length > REDUCE_PER_WORKER_CHARS ? `${t.slice(0, REDUCE_PER_WORKER_CHARS * 0.4)}\n[… ${t.length - REDUCE_PER_WORKER_CHARS} characters not shown …]\n${t.slice(-REDUCE_PER_WORKER_CHARS * 0.6)}` : t;
     const desc   = outputs.map(o => `### Worker: ${o.id}\n${_cap(o.text)}`).join('\n\n');
     const prompt = `You received outputs from ${outputs.length} parallel worker agents. Synthesise into one concise summary — key findings, decisions, files written, anything the Director needs to continue. Keep every path:line reference, identifier and short code excerpt the workers report (the Director acts on them without reading the files again); compress narration and repetition, and omit detail already captured in written files.\n\n${desc}`;
     // temperature: 0.3 — compression/synthesis; slightly creative for fluency but kept
     // low so the summary doesn't drift from the actual worker outputs.
-    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 4096, maxAttempts: 3, allowTokenCap: true }, handle);   // a summary cut at the limit is still the summary
+    return await callLLMComplete(prompt, { temperature: 0.3, maxTokens: 4096, maxAttempts: 3, allowTokenCap: true, signal }, handle);   // a summary cut at the limit is still the summary
 }
 const REDUCE_PER_WORKER_CHARS = 12000;
 
@@ -2009,7 +2009,7 @@ export async function executeWorkers(args: any): Promise<any> {
             const reduceHandle = ph.addToolStep(['worker:synthesize:synthesize'])[0];
             reduceHandle.setPrompt(`${outputs.length} workers · ${Math.round(totalChars / 1000)}K chars → reducing`);
             try {
-                const summary = await reduceWorkerOutputs(outputs, reduceHandle);
+                const summary = await reduceWorkerOutputs(outputs, reduceHandle, _turnSignal);   // the summary request ends with this run's turn (L8)
                 if (summary?.trim()) {
                     reduceHandle.complete();
                     outputField = { summary };
