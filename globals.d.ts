@@ -450,6 +450,7 @@ declare global {
     var compactHistory: any;
     var fmtDelay: any;
     var getCooldownRemaining: any;
+    var _unavailableMs: (spec: string) => number;
     var getRateLimitFallbackEndpoint: any;
     var isTransient: any;
     var knownLimitWaitMs: any;

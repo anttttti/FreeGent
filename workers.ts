@@ -308,7 +308,7 @@ ${_roleConciseBlock()}`;
             'execute_code', 'repo_map', 'ast_query', 'check_page',
         ]),
         body_fn(): string {
-            const _has = (t: string) => enabledTools.has(t);
+            const _has = (t: string) => isToolActive(t);
             const hasDeep     = _has('deep_research');
             const hasWeb      = _has('web_search');
             const hasFetch    = _has('fetch_url');
@@ -436,7 +436,7 @@ function inferWorkerTools(task: string): Set<string> {
     // Respect OPT_IN_TOOLS: only pass through tools that are actually in enabledTools.
     // activeTools() would gate on enabledTools anyway, but filtering here keeps the tool
     // filter honest so the system prompt and tool list stay in sync.
-    return new Set([...s].filter(n => enabledTools.has(n)));
+    return new Set([...s].filter(n => isToolActive(n)));
 }
 
 let workerRole: any = null;       // module-level; set during worker runs, read by buildWorkerSystemPrompt()
@@ -483,7 +483,7 @@ const _fileStallCounts = new Map(); // path → consecutive stall count — rese
 function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
     // toolSet is role.tools ∩ enabledTools; check requires_tools against it so a skill
     // requiring write_file isn't injected into a worker whose ceiling excludes it.
-    const _toolCheck = (t: string) => toolSet ? toolSet.has(t) : enabledTools.has(t);
+    const _toolCheck = (t: string) => toolSet ? toolSet.has(t) : isToolActive(t);
     const parts = [];
     for (const skill of skillsRegistry.values()) {
         if (!skill.roles) continue;
@@ -505,7 +505,7 @@ function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
 // Pass the effective set so that a role whose .tools ceiling excludes a tool gets its body filtered
 // even if that tool is globally enabled — the model should only see tools it can actually call.
 function _filterRoleBody(body: string, toolSet?: Set<string>): string {
-    const has = (name: string) => toolSet ? toolSet.has(name) : enabledTools.has(name);
+    const has = (name: string) => toolSet ? toolSet.has(name) : isToolActive(name);
     const hasWeb     = has('web_search');
     const hasFetch   = has('fetch_url');
     const hasDR      = has('deep_research');
@@ -668,7 +668,7 @@ function buildWorkerSystemPrompt(roleOverride: any = null): string {
         // Effective tool set = role.tools ∩ enabledTools.  When the role has no .tools ceiling
         // (custom roles loaded from files may omit it), fall back to enabledTools alone.
         const effectiveToolSet: Set<string> | undefined = effectiveRole.tools
-            ? new Set([...effectiveRole.tools].filter((t: string) => enabledTools.has(t)))
+            ? new Set([...effectiveRole.tools].filter((t: string) => isToolActive(t)))
             : undefined;
         const _rawBody = resolveRoleBody(effectiveRole);
         const body = _filterRoleBody(_rawBody, effectiveToolSet);
@@ -678,11 +678,11 @@ function buildWorkerSystemPrompt(roleOverride: any = null): string {
         ? _buildWorkspaceDesc()
         : 'Files are in the workspace. Use execute_code (bash) or the available file tools to access them.';
     // Build code-navigation guidance based on which tools are actually enabled.
-    const _hasExec   = enabledTools.has('execute_code') && (typeof _hasBashOrCode === 'function' ? _hasBashOrCode() : false);
-    const _hasRepo   = enabledTools.has('repo_map');
-    const _hasSearch = enabledTools.has('search_workspace');
-    const _hasRead   = enabledTools.has('read_file');
-    const _hasList   = enabledTools.has('list_files');
+    const _hasExec   = isToolActive('execute_code') && (typeof _hasBashOrCode === 'function' ? _hasBashOrCode() : false);
+    const _hasRepo   = isToolActive('repo_map');
+    const _hasSearch = isToolActive('search_workspace');
+    const _hasRead   = isToolActive('read_file');
+    const _hasList   = isToolActive('list_files');
     const _navLines: string[] = [];
     if (_hasRepo)   _navLines.push('- **repo_map** — symbol map of all code files (functions, classes per file); use this first to orient');
     if (_hasSearch) _navLines.push('- **search_workspace(pattern, [is_regex], [path_filter], [context_lines])** — search all files; path_filter supports pipe-separated values e.g. "local/a.js|local/b.js"; use context_lines 20–40 to capture full function bodies');

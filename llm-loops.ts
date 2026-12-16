@@ -291,6 +291,7 @@ function _loggedSystemPrompt(): { systemPrompt?: string } {
     return { systemPrompt: sp };
 }
 const _MAX_EMPTY_STREAK = 2;       // times a whole backoff round (retry.ts EMPTY_REPLY_ATTEMPTS) ends empty before the turn stops
+const _MAX_OUTER_FAILS = 6;
 const _MAX_CUT_OFF_STREAK = 4;   // consecutive responses discarded at the output cap before the turn stops
 
 // Role-mode step cap — tighter than the main-agent budget; emits BLOCKED rather than synthesising.
@@ -1312,7 +1313,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
     // between setting and sending, leaked a forced tool call into the next turn (review 2026-10-14).
     let _forceToolCall = !!forceToolCall;
-    let _stepCount = 0, resultHashes = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
+    let _stepCount = 0, resultHashes = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _outerFailStreak = 0 /* rate-limit/server-error escapes from withRetry since the last whole response: withRetry bounds its own waits, this bounds the loop that re-enters it (L2) */, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
     const _repeatCache = new Map();
     const _dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
@@ -1433,6 +1434,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _effectiveForCompact = _evtSessC ? _evtSessC.deriveMessages() : undefined;
         // Main loop's last request (system prompt + tools as sent) → compaction request shares its prefix.
         const _compacted = await compactHistory(placeholder, activeEndpoint, _s, _effectiveForCompact, _lastMainRequest);
+        // A compaction that was stopped returns the history it was given: nothing was compacted, so nothing is mirrored (mirroring it again re-compacted a surface that already held
+        // a summary) and the counters of what the model has seen stay as they are (L7).
+        if (_compacted === _effectiveForCompact || activeAbortController?.signal?.aborted) return;
         // Shadow the old surface events with the summary + tail items.
         if (_evtSessC && _preSurfC && _preSurfC.length > 1) {
             _mirrorCompactionToSession(_evtSessC, _preSurfC, _compacted);
@@ -1752,9 +1756,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             if (nextSpec) { activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = activeEndpoint; }
         }
 
-        const ep    = activeEndpoint ?? _defaultEndpoint();
+        let ep    = activeEndpoint ?? _defaultEndpoint();   // let: a rotation inside withRetry changes the endpoint that answers (L4)
         const _fallbackAtStart = _sessionFallback;   // a fallback the retry layer sets during this call is the endpoint that answered (the strike must not go to the one that was refused)
-        const _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
+        let _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
 
         // Pre-flight probe
         if (_endpointNeedsProbe.has(_epKey)) {
@@ -1967,7 +1971,10 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             if (_forceCompact && parseContextOverflow(e) !== null) { thinkTask.abort(); continue; }
             const _oEp = activeEndpoint ?? _defaultEndpoint();
             if (_isPermanent) throw e;
-            if (_is429) _markCooldown(_oEp, e.retryAfterMs ?? null, e);
+            if ((_is429 || _isErr) && ++_outerFailStreak > _MAX_OUTER_FAILS) throw e;   // the retry layer gave up this many times in a row: report it instead of starting its budget over
+            // withRetry has marked this endpoint already when it gave up; a second mark would lengthen the cooldown it just set.
+            const _alreadyCooling = getCooldownRemaining(`${_oEp.provider}|${_oEp.model}`) > 0;
+            if (_is429) { if (!_alreadyCooling) _markCooldown(_oEp, e.retryAfterMs ?? null, e); }
             else if (_isErr) {
                 // 4xx without a Retry-After header on custom/vLLM endpoints = transient
                 // per-request state (e.g. vLLM spec-decode returning 400 under load,
@@ -1978,7 +1985,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 // the standard flat cooldown so they don't get hammered every 3 seconds.
                 const _is4xx = (e as any).status >= 400 && (e as any).status < 500;
                 if (_is4xx && !e.retryAfterMs && isCustomEndpoint(_oEp)) _markExactCooldown(_oEp, 3_000);
-                else _markFlatCooldown(_oEp, e.retryAfterMs ?? null);
+                else if (!_alreadyCooling) _markFlatCooldown(_oEp, e.retryAfterMs ?? null);
                 // HTTP 400 from a cloud provider = permanent availability failure (free-tier
                 // restriction, deprecated endpoint, etc.) — pause the model so it is skipped
                 // in future turns but remains visible in the model table for the user to manage.
@@ -1998,7 +2005,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
                 const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
                 const fb = _sessionFallback ?? getRateLimitFallbackEndpoint();
-                if (fb && fb.model !== _oEp.model && _sameFmt(`${fb.provider}|${fb.model}`)) {
+                if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
                     activeEndpoint = fb; _sessionFallback = fb;
                     thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
                     thinkTask.append(`\n[${_epKey}][switching to ${fb.provider}|${fb.model}]\n`, 'error');
@@ -2025,8 +2032,11 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }
             throw e;
         }
-        _cutOffStreak = 0; _emptyStreak = 0; _stallStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
+        _outerFailStreak = 0; _cutOffStreak = 0; _emptyStreak = 0; _stallStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
+        // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
+        ep = activeEndpoint ?? ep;
+        _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
         _endpointNeedsProbe.delete(_epKey);
         recordSuccess(activeEndpoint ?? _defaultEndpoint());
         // Main-agent requests only (workers and utility calls use other paths): feeds the
@@ -2562,7 +2572,8 @@ async function callLLMUngated(
     // Two-phase abort: connection-establishment timeout clears once headers arrive so it
     // cannot fire during the stream body read. AbortSignal.timeout() as a static timer
     // would kill active SSE streams mid-response (e.g. thinking models streaming past 90s).
-    const _conn = connectSignal(signal ?? activeAbortController?.signal, isCustom ? FETCH_TIMEOUT_CUSTOM_MS : FETCH_TIMEOUT_MS);
+    const _turnSig = signal ?? activeAbortController?.signal;   // taken once: the reply is read under the signal this request was sent with, not whatever turn is current by then (L8)
+    const _conn = connectSignal(_turnSig, isCustom ? FETCH_TIMEOUT_CUSTOM_MS : FETCH_TIMEOUT_MS);
     const _connSig = _conn.signal;
 
     let resp: Response;
@@ -2583,7 +2594,7 @@ async function callLLMUngated(
         _conn.clear(); // release timer — cannot abort the body reader after headers received
     }
     if (!resp.ok) throw await _httpErrorFromResponse(resp, `[${provider}|${model}]`);
-    return decodeOAIResponse(resp, onChunk);
+    return decodeOAIResponse(resp, onChunk, _turnSig);
 }
 
 // Per-model count of text tool calls rescued by parseFnTagCalls (see callOAI).
@@ -2672,6 +2683,12 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     // Other hosted reasoning models follow the same setting; payload-builder owns which API fields they support.
     const hostedThinkBudget = !isCustom && !isGoogle && !isNvidia && modelSupportsThinking(provider, model)
         ? (_workerBudgetSet ? getWorkerThinkingBudget() : thinkingLevelBudget(provider)) : 0;
+    // One budget for the endpoint's own kind. A model the catalog does not mark as a thinking model gets -1 ('default': no thinking field at all), not 0 ('off'): 0 sent
+    // `enable_thinking:false` or `reasoning_effort:'none'` to models that have no such control (L9). Custom and Google endpoints decide their own.
+    const _thinkingBudget = isNvidia ? (modelSupportsThinking(provider, model) ? thinkBudget : -1)
+        : isCustom ? customThinkBudget
+        : isGoogle ? googleThinkBudget
+        : (modelSupportsThinking(provider, model) ? hostedThinkBudget : -1);
     // The history is the event log's projection (deriveMessages). A fn-tag model gets the text-tag
     // shape of it (fnTagMessages). Workers are excluded: their localOH is the authoritative history
     // (it includes the task message which is never added to the worker's event session). On step 0
@@ -2743,7 +2760,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
         temperature: getTemperature(),
         maxTokens: effectiveMaxTokens,
         stream: true,
-        thinkingBudget: thinkBudget || customThinkBudget || googleThinkBudget || hostedThinkBudget,
+        thinkingBudget: _thinkingBudget,
         preserveThinking: getPreserveThinking(),
         sampling: isCustom ? getSamplingParams() : null,
         forceToolCall: _ftc,
@@ -2807,7 +2824,7 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
         const _lastAsk = [...(payload.messages ?? [])].reverse().find((m: any) => m.role === 'user' && !String(m.content ?? '').startsWith('<nudge>'));
         const _askText = typeof _lastAsk?.content === 'string' ? _lastAsk.content
             : Array.isArray(_lastAsk?.content) ? _lastAsk.content.map((p: any) => p?.text ?? '').join(' ') : '';
-        const { tool_calls, cleaned } = parseFnTagCalls(result.content, { fenceRescue: !userForbidsExecution(_askText) });
+        const { tool_calls, cleaned } = parseFnTagCalls(result.content, { fenceRescue: !(toolFormat === 'openai' && runtime.experiment('no_openai_fence_rescue')) && !userForbidsExecution(_askText) });   // EXPERIMENT no_openai_fence_rescue (L5): an OpenAI-format model's prose fence is an answer, not a call
         if (tool_calls.length) {
             // Capture the pre-strip text before it's overwritten — this is otherwise gone
             // forever, and it's exactly what's needed to diagnose a model's tool-call

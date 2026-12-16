@@ -383,7 +383,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         let best: { spec: string; ms: number } | null = null;
         for (const c of getActiveMainModelList().filter(_sameFormat)) {
             if (c === curKey || _target(c) === here || !_takesTools(c)) continue;
-            const ms = getCooldownRemaining(c) * 1000;
+            const ms = typeof _unavailableMs === 'function' ? _unavailableMs(c) : getCooldownRemaining(c) * 1000;   // a spent quota counts as a wait too (L3)
             if (!best || ms < best.ms) best = { spec: c, ms };
         }
         return best;
@@ -547,9 +547,9 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null, onNote,
         }
         if ((is429 || effectiveErr) && !forWorker) {
             const fb = getRateLimitFallbackEndpoint();
-            if (fb && fb.model !== ep.model && _sameFormat(`${fb.provider}|${fb.model}`)) {
+            if (fb && `${fb.provider}|${fb.model}` !== `${ep.provider}|${ep.model}` && _sameFormat(`${fb.provider}|${fb.model}`)) {
                 const fbKey   = `${fb.provider}|${fb.model}`;
-                const fbDelay = getCooldownRemaining(fbKey) * 1000;
+                const fbDelay = _unavailableMs(fbKey);
                 setEp(fb);
                 setFallback?.(fb);
                 onModelChange?.(fbKey);

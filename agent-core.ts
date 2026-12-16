@@ -1351,7 +1351,7 @@ function _pushHistoryMessage(
 
 // ── Main send / abort / clear ──────────────────────────────────────────────
 
-const _leaseIds = new Set<string>();   // chats whose turn lease the running send holds (chat-lease.ts)
+let _leaseIds = new Set<string>();   // chats whose turn lease the newest send holds (chat-lease.ts); each send releases only its own set, see the finally of the send (L1)
 // A send waiting for its attachments, and a dequeued message being prepared (workspace scan, intent check, prelude), are the one
 // preparation slot of turn-owner.ts: Escape cancels it, New chat and Send see the chat as busy, leaving the chat abandons it.
 /** A dequeued turn (not this send) is being prepared: new text queues behind it like behind a streaming turn. */
@@ -1395,6 +1395,7 @@ async function agentSend(container: HTMLElement | null = null): Promise<void> {
     // The send owns the composer from this click on, including any wait for the chat's history: a second click, Escape and
     // navigation all act on this one preparation (codex 319-322, 329). It used to be created only after that wait, so each click
     // waiting on a loading chat crossed the guard and started a turn of its own.
+    const _myLeases = (_leaseIds = new Set<string>());   // a stopped send still unwinding must not release the lease of the send that replaced it
     _sendsActive++;   // an interactive turn counts as in flight until its send has fully unwound (turnsInFlight / stopTurnAndWait)
     const loadSeq = (window as any).chatLoadSeq?.() ?? 0;
     // Valid while the reader stays in this chat and no other chat load has begun since the click (leaving and coming back
@@ -1439,8 +1440,8 @@ async function agentSend(container: HTMLElement | null = null): Promise<void> {
         if (_unsentText) { const box = document.getElementById('agent-input') as HTMLTextAreaElement | null; if (box && !(box.textContent || '').trim()) { box.textContent = _unsentText; try { autoResizeTextarea(box); } catch {} } }
         _unsentText = null;
     } finally {
-        for (const id of _leaseIds) releaseChatLease(id);
-        _leaseIds.clear();
+        for (const id of _myLeases) if (_leaseIds === _myLeases || !_leaseIds.has(id)) releaseChatLease(id);   // a chat the newer send also holds stays held
+        _myLeases.clear();
         endPreparation(prep);
         _sendsActive--;
     }

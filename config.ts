@@ -255,7 +255,9 @@ export function getEndpointContextTokens(ep: { provider?: string; model?: string
     const shared = getOAIContextTokens();
     try {
         const entry = ep?.model ? getAllModels().find((x: any) => x.provider === ep.provider && x.model === ep.model) : null;
-        if (entry && entry.contextK > 0) return Math.min(shared, entry.contextK * 1000);
+        // The shared setting (fg_openai_context) is the window of the local/custom server; a hosted model's own catalog window is not cut down to it (L7: a 200K-1M model was
+        // compacted as if it had 50K).
+        if (entry && entry.contextK > 0) return entry.provider === 'custom' || entry.provider === 'vllm' ? Math.min(shared, entry.contextK * 1000) : entry.contextK * 1000;
     } catch { /* no catalog yet: the shared setting */ }
     return shared;
 }

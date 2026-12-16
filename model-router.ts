@@ -549,11 +549,18 @@ export function _takesTools(spec: string): boolean {
     try { const i = spec.indexOf('|'); const m = (typeof getAllModels === 'function' ? getAllModels() : []).find((e: any) => e.provider === spec.slice(0, i) && e.model === spec.slice(i + 1)); return m?.tools !== false; }
     catch { return true; }
 }
+// How long a spec cannot be used, in ms: its cooldown or, when its known rpm/rpd quota is spent, the wait that quota names. A proactive refusal sets no cooldown, so selectors that
+// read the cooldown alone chose the spent model again at once and bounced between spent models until the instant-retry cap (L3).
+export function _unavailableMs(spec: string): number {
+    let ms = getCooldownRemaining(spec) * 1000;
+    try { const wait = knownLimitWaitMs(specToEndpoint(spec)); if (wait > ms) ms = wait; } catch { /* an endpoint that cannot be built has no known limit */ }
+    return ms;
+}
 export function _anyFreeSpec(currentKey: string): string | null {
     const list = getActiveMainModelList();
     for (const candidate of list) {
         if (candidate === currentKey || !_takesTools(candidate)) continue;
-        if (getCooldownRemaining(candidate) === 0) return candidate;
+        if (_unavailableMs(candidate) === 0) return candidate;
     }
     return null;
 }
@@ -568,7 +575,7 @@ export function _anyFreeSpec(currentKey: string): string | null {
 export function getRateLimitFallbackEndpoint(): any {
     const list = getActiveMainModelList();
     for (let i = 1; i < list.length; i++) {
-        if (_takesTools(list[i]) && getCooldownRemaining(list[i]) === 0) return specToEndpoint(list[i]);
+        if (_takesTools(list[i]) && _unavailableMs(list[i]) === 0) return specToEndpoint(list[i]);
     }
     return null;
 }
@@ -694,7 +701,7 @@ export function resolveWorkerModelSpec(workerModelSpec: string | null, role: any
 export function firstFreeEndpoint(): any {
     const list = getActiveMainModelList();
     for (const spec of list) {
-        if (getCooldownRemaining(spec) === 0) return specToEndpoint(spec);
+        if (_unavailableMs(spec) === 0) return specToEndpoint(spec);
     }
     return null;
 }
@@ -717,7 +724,7 @@ Object.assign(window, {
     _endpointCooldown, _endpointHits, _endpointNeedsProbe, _endpointSuccessSinceCooldown,
     RATE_LIMIT_COOLDOWN_MS, RATE_LIMIT_MAX_MS, RATE_LIMIT_PENALTY_MS,
     noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS,
-    knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, isCacheCapable,
+    knownLimitWaitMs, _unavailableMs, recordRequest, recordSuccess, recordCacheCapable, isCacheCapable,
     _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining,
     oaiEndpoint, specToEndpoint, _defaultEndpoint, firstFreeEndpoint, utilityEndpoint,
     _anyFreeSpec, _takesTools, getRateLimitFallbackEndpoint, _switchToFreeModel, _nextRotationSpec,

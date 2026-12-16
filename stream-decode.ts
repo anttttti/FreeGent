@@ -18,6 +18,7 @@
 // Follows the step-validator/…/model-router pattern: ES module, exports, window bridge.
 
 import { redactText } from './secrets.js';
+import { runtime } from './runtime.js';
 import { storedCredentialValues } from './stored-credentials.js';
 import { softStopPending, activeAbortController } from './state.js';
 import { asTransportError } from './retry.js';
@@ -98,7 +99,7 @@ const _chunks = (vs: any[]): any[] => vs.filter(v => v !== null && typeof v === 
 const _SSE_BREAK = /\r\n|\r(?!$)|\n/;
 
 const SSE_MAX_PENDING_CHARS = 2 * 1024 * 1024;
-export async function* readSSE(resp: any) {
+export async function* readSSE(resp: any, turnSignal?: AbortSignal) {
     // Safari < 14.1: response.body (ReadableStream) is null for fetch responses.
     // The Streams API was wired up to fetch only in Safari 14.1 (March 2021).
     // Fall back to a single resp.text() read, then parse SSE lines from the
@@ -106,7 +107,7 @@ export async function* readSSE(resp: any) {
     // The whole body is one read here, so its bound is the mid-stream idle limit as a total, and Stop ends the wait: a reply that kept the
     // connection open, or stalled without closing, left the turn pending for good (codex R332).
     if (!resp.body) {
-        const signal: AbortSignal | undefined = activeAbortController?.signal;
+        const signal: AbortSignal | undefined = turnSignal ?? activeAbortController?.signal;
         let timer: ReturnType<typeof setTimeout> | undefined, onAbort: (() => void) | undefined;
         const text: string = await Promise.race([
             resp.text().catch((e: any) => { throw asTransportError(e); }),
@@ -129,7 +130,7 @@ export async function* readSSE(resp: any) {
     const events = new SSEPayloads();
     // Stop must end the read even where the engine does not reject a pending read() when the request is aborted: with WebKit the
     // turn then never unwound, and every later send was refused as "already preparing" until the page was reloaded (campaign 5).
-    const signal: AbortSignal | undefined = activeAbortController?.signal;
+    const signal: AbortSignal | undefined = turnSignal ?? activeAbortController?.signal;
     let onAbort: (() => void) | undefined;
     const aborted = new Promise<never>((_, reject) => {
         if (!signal) return;
@@ -243,7 +244,7 @@ export function _degenerateTail(s: string, minChars = DEGENERATE_MIN_CHARS): str
 // A fetch_url URL this long is a runaway query, not an address.
 const _RUNAWAY_URL_RE = /"url"\s*:\s*"[^"]{2000}/;
 
-export async function streamOAICompat(resp: any, onChunk: any) {
+export async function streamOAICompat(resp: any, onChunk: any, turnSignal?: AbortSignal) {
     // Null prototype, and an index that is a non-negative integer: a chunk with index "__proto__" reached Object.prototype (codex R334).
     const tcMap: Record<string, any> = Object.create(null);
     const tcById: Record<string, number> = Object.create(null);   // a call's id -> its entry: a fragment that repeats an id already seen goes to that call, whatever index it carries (review of 1ce6f86)
@@ -274,7 +275,7 @@ export async function streamOAICompat(resp: any, onChunk: any) {
     };
     let hasReasoningField: boolean = false;
     let reasoningEnded: boolean    = false;
-    try { for await (const chunk of readSSE(resp)) {
+    try { for await (const chunk of readSSE(resp, turnSignal)) {
         // Redacted like _httpErrorFromResponse: an error event in a 200 stream reaches the chat too (codex review of 8182828).
         if (chunk.error) throw new Error(`HTTP 500: ${redactText(String(chunk.error.message || 'Stream error'), storedCredentialValues())}`);
         if (chunk.usage) usage = chunk.usage;
@@ -409,7 +410,9 @@ export async function streamOAICompat(resp: any, onChunk: any) {
         const _chars = _grown();
         usage = { ...(usage ?? {}), completion_tokens: usage?.completion_tokens ?? Math.round(_chars / 4) };
     }
-    if (!content && reasoningContent) { content = reasoningContent; onChunk('', 'output'); }
+    // EXPERIMENT no_reasoning_promote (L5): a reply that is only reasoning stays reasoning. By default it is shown and kept as the answer, which put the model's private chain of thought
+    // into the history and fed it to the tool-tag parser.
+    if (!content && reasoningContent && !runtime.experiment('no_reasoning_promote')) { content = reasoningContent; onChunk('', 'output'); }
     const tool_calls = Object.values(tcMap).filter(tc => tc.function.name);
     // Sanitize tool names and arguments.
     // Qwen3 sometimes embeds the full function-call signature in the name field, e.g.:
@@ -471,11 +474,20 @@ export async function streamOAICompat(resp: any, onChunk: any) {
         ...(degenerate && { degenerate }) };
 }
 
-export async function nonStreamOAICompat(resp: any, onChunk: any) {
+export async function nonStreamOAICompat(resp: any, onChunk: any, turnSignal?: AbortSignal) {
     // The connect timer is released once the headers arrive: a body that then stalls would hold the turn for good.
     let stall: ReturnType<typeof setTimeout>;
+    // Stop ends the wait at once (the idle timer alone left it up to SSE_IDLE_TIMEOUT_MS, L8).
+    const sig: AbortSignal | undefined = turnSignal ?? activeAbortController?.signal;
+    let onAbort: (() => void) | undefined;
     const j = await Promise.race([resp.json().catch((e: any) => { throw e instanceof SyntaxError ? e : asTransportError(e); }),   // a body that died is a transport fault (retried); a body that is not JSON is not
-        new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); })]).finally(() => clearTimeout(stall));
+        new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); }),
+        new Promise<never>((_, reject) => {
+            if (!sig) return;
+            const fail = () => { resp.body?.cancel?.().catch?.(() => {}); reject(new DOMException('The operation was aborted.', 'AbortError')); };
+            if (sig.aborted) return;   // a request sent under an already-stopped signal was refused by fetch itself; a body that is here is read
+            onAbort = fail; sig.addEventListener('abort', fail, { once: true });
+        })]).finally(() => { clearTimeout(stall); if (onAbort) sig?.removeEventListener('abort', onAbort); });
     if (j.error) throw new Error(redactText(String(j.error.message || 'Provider error'), storedCredentialValues()));   // a 200 JSON error envelope
     const msg = j.choices?.[0]?.message || {};
     let reasoning_content = msg.reasoning_content || msg.reasoning || '';
@@ -492,7 +504,7 @@ export async function nonStreamOAICompat(resp: any, onChunk: any) {
     }
     if (reasoning_content) onChunk(reasoning_content, 'thinking');
     if (content)           onChunk(content,            'output');
-    const effective = content || reasoning_content || null;
+    const effective = content || (runtime.experiment('no_reasoning_promote') ? null : reasoning_content) || null;   // see no_reasoning_promote above
     const tool_calls = (msg.tool_calls || []).filter(tc => tc.function?.name);
     const finish_reason: string | null = j.choices?.[0]?.finish_reason ?? null;
     // Preserve reasoning_content for history — vLLM re-inserts it as <think> via preserve_thinking.
@@ -504,14 +516,14 @@ export async function nonStreamOAICompat(resp: any, onChunk: any) {
 // Dispatches to streamOAICompat or nonStreamOAICompat based on content-type.
 // Callers should prefer this over the individual functions to avoid duplicating
 // the content-type branch.
-export async function decodeOAIResponse(resp: any, onChunk: any) {
+export async function decodeOAIResponse(resp: any, onChunk: any, turnSignal?: AbortSignal) {
     const ct = resp.headers?.get?.('content-type') ?? '';
     // A 200 web page (proxy error page, captive portal, wrong URL) is not a reply: say so instead of the JSON parser's
     // "Unexpected end of JSON input", which was retried as a server fault for as long as the retry limit allowed.
     if (/text\/html/i.test(ct)) throw new Error(`HTTP 200: the endpoint answered with a web page (${ct.split(';')[0].trim()}), not an API response. Check the endpoint URL and any proxy in front of it.`);
     return /text\/event-stream/i.test(ct)
-        ? streamOAICompat(resp, onChunk)
-        : nonStreamOAICompat(resp, onChunk);
+        ? streamOAICompat(resp, onChunk, turnSignal)
+        : nonStreamOAICompat(resp, onChunk, turnSignal);
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).

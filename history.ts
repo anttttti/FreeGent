@@ -125,7 +125,8 @@ function _summarizeToolResult(name: string, originalResult: any, truncatedResult
     if (!threshold) return truncatedResult;
     if (JSON.stringify(originalResult).length <= threshold) return truncatedResult;
 
-    if (name === 'read_file' && typeof originalResult.content === 'string') {
+    // A stub from truncateResultForHistory (step budget spent, six reads, already read) has no content: it stands, and the original is not put back over it (L6).
+    if (name === 'read_file' && typeof originalResult.content === 'string' && typeof truncatedResult?.content === 'string') {
         return _extractCodeBlocks(originalResult, threshold);
     }
 

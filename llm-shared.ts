@@ -1,7 +1,7 @@
 import { workflowMode, activeChatId, activeAbortController, setPendingAgentsContextInject, type AgentSession, defaultSession } from './state.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse } from './retry.js';
-import { knownLimitWaitMs, recordRequest, getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
+import { knownLimitWaitMs, _unavailableMs, recordRequest, getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
          firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload, buildRequestMessages, isCustomEndpoint, fnTagMessages, modelRefusesImages, stripImageParts } from './payload-builder.js';
@@ -209,7 +209,7 @@ function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = nu
         else if (isErr) _markFlatCooldown(ep, null);
         if (is429 || isErr) {
             const list: string[] = typeof getActiveMainModelList === 'function' ? getActiveMainModelList() : [];
-            const nextSpec = list.find((s: string) => s !== key && getCooldownRemaining(s) === 0);
+            const nextSpec = list.find((s: string) => s !== key && _unavailableMs(s) === 0);
             if (nextSpec) {
                 setEp(specToEndpoint(nextSpec));
                 onNote(`[${key}][${is429 ? 'rate limited' : 'server error'}: switching to ${nextSpec}]`);

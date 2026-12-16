@@ -339,7 +339,7 @@ const BUILTIN_RULES = [
         trigger_on_filetype: '.svg:msg, .png:msg, .jpg:msg, .jpeg:msg, .gif:msg, .webp:msg, .bmp:msg, .ico:msg, .avif:msg',
         trigger_on_media: 'image',
         body: '',
-        body_fn: () => enabledTools.has('generate_image') ? _IMAGE_BODY : _IMAGE_BODY_NO_GEN,
+        body_fn: () => isToolActive('generate_image') ? _IMAGE_BODY : _IMAGE_BODY_NO_GEN,
     },
     {
         name: 'audio',
@@ -617,7 +617,7 @@ Task files live in \`fg-tasks/NNN-slug.md\`; \`fg-tasks/ledger.md\` indexes them
         trigger: 'worker, parallel, delegate, researcher, coder, in parallel, multiple tasks, run_workers',
         trigger_on_history_tool: 'run_workers',
         body_fn: () => {
-            const webTools = [enabledTools.has('web_search') ? 'web_search' : '', enabledTools.has('fetch_url') ? 'fetch_url' : ''].filter(Boolean);
+            const webTools = [isToolActive('web_search') ? 'web_search' : '', isToolActive('fetch_url') ? 'fetch_url' : ''].filter(Boolean);
             return `## Workers
 
 **Spawn a worker when the subtask meets one or more of these:**
@@ -734,9 +734,9 @@ fetch_url({ url: "https://api.notion.com/v1/blocks/PAGE_ID/children", method: "P
                 '`language: "python"` is for Python source only. Shell commands — including `python3 -c "…"`, `python3 script.py` and heredocs — use `language: "bash"`.',
                 'Check `stderr` for tracebacks; `exit_code != 0` means failure.',
             ];
-            const _pyRead   = enabledTools.has('read_file');
-            const _pySearch = enabledTools.has('search_workspace');
-            const _pyList   = enabledTools.has('list_files');
+            const _pyRead   = isToolActive('read_file');
+            const _pySearch = isToolActive('search_workspace');
+            const _pyList   = isToolActive('list_files');
             if (_pyRead || _pySearch) {
                 const prefer = [_pyRead && '`read_file`', _pySearch && '`search_workspace`'].filter(Boolean).join(' / ');
                 pyRules.push(`For pure file reading or searching, prefer ${prefer}.`);
@@ -792,9 +792,9 @@ fetch_url({ url: "https://api.notion.com/v1/blocks/PAGE_ID/children", method: "P
                 'Prefer single multi-step scripts over chained execute_code calls to reduce round-trips.',
                 'Check `exit_code` — non-zero means failure; read `stderr` for the reason.',
             ];
-            const _bashRead   = enabledTools.has('read_file');
-            const _bashSearch = enabledTools.has('search_workspace');
-            const _bashGit    = enabledTools.has('run_git');
+            const _bashRead   = isToolActive('read_file');
+            const _bashSearch = isToolActive('search_workspace');
+            const _bashGit    = isToolActive('run_git');
             if (_bashRead || _bashSearch) {
                 const prefer = [_bashRead && '`read_file`', _bashSearch && '`search_workspace`'].filter(Boolean).join(' / ');
                 bashRules.push(`For pure file reading or searching, prefer ${prefer}.`);
@@ -825,8 +825,8 @@ fetch_url({ url: "https://api.notion.com/v1/blocks/PAGE_ID/children", method: "P
             const hasNative  = runtime.hasNativeExec;
             const hasPyodide = pyodideStatus === 'ready' || pyodideStatus === 'loading';
             const hasLocal   = typeof getSandboxProvider === 'function' && getSandboxProvider() === 'local';
-            const hasExec    = enabledTools.has('execute_code');
-            const hasRead    = enabledTools.has('read_file');
+            const hasExec    = isToolActive('execute_code');
+            const hasRead    = isToolActive('read_file');
 
             const parts: string[] = [];
 
@@ -848,7 +848,7 @@ read_file(path="data.xlsx")     → CSV-style text, one block per sheet
                 return parts.join('\n\n') + '\n\n*Modification requires a Python runtime (execute_code).*';
             }
 
-            const hasWrite = enabledTools.has('write_file');
+            const hasWrite = isToolActive('write_file');
 
             if (hasNative && hasWrite) {
                 parts.push(`### Writing / Modifying — native python3
