@@ -55,7 +55,7 @@ function _loadCM() {
     return _cmPromise;
 }
 
-function _pickLanguage(filename, mods) {
+function _pickLanguage(filename: any, mods: any) {
     const ext = (filename.split('.').pop() || '').toLowerCase();
     if (['js','mjs','cjs'].includes(ext))       return mods.langJS();
     if (ext === 'tsx')                          return mods.langJS({ typescript: true, jsx: true });
@@ -113,7 +113,7 @@ export async function _loadLazyLanguage(spec: LazyLang, importer: (module: strin
 
 // Where the editor library cannot load (an old browser, a blocked CDN) the file is still editable: a text box with the little of the EditorView
 // interface the tabs use (state.doc, dispatch of a whole-text replacement, destroy), so saving, the dirty mark and external-change handling work as before.
-export function _plainEditor(container, content, { onSave, onChange }: { onSave?: (c: string) => void; onChange?: (c: string) => void }) {
+export function _plainEditor(container: any, content: any, { onSave, onChange }: { onSave?: (c: string) => void; onChange?: (c: string) => void }) {
     const ta = document.createElement('textarea');
     ta.className = 'file-panel-textarea';
     ta.value = content;
@@ -143,11 +143,11 @@ export function _plainEditor(container, content, { onSave, onChange }: { onSave?
 
 // Returns the EditorView, or null if CM fails to load (falls back to plain <pre>).
 // Options: onSave(content), onChange(content), readOnly (bool)
-async function createEditor(container, filename, content, { onSave, onChange, readOnly = false }: { onSave?: (content: string) => void; onChange?: (content: string) => void; readOnly?: boolean } = {}) {
+async function createEditor(container: any, filename: any, content: any, { onSave, onChange, readOnly = false }: { onSave?: (content: string) => void; onChange?: (content: string) => void; readOnly?: boolean } = {}) {
     let mods: Awaited<ReturnType<typeof _loadCM>>;
     try {
         mods = await _loadCM();
-    } catch (err) {
+    } catch (err: any) {
         console.warn('[editor] CodeMirror failed to load, using a plain text box:', err.message);
         if (!readOnly) return _plainEditor(container, content, { onSave, onChange });
         const pre = document.createElement('pre');
@@ -171,7 +171,7 @@ async function createEditor(container, filename, content, { onSave, onChange, re
 
     if (onSave) {
         extensions.push(EditorView.domEventHandlers({
-            keydown(event, view) {
+            keydown(event: any, view: any) {
                 if ((event.ctrlKey || event.metaKey) && event.key === 's') {
                     event.preventDefault();
                     onSave(view.state.doc.toString());
@@ -182,7 +182,7 @@ async function createEditor(container, filename, content, { onSave, onChange, re
     }
 
     if (onChange) {
-        extensions.push(EditorView.updateListener.of(update => {
+        extensions.push(EditorView.updateListener.of((update: any) => {
             if (update.docChanged) onChange(update.view.state.doc.toString());
         }));
     }
@@ -195,7 +195,7 @@ async function createEditor(container, filename, content, { onSave, onChange, re
     return view;
 }
 
-function setEditorContent(view, content) {
+function setEditorContent(view: any, content: any) {
     if (!view) return;
     view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: content }

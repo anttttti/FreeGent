@@ -36,7 +36,7 @@ function _balanced(text: string, open: string, close: string): string | null {
     }
     return null;
 }
-function _drJson(text, want = 'any') {
+function _drJson(text: any, want = 'any') {
     if (typeof text !== 'string' || !text) return null;
     const fenced = text.match(/```(?:json)?\s*\n?([\s\S]*?)```/);
     const candidates = [];
@@ -55,7 +55,7 @@ function _drJson(text, want = 'any') {
     return null;
 }
 
-async function _drPlan(question, signal?: AbortSignal) {
+async function _drPlan(question: any, signal?: AbortSignal) {
     const prompt = `${_drDateContext()}
 
 You are a research strategist. Before searching, break this question down.
@@ -73,7 +73,7 @@ Return ONLY the JSON object.`;
     return _drJson(resp, 'object');
 }
 
-export async function _drQueries(state) {
+export async function _drQueries(state: any) {
     const roundInstruction = state.round === 1
         ? 'This is the first round — cover the main sub-questions broadly.'
         : `Target ONLY what the report is still missing. Known gaps: ${state.gaps || '(reassess from the report)'}. Do not repeat earlier queries: ${[...state.pastQueries].slice(-12).join('; ')}`;
@@ -97,9 +97,9 @@ Return ONLY a JSON array of query strings.`;
 
 // Run all queries in parallel; return deduped results [{title,url,snippet,hits}] ranked by
 // how many distinct queries surfaced the URL (cross-query hits = likely central source).
-export async function _drSearch(queries, visited) {
-    const settled = await Promise.all(queries.map(q =>
-        executeToolAsync('web_search', { query: q }).catch(e => ({ error: e.message }))
+export async function _drSearch(queries: any, visited: any) {
+    const settled = await Promise.all(queries.map((q: any) =>
+        executeToolAsync('web_search', { query: q }).catch((e: any) => ({ error: e.message }))
     ));
     const byUrl = new Map();
     for (const res of settled) {
@@ -141,7 +141,7 @@ ${chunk}`,
 }
 
 // Fetch one page and extract passages relevant to the question. Returns '' when nothing useful.
-async function _drExtractPage(question, page, turnSignal?: AbortSignal) {
+async function _drExtractPage(question: any, page: any, turnSignal?: AbortSignal) {
     let res: Record<string, any> | undefined;
     try { res = await executeToolAsync('fetch_url', { url: page.url }); } catch { page.fetchFailed = true; return ''; }
     const text = typeof res?.content === 'string' ? res.content : '';
@@ -152,7 +152,7 @@ async function _drExtractPage(question, page, turnSignal?: AbortSignal) {
 
 // Integrate this round's findings into the evolving report. The model appends a GAPS
 // line that drives the next round's queries — "GAPS: none" ends the loop early.
-export async function _drSynthesize(state, findings) {
+export async function _drSynthesize(state: any, findings: any) {
     const prompt = `${_drDateContext()}
 
 You are updating an evolving research report.
@@ -209,7 +209,7 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
     if (!question) return { error: 'deep_research: question is required' };
     if (question.length > 4000) question = question.slice(0, 4000);   // every round sends it to the model again: a pasted document would be paid for many times over (ZE33 DR1)
     const maxRounds = Math.min(Math.max(1, Number(max_rounds) || _DR_MAX_ROUNDS), 6);
-    const _step = msg => activePlaceholder?.addSystemStep?.(msg);
+    const _step = (msg: any) => activePlaceholder?.addSystemStep?.(msg);
 
     const state: any = {
         question, plan: null, report: '', gaps: '', round: 0,

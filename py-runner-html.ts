@@ -3,8 +3,8 @@
 import { isBinaryExt } from './mime.js';
 import { PYODIDE_CDN } from './pyodide-version.js';
 
-export function buildPyRunnerHtml(filename, code, files) {
-    const sj = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+export function buildPyRunnerHtml(filename: any, code: any, files: any) {
+    const sj = (v: any) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 
     // Split text vs binary files for Pyodide FS
     const textFiles = Object.create(null), binFiles = Object.create(null);
@@ -24,7 +24,7 @@ export function buildPyRunnerHtml(filename, code, files) {
 
     const imports = Array.from(new Set(
         (code.match(/^(?:import|from)\s+(\w+)/gm) || [])
-            .map(m => m.replace(/^(?:import|from)\s+/, '').split(/\s/)[0])
+            .map((m: any) => m.replace(/^(?:import|from)\s+/, '').split(/\s/)[0])
     ));
 
     // Pre-compute Python snippets that reference workDir (so the inner iframe JS is constant-only)
@@ -34,7 +34,7 @@ export function buildPyRunnerHtml(filename, code, files) {
     const localCheckPy = `import sys, importlib.util, os\ndef _il(n):\n    for b in ['/workspace', ${pyDir}]:\n        if os.path.exists(b+'/'+n+'.py') or os.path.isdir(b+'/'+n): return True\n    return False\n[m for m in ${JSON.stringify(imports)} if importlib.util.find_spec(m) is None and not _il(m)]\n`;
     const chdirPy = `import os\nos.chdir(${pyDir})\n`;
 
-    const fnEsc = filename.replace(/[<>&]/g, c => c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;');
+    const fnEsc = filename.replace(/[<>&]/g, (c: any) => c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;');
 
     return `<!DOCTYPE html>
 <html>

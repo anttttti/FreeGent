@@ -175,6 +175,10 @@
     "convo-log.ts",
     "history.ts",
     "post-turn.ts",
-    "tasks.ts"
+    "tasks.ts",
+    "deep-research.ts",
+    "editor.ts",
+    "py-runner-html.ts",
+    "skill-guidance.ts"
   ]
 }

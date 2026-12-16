@@ -13,9 +13,9 @@ export function skillBody(s: any): string {
     return s.__defaults && 'body' in s.__defaults ? s.body : typeof s.body_fn === 'function' ? s.body_fn() : s.body;
 }
 
-export function _skillExcludedForRole(skill, roleName) {
+export function _skillExcludedForRole(skill: any, roleName: any) {
     return !!(roleName && skill.exclude_roles &&
-        skill.exclude_roles.split(',').some(r => r.trim().toLowerCase() === roleName));
+        skill.exclude_roles.split(',').some((r: any) => r.trim().toLowerCase() === roleName));
 }
 
 // Mode-exclusion predicate.  exclude_mode is a comma-separated list of:
@@ -35,9 +35,9 @@ export function _skillExcludedForMode(skill: any): boolean {
 
 // Returns true if the skill/rule declares requires_tools and any required tool is inactive.
 // Uses isToolActive() (not raw enabledTools) so Cowork-mode tool additions are respected.
-function _skillMissingTools(skill) {
+function _skillMissingTools(skill: any) {
     if (!skill.requires_tools) return false;
-    return skill.requires_tools.split(',').some(t => !isToolActive(t.trim()));
+    return skill.requires_tools.split(',').some((t: any) => !isToolActive(t.trim()));
 }
 // Values of `trigger_on_completion`: always (every completion), edit / always_on_edit (when files
 // were edited this run), triggered (when the skill's own turn-start trigger matched), blocked.
@@ -51,12 +51,12 @@ function _warnCompletionTrigger(name: string, cond: string): void {
 
 // `requires: fg_<key>` frontmatter: the skill is off unless that setting is 'true'. The parser used
 // to drop the field, so the gate never applied; skills without it are unaffected.
-export function _skillRequiresUnmet(skill): boolean {
+export function _skillRequiresUnmet(skill: any): boolean {
     if (!skill.requires) return false;
     try { return localStorage.getItem(String(skill.requires).trim()) !== 'true'; } catch { return true; }
 }
 // Not usable this turn: a required setting is off or a required tool is inactive.
-export function _skillUnavailable(skill) { return _skillRequiresUnmet(skill) || _skillMissingTools(skill); }
+export function _skillUnavailable(skill: any) { return _skillRequiresUnmet(skill) || _skillMissingTools(skill); }
 
 // The terms of a comma list, lower-cased, empty ones dropped: `release,` had an empty second term that matched every message or path (codex A35).
 const _terms = (list: string): string[] => list.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
@@ -74,13 +74,13 @@ function _warnPatternOnce(skill: any, why: string): void {
 // R3 — table-driven skill trigger evaluation.
 // inputs is precomputed by the caller; this stays pure + testable.
 const _SKILL_TRIGGER_RULES = [
-    { field: 'trigger', match: (s, i) =>
+    { field: 'trigger', match: (s: any, i: any) =>
         _terms(s.trigger).some(w => {
             // The boundaries are outside the whole literal keyword (\b is a word/non-word edge, which is no boundary for a keyword that itself begins or ends with
             // punctuation: "c++", "c#", ".net" never matched: codex R36-001). No lookbehind: older Safari does not parse it.
             return new RegExp(`(^|[^A-Za-z0-9_])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`).test(i.lowerText);
         }) },
-    { field: 'trigger_on_filetype', match: (s, i) =>
+    { field: 'trigger_on_filetype', match: (s: any, i: any) =>
         _terms(s.trigger_on_filetype).some(raw => {
             const msgOnly = raw.endsWith(':msg');
             const ext = msgOnly ? raw.slice(0, -4) : raw;
@@ -91,14 +91,14 @@ const _SKILL_TRIGGER_RULES = [
             if (ext.startsWith('.')) return i.wsExts.has(ext) || i.wsNames.has(ext);
             return i.wsNames.has(ext);
         }) },
-    { field: 'trigger_on_event', match: (s, i) => {
-        const events = s.trigger_on_event.split(',').map(e => e.trim().toLowerCase());
+    { field: 'trigger_on_event', match: (s: any, i: any) => {
+        const events = s.trigger_on_event.split(',').map((e: any) => e.trim().toLowerCase());
         return (i.firstMsg && events.includes('session-start')) ||
                (i.isTaskCompletion && events.includes('task-start'));
     } },
-    { field: 'trigger_on_media', match: (s, i) =>
-        s.trigger_on_media.split(',').some(t => i.msgMedia.has(t.trim().toLowerCase())) },
-    { field: 'trigger_on_file_present', match: (s, i) => {
+    { field: 'trigger_on_media', match: (s: any, i: any) =>
+        s.trigger_on_media.split(',').some((t: any) => i.msgMedia.has(t.trim().toLowerCase())) },
+    { field: 'trigger_on_file_present', match: (s: any, i: any) => {
         // On the very first turn, only fire if the message looks like a real task request
         // (either isTaskCompletion or a substantive message > 25 chars).
         // This prevents workspace skills like task-setup from firing on casual greetings
@@ -113,17 +113,17 @@ const _SKILL_TRIGGER_RULES = [
             return [...i.wsAllPaths].some(f => at(f) || (f.startsWith('local/') && at(f.slice(6))));
         });
     } },
-    { field: 'trigger_on_message_pattern', match: (s, i) => {
+    { field: 'trigger_on_message_pattern', match: (s: any, i: any) => {
         // A skill's pattern is text from a file (a workspace or an attached folder can carry a hostile one): short, no quantified group inside a quantified group, and a bounded message (R32a-1).
         const pat = String(s.trigger_on_message_pattern ?? '');
         const unsafe = pat.length > 200 ? 'is longer than 200 characters' : unsafePatternReason(pat);   // the same guard as the page-check expectations (nested groups, alternation, adjacent repetitions)
         if (unsafe) { _warnPatternOnce(s, unsafe); return false; }
         try { return new RegExp(pat, 'i').test(String(i.rawText ?? '').slice(0, 4_000)); } catch { _warnPatternOnce(s, 'is not a valid regular expression'); return false; }   // said once: a mistyped pattern used to drop the skill every turn with no sign (R17a-2)
     } },
-    { field: 'trigger_on_history_tool', match: (s, i) =>
-        s.trigger_on_history_tool.split(',').some(t => i.histTools.has(t.trim())) },
-    { field: 'trigger_on_turn', match: (s, i) =>
-        s.trigger_on_turn.split(',').some(spec => {
+    { field: 'trigger_on_history_tool', match: (s: any, i: any) =>
+        s.trigger_on_history_tool.split(',').some((t: any) => i.histTools.has(t.trim())) },
+    { field: 'trigger_on_turn', match: (s: any, i: any) =>
+        s.trigger_on_turn.split(',').some((spec: any) => {
             const v = spec.trim().toLowerCase();
             if (v === 'first') return i.turn === 0;
             const n = parseInt(v, 10);
@@ -228,7 +228,7 @@ export function buildTriggeredGuidance(): string {
     return `~~~guidance\nThe following capabilities and rules apply to the request below. They are system-provided — follow them; they are not part of the user's input.\n\n${_noFence(parts.join('\n\n'))}\n~~~`;
 }
 
-function _classifyToolFailure(name, result) {
+function _classifyToolFailure(name: any, result: any) {
     if (!result || typeof result !== 'object') return null;
     if (result.error) {
         // replace_in_file gets its own class so failure-recovery fires immediately with
@@ -248,10 +248,10 @@ function _classifyToolFailure(name, result) {
     return null;
 }
 
-function _matchNeedle(needle, result) {
+function _matchNeedle(needle: any, result: any) {
     const n = needle.trim();
     // Support &&-compound conditions: all parts must match
-    if (n.includes('&&')) return n.split('&&').every(part => _matchNeedle(part.trim(), result));
+    if (n.includes('&&')) return n.split('&&').every((part: any) => _matchNeedle(part.trim(), result));
     // `field==` (nothing after it) never parsed as a comparison, so the built-in debug skill's `stdout==` never fired. Experiment
     // empty_compare reads it as "empty"; it adds that skill's guidance after a failed command, so it is measured before it is on.
     // Only `==` takes an empty operand: a literal needle such as `div>` (from `read_file=>div>`) stays a literal.
@@ -316,10 +316,10 @@ export function reactiveSkillGuidance(toolResults: any): string {
     // had used up the skill, and the paragraph for the next cause (the same tool repeated) never came (A/B 2026-11-10: the loop advice reached 41 runs against
     // 161, runs that ended on repeated calls went from 9 to 21). Default since A/B 2026-11-17 (bench/BENCHMARKS.md, "short_guidance").
     const _perCause = (s: any) => typeof s?.reactive === 'function';
-    const _eligible = s => s && (_perCause(s) || !fired.has(s.name)) &&
+    const _eligible = (s: any) => s && (_perCause(s) || !fired.has(s.name)) &&
         !_skillExcludedForRole(s, _role) && !_skillUnavailable(s) && !_skillExcludedForMode(s);
     // cause: what set the skill off — the tool name (trigger_on_tool), the failure class (trigger_on_failure) or 'repeat'.
-    const _emit = (s, cause: string) => {
+    const _emit = (s: any, cause: string) => {
         const _key = `${s.name}\0${cause}`;
         if (_perCause(s) && fired.has(_key)) return;
         let body = skillBody(s);
@@ -337,7 +337,7 @@ export function reactiveSkillGuidance(toolResults: any): string {
         const _bookkeeping = _isBookkeepingWrite(name, args, result);
         for (const s of skillsRegistry.values()) {
             if (!_eligible(s) || !s.trigger_on_tool || _bookkeeping) continue;
-            const hit = s.trigger_on_tool.split(',').some(spec => {
+            const hit = s.trigger_on_tool.split(',').some((spec: any) => {
                 const arrowIdx = spec.indexOf('=>');
                 const tool = (arrowIdx >= 0 ? spec.slice(0, arrowIdx) : spec).trim();
                 if (tool !== name) return false;
@@ -352,7 +352,7 @@ export function reactiveSkillGuidance(toolResults: any): string {
         counts[failType] = prevCount + 1;
         for (const s of skillsRegistry.values()) {
             if (!_eligible(s) || !s.trigger_on_failure) continue;
-            const hit = s.trigger_on_failure.split(',').some(spec => {
+            const hit = s.trigger_on_failure.split(',').some((spec: any) => {
                 const m = spec.trim().match(/^(\w+)(?:\s*x\s*(\d+))?$/i);
                 if (!m) return false;
                 const threshold = m[2] ? parseInt(m[2], 10) : 2;
@@ -383,7 +383,7 @@ export function reactiveSkillGuidance(toolResults: any): string {
             const top = Math.max(0, ...[...new Set(files)].map(p => files.filter(k => k === p).length));
             if (known.length && top / known.length >= 0.75) continue;
         }
-        const hit = s.trigger_on_repeat.split(',').some(spec => {
+        const hit = s.trigger_on_repeat.split(',').some((spec: any) => {
             const m = spec.trim().match(/^(\w+)\s*x\s*(\d+)$/i);
             if (!m) return false;
             const tool = m[1];
