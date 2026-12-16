@@ -36,6 +36,7 @@ import { isTaskPath, isTaskFile, isScratchTask, canonTaskStatus, isLedgerPath, T
 import { parseFrontmatter } from './frontmatter.js';
 import { rootPageOf, destructiveGitReason, pseudoToolInShell, doubledBackslashGrowth, overEscapedRegexLiterals, escapedLineBreaks, unescapeOnce } from './detectors.js';
 import { _knownToolNames } from './model-caps.js';
+import { rmLang, rmSymbols } from './repo-map-symbols.js';
 import { taskPolicy } from './task-policy.js';
 import { checkSyntax, syntaxCheckable } from './syntax-check.js';
 import { noteSeen, seenShare, assistLocate, alreadyAt, trimBoundaryDup } from './edit-assist.js';
@@ -43,97 +44,8 @@ import { noteSeen, seenShare, assistLocate, alreadyAt, trimBoundaryDup } from '.
 
 // Browser JavaScript execute_code: a stuck script restarts the sandbox after this long.
 const JS_SANDBOX_TIMEOUT_MS = 60_000;      // the sandbox is for short scripts; longer work belongs in bash/Python in the background
-const JS_SANDBOX_NOTICE_MS  = 10_000;      // after this long, say that Stop cancels it
+const JS_SANDBOX_NOTICE_MS  = 10_000;
 
-const _REPO_MAP_EXT = {
-    js:'javascript', jsx:'javascript', mjs:'javascript', cjs:'javascript',
-    ts:'typescript', tsx:'typescript',
-    py:'python', pyw:'python',
-    go:'go', rs:'rust', java:'java',
-    c:'c', h:'c', cpp:'cpp', cc:'cpp', cxx:'cpp', hpp:'cpp',
-    rb:'ruby', php:'php', swift:'swift', kt:'kotlin', kts:'kotlin',
-    cs:'csharp', sh:'bash', bash:'bash', sql:'sql',
-};
-
-function _rmLang(filename) {
-    return _REPO_MAP_EXT[filename.split('.').pop()?.toLowerCase() || ''] || null;
-}
-
-function _rmStripComments(content, lang) {
-    if (lang === 'javascript' || lang === 'typescript') {
-        content = content.replace(/\/\*[\s\S]*?\*\//g, ' ');
-        content = content.replace(/\/\/[^\n]*/g, '');
-    } else if (lang === 'python' || lang === 'ruby') {
-        content = content.replace(/#[^\n]*/g, '');
-    }
-    return content;
-}
-
-function _rmSymbols(content, lang) {
-    content = _rmStripComments(content, lang);
-    const nodes = [];
-    const add = (name, type) => nodes.push({ label: name, type });
-    if (lang === 'javascript' || lang === 'typescript') {
-        let m;
-        const fnDecl = /(?:^|[\s;{}(,])\bfunction\s+(\w+)\s*[\w<(]/gm;
-        while ((m = fnDecl.exec(content)) !== null) add(m[1], 'function');
-        const arrow = /(?:^|[\s;{}])(?:export\s+)?(?:async\s+)?const\s+(\w+)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[\w$_]+)\s*=>/gm;
-        while ((m = arrow.exec(content)) !== null) add(m[1], 'function');
-        const cls = /(?:^|[\s;{}])(?:export\s+)?(?:abstract\s+)?class\s+(\w+)/gm;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-        const iface = /(?:^|[\s;{}])(?:export\s+)?interface\s+(\w+)/gm;
-        while ((m = iface.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'python') {
-        let m;
-        const fn = /^(?:async\s+)?def\s+(\w+)\s*\(/gm;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const cls = /^class\s+(\w+)/gm;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'go') {
-        let m;
-        const fn = /^func\s+(?:\([^)]+\)\s+)?(\w+)\s*[(<]/gm;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const typ = /^type\s+(\w+)\s+(?:struct|interface)/gm;
-        while ((m = typ.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'rust') {
-        let m;
-        const fn = /(?:^|\s)(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*[<(]/gm;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const st = /(?:^|\s)(?:pub\s+)?(?:struct|enum|trait)\s+(\w+)/gm;
-        while ((m = st.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'java') {
-        let m;
-        const fn = /(?:public|private|protected|static|final|native|synchronized|abstract)\s+(?:[\w<>\[\]]+\s+)+(\w+)\s*\([^)]*\)\s*(?:throws[^{]+)?\{/g;
-        while ((m = fn.exec(content)) !== null) { if (!['if','while','for','switch'].includes(m[1])) add(m[1], 'function'); }
-        const cls = /(?:public|private|protected)?\s+(?:abstract\s+)?(?:class|interface)\s+(\w+)/g;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'csharp') {
-        let m;
-        const fn = /(?:public|private|protected|internal|static|virtual|override|abstract)\s+(?:async\s+)?[\w<>\[\]?]+\s+(\w+)\s*\([^)]*\)\s*(?:where[^{]+)?\{/g;
-        while ((m = fn.exec(content)) !== null) { if (!['if','while','for','switch','using','lock'].includes(m[1])) add(m[1], 'function'); }
-        const cls = /(?:public|private|protected|internal)?\s+(?:abstract\s+|sealed\s+)?class\s+(\w+)/g;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'ruby') {
-        let m;
-        const fn = /^\s*def\s+(\w+[?!]?)/gm;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const cls = /^class\s+(\w+)/gm;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'swift') {
-        let m;
-        const fn = /(?:func|init)\s+(\w+)\s*[<(]/g;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const cls = /(?:class|struct|enum|protocol)\s+(\w+)/g;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    } else if (lang === 'kotlin') {
-        let m;
-        const fn = /(?:fun|suspend fun)\s+(\w+)\s*[<(]/g;
-        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
-        const cls = /(?:class|object|interface|data class|sealed class)\s+(\w+)/g;
-        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
-    }
-    return nodes;
-}
 
 
 // path → what the file was before each write. `existed` keeps "the file was absent" apart from "the
@@ -940,7 +852,7 @@ async function _handleAstQuery(args: any) {
         if (typeof args.path !== 'string' || !args.path) return { error: 'ast_query: missing required argument "path". Use: ast_query({"path": "src/app.js", "query": "symbols"})' };
         const content = await agentReadFile(args.path).catch(() => null);
         if (content === null) return { error: `ast_query: file not found: ${args.path}` };
-        const lang = _rmLang(args.path);
+        const lang = rmLang(args.path);
         if (!lang) return { error: `ast_query: unsupported file type: ${args.path}` };
         const results = _astQueryContent(content, lang, args.query || 'symbols');
         const text = _astFormatResults(results, args.query || 'symbols', args.path);
@@ -1221,13 +1133,13 @@ async function _handleRepoMap(args: any) {
         // Without a path_filter, cap to avoid multi-minute scans on large repos.
         // With a filter, allow more — the user has already narrowed the scope.
         const FILE_LIMIT = filter ? _REPO_MAP_LIMIT_FILTERED : _REPO_MAP_LIMIT_UNFILTERED;
-        const eligible = files.filter(f => (!filter || f.name.toLowerCase().includes(filter)) && _rmLang(f.name));
+        const eligible = files.filter(f => (!filter || f.name.toLowerCase().includes(filter)) && rmLang(f.name));
         const truncated = eligible.length > FILE_LIMIT;
         const toScan = truncated ? eligible.slice(0, FILE_LIMIT) : eligible;
         const lines = [];
         for (const f of toScan) {
             const content = await agentReadFile(f.name).catch(() => '');
-            const symbols = _rmSymbols(content, _rmLang(f.name));
+            const symbols = rmSymbols(content, rmLang(f.name));
             if (!symbols.length) continue;
             const classes = symbols.filter(s => s.type === 'class').map(s => `[${s.label}]`);
             const fns     = symbols.filter(s => s.type === 'function').map(s => s.label + '()');

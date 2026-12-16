@@ -41,6 +41,7 @@
     "node-sqlite-adapter.ts",
     "tui-input-log.ts",
     "address-class.ts",
+    "repo-map-symbols.ts",
     "providers.ts",
     "path-norm.ts",
     "turn-protocol.ts",
