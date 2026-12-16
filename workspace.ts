@@ -59,7 +59,7 @@ const _mimeOf = mimeOfName;
 const _uint8ToBase64 = bytesToBase64;
 const _base64ToUint8 = base64ToBytes;
 
-let db: IDBDatabase | null              = null;
+let db: IDBDatabase              = null as any;   // null until the database is opened: callers check it
 let fsaHandle: FileSystemDirectoryHandle | null       = null; // File System Access directory handle
 let pendingFsaHandle: FileSystemDirectoryHandle | null = null; // stored handle awaiting user permission gesture
 
@@ -75,7 +75,7 @@ async function startFsaSync() {
     // Seed initial mtimes so first poll doesn't flag everything as changed
     const names = await listFsaFiles();
     if (gen !== _fsaSyncGen) return;
-    await Promise.all(names.map(async name => {
+    await Promise.all(names.map(async (name: any) => {
         if (name.endsWith('/')) { fsaSyncMtimes.set(name, 0); return; }
         try { const m = await getFsaMtime(name); if (gen === _fsaSyncGen) fsaSyncMtimes.set(name, m); } catch {}
     }));
@@ -91,7 +91,7 @@ function stopFsaSync() {
     fsaSyncSizes = new Map();
 }
 
-async function getFsaMtime(name) {
+async function getFsaMtime(name: any) {
     const { dir, filename } = await fsaNavigate(name);
     const fh   = await dir.getFileHandle(filename);
     const file = await fh.getFile();
@@ -125,7 +125,7 @@ async function _pollFsaChangesOnce() {
             if (name === 'AGENTS.md') agentsFileChanged = true;
         };
 
-        await Promise.all(names.map(async name => {
+        await Promise.all(names.map(async (name: any) => {
             if (name.endsWith('/')) {
                 // Directory sentinel — track by presence only, no mtime comparison
                 if (!prevKeys.has(name)) { listChanged = true; fsaSyncMtimes.set(name, 0); }
@@ -151,13 +151,13 @@ async function _pollFsaChangesOnce() {
                 // A bare path the workspace store mirrors was edited on disk: the store's copy is refreshed, or the next read answers with the old text and the next write puts it
                 // back over the person's edit (T1). Text only; a binary or document record is left to its own readers.
                 if (typeof content === 'string' && !_isDocExt(name)) {
-                    try { const rec = await readWorkspaceFile(name); if (rec && rec.encoding !== 'base64' && rec.content !== content) await writeWorkspaceFile(name, content, null, undefined); } catch (e) { console.warn('[FSA] could not refresh the workspace copy of', name, e); }
+                    try { const rec = await readWorkspaceFile(name); if (rec && rec.encoding !== 'base64' && rec.content !== content) await writeWorkspaceFile(name, content, null, undefined); } catch (e: any) { console.warn('[FSA] could not refresh the workspace copy of', name, e); }
                 }
                 fsaSyncMtimes.set(name, mtime);
                 notifyLocalFileChanged?.('local/' + name, content);
                 if (isTaskPath(name))  taskFileChanged  = true;
                 markSetup(name);
-            } catch (e) { console.warn('[FSA] could not read the changed file, will try again:', name, e); }   // not acknowledged: the next poll sees the change again
+            } catch (e: any) { console.warn('[FSA] could not read the changed file, will try again:', name, e); }   // not acknowledged: the next poll sees the change again
         }));
 
         if (taskFileChanged)  (window as any).refreshTasks?.();
@@ -191,8 +191,8 @@ async function initDB() {
             // task status writes (and every file write) failed over and over. Drop it so the next
             // call reopens.
             const d = db;
-            d.onclose = () => { if (db === d) db = null; };
-            d.onversionchange = () => { try { d.close(); } catch {} if (db === d) db = null; };
+            d.onclose = () => { if (db === d) db = null as any; };
+            d.onversionchange = () => { try { d.close(); } catch {} if (db === d) db = null as any; };
             resolve(db);
         };
         req.onerror   = () => reject(req.error);
@@ -215,7 +215,7 @@ function _resyncImportedLocal(): Promise<void> {
 async function ensureDB() {
     if (db) {
         try { db.transaction(STORE, 'readonly').abort(); return; }   // cheap liveness probe
-        catch { db = null; }
+        catch { db = null as any; }
     }
     if (!_dbOpening) _dbOpening = initDB().then(() => _resyncImportedLocal()).finally(() => { _dbOpening = null; });
     await _dbOpening;
@@ -230,7 +230,7 @@ async function listWorkspaceFiles() {
     });
 }
 
-export async function readWorkspaceFile(name) {
+export async function readWorkspaceFile(name: any) {
     await ensureDB();
     return new Promise<any>((resolve, reject) => {
         const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(name);
@@ -239,7 +239,7 @@ export async function readWorkspaceFile(name) {
     });
 }
 
-async function writeWorkspaceFile(name, content, lastModified = null, encoding = null) {
+async function writeWorkspaceFile(name: any, content: any, lastModified: any = null, encoding: any = null) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         // size in bytes: decoded for base64 records, UTF-8 for text (not the stored string length)
@@ -343,14 +343,14 @@ async function applyWorkspaceBatch(writes: Array<{ name: string; content: string
                 for (const id of new Set(opts.checkpoints.map(r => r.chatId))) ck.delete(IDBKeyRange.bound(`${id}/`, `${id}/￿`));
                 for (const r of opts.checkpoints) ck.put(r);
             }
-        } catch (e) {
+        } catch (e: any) {
             try { tx.abort(); } catch {}
             reject(e);
         }
     });
 }
 
-async function deleteWorkspaceFile(name) {
+async function deleteWorkspaceFile(name: any) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         const transaction = db.transaction(STORE, 'readwrite');
@@ -372,7 +372,7 @@ function fsaSupported() {
     return 'showDirectoryPicker' in window && window.isSecureContext;
 }
 
-async function saveFsaHandle(handle) {
+async function saveFsaHandle(handle: any) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         const tx = db.transaction(HDL_STORE, 'readwrite');
@@ -407,9 +407,9 @@ async function clearFsaHandle() {
 
 // A checkpoint tells a changed file from an unchanged one by this hash. The 32-bit hash it used (`length:h`) gave the same value for
 // `x = Aa;` and `x = BB;`, so an edit of that kind was never checkpointed. The first checkpoint after the change lists every file once as modified.
-function _ckptHash(s) { return s == null ? '' : hashContent(s); }
+function _ckptHash(s: any) { return s == null ? '' : hashContent(s); }
 
-async function _getCkptsForChat(chatId) {
+async function _getCkptsForChat(chatId: any) {
     await ensureDB();
     return new Promise<any>((resolve, reject) => {
         // Records are keyed `${chatId}/${ckptId}`: read that key range only. A getAll() of the whole store pulled every
@@ -430,11 +430,11 @@ async function _getCkptsForChat(chatId) {
 // and wrote its delta against it (R309). A Web Lock per chat, shared by every tab of the origin, serializes those too, as the task-status
 // move does (tools.ts, R236). Without Web Locks it works as before.
 const _ckptQueue = new Map<string, Promise<unknown>>();
-function _ckptLocked(chatId, ckptId): Promise<void> {
+function _ckptLocked(chatId: any, ckptId: any): Promise<void> {
     const locks = typeof navigator !== 'undefined' ? (navigator as any).locks : null;
     return locks?.request ? locks.request(`fg-ckpt:${chatId}`, () => _saveCheckpointSnapshot(chatId, ckptId)) : _saveCheckpointSnapshot(chatId, ckptId);
 }
-function saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
+function saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> {
     const run = (_ckptQueue.get(chatId) ?? Promise.resolve()).catch(() => {}).then(() => _ckptLocked(chatId, ckptId));
     _ckptQueue.set(chatId, run);
     const clear = () => { if (_ckptQueue.get(chatId) === run) _ckptQueue.delete(chatId); };
@@ -442,7 +442,7 @@ function saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
     return run;
 }
 
-async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
+async function _saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> {
     await ensureDB();
 
     const prev = (await _getCkptsForChat(chatId)).slice(-1)[0];
@@ -477,8 +477,8 @@ async function _saveCheckpointSnapshot(chatId, ckptId): Promise<void> {
     let localIncomplete = false;   // the folder could not be listed: this snapshot says nothing about which files exist, so a restore to it deletes none (codex R100-02)
     if (fsaHandle) {
         try {
-            const names = (await listFsaFiles(null, '', 0, true)).filter(n => !n.endsWith('/'));
-            await Promise.all(names.map(async name => {
+            const names = (await listFsaFiles(null, '', 0, true)).filter((n: any) => !n.endsWith('/'));
+            await Promise.all(names.map(async (name: any) => {
                 try {
                     const { content, encoding, exact } = await _readFsaRecord(name);
                     const h = _ckptHash(exact ?? content);   // the bytes when they differ from the text: a BOM added or removed changes no character
@@ -519,7 +519,7 @@ export function foldCheckpointDeltas(a: any, b: any): any {
     };
     return { ...b, idbDelta: fold(a.idbDelta ?? [], b.idbDelta ?? []), localDelta: fold(a.localDelta ?? [], b.localDelta ?? []) };
 }
-async function _foldOldCheckpoints(chatId): Promise<void> {
+async function _foldOldCheckpoints(chatId: any): Promise<void> {
     let ckpts = await _getCkptsForChat(chatId);
     while (ckpts.length > CKPT_MAX) {
         const folded = foldCheckpointDeltas(ckpts[0], ckpts[1]);
@@ -534,9 +534,9 @@ async function _foldOldCheckpoints(chatId): Promise<void> {
 }
 
 // Returns { localFiles: [{name, content, encoding}] (content null: delete), localFolder, localFolderMismatch, found } — IDB is restored in place; local files returned for caller to handle.
-async function restoreCheckpointWorkspace(chatId, ckptId) {
+async function restoreCheckpointWorkspace(chatId: any, ckptId: any) {
     const ckpts = await _getCkptsForChat(chatId);
-    const targetIdx = ckpts.findIndex(c => c.ckptId === ckptId);
+    const targetIdx = ckpts.findIndex((c: any) => c.ckptId === ckptId);
     if (targetIdx < 0) return { localFiles: [], localFolder: null, localFolderMismatch: false, found: false };   // no snapshot of this point: the caller says so, it did not restore anything
 
     // Replay deltas from first checkpoint up to target to reconstruct state
@@ -590,7 +590,7 @@ async function restoreCheckpointWorkspace(chatId, ckptId) {
 }
 
 // Workspace state after replaying a chat's snapshot deltas up to index `upto` (inclusive).
-function _replayCkpts(ckpts, upto) {
+function _replayCkpts(ckpts: any, upto: any) {
     const idb = Object.create(null), local = Object.create(null);
     for (let i = 0; i <= upto && i < ckpts.length; i++) {
         for (const f of ckpts[i].idbDelta)   { if (f.content === null) delete idb[f.name];   else idb[f.name]   = f.content; }
@@ -602,10 +602,10 @@ function _replayCkpts(ckpts, upto) {
 // What a chat's first and last workspace snapshots hold, for the Chats tab: the start state is the
 // workspace as it was when the chat's first message was sent, the end state the one after its
 // last turn. Returns null for a chat with no snapshots.
-async function getChatSnapshotInfo(chatId) {
+async function getChatSnapshotInfo(chatId: any) {
     const ckpts = await _getCkptsForChat(chatId);
     if (!ckpts.length) return null;
-    const summarize = (idx) => {
+    const summarize = (idx: any) => {
         const st = _replayCkpts(ckpts, idx);
         const all = { ...st.idb, ...Object.fromEntries(Object.entries(st.local).map(([k, v]) => ['local/' + k, v])) };
         let bytes = 0;
@@ -619,13 +619,13 @@ async function getChatSnapshotInfo(chatId) {
         else if (first.all[k] !== last.all[k]) modified++;
     }
     for (const k of Object.keys(first.all)) if (!(k in last.all)) deleted++;
-    const strip = ({ all, ...rest }) => rest;
+    const strip = ({ all, ...rest }: any) => rest;
     return { count: ckpts.length, start: strip(first), end: strip(last), changes: { added, modified, deleted } };
 }
 
-async function getCheckpointDiff(chatId, ckptId) {
+async function getCheckpointDiff(chatId: any, ckptId: any) {
     const ckpts = await _getCkptsForChat(chatId);
-    const ckpt = ckpts.find(c => c.ckptId === ckptId);
+    const ckpt = ckpts.find((c: any) => c.ckptId === ckptId);
     if (!ckpt) return null;
     const targetIdx = ckpts.indexOf(ckpt);
     const prevIdb = Object.create(null), prevLocal = Object.create(null);
@@ -633,14 +633,14 @@ async function getCheckpointDiff(chatId, ckptId) {
         for (const f of ckpts[i].idbDelta)   { if (f.content === null) delete prevIdb[f.name];   else prevIdb[f.name]   = f.content; }
         for (const f of ckpts[i].localDelta) { if (f.content === null) delete prevLocal[f.name]; else prevLocal[f.name] = f.content; }
     }
-    const annotate = (f, prev) => f.op === 'modify' ? { ...f, oldContent: prev[f.name] ?? '' } : f;
+    const annotate = (f: any, prev: any) => f.op === 'modify' ? { ...f, oldContent: prev[f.name] ?? '' } : f;
     return {
-        idbDelta:   ckpt.idbDelta.map(f   => annotate(f, prevIdb)),
-        localDelta: ckpt.localDelta.map(f => annotate(f, prevLocal)),
+        idbDelta:   ckpt.idbDelta.map((f: any) => annotate(f, prevIdb)),
+        localDelta: ckpt.localDelta.map((f: any) => annotate(f, prevLocal)),
     };
 }
 
-async function deleteCheckpointData(chatId) {
+async function deleteCheckpointData(chatId: any) {
     const ckpts = await _getCkptsForChat(chatId);
     if (!ckpts.length) return;
     const tx    = db.transaction(CKPT_STORE, 'readwrite');
@@ -649,7 +649,7 @@ async function deleteCheckpointData(chatId) {
     return new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
 }
 
-async function cleanupDanglingCheckpoints(validChatIds) {
+async function cleanupDanglingCheckpoints(validChatIds: any) {
     await ensureDB();
     const valid    = new Set(validChatIds);
     // An empty id list means the chat list was not loaded (or failed to load), not that every chat
@@ -690,7 +690,7 @@ async function tryRestoreLocalFolder() {
             await renderFileList(); // shows Reconnect button
         }
         // 'denied' → leave stored, user can manually open again
-    } catch (e) {
+    } catch (e: any) {
         console.warn('[FSA] restore failed:', e);
     }
 }
@@ -698,7 +698,7 @@ async function tryRestoreLocalFolder() {
 async function reconnectLocalFolder() {
     if (!pendingFsaHandle) return;
     try {
-        const perm = await pendingFsaHandle.requestPermission({ mode: 'readwrite' });
+        const perm = await (pendingFsaHandle as any).requestPermission({ mode: 'readwrite' });
         if (perm === 'granted') {
             fsaHandle = pendingFsaHandle;
             pendingFsaHandle = null;
@@ -712,7 +712,7 @@ async function reconnectLocalFolder() {
             await clearFsaHandle();
             await renderFileList();
         }
-    } catch (e) {
+    } catch (e: any) {
         console.warn('[FSA] reconnect failed:', e);
     }
 }
@@ -725,11 +725,11 @@ async function openLocalFolder() {
     }
     // Await directly — the user takes as long as they need to navigate the picker.
     try {
-        fsaHandle = await showDirectoryPicker({
+        fsaHandle = await (window as any).showDirectoryPicker({
             mode: 'readwrite',
             id: 'freegent-workspace'
         });
-    } catch (e) {
+    } catch (e: any) {
         if (e.name === 'AbortError') return null;
         console.warn('[FSA]', e.name, e.message);
         uploadFiles(true, true);  // fall back on any non-abort error
@@ -774,7 +774,7 @@ async function updateFsaBadge() {
 }
 
 // `strict`: a listing that fails throws instead of coming back short; the folder poll must not read a failed listing as an empty folder.
-async function listFsaFiles(dirHandle = null, prefix = '', depth = 0, strict = false) {
+async function listFsaFiles(dirHandle: any = null, prefix = '', depth = 0, strict = false): Promise<any[]> {
     const dir = dirHandle || fsaHandle;
     if (!dir) return [];
     const files = [];
@@ -788,21 +788,21 @@ async function listFsaFiles(dirHandle = null, prefix = '', depth = 0, strict = f
                 else files.push(prefix + name + '/'); // empty directory sentinel
             }
         }
-    } catch (e) {
+    } catch (e: any) {
         console.error('[FSA] listFsaFiles:', e);
         if (strict) throw e;
     }
     return files;
 }
 
-async function fsaNavigate(name, create = false) {
+async function fsaNavigate(name: any, create = false): Promise<{ dir: FileSystemDirectoryHandle; filename: string }> {
     const parts = name.split('/');
     // A name reaches here from the file list, which a cloud manifest or an import can fill: never step out of the granted folder.
-    if (parts.some(p => p === '..' || p === '.')) throw new Error(`Path '${name}' is outside the folder`);
-    let dir = fsaHandle;
+    if (parts.some((p: any) => p === '..' || p === '.')) throw new Error(`Path '${name}' is outside the folder`);
+    let dir = fsaHandle as FileSystemDirectoryHandle;
     for (let i = 0; i < parts.length - 1; i++)
         dir = await dir.getDirectoryHandle(parts[i], { create });
-    return { dir, filename: parts[parts.length - 1] };
+    return { dir, filename: parts[parts.length - 1] as string };
 }
 
 // A file that is not on the binary list: text goes in as text (UTF-16 and legacy 8-bit encodings converted, see
@@ -847,7 +847,7 @@ async function _readFsaRecord(name: string): Promise<{ content: string; encoding
     return { content: _uint8ToBase64(bytes), encoding: 'base64' };
 }
 
-async function readFsaFile(name, asBase64 = false) {
+async function readFsaFile(name: any, asBase64 = false) {
     if (!fsaHandle) throw new Error('No local folder is synced — "local/…" paths are unavailable. Use the plain workspace path without the "local/" prefix (e.g. "src/main.js").');
     const { dir, filename } = await fsaNavigate(name);
     const handle = await dir.getFileHandle(filename);
@@ -856,7 +856,7 @@ async function readFsaFile(name, asBase64 = false) {
     return decodeTextBytes(new Uint8Array(await file.arrayBuffer())) ?? await file.text();
 }
 
-async function writeFsaFile(name, content, encoding: string | null = null) {
+async function writeFsaFile(name: any, content: any, encoding: string | null = null) {
     if (!fsaHandle) throw new Error('No local folder is synced — "local/…" paths are unavailable. Use the plain workspace path without the "local/" prefix (e.g. "src/main.js").');
     const { dir, filename } = await fsaNavigate(name, true);
     const handle   = await dir.getFileHandle(filename, { create: true });
@@ -864,7 +864,7 @@ async function writeFsaFile(name, content, encoding: string | null = null) {
     // A binary record holds base64 text; the bytes go to the file (writing the text put the encoding's characters there while the tool said the
     // decoded size was written: codex R31-001).
     try { await writable.write(encoding === 'base64' ? base64ToBytes(String(content ?? '')) : content); }
-    catch (e) { try { await writable.abort(); } catch {} throw e; }   // an unclosed stream leaves its .crswap file and keeps the file locked
+    catch (e: any) { try { await writable.abort(); } catch {} throw e; }   // an unclosed stream leaves its .crswap file and keeps the file locked
     await writable.close();
     try { scheduleArtifactRefresh?.(name); } catch {}   // an open preview of this file, or of a page that reads it, is rebuilt (codex R408)
 }
@@ -877,7 +877,7 @@ async function _fsaHas(name: string): Promise<boolean> {
     catch (e: any) { if (_fsaMissing(e) || e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return false; throw e; }
 }
 
-async function deleteFsaFile(name) {
+async function deleteFsaFile(name: any) {
     if (!fsaHandle) throw new Error('No local folder is synced — "local/…" paths are unavailable. Use the plain workspace path without the "local/" prefix (e.g. "src/main.js").');
     const { dir, filename } = await fsaNavigate(name);
     await dir.removeEntry(filename);
@@ -904,21 +904,21 @@ export function hasFsaFolder(): boolean { return !!fsaHandle; }
 export async function agentListFiles() {
     if (_wa) return _wa.agentListFiles();
     const wsFiles  = await listWorkspaceFilesMetaOnly();
-    const fsaNames = fsaHandle ? (await listFsaFiles()).filter(n => !n.endsWith('/')) : [];
+    const fsaNames = fsaHandle ? (await listFsaFiles()).filter((n: any) => !n.endsWith('/')) : [];
     return [
         // IDB files without local/ prefix → shown in Workspace column
-        ...wsFiles.filter(f => !f.name.startsWith('local/')).map(f => ({ name: f.name, size: f.size, lastModified: f.lastModified, ...(f.legacy ? { legacy: true } : {}) })),
+        ...wsFiles.filter((f: any) => !f.name.startsWith('local/')).map((f: any) => ({ name: f.name, size: f.size, lastModified: f.lastModified, ...(f.legacy ? { legacy: true } : {}) })),
         // IDB files with local/ prefix (imported snapshot) → shown in Local Folder column when no FSA
-        ...(!fsaHandle ? wsFiles.filter(f => f.name.startsWith('local/')).map(f => ({ name: f.name, size: f.size, lastModified: f.lastModified, isLocal: true, snapshot: true })) : []),   // snapshot: IndexedDB records, not the live folder: a run reads them from the records, with their own encoding (review of d385ad1)
+        ...(!fsaHandle ? wsFiles.filter((f: any) => f.name.startsWith('local/')).map((f: any) => ({ name: f.name, size: f.size, lastModified: f.lastModified, isLocal: true, snapshot: true })) : []),   // snapshot: IndexedDB records, not the live folder: a run reads them from the records, with their own encoding (review of d385ad1)
         // Live-synced FSA files → shown in Local Folder column
-        ...fsaNames.map(n => ({ name: 'local/' + n, isLocal: true, size: fsaSyncSizes.get(n), lastModified: fsaSyncMtimes.get(n) || undefined })),
+        ...fsaNames.map((n: any) => ({ name: 'local/' + n, isLocal: true, size: fsaSyncSizes.get(n), lastModified: fsaSyncMtimes.get(n) || undefined })),
     ];
 }
 
 /** Delete all IDB files under local/ (clears an imported snapshot). */
 async function clearImportedLocalFiles() {
     const wsFiles = await listWorkspaceFilesMetaOnly();
-    await Promise.all(wsFiles.filter(f => f.name.startsWith('local/')).map(f => deleteWorkspaceFile(f.name)));
+    await Promise.all(wsFiles.filter((f: any) => f.name.startsWith('local/')).map((f: any) => deleteWorkspaceFile(f.name)));
     _hasImportedLocal = false;
     try { for (const k of [_LS_BASE, _LS_IMPORTED, 'fg_localsync_folder']) localStorage.removeItem(k); } catch {}
     await renderFileList();
@@ -963,7 +963,7 @@ async function _syncTx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) 
     return new Promise<T | undefined>((resolve, reject) => {
         const tx = db.transaction(SYNC_STORE, mode);
         let req: IDBRequest | void;
-        try { req = fn(tx.objectStore(SYNC_STORE)); } catch (e) { reject(e); return; }
+        try { req = fn(tx.objectStore(SYNC_STORE)); } catch (e: any) { reject(e); return; }
         tx.oncomplete = () => resolve(req ? (req as IDBRequest).result : undefined);
         tx.onabort = () => reject(tx.error ?? new Error('sync store write aborted'));
     });
@@ -1055,7 +1055,7 @@ async function _computeMerges(paths: string[], readBase: (p: string) => Promise<
         const [b, a, c] = [await readBase(p), await readA(p), await readB(p)];
         if (b === null || !a || !c || a.encoding || c.encoding) continue;
         // A file the merge engine cannot take (any failure) is left without a merge: the dialog then offers keep-both and the sides as they are.
-        try { out[p] = tryMerge(b, a.content, c.content); } catch (e) { console.warn('[sync] merge of', p, 'failed:', e); }
+        try { out[p] = tryMerge(b, a.content, c.content); } catch (e: any) { console.warn('[sync] merge of', p, 'failed:', e); }
     }
     return out;
 }
@@ -1610,7 +1610,7 @@ export async function agentListFilesNoStat(): Promise<Array<{name: string}>> {
 // Read a file as a data URI — for image preview. FSA binary files are read via FileReader;
 // IDB files may store binary content as raw base64 (encoding 'base64'), which is wrapped
 // into a data URI with the extension's MIME type.
-async function readFileAsDataUrl(path) {
+async function readFileAsDataUrl(path: any) {
     if (path.startsWith('local/')) {
         if (fsaHandle) {
             const { dir, filename } = await fsaNavigate(path.slice('local/'.length));
@@ -1647,10 +1647,10 @@ export function workspaceName(path: string): string {
     return r.path;
 }
 
-export async function agentReadFile(path) {
+export async function agentReadFile(path: any) {
     if (_wa) return _wa.agentReadFile(path);
     path = workspaceName(path);
-    const _fsaRead = async (name) => {
+    const _fsaRead = async (name: any) => {
         if (_isDocExt(name)) {
             const b64 = await readFsaFile(name, true);
             return await _extractDocText(name, b64);
@@ -1765,7 +1765,7 @@ function _stillCurrent(generation: number, what: string, path: string, opts?: Wr
     if (generation !== _workspaceGeneration) throw new Error(`${what}: the project was cleared or replaced while this ${what} of ${path} was pending; it was not applied`);
     _assertEpoch(what, path, opts);
 }
-export async function agentWriteFile(path, content, encoding = null, opts?: WriteOpts) {
+export async function agentWriteFile(path: any, content: any, encoding: any = null, opts?: WriteOpts) {
     _assertEpoch('write', path, opts);
     if (_wa) { const r = await _wa.agentWriteFile(path, content, encoding); _reloadAfterWorkspaceChange(path); return r; }
     const generation = _workspaceGeneration;
@@ -1779,7 +1779,7 @@ export async function agentWriteFile(path, content, encoding = null, opts?: Writ
         } else {
             // local/ is reserved for a synced folder. Without one, only an imported snapshot of it
             // (local/ files already in IDB) takes writes; otherwise a look-alike folder would be made.
-            const snapshot = (await listWorkspaceFilesMetaOnly()).some(f => f.name.startsWith('local/'));
+            const snapshot = (await listWorkspaceFilesMetaOnly()).some((f: any) => f.name.startsWith('local/'));
             if (!snapshot) throw new Error(`No local folder is synced — "local/" is reserved for one. Use the path without "local/" (e.g. "${path.slice(6)}").`);
             // No FSA — write back to IDB (imported snapshot; no write-back to filesystem)
             _stillCurrent(generation, 'write', path, opts);
@@ -1805,7 +1805,7 @@ export async function agentWriteFile(path, content, encoding = null, opts?: Writ
     _reloadSetupFor(path);   // roles, skills, AGENTS.md and the Tasks board, when the file is one of theirs
 }
 
-export async function agentDeleteFile(path, opts?: WriteOpts) {
+export async function agentDeleteFile(path: any, opts?: WriteOpts) {
     _assertEpoch('delete', path, opts);
     if (_wa) { const r = await _wa.agentDeleteFile(path); _reloadAfterWorkspaceChange(path); return r; }
     const generation = _workspaceGeneration;
@@ -1851,7 +1851,7 @@ let _draggedFiles: string[] = [];
 
 function updateSelectionUI() {
     document.querySelectorAll('.workspace-file-row[data-filename]').forEach(row => {
-        row.classList.toggle('ws-selected', selectedFiles.has((row as HTMLElement).dataset.filename));
+        row.classList.toggle('ws-selected', selectedFiles.has((row as HTMLElement).dataset.filename as string));
     });
     const bar = document.getElementById('ws-selection-bar');
     if (!bar) return;
@@ -1894,7 +1894,7 @@ async function downloadSelected() {
     // The files chosen when Download was pressed: the selection can change while earlier files are still being read, and a live
     // Set made the batch skip a file and add another (codex 361).
     for (const name of [...selectedFiles]) {
-        try { await downloadFile(name); } catch (e) { console.error('[workspace] download error:', name, e); }
+        try { await downloadFile(name); } catch (e: any) { console.error('[workspace] download error:', name, e); }
     }
 }
 
@@ -1911,21 +1911,21 @@ async function deleteSelected() {
                 await deleteWorkspaceFile(name);
             }
             selectedFiles.delete(name);
-        } catch (e) { failed.push(name); console.warn('[workspace] delete failed:', name, e); }
+        } catch (e: any) { failed.push(name); console.warn('[workspace] delete failed:', name, e); }
     }
     await renderFileList();
     if (failed.length) alert(`Could not delete ${failed.length} file(s): ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', …' : ''}`);
 }
 
 
-function makeDraggable(row, fullname) {
+function makeDraggable(row: any, fullname: any) {
     // HTML5 drag events only on fine-pointer (mouse/trackpad) devices.
     // On Android/touch, setting draggable=true causes Chrome to fire touchcancel
     // when it takes over with its own drag UI, which immediately tears down our
     // touchmove listener before the gesture can activate.
     if (window.matchMedia('(pointer: fine)').matches) {
         row.draggable = true;
-        row.addEventListener('dragstart', e => {
+        row.addEventListener('dragstart', (e: any) => {
             _draggedFiles = (selectedFiles.has(fullname) && selectedFiles.size > 1)
                 ? [...selectedFiles]
                 : [fullname];
@@ -1933,7 +1933,7 @@ function makeDraggable(row, fullname) {
             e.dataTransfer.setData('text/x-freegent-files', JSON.stringify(_draggedFiles));
             setTimeout(() => {
                 document.querySelectorAll('.workspace-file-row[data-filename]').forEach(r => {
-                    if (_draggedFiles.includes((r as HTMLElement).dataset.filename)) r.classList.add('ws-dragging');
+                    if (_draggedFiles.includes((r as HTMLElement).dataset.filename as string)) r.classList.add('ws-dragging');
                 });
             }, 0);
         });
@@ -1949,7 +1949,7 @@ function makeDraggable(row, fullname) {
     // touchmove/touchend go on document so Chrome's scroll compositor can't
     // intercept them. preventDefault() fires on every move (not just after a
     // threshold) because Chrome commits to scroll before the threshold fires.
-    row.addEventListener('touchstart', e => {
+    row.addEventListener('touchstart', (e: any) => {
         if (e.touches.length !== 1) return;
         if (!(e.target as HTMLElement).closest('.workspace-file-name')) return;
         const t0 = e.touches[0];
@@ -2018,7 +2018,7 @@ function makeDraggable(row, fullname) {
                 if (Math.hypot(dx, dy) < 8) return;
                 dragActive = true;
                 document.querySelectorAll('.workspace-file-row[data-filename]').forEach(r => {
-                    if (_draggedFiles.includes((r as HTMLElement).dataset.filename))
+                    if (_draggedFiles.includes((r as HTMLElement).dataset.filename as string))
                         r.classList.add('ws-dragging');
                 });
                 ghost = document.createElement('div');
@@ -2059,7 +2059,7 @@ function makeDraggable(row, fullname) {
                             await deleteWorkspaceFile(n);
                         }
                         selectedFiles.delete(n);
-                    } catch (err) { console.error('[workspace] touch delete failed:', n, err); }
+                    } catch (err: any) { console.error('[workspace] touch delete failed:', n, err); }
                 }
                 updateSelectionUI();
                 await renderFileList();
@@ -2071,7 +2071,7 @@ function makeDraggable(row, fullname) {
                 const isLocal = srcName.startsWith('local/');
                 if (acceptsLocal !== isLocal) continue;
                 try { await copyFileBetween(srcName); }
-                catch (err) { console.error('[workspace] touch DnD failed:', srcName, err); }
+                catch (err: any) { console.error('[workspace] touch DnD failed:', srcName, err); }
             }
             await renderFileList();
         };
@@ -2082,18 +2082,18 @@ function makeDraggable(row, fullname) {
     });
 }
 
-function setupDropZone(bodyEl, acceptLocalFiles) {
+function setupDropZone(bodyEl: any, acceptLocalFiles: any) {
     bodyEl.dataset.dropZoneAcceptsLocal = acceptLocalFiles ? '1' : '0';
     let dragCount = 0;
     const col = () => bodyEl.closest('.workspace-col');
-    const hasFwFiles = e => e.dataTransfer.types.includes('text/x-freegent-files');
+    const hasFwFiles = (e: any) => e.dataTransfer.types.includes('text/x-freegent-files');
 
-    bodyEl.addEventListener('dragover', e => {
+    bodyEl.addEventListener('dragover', (e: any) => {
         if (!hasFwFiles(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = e.shiftKey ? 'move' : 'copy';
     });
-    bodyEl.addEventListener('dragenter', e => {
+    bodyEl.addEventListener('dragenter', (e: any) => {
         if (!hasFwFiles(e)) return;
         dragCount++;
         col()?.classList.add('drag-over');
@@ -2101,7 +2101,7 @@ function setupDropZone(bodyEl, acceptLocalFiles) {
     bodyEl.addEventListener('dragleave', () => {
         if (--dragCount <= 0) { dragCount = 0; col()?.classList.remove('drag-over'); }
     });
-        bodyEl.addEventListener('drop', async e => {
+        bodyEl.addEventListener('drop', async (e: any) => {
         e.preventDefault();
         dragCount = 0;
         col()?.classList.remove('drag-over');
@@ -2116,12 +2116,12 @@ function setupDropZone(bodyEl, acceptLocalFiles) {
             try {
                 await copyFileBetween(srcName);
                 if (isMove && !isLocal) toDelete.push(srcName); // only IDB files can be deleted
-            } catch (err) {
+            } catch (err: any) {
                 console.error('[workspace] DnD failed:', srcName, err);
             }
         }
         for (const n of toDelete) {
-            try { await deleteWorkspaceFile(n); selectedFiles.delete(n); } catch (e) { console.warn('[workspace] delete failed:', n, e); }
+            try { await deleteWorkspaceFile(n); selectedFiles.delete(n); } catch (e: any) { console.warn('[workspace] delete failed:', n, e); }
         }
         if (toDelete.length) { updateSelectionUI(); await renderFileList(); }
     });
@@ -2129,8 +2129,8 @@ function setupDropZone(bodyEl, acceptLocalFiles) {
 
 let _rbEl: HTMLElement | null = null;
 
-function setupRubberBand(bodyEl) {
-    bodyEl.addEventListener('mousedown', e => {
+function setupRubberBand(bodyEl: any) {
+    bodyEl.addEventListener('mousedown', (e: any) => {
         if (e.button !== 0) return;
         if ((e.target as HTMLElement).closest('.workspace-file-row, .workspace-dir-row, .workspace-file-actions')) return;
         e.preventDefault();
@@ -2150,10 +2150,10 @@ function setupRubberBand(bodyEl) {
             .map(el => ({ el, name: el.dataset.filename }));
         const initial = new Set(selectedFiles);
 
-        const onMove = e => {
+        const onMove = (e: any) => {
             const x1 = Math.min(e.clientX, startX), y1 = Math.min(e.clientY, startY);
             const x2 = Math.max(e.clientX, startX), y2 = Math.max(e.clientY, startY);
-            Object.assign(_rbEl.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
+            Object.assign(_rbEl!.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
             if (!e.shiftKey) selectedFiles.clear();
             else for (const n of initial) selectedFiles.add(n);
             for (const { el, name } of rows) {
@@ -2165,7 +2165,7 @@ function setupRubberBand(bodyEl) {
         };
 
         const onUp = () => {
-            _rbEl.style.display = 'none';
+            _rbEl!.style.display = 'none';
             document.removeEventListener('mousemove', onMove);
             document.removeEventListener('mouseup', onUp);
         };
@@ -2175,16 +2175,16 @@ function setupRubberBand(bodyEl) {
     });
 }
 
-function setupTrashZone(el) {
-    const hasFwFiles = e => e.dataTransfer.types.includes('text/x-freegent-files');
-    el.addEventListener('dragover', e => {
+function setupTrashZone(el: any) {
+    const hasFwFiles = (e: any) => e.dataTransfer.types.includes('text/x-freegent-files');
+    el.addEventListener('dragover', (e: any) => {
         if (!hasFwFiles(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
     });
-    el.addEventListener('dragenter', e => { if (hasFwFiles(e)) el.classList.add('drag-over'); });
+    el.addEventListener('dragenter', (e: any) => { if (hasFwFiles(e)) el.classList.add('drag-over'); });
     el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
-    el.addEventListener('drop', async e => {
+    el.addEventListener('drop', async (e: any) => {
         e.preventDefault();
         el.classList.remove('drag-over');
         let names: string[];
@@ -2201,7 +2201,7 @@ function setupTrashZone(el) {
                     await deleteWorkspaceFile(n);
                 }
                 selectedFiles.delete(n);
-            } catch (e) { failed.push(n); console.warn('[workspace] delete failed:', n, e); }
+            } catch (e: any) { failed.push(n); console.warn('[workspace] delete failed:', n, e); }
         }
         updateSelectionUI();
         await renderFileList();
@@ -2209,7 +2209,7 @@ function setupTrashZone(el) {
     });
 }
 
-async function copyFileBetween(srcName) {
+async function copyFileBetween(srcName: any) {
     if (srcName.startsWith('local/')) {
         // local → IDB: preserve binary as base64
         const name = srcName.slice('local/'.length);
@@ -2246,7 +2246,7 @@ async function copyFileBetween(srcName) {
     }
 }
 
-function _fmtFileSize(bytes) {
+function _fmtFileSize(bytes: any) {
     if (bytes == null) return null;
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -2268,7 +2268,7 @@ function _installTooltipDismissal() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) _hideFileTooltip(); });
 }
 
-function _attachFileTooltip(row, info) {
+function _attachFileTooltip(row: any, info: any) {
     // Hover tooltips are a fine-pointer (mouse/trackpad) interaction. On touch a
     // tap synthesizes mouseenter but never mouseleave, so the tooltip would open
     // and stay stuck on screen (even across browser-tab switches). Same pointer
@@ -2277,7 +2277,7 @@ function _attachFileTooltip(row, info) {
     _installTooltipDismissal();
 
     let tip: HTMLElement | null = null;
-    const show = e => {
+    const show = (e: any) => {
         if (!tip) {
             tip = document.getElementById('ws-file-tooltip');
             if (!tip) {
@@ -2295,11 +2295,11 @@ function _attachFileTooltip(row, info) {
         _posFileTooltip(tip, e);
     };
     row.addEventListener('mouseenter', show);
-    row.addEventListener('mousemove', e => { if (tip?.style.display !== 'none') _posFileTooltip(tip, e); });
+    row.addEventListener('mousemove', (e: any) => { if (tip?.style.display !== 'none') _posFileTooltip(tip, e); });
     row.addEventListener('mouseleave', _hideFileTooltip);
 }
 
-function _posFileTooltip(tip, e) {
+function _posFileTooltip(tip: any, e: any) {
     const pad = 14;
     let x = e.clientX + pad, y = e.clientY + pad;
     const w = tip.offsetWidth || 220, h = tip.offsetHeight || 60;
@@ -2310,7 +2310,7 @@ function _posFileTooltip(tip, e) {
 }
 
 // Recursively collect every file name from a tree node (local or IDB).
-function _collectNodeFiles(node): string[] {
+function _collectNodeFiles(node: any): string[] {
     const out: string[] = [];
     for (const subtree of node.dirs.values()) for (const f of _collectNodeFiles(subtree)) out.push(f);   // push(...) of a big folder throws RangeError
     for (const f of node.files) out.push(f.name);
@@ -2338,7 +2338,7 @@ function _makeDirRow(dirRow: HTMLElement, subtree: any, copyLabel: string): void
         copyBtn.disabled = true; copyBtn.textContent = '…';
         for (const name of files) {
             try { await copyFileBetween(name); }
-            catch (err) { console.error('[workspace] dir copy:', name, err); }
+            catch (err: any) { console.error('[workspace] dir copy:', name, err); }
         }
         copyBtn.disabled = false; copyBtn.textContent = glyph;
         renderFileList();
@@ -2362,8 +2362,8 @@ function _makeDirRow(dirRow: HTMLElement, subtree: any, copyLabel: string): void
     }
 }
 
-function buildFileTree(localFiles) {
-    const root = { dirs: new Map(), files: [] };
+function buildFileTree(localFiles: any) {
+    const root: { dirs: Map<string, any>; files: any[] } = { dirs: new Map(), files: [] };
     for (const f of localFiles) {
         const relName = f.name.slice('local/'.length);
         if (relName.endsWith('/')) {
@@ -2389,7 +2389,7 @@ function buildFileTree(localFiles) {
 }
 
 // One renderer for the Local and the browser-storage tree; `o` holds what differs (copy label, shift-click anchor, row actions, tooltip fields).
-function _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, o) {
+function _renderTreeRows(parentEl: any, node: any, depth: any, pathPrefix: any, fileOrder: any, o: any) {
     for (const _e of _wsOrder(node, pathPrefix)) {
         if (_e.kind === 'dir') {
             const dirName = _e.name, subtree = _e.node;
@@ -2479,8 +2479,8 @@ function _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, o) {
 
 const _localTree = {
     copyLabel: 'Copy to workspace',
-    anchor: { get: () => _localClickAnchorName, set: (n) => { _localClickAnchorName = n; } },
-    actions: (f) => {
+    anchor: { get: () => _localClickAnchorName, set: (n: any) => { _localClickAnchorName = n; } },
+    actions: (f: any) => {
         const actions = document.createElement('div');
         actions.className = 'workspace-file-actions';
         actions.appendChild(_openButton(f.name));
@@ -2490,15 +2490,15 @@ const _localTree = {
         actions.appendChild(del);
         return actions;
     },
-    tip: (f) => ({ name: f.name }),
+    tip: (f: any) => ({ name: f.name }),
 };
 const _idbTree = {
     copyLabel: 'Copy to local',
-    anchor: { get: () => _idbClickAnchorName, set: (n) => { _idbClickAnchorName = n; } },
-    actions: (f) => buildFileActions(f.name),
-    tip: (f) => ({ name: f.name, size: f.size, lastModified: f.lastModified }),
+    anchor: { get: () => _idbClickAnchorName, set: (n: any) => { _idbClickAnchorName = n; } },
+    actions: (f: any) => buildFileActions(f.name),
+    tip: (f: any) => ({ name: f.name, size: f.size, lastModified: f.lastModified }),
 };
-function renderTree(parentEl, node, depth, pathPrefix, fileOrder = []) { _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, _localTree); }
+function renderTree(parentEl: any, node: any, depth: any, pathPrefix: any, fileOrder: any[] = []) { _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, _localTree); }
 
 // Opening a file was double-click only: nothing on the row said so, a keyboard could not do it, and a
 // double tap on a phone zooms. The same action as a button.
@@ -2522,7 +2522,7 @@ export function buildFileActions(name: string, opts: { playOnly?: boolean } = {}
         play.onclick = async e => {
             e.stopPropagation();
             try { const content = await agentReadFile(name); openArtifactTab(name, content); }
-            catch (err) { alert(`Could not open: ${err.message}`); }
+            catch (err: any) { alert(`Could not open: ${err.message}`); }
         };
         actions.appendChild(play);
     }
@@ -2548,7 +2548,7 @@ export function buildFileActions(name: string, opts: { playOnly?: boolean } = {}
                 const filesDict = Object.create(null);
                 for (const rec of idbRecs) filesDict[rec.name] = rec.content;
                 openArtifactTab(name, _buildPyRunnerHtml(name, code, filesDict), { isPreview: false });
-            } catch (err) { alert(`Run failed: ${err.message}`); }
+            } catch (err: any) { alert(`Run failed: ${err.message}`); }
             finally { play.textContent = '▶'; play.disabled = false; }
         };
         actions.appendChild(play);
@@ -2603,7 +2603,7 @@ function _fmtWsTime(ms?: number): string {
 }
 
 // A folder's size is the total of its contents; its timestamp is the newest change inside it.
-function _wsAgg(node): { size: number; lastModified: number } {
+function _wsAgg(node: any): { size: number; lastModified: number } {
     if (node._agg) return node._agg;
     let size = 0, lastModified = 0;
     for (const f of node.files) { size += f.size || 0; lastModified = Math.max(lastModified, f.lastModified || 0); }
@@ -2619,7 +2619,7 @@ type _WsEntry = { kind: 'dir'; name: string; node: any; key: string } | { kind: 
 
 // The entries of one directory in display order. Name sorts keep folders first; size and modified
 // rank folders and files together, a folder counting by its contents (see _wsAgg).
-function _wsOrder(node, pathPrefix: string): _WsEntry[] {
+function _wsOrder(node: any, pathPrefix: string): _WsEntry[] {
     const entries: _WsEntry[] = [
         ...[...node.dirs.entries()].map(([name, n]: [string, any]) => ({ kind: 'dir' as const, name, node: n, key: 'd:' + pathPrefix + name })),
         ...node.files.map((f: any) => ({ kind: 'file' as const, f, key: 'f:' + f.name })),
@@ -2670,8 +2670,8 @@ function _wsSortHeader(): HTMLElement {
     return row;
 }
 
-function buildIdbFileTree(idbFiles) {
-    const root = { dirs: new Map(), files: [] };
+function buildIdbFileTree(idbFiles: any) {
+    const root: { dirs: Map<string, any>; files: any[] } = { dirs: new Map(), files: [] };
     for (const f of idbFiles) {
         const parts = f.name.split('/');
         let node = root;
@@ -2685,7 +2685,7 @@ function buildIdbFileTree(idbFiles) {
     return root;
 }
 
-function renderIdbTree(parentEl, node, depth, pathPrefix, fileOrder) { _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, _idbTree); }
+function renderIdbTree(parentEl: any, node: any, depth: any, pathPrefix: any, fileOrder: any) { _renderTreeRows(parentEl, node, depth, pathPrefix, fileOrder, _idbTree); }
 
 export async function renderFileList() {
     // Headless (TUI / bench): no browser UI to update — skip the full workspace
@@ -2905,7 +2905,7 @@ export async function renderFileList() {
             empty.textContent = 'Folder is empty.';
             localBody.appendChild(empty);
         } else {
-            const localFileOrder = [];
+            const localFileOrder: any[] = [];
             renderTree(localBody, buildFileTree(localFiles), 0, 'local/', localFileOrder);
         }
     }
@@ -2942,7 +2942,7 @@ async function downloadWorkspaceFolder(btn?: HTMLButtonElement): Promise<void> {
     }
 }
 
-async function downloadFile(name) {
+async function downloadFile(name: any) {
     try {
         const rec = await readWorkspaceRecord(name) ?? (() => { throw new Error(`File not found: ${name}`); })();   // a local/ file lives in the folder, not the store (T1)
         let blob: Blob;
@@ -2956,15 +2956,15 @@ async function downloadFile(name) {
         const a   = Object.assign(document.createElement('a'), { href: url, download: name.replace(/^local\//, '') });
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 10_000);   // a synchronous revoke cancels the download in Firefox (codex R344)
-    } catch (e) {
+    } catch (e: any) {
         alert(`Download failed: ${e.message}`);
     }
 }
 
-async function confirmDeleteFile(name) {
+async function confirmDeleteFile(name: any) {
     try {
         await agentDeleteFile(name);
-    } catch (e) {
+    } catch (e: any) {
         alert(`Delete failed: ${e.message}`);
         console.error('[workspace] delete error:', name, e);
     }
@@ -3099,7 +3099,7 @@ function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
                 }
                 if (write) { await writeWorkspaceFile(target, content, null, encoding); takenNames.add(target); }
                 readHashes.set(targetRel, inHash);
-            } catch (e) {
+            } catch (e: any) {
                 console.error('[workspace] upload error:', path, e);
                 unreadable.push(rel);
             }
@@ -3108,7 +3108,7 @@ function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
         }
         if (asLocal) {
             _hasImportedLocal = true;
-            try { await _afterLocalImport(readHashes, new Set(allFiles.map(relOf))); } catch (e) { console.warn('[workspace] post-import bookkeeping failed:', e); }
+            try { await _afterLocalImport(readHashes, new Set(allFiles.map(relOf))); } catch (e: any) { console.warn('[workspace] post-import bookkeeping failed:', e); }
         }
         await renderFileList();
         reportNotDownloaded(unreadable);
@@ -3150,13 +3150,13 @@ function initDragAndDrop() {
         overlay.classList.remove('active');
 
         // Collect all file entries recursively (handles both files and folders).
-        const readEntry = (entry, prefix = '') => new Promise<any>(resolve => {
+        const readEntry = (entry: any, prefix = '') => new Promise<any>(resolve => {
             if (entry.isFile) {
-                entry.file(f => resolve([{ path: prefix + f.name, file: f }]), () => resolve([]));
+                entry.file((f: any) => resolve([{ path: prefix + f.name, file: f }]), () => resolve([]));
             } else if (entry.isDirectory) {
                 const reader = entry.createReader();
-                const entries = [];
-                const readAll = () => reader.readEntries(batch => {
+                const entries: any[] = [];
+                const readAll = () => reader.readEntries((batch: any) => {
                     if (!batch.length) {
                         Promise.all(entries.map(e2 => readEntry(e2, prefix + entry.name + '/')))
                             .then(nested => resolve(nested.flat()));
@@ -3172,9 +3172,9 @@ function initDragAndDrop() {
         });
 
         let collected: { path: string; file: File }[] = [];
-        if (e.dataTransfer.items) {
+        if (e.dataTransfer!.items) {
             const entryPromises = [];
-            for (const item of e.dataTransfer.items) {
+            for (const item of e.dataTransfer!.items) {
                 const entry = item.webkitGetAsEntry?.();
                 if (entry) entryPromises.push(readEntry(entry));
             }
@@ -3182,7 +3182,7 @@ function initDragAndDrop() {
         }
         // Fall back to flat files list if no entries found (e.g. unsupported browser)
         if (!collected.length) {
-            collected = Array.from(e.dataTransfer.files || []).map(f => ({ path: f.name, file: f }));
+            collected = Array.from(e.dataTransfer!.files || []).map(f => ({ path: f.name, file: f }));
         }
 
         // A dropped folder can hold a whole dependency tree or repository: git metadata and node_modules are skipped, and the count and size are capped.
@@ -3200,7 +3200,7 @@ function initDragAndDrop() {
                 } else {
                     await _storeUploadedText(path, file);
                 }
-            } catch (err) {
+            } catch (err: any) {
                 console.error('[workspace] drop error:', path, err);
             }
         }
@@ -3239,7 +3239,7 @@ document.addEventListener('keydown', e => {
 
 // The id a saved project is stored under. Letters and digits of any script count: reducing the name to a-z0-9 gave every
 // Persian, Japanese or Hindi project name the same id, so saving one replaced another.
-function _projectSlug(name) {
+function _projectSlug(name: any) {
     return (name || 'project').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project';
 }
 
@@ -3291,10 +3291,10 @@ async function _collectCheckpoints(chats: any[]): Promise<{ records: any[]; omit
     return { records, omitted };
 }
 
-async function _collectProjectData(name, opts: { checkpoints?: boolean } = {}) {
+async function _collectProjectData(name: any, opts: { checkpoints?: boolean } = {}) {
     const wsFiles = await listWorkspaceFiles();
-    const chatData = {};
-    for (const k of _chatKeys()) chatData[k] = localStorage.getItem(k);
+    const chatData: Record<string, any> = {};
+    for (const k of _chatKeys()) (chatData as any)[k] = localStorage.getItem(k);
     // localStorage caches only the most recent chats' history — read the rest from IndexedDB.
     const unreadableChats: string[] = [];
     if (typeof getChatList === 'function' && typeof sessionLoadHistory === 'function') {
@@ -3321,7 +3321,7 @@ async function _collectProjectData(name, opts: { checkpoints?: boolean } = {}) {
         name: name || 'Project',
         savedAt: new Date().toISOString(),
         localFolderName: fsaHandle ? fsaHandle.name : null,
-        workspace: wsFiles.map(f => ({ name: f.name, content: f.content, lastModified: f.lastModified, encoding: f.encoding || null })),
+        workspace: wsFiles.map((f: any) => ({ name: f.name, content: f.content, lastModified: f.lastModified, encoding: f.encoding || null })),
         chatData,
         ...(snaps ? { checkpoints: snaps.records } : {}),
         unreadableChats,
@@ -3342,7 +3342,7 @@ function _confirmCompleteBackup(data: any): boolean {
     return confirm(`${parts.join('\n\n')}\n\nSave the backup anyway? Cancel keeps things as they are so you can try again.`);
 }
 
-async function _idbPutProject(data) {
+async function _idbPutProject(data: any) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         // Resolved when the transaction has committed, not when the request was queued: an abort after that (quota) left the old backup while the
@@ -3364,7 +3364,7 @@ async function _idbGetAllProjects() {
     });
 }
 
-async function _idbGetProject(id) {
+async function _idbGetProject(id: any) {
     await ensureDB();
     return new Promise<any>((resolve, reject) => {
         const req = db.transaction(PROJ_STORE, 'readonly').objectStore(PROJ_STORE).get(id);
@@ -3373,7 +3373,7 @@ async function _idbGetProject(id) {
     });
 }
 
-async function _idbDeleteProject(id) {
+async function _idbDeleteProject(id: any) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         const tx = db.transaction(PROJ_STORE, 'readwrite');
@@ -3384,7 +3384,7 @@ async function _idbDeleteProject(id) {
     });
 }
 
-async function _gzipJson(obj) {
+async function _gzipJson(obj: any) {
     const bytes = new TextEncoder().encode(JSON.stringify(obj));
     if (typeof CompressionStream === 'undefined') return null;
     const cs = new CompressionStream('gzip');
@@ -3397,7 +3397,7 @@ async function _gzipJson(obj) {
 }
 
 const PROJECT_JSON_MAX_BYTES = 256 * 1024 * 1024;
-async function _gunzipToJson(buffer) {
+async function _gunzipToJson(buffer: any) {
     if (typeof DecompressionStream === 'undefined') {
         // Older Safari/iPad: no native streams, decode in JS.
         return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(buffer))));
@@ -3470,7 +3470,7 @@ export async function extractDocumentText(name: string, base64Content: string): 
                 const page = await pdf.getPage(i);
                 try {
                     const tc = await page.getTextContent();
-                    const text = tc.items.map(it => it.str || '').join(' ');
+                    const text = tc.items.map((it: any) => it.str || '').join(' ');
                     pages.push(text); chars += text.length;
                 } finally { page.cleanup?.(); }
                 if (chars >= 50_000) { pages.push('[Remaining pages omitted: attachment text limit]'); break; }
@@ -3487,7 +3487,7 @@ export async function extractDocumentText(name: string, base64Content: string): 
     if (['.xlsx', '.xls', '.ods'].includes(ext)) {
         const lib = await _documentLibrary('XLSX', 'script[src*="xlsx"]');
         const wb = lib.read(await fixXlsxCharRefs(bytes), { type: 'array' });
-        return wb.SheetNames.map(sn => `Sheet: ${sn}\n${lib.utils.sheet_to_csv(wb.Sheets[sn])}`).join('\n\n');
+        return wb.SheetNames.map((sn: any) => `Sheet: ${sn}\n${lib.utils.sheet_to_csv(wb.Sheets[sn])}`).join('\n\n');
     }
     if (ext === '.pptx') {
         const text = pptxSlides(bytes).map((t, i) => `Slide ${i + 1}\n${t}`).join('\n\n');
@@ -3496,9 +3496,9 @@ export async function extractDocumentText(name: string, base64Content: string): 
     if (ext === '.odt' || ext === '.odp') return odfText(bytes);
     throw new Error(`Text extraction is not supported for ${ext || 'this document type'}`);
 }
-async function _extractDocText(name, base64Content) {
+async function _extractDocText(name: any, base64Content: any) {
     try { return await extractDocumentText(name, base64Content); }
-    catch (error) { return `[Document extraction failed for ${name}: ${error.message}]`; }
+    catch (error: any) { return `[Document extraction failed for ${name}: ${error.message}]`; }
 }
 
 
@@ -3580,7 +3580,7 @@ function _discardProjectUiState(): void {
     w.closeAllFileTabs?.();
 }
 
-async function _restoreProjectData(data) {
+async function _restoreProjectData(data: any) {
     validateProjectData(data);
     if (!(await _stopTurnsBeforeReplace())) throw new Error('Import cancelled: Autopilot is still running.');
     // The new workspace replaces the old one in ONE transaction: the clear and every file commit together, or the old workspace stays exactly as it was
@@ -3689,7 +3689,7 @@ async function _restoreProjectData(data) {
 
 }
 
-function _showFolderPrompt(projectName, folderName, projectId) {
+function _showFolderPrompt(projectName: any, folderName: any, projectId: any) {
     const suppressKey = `fg_project_no_folder_prompt_${projectId}`;
     if (localStorage.getItem(suppressKey) === '1') return;
     const ov = document.createElement('div');
@@ -3798,7 +3798,7 @@ async function saveProject() {
         const base = data.id;
         // A name that is already saved keeps its slot, wherever it is: after the slot that took the plain id was deleted, the same name
         // saved again used to land on the freed id and show up twice.
-        const sameName = (await _idbGetAllProjects()).find(p => p.name === data.name);
+        const sameName = (await _idbGetAllProjects()).find((p: any) => p.name === data.name);
         if (sameName) data.id = sameName.id;
         else for (let n = 2; n < 1000; n++) {
             const other = await _idbGetProject(data.id);
@@ -3808,7 +3808,7 @@ async function saveProject() {
         await _idbPutProject(data);
         const btn = document.querySelector('.project-save-btn');
         if (btn) { const t = btn.textContent; btn.textContent = '✓ Saved'; setTimeout(() => { btn.textContent = t; }, 1500); }
-    } catch (e) {
+    } catch (e: any) {
         alert('Save failed: ' + e.message);
     }
 }
@@ -3819,7 +3819,7 @@ async function loadProjectUI() {
 
     const ov = document.createElement('div');
     ov.className = 'fg-modal-overlay';
-    const rows = projects.map(p =>
+    const rows = projects.map((p: any) =>
         `<div class="fg-proj-row" data-id="${escapeHtml(String(p.id))}">
            <button class="fg-proj-name fg-proj-load" title="Load this project" style="background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer">${escapeHtml(p.name)}</button>
            <span class="fg-proj-date">${p.savedAt?.slice(0,16).replace('T',' ') || ''}</span>
@@ -3837,8 +3837,8 @@ async function loadProjectUI() {
             e.stopPropagation();
             await _idbDeleteProject((btn as HTMLElement).dataset.del);
             const row = btn.closest('.fg-proj-row');
-            const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
-            row.remove();
+            const next = (row!.nextElementSibling ?? row!.previousElementSibling) as HTMLElement | null;
+            row!.remove();
             if (!ov.querySelector('.fg-proj-row')) ov.remove();
             else next?.querySelector<HTMLElement>('.fg-proj-load')?.focus();   // focus left with the removed row, so the dialog's keys went nowhere
         };
@@ -3888,7 +3888,7 @@ async function exportProject() {
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (e) {
+    } catch (e: any) {
         console.error('[export] export failed:', e);
         alert('Export failed: ' + e.message);
     }
@@ -3897,7 +3897,7 @@ async function exportProject() {
 const PROJECT_IMPORT_MAX_BYTES = 512 * 1024 * 1024;
 
 /** `mode` 'replace' swaps the workspace and chats for the file's; 'merge' brings the file's workspace files into the current one, previewed, leaving chats alone. */
-async function importProject(inputEl, mode: 'replace' | 'merge' = 'replace') {
+async function importProject(inputEl: any, mode: 'replace' | 'merge' = 'replace') {
     const file = inputEl.files?.[0];
     inputEl.value = '';
     if (!file) return;
@@ -3916,7 +3916,7 @@ async function importProject(inputEl, mode: 'replace' | 'merge' = 'replace') {
         await _restoreProjectData(data);
         await _saveBaseTexts('project', (data.workspace || []).map((f: any) => ({ path: f.name, content: f.content, encoding: f.encoding }))).catch(() => {});
         if (data.localFolderName) _showFolderPrompt(data.name, data.localFolderName, data.id || _projectSlug(data.name));
-    } catch (e) {
+    } catch (e: any) {
         alert('Import failed: ' + e.message);
     }
 }
