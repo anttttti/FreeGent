@@ -242,7 +242,7 @@ async function _rpc(server: { url: string; headers?: Record<string, string> }, m
         // Some servers put a JSON-RPC reply on an HTTP error (Google's mapstools answers a bad
         // API key with 400 + an isError result) — use it when it matches the request.
         if (id !== undefined) { try { msg = _parseRpcBody(text, ct, id); } catch { msg = null; } }
-        if (!msg || msg.id !== id || !('result' in msg || 'error' in msg)) {
+        if (!msg || (msg.id !== id && String(msg.id) !== String(id)) || !('result' in msg || 'error' in msg)) {   // a numeric id echoed as a string answers it, as in _answerTo
             const detail = redactMcpSecrets(text, _serverSecrets(server)).slice(0, 200).trim();   // redacted before it is cut: a key across the cut would leave a fragment
             if (resp.status === 401 || resp.status === 403)
                 throw new Error(`MCP HTTP ${resp.status}: authentication failed — check the server's key/header${detail ? ` (${detail})` : ''}`);

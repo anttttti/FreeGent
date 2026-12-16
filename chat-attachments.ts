@@ -369,8 +369,8 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
             } catch { workspacePath = undefined; }
         }
         const extra = { name, ...(workspacePath ? { workspacePath } : {}) };
-        if (token.chat !== _readerChat()) _parkFor(token.chat!).images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });   // finished in another chat
-        else if (token.meta.sink) token.meta.sink.images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });
+        if (token.meta.sink) token.meta.sink.images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });
+        else if (token.chat != null && token.chat !== _readerChat()) _parkFor(token.chat!).images.push({ mimeType: sendImage.mimeType, base64: sendImage.base64, ...extra });   // finished in another chat
         else if (!addImageAttachment(sendImage.mimeType, sendImage.base64, extra) && !existingPath && workspacePath) await agentDeleteFile?.(workspacePath).catch(() => {});   // refused: its workspace copy goes too
         return;
     }
@@ -411,8 +411,9 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
         if (!current()) { await agentDeleteFile?.(workspacePath).catch(() => {}); return; }
     }
     const att = { name, mimeType, contentType, content, size: file.size, ...(workspacePath ? { workspacePath } : {}) };
-    if (token.chat !== _readerChat()) { _parkFor(token.chat!).files.push(att); return; }   // finished in another chat
+    // The list the call was made for comes first (an edit dialog's own files must not be parked for, or shown in, the composer of whichever chat is open); a call with no chat is not parked under none.
     if (token.meta.sink) { token.meta.sink.files.push(att); return; }
+    if (token.chat != null && token.chat !== _readerChat()) { _parkFor(token.chat).files.push(att); return; }   // finished in another chat
     _pendingFiles.push(att);
     _addFileChip(att);
 }
