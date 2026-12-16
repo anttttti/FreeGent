@@ -36,3 +36,16 @@ describe('resolveRoleBody', () => {
         localStorage.removeItem('fg_role_body_tpl_tpl-test-role'); localStorage.removeItem('fg_role_body_fn_tpl-test-role');
     });
 });
+
+describe('disabled roles follow another tab', () => {
+    it('a storage event for the disabled-roles list updates isRoleEnabled', async () => {
+        const { isRoleEnabled } = await import('../config.js');
+        const { KEYS } = await import('../storage-keys.js');
+        expect(isRoleEnabled('cross-tab-role')).toBe(true);
+        localStorage.setItem(KEYS.DISABLED_ROLES, JSON.stringify(['cross-tab-role']));
+        window.dispatchEvent(new StorageEvent('storage', { key: KEYS.DISABLED_ROLES }));
+        try { expect(isRoleEnabled('cross-tab-role')).toBe(false); }
+        finally { localStorage.removeItem(KEYS.DISABLED_ROLES); window.dispatchEvent(new StorageEvent('storage', { key: KEYS.DISABLED_ROLES })); }
+        expect(isRoleEnabled('cross-tab-role')).toBe(true);
+    });
+});

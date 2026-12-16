@@ -99,6 +99,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     window.addEventListener('storage', (e: StorageEvent) => {
         if (e.key === KEYS.DISABLED_TOOLS) { enabledTools.clear(); for (const t of _loadEnabledTools()) enabledTools.add(t); }
         else if (e.key === KEYS.DISABLED_TOOLS_COWORK) { coworkEnabledTools.clear(); for (const t of _loadCoworkTools()) coworkEnabledTools.add(t); }
+        else if (e.key === KEYS.DISABLED_ROLES) { disabledRoles.clear(); for (const r of _storedJson(KEYS.DISABLED_ROLES, [], true)) disabledRoles.add(r); }
     });
 }
 
