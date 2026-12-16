@@ -203,7 +203,8 @@ export const isChatDataKey = (k: string): boolean => /^fg_chat_.+_(?:gh|oh|rev|m
 export const ckptKey         = (id: string) => `fg_ckpt_${id}`;
 export const roleBodyKey     = (name: string) => `fg_role_body_${name}`;
 // Saved JS source for body_fn roles — stored as the full function string, executed at runtime.
-export const roleBodyFnKey   = (name: string) => `fg_role_body_fn_${name}`;
+export const roleBodyFnKey   = (name: string) => `fg_role_body_fn_${name}`;   // JavaScript a person saved for a dynamic role: no longer run (role-template.ts); kept so Settings can show it
+export const roleBodyTplKey  = (name: string) => `fg_role_body_tpl_${name}`;   // the text template that replaces it
 /** Voice models a provider has retired, with what a saved list entry for one becomes (it would fail on every use and stop the list from reaching the next entry). */
 const _RETIRED_VOICE_MODELS: Record<string, string> = {
     'groq|distil-whisper-large-v3-en': 'groq|whisper-large-v3-turbo',

@@ -7,6 +7,8 @@ import { _filterRoleBody } from './workers.js';
 import { mcpServerInstructionsBlock } from './mcp.js';
 import { _skillRequiresUnmet, skillBody, _skillExcludedForRole, _skillExcludedForMode } from './skill-guidance.js';
 import { runtime } from './runtime.js';
+import { renderRoleTemplate } from './role-template.js';
+import { getRoleBodyTpl } from './config.js';
 import { mainAgentRole, _sessionToolFilter } from './state.js';
 
 // Shared environment detection helpers — called by buildSystemPrompt and exported for workers.ts.
@@ -139,22 +141,11 @@ Before COMPLETED, add one or two lines: what you skipped or did not check, and a
 }
 
 export function resolveRoleBody(role: any): string {
-    const savedFnSrc = typeof getRoleBodyFn === 'function' ? getRoleBodyFn(role.name) : null;
-    return (savedFnSrc
-        ? (() => {
-            try {
-                const b = savedFnSrc.indexOf('{');
-                const e = savedFnSrc.lastIndexOf('}');
-                const body = (b !== -1 && e > b) ? savedFnSrc.slice(b + 1, e) : savedFnSrc;
-                // eslint-disable-next-line no-new-func
-                return new Function(body)() as string;
-            } catch (err) {
-                console.warn('[FreeGent] saved role body_fn eval failed — falling back:', err);
-                return null;
-            }
-          })()
-        : null)
-        || (typeof getRoleBody === 'function' ? getRoleBody(role.name) : null)
+    // A dynamic role's saved text is a template (role-template.ts): rendered against the tools that are on, never run as code. JavaScript an older version saved under
+    // fg_role_body_fn_<name> is not run any more (it was evaluated with new Function in the page origin on every request).
+    const tpl = getRoleBodyTpl(role.name);
+    if (tpl) return renderRoleTemplate(tpl, (t: string) => typeof isToolActive === 'function' ? isToolActive(t) : false);
+    return (typeof getRoleBody === 'function' ? getRoleBody(role.name) : null)
         || (typeof role.body_fn === 'function' ? role.body_fn() : (role.body || ''));
 }
 

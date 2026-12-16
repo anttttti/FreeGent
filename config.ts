@@ -4,7 +4,7 @@ import { buildOAITools } from './tool-schemas.js';
 import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { getChatHistory } from './chat-history.js';
 import { noteCredentialInputs } from './secret-egress.js';
-import { KEYS, roleBodyKey, roleBodyFnKey } from './storage-keys.js';
+import { KEYS, roleBodyKey, roleBodyFnKey, roleBodyTplKey } from './storage-keys.js';
 import { createSandboxedPyodideWorker, sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
 import { omittedFileWriteMessage, snapshotEpoch, snapshotWorkspace, staleGuard, addLiveFolderInput, withLiveFiles, EXEC_TIMEOUT_MS } from './exec-limits.js';
 import { decodeOutputFile, encodeInputFile } from './pyodide-run.js';
@@ -57,6 +57,12 @@ function setRoleBody(name, body) {
 // Saved JS source for body_fn roles.  Stored as the full "method() { … }" string returned
 // by body_fn.toString(); executed at runtime via new Function to produce the rendered body.
 export function getRoleBodyFn(name)  { return localStorage.getItem(roleBodyFnKey(name)) || null; }
+/** The saved text template of a dynamic role (role-template.ts), or null. */
+export function getRoleBodyTpl(name: string): string | null { return localStorage.getItem(roleBodyTplKey(name)) || null; }
+export function setRoleBodyTpl(name: string, text: string | null): void {
+    if (text !== null && text !== undefined) localStorage.setItem(roleBodyTplKey(name), text);
+    else localStorage.removeItem(roleBodyTplKey(name));
+}
 function setRoleBodyFn(name, code) {
     if (code !== null && code !== undefined) localStorage.setItem(roleBodyFnKey(name), code);
     else localStorage.removeItem(roleBodyFnKey(name));
