@@ -5,6 +5,14 @@ import { spawnSync } from 'node:child_process';
 
 // Files that must stay strict-clean (noImplicitAny, strictNullChecks …). Every root module that compiled clean at the 2026-12-15 review is here; add a file when it is cleaned, never remove one.
 const STRICT = [
+    'settings-ui',
+    'config',
+    'tabs',
+    'chat-render',
+    'skills',
+    'model-caps',
+    'workers',
+    'qa',
     'llm-loops', 'retry',
     'chat-state',
     'agent-core',
