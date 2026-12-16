@@ -100,7 +100,7 @@ let _previewedId: string | null = null;
 
 
 function captureCurrentProfile() {
-    const p = {};
+    const p: Record<string, string> = {};
     for (const k of PROFILE_KEYS) {
         const v = localStorage.getItem(k);
         if (v !== null && !urlCarriesCredential(v)) p[k] = v;   // an address with user:password@ in it is a credential, and a saved profile is exported and shared
@@ -108,7 +108,7 @@ function captureCurrentProfile() {
     return p;
 }
 
-function computeProfileDiff(targetSettings) {
+function computeProfileDiff(targetSettings: any) {
     const changes = [];
     for (const key of PROFILE_KEYS) {
         const meta = PROFILE_KEY_META[key];
@@ -124,8 +124,8 @@ function computeProfileDiff(targetSettings) {
                 const toArr   = JSON.parse(target  || '[]');
                 const fromSet = new Set(fromArr);
                 const toSet   = new Set(toArr);
-                entry.added   = toArr.filter(x => !fromSet.has(x));
-                entry.removed = fromArr.filter(x => !toSet.has(x));
+                entry.added   = toArr.filter((x: any) => !fromSet.has(x));
+                entry.removed = fromArr.filter((x: any) => !toSet.has(x));
                 if (!entry.added.length && !entry.removed.length) continue;
             } catch {
                 entry.from = current; entry.to = target;
@@ -138,7 +138,7 @@ function computeProfileDiff(targetSettings) {
     return changes;
 }
 
-function _fmtVal(key, val) {
+function _fmtVal(key: any, val: any) {
     if (val === null || val === undefined) return '(default)';
     if (val === 'true')  return '✓';
     if (val === 'false') return '✗';
@@ -181,7 +181,7 @@ function _dropKeysIfEndpointMoves(patch: Record<string, string | null>, settings
     return cleared;
 }
 
-function profileApply(settings) {
+function profileApply(settings: any) {
     // One patch: listeners (rule and skill sets, the model button, other tabs) see the profile's values, not the old ones.
     const patch: Record<string, string | null> = {};
     // A list setting has to be a JSON array: other JSON ("{}") was stored and then stopped the settings module from loading at the next start
@@ -232,7 +232,7 @@ function profileSaveCurrent() {
     renderProfilesTab();
 }
 
-function profileDelete(name) {
+function profileDelete(name: any) {
     if (!confirm('Delete profile "' + name + '"?')) return;
     const profiles = getSavedProfiles();
     delete profiles[name];
@@ -241,7 +241,7 @@ function profileDelete(name) {
     renderProfilesTab();
 }
 
-function profileDownload(name, settings) {
+function profileDownload(name: any, settings: any) {
     // Profiles saved before keys were dropped still carry them: never write those out.
     const clean = credentialFreeSettings(settings);
     const data = JSON.stringify({ name, version: 1, savedAt: new Date().toISOString(), settings: clean }, null, 2);
@@ -284,13 +284,13 @@ function profileUpload() {
     inp.click();
 }
 
-function profilePreview(id) {
+function profilePreview(id: any) {
     _previewedId = _previewedId === id ? null : id;
     renderProfilesTab();
 }
 
 
-function _renderDiffInto(el, changes) {
+function _renderDiffInto(el: any, changes: any) {
     if (!changes.length) {
         el.innerHTML = '<p style="color:var(--muted);font-size:12px;margin:0">No changes — matches your current configuration.</p>';
         return;
@@ -321,7 +321,7 @@ function _renderDiffInto(el, changes) {
     el.innerHTML = html.join('');
 }
 
-function _makeProfileCard(uid, name, description, settings, isBuiltin, savedAt) {
+function _makeProfileCard(uid: any, name: any, description: any, settings: any, isBuiltin: any, savedAt: any) {
     const diff    = computeProfileDiff(settings);
     const changed = diff.length;
     const isOpen  = _previewedId === uid;

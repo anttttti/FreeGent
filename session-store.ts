@@ -43,26 +43,26 @@ export function sessionHas(method: keyof SessionStoreAdapter): boolean {
     return !!_store && typeof _store[method] === 'function';
 }
 
-function _safeCall(method, ...args) {
+function _safeCall(method: any, ...args: any[]) {
     if (!_store) return;
     try {
-        const p = _store[method]?.(...args);
-        if (p?.catch) p.catch(e => console.warn(`[session-store] ${method} failed:`, e?.message));
-    } catch (e) { console.warn(`[session-store] ${method} failed:`, e?.message); }
+        const p = (_store as any)[method]?.(...args);
+        if (p?.catch) p.catch((e: any) => console.warn(`[session-store] ${method} failed:`, e?.message));
+    } catch (e: any) { console.warn(`[session-store] ${method} failed:`, e?.message); }
 }
 
 async function _asyncCall<T>(method: string, ...args: any[]): Promise<T | null> {
-    if (!_store || typeof _store[method] !== 'function') return null;
-    try { return await _store[method](...args) as T; }
+    if (!_store || typeof (_store as any)[method] !== 'function') return null;
+    try { return await (_store as any)[method](...args) as T; }
     catch (e) { console.warn(`[session-store] ${method} failed:`, (e as any)?.message); return null; }
 }
 
 // ── Chats ───────────────────────────────────────────────────────────────────
 
 // list: [{id, name, createdAt, lastAt}, ...] — same shape chat-state.js's getChatList() returns.
-export function sessionSyncChatList(list) { _safeCall('syncChatList', list); }
-export function sessionDeleteChat(id)     { _enqueueChatOp(id, { kind: 'delete' }); }
-export function sessionSetChatRole(id, role) { _safeCall('setChatRole', id, role); }
+export function sessionSyncChatList(list: any) { _safeCall('syncChatList', list); }
+export function sessionDeleteChat(id: any)     { _enqueueChatOp(id, { kind: 'delete' }); }
+export function sessionSetChatRole(id: any, role: any) { _safeCall('setChatRole', id, role); }
 
 // ── Messages ────────────────────────────────────────────────────────────────
 
@@ -101,7 +101,7 @@ function _enqueueChatOp(chatId: string, op: _ChatOp): void {
     }
     if (!st.active) void _pumpChatOps(chatId, st);
 }
-export function sessionSaveHistory(chatId, history): Promise<boolean> {
+export function sessionSaveHistory(chatId: any, history: any): Promise<boolean> {
     if (!_store || typeof _store.replaceMessages !== 'function') return Promise.resolve(false);
     return new Promise<boolean>(resolve => _enqueueChatOp(chatId, { kind: 'save', history, waiters: [resolve] }));
 }
@@ -140,11 +140,11 @@ async function _pumpChatOps(chatId: string, st: { active: boolean; queue: _ChatO
 // different (Hermes Agent's session-lineage model, minus the visible child session). See
 // NodeSqliteAdapter.compactHistory() for why sealing happens here rather than relying on a
 // regular save having already captured the pre-compaction state.
-export function sessionCompactHistory(chatId, preHistory, postHistory) { _enqueueChatOp(chatId, { kind: 'compact', pre: preHistory, post: postHistory }); }
+export function sessionCompactHistory(chatId: any, preHistory: any, postHistory: any) { _enqueueChatOp(chatId, { kind: 'compact', pre: preHistory, post: postHistory }); }
 
 // ── Turn log ────────────────────────────────────────────────────────────────
 
-export function sessionLogTurn(record) { _safeCall('logTurn', record); }
+export function sessionLogTurn(record: any) { _safeCall('logTurn', record); }
 export async function sessionLoadTurnLog(chatId: string, limit: number): Promise<any[]> {
     return (await _asyncCall<any[]>('loadTurnLog', chatId, limit)) ?? [];
 }
@@ -175,7 +175,7 @@ export function sessionDeleteCheckpointAttachments(ids: string[]) { if (ids.leng
 
 const _RAW_CAP = 100; // smaller than convo-log's 200 — raw captures can be large blobs
 
-export function sessionSaveRawMessage(chatId, entry) {
+export function sessionSaveRawMessage(chatId: any, entry: any) {
     if (!chatId) return;
     _safeCall('saveRawMessage', chatId, entry);
     if (sessionHas('loadRawMessages')) return;
@@ -185,14 +185,14 @@ export function sessionSaveRawMessage(chatId, entry) {
         list.push({ ts: Date.now(), ...entry });
         if (list.length > _RAW_CAP) list.splice(0, list.length - _RAW_CAP);
         localStorage.setItem(key, JSON.stringify(list));
-    } catch (e) {
+    } catch (e: any) {
         // Quota errors are expected in long sessions — don't spam the console. By name: under jsdom (the TUI and fg-run) the error is not an instance of Node's DOMException.
         if (e?.name !== 'QuotaExceededError')
             console.warn('[session-store] raw capture localStorage fallback failed:', e?.message);
     }
 }
 
-export async function sessionLoadRawMessages(chatId): Promise<any[]> {
+export async function sessionLoadRawMessages(chatId: any): Promise<any[]> {
     const fromStore = await _asyncCall<any[]>('loadRawMessages', chatId);
     if (fromStore?.length) return fromStore;
     try { return JSON.parse(localStorage.getItem(chatKey.raw(chatId)) || '[]'); }
@@ -226,7 +226,7 @@ export function sessionPruneRawFrom(chatId: string, sinceMs: number): void {
         const list = JSON.parse(localStorage.getItem(key) || '[]');
         const pruned = list.filter((e: { ts?: number }) => (e.ts ?? 0) < sinceMs);
         if (pruned.length !== list.length) localStorage.setItem(key, JSON.stringify(pruned));
-    } catch (e) { console.warn('[session-store] raw prune failed:', e?.message); }
+    } catch (e: any) { console.warn('[session-store] raw prune failed:', e?.message); }
 }
 
 // Source records the destination does not hold yet, matched one for one (two identical records need
