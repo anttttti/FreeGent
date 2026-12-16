@@ -2094,12 +2094,14 @@ function setupDropZone(bodyEl: any, acceptLocalFiles: any) {
         try { names = JSON.parse(e.dataTransfer.getData('text/x-freegent-files') || '[]'); } catch { return; }
         if (!names.length) return;
         const isMove = e.shiftKey;
-        const toDelete = [];
+        const toDelete: string[] = [];
+        let copied = 0;
         for (const srcName of names) {
             const isLocal = srcName.startsWith('local/');
             if (acceptLocalFiles !== isLocal) continue; // wrong direction
             try {
                 await copyFileBetween(srcName);
+                copied++;
                 if (isMove && !isLocal) toDelete.push(srcName); // only IDB files can be deleted
             } catch (err: any) {
                 console.error('[workspace] DnD failed:', srcName, err);
@@ -2108,7 +2110,8 @@ function setupDropZone(bodyEl: any, acceptLocalFiles: any) {
         for (const n of toDelete) {
             try { await deleteWorkspaceFile(n); selectedFiles.delete(n); } catch (e: any) { console.warn('[workspace] delete failed:', n, e); }
         }
-        if (toDelete.length) { updateSelectionUI(); await renderFileList(); }
+        if (toDelete.length) updateSelectionUI();
+        if (toDelete.length || copied) await renderFileList();   // a plain copy showed nothing new until something else redrew the lists
     });
 }
 
