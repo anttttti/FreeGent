@@ -1912,7 +1912,10 @@ export async function executeWorkers(args: any): Promise<any> {
     };
 
     const fileAuthors = new Map();
-    for (const { id, staging } of agentResults) {
+    // A worker that declared STATUS: blocked did not finish: what it staged is not applied (it was, and reported as incomplete: a half-done edit could override or conflict with
+    // a sibling that finished; W1). The files are named in `blocked[].not_applied` so the director can redo them.
+    for (const { id, staging, status } of agentResults) {
+        if (status === 'blocked') continue;
         for (const [path, content] of staging) {
             if (!fileAuthors.has(path)) fileAuthors.set(path, []);
             fileAuthors.get(path).push({ id, content });
@@ -1921,7 +1924,8 @@ export async function executeWorkers(args: any): Promise<any> {
 
     // Binary assets cannot be merged: a path written by one worker is applied, a path written by several is left alone and reported.
     const binaryAuthors = new Map<string, { id: any; content: string }[]>();
-    for (const { id, binary } of agentResults as any[]) {
+    for (const { id, binary, status } of agentResults as any[]) {
+        if (status === 'blocked') continue;
         for (const [path, content] of binary as Map<string, string>) {
             if (!binaryAuthors.has(path)) binaryAuthors.set(path, []);
             binaryAuthors.get(path)!.push({ id, content });
@@ -2009,7 +2013,7 @@ export async function executeWorkers(args: any): Promise<any> {
 
     const blocked = agentResults
         .filter(r => r.status === 'blocked')
-        .map(r => ({ id: r.id, reason: r.note }));
+        .map(r => ({ id: r.id, reason: r.note, not_applied: [...r.staging.keys(), ...((r as any).binary?.keys?.() ?? [])] }));
     // Conflicted files where one worker's version was kept instead of a merge: say whose, and whose edits were dropped.
     // The versions that lost are kept beside the project's files, so redoing their edits does not start from the worker's summary alone (ZE25b).
     const keptCopies: Record<string, string[]> = Object.create(null);

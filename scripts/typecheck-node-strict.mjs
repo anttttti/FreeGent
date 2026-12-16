@@ -3,10 +3,25 @@
 // Add a file to STRICT when it is clean; do not add browser modules until they are.
 import { spawnSync } from 'node:child_process';
 
-const STRICT = ['dev-api', 'native-exec', 'node-fs-adapter', 'node-sqlite-adapter', 'secret-env', 'request-ledger',
-    'dotenv', 'fg-run', 'headless-runner', 'bootstrap-jsdom', 'workspace-scan', 'loop-watch', 'tui-checkpoint', 'safe-log',
-    // Pure modules of the app, strict since the 2026-12-15 deep review: new and cleaned files are added here (the per-file gate).
-    'address-class', 'providers', 'path-norm', 'html-inject', 'turn-protocol', 'frontmatter', 'merge3', 'html-escape', 'mime', 'privacy', 'yaml-scalar', 'abort', 'fetch-allow', 'write-allow', 'exec-limits'];
+// Files that must stay strict-clean (noImplicitAny, strictNullChecks …). Every root module that compiled clean at the 2026-12-15 review is here; add a file when it is cleaned, never remove one.
+const STRICT = [
+    'abort', 'address-class', 'bench-policy', 'bootstrap-jsdom', 'build-info', 'chat-history', 'chat-lease', 'check-window',
+    'cloud-sync', 'completion-gates', 'detectors', 'dev-api', 'dev-log', 'dotenv', 'edit-assist', 'endpoint-detect',
+    'exec-limits', 'exec-output', 'fetch-allow', 'fetch-blacklist', 'fg-run', 'finish-summary', 'frontmatter', 'git-controller',
+    'git-merge', 'git-pages', 'git-project', 'git-remote', 'git-sync', 'git-transport', 'git-ui', 'guest-quota',
+    'headless-runner', 'help', 'history-util', 'html-escape', 'html-inject', 'idb-session-adapter', 'inflate', 'inline-actions',
+    'input-edit', 'key-vault', 'key-vault-ui', 'ladder-info', 'lease', 'local-sync', 'log-layout', 'loop',
+    'loop-director', 'loop-watch', 'merge3', 'mime', 'model-ladder', 'model-page-url', 'mouse-input', 'msg-queue',
+    'native-exec', 'native-running', 'node-fs-adapter', 'node-sqlite-adapter', 'office-text', 'openrouter-oauth', 'page-check-guard', 'page-expect',
+    'panel-defs', 'paste-sanitize', 'path-norm', 'polyfills', 'prefs', 'privacy', 'profile-keys', 'providers',
+    'proxy', 'pyodide-pinned', 'pyodide-run', 'pyodide-threads-shim', 'pyodide-version', 'read-capped', 'relay-session', 'render-adapter',
+    'reply-channel', 'request-ledger', 'request-trim', 'runtime', 'safe-log', 'secret-egress', 'secret-env', 'secrets',
+    'session', 'session-event', 'session-persistence', 'session-registry', 'session-schema', 'settings-defs', 'sheet-table', 'shell-writes',
+    'skip-dirs', 'state', 'static-hosts', 'step-label', 'step-shared', 'step-validator', 'storage-keys', 'storage-usage',
+    'stored-credentials', 'syntax-check', 'task-policy', 'task-status', 'text-decode', 'tool-call-repair', 'tool-effects', 'tui-checkpoint',
+    'tui-env', 'tui-input-history', 'tui-input-log', 'tui-placeholder', 'tui-store', 'turn-owner', 'turn-protocol', 'turn-sound',
+    'turn-terminal', 'types', 'verification', 'vitest.config', 'workspace-scan', 'workspace-zip', 'write-allow', 'yaml-scalar',
+];
 const r = spawnSync('npx', ['tsc', '-p', 'tsconfig.node-strict.json'], { encoding: 'utf8' });
 const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
 // "No diagnostic in my files" proves the files are clean only when the compiler ran and checked: a missing process, a signal, a configuration error before any file was
