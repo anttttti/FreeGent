@@ -104,7 +104,7 @@ async function setTaskStatus(taskPath, newStatus) {
         if (!content.includes(logLine.trim())) {
             content = content.trimEnd() + logLine;
         }
-        await agentWriteFile(taskPath, content);
+        await agentWriteFile(taskPath, content, null, _taskWriteOpts(taskPath));
     } catch (e) {
         // Do not swallow (audit §4.3). Every caller treats a normal return as success:
         // transitionTask reports { transitioned: true }, update_task_status reports
@@ -163,13 +163,16 @@ function _setFrontmatterField(content, key, value) {
     return splitFrontmatter(content) ? setFrontmatterFields(content, { [key]: value }) : content;
 }
 
+// A write for a task goes to the project the task's gates started in: after the workspace was replaced meanwhile it is refused instead of landing in the new project (W4).
+const _taskWriteOpts = (taskPath: string) => { const e = _taskStartDataEpoch.get(taskPath); return e === undefined ? undefined : { epoch: e }; };
+
 async function appendGateNote(taskPath, text) {
     try {
         const content = await agentReadFile(taskPath);
         if (content.includes(text.trim())) {
             return;
         }
-        await agentWriteFile(taskPath, content.trimEnd() + '\n\n' + text + '\n');
+        await agentWriteFile(taskPath, content.trimEnd() + '\n\n' + text + '\n', null, _taskWriteOpts(taskPath));
     } catch {}
 }
 
@@ -327,7 +330,7 @@ async function gate_task_enrichment(taskPath, content) {
         `Given this task, write 4–7 concrete, verifiable acceptance criteria as a markdown list ` +
         `under the heading "## Acceptance Criteria". Output ONLY that section.\n\nTask: ${fm.title || taskPath}\n\n${body}`;
     try {
-        const criteria = await callLLMComplete(prompt, { maxTokens: 1024 });
+        const criteria = await callLLMComplete(prompt, { maxTokens: 1024, signal: _qaSignal });
         if (criteria?.trim()) await appendGateNote(taskPath, criteria.trim());
     } catch {}
     return { blocks: false };
@@ -357,7 +360,7 @@ async function gate_self_review(taskPath, content) {
         `acceptance criteria appear met. No preamble — bullets only.\n\nTask: ${fm.title || taskPath}` +
         (fileContents ? `\n\nChanged files:${fileContents}` : '');
     try {
-        const summary = await callLLMComplete(prompt, { maxTokens: 1024 });
+        const summary = await callLLMComplete(prompt, { maxTokens: 1024, signal: _qaSignal });
         if (summary?.trim()) {
             const ts = new Date().toISOString().slice(0, 16) + 'Z';
             await appendGateNote(taskPath, `## Self-Review: ${ts}\n${summary.trim()}`);
@@ -446,7 +449,7 @@ async function gate_acceptance_review(taskPath, content) {
     const llm = async (p: string, o: any) => {
         // maxAttempts 3, not the default 12: a slow or rate-limited model kept the whole `done` call silent for minutes (a 281 s call, then the tab died);
         // a reviewer that does not answer is "unverified" and the task may still move.
-        try { reply = await callLLMComplete(p, { ...o, allowPartial: true, maxAttempts: 3 }); return reply; }   // a judge's first line is the answer; it is cut on purpose
+        try { reply = await callLLMComplete(p, { ...o, allowPartial: true, maxAttempts: 3, signal: _qaSignal }); return reply; }   // a judge's first line is the answer; it is cut on purpose
         catch (e) { unavailable = true; throw e; }
     };
     const hit = await validateOutput(fileContents || '(no files available)', _ACCEPTANCE_CHECKS, {
@@ -960,14 +963,26 @@ export async function forceTaskStatus(taskPath: string, toStatus: string, becaus
     await appendGateNote(taskPath, `## Moved by the user over the gates (${new Date().toISOString().slice(0, 16)}Z)\n${because.slice(0, 500)}`);
     await setTaskStatus(taskPath, to);   // first: a numbered task file without front matter gets its front matter here, and `qa` can then be written into it (review of b0c3c0f)
     if (to === 'done') {
-        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'unverified')); } catch {}
+        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'unverified'), null, _taskWriteOpts(taskPath)); } catch {}
         _gatesPassedDone.add(taskPath);   // the user's override is a completion the runner recognises: it must not move the card back out of Done and run the refused gate again (review of b0c3c0f)
     }
     try { await refreshTasks(); } catch {}
 }
 
+// What QA remembers about tasks belongs to one project: after the workspace was cleared or replaced, those entries describe files that are no longer there (W4).
+let _qaSignal: AbortSignal | undefined;
+let _qaCachesEpoch = -1;
+function _dropStaleQaCaches(): void {
+    const e = workspaceEpoch();
+    if (_qaCachesEpoch === e) return;
+    if (_qaCachesEpoch !== -1) for (const c of [_qaBounced, _taskStartIds, _taskStartData, _taskStartDataEpoch, _taskStartPageErrors, _taskStartFiles, _gatesPassedDone, _lastBounce, _failChallenged] as Array<{ clear(): void }>) c.clear();
+    _qaCachesEpoch = e;
+}
+
 async function _transitionTask(taskPath, toStatus) {
-    const _turnSignal = activeAbortController?.signal;   // this call's own turn: the next one replaces activeAbortController while a gate is still settling
+    _dropStaleQaCaches();
+    const _turnSignal = activeAbortController?.signal;
+    _qaSignal = _turnSignal;   // the gates' model calls end with this turn   // this call's own turn: the next one replaces activeAbortController while a gate is still settling
     // fg-tasks/current.md is a chat's scratch note, not a board task: the review, test and page gates are for tasks someone plans and
     // follows (logs of 2026-11-07: a plain chat's `done` on current.md ran 281 s and took the tab down).
     if (!getQaEnabled() || isScratchTask(taskPath)) {
@@ -1052,7 +1067,7 @@ async function _transitionTask(taskPath, toStatus) {
             // Re-read: the gates appended their findings to the file after `content` was read, and
             // writing the old copy back would erase them.
             const latest = await agentReadFile(taskPath).catch(() => content);
-            await agentWriteFile(taskPath, _setFrontmatterField(latest, 'rework_count', reworkCount + 1));
+            await agentWriteFile(taskPath, _setFrontmatterField(latest, 'rework_count', reworkCount + 1), null, _taskWriteOpts(taskPath));
         }
         const summary = failures.map(f => `Gate "${f.gate}": ${f.reason}`).join('\n');
         await writeBackgroundReport(`[Task QA failed] ${taskPath}\n${summary}\nTask held at ${fromStatus}.`);
@@ -1065,11 +1080,11 @@ async function _transitionTask(taskPath, toStatus) {
     if (unknown.length && toStatus === 'done') {
         try {
             const latest = await agentReadFile(taskPath);
-            await agentWriteFile(taskPath, _setFrontmatterField(latest, 'qa', 'unverified'));
+            await agentWriteFile(taskPath, _setFrontmatterField(latest, 'qa', 'unverified'), null, _taskWriteOpts(taskPath));
         } catch {}
     }
     else if (toStatus === 'done' && /^qa:[ \t]*unverified[ \t]*$/m.test(content)) {
-        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified')); } catch {}
+        try { await agentWriteFile(taskPath, _setFrontmatterField(await agentReadFile(taskPath), 'qa', 'verified'), null, _taskWriteOpts(taskPath)); } catch {}
     }
     if (_turnSignal?.aborted) return { transitioned: false, reason: 'Stopped before the checks finished: the task was not moved.' };
     await setTaskStatus(taskPath, toStatus);

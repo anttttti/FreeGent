@@ -453,7 +453,7 @@ function _selectNextTask(tasks: Task[]): Task | null {
         ['todo', 'open'],
     ];
     for (const group of groups) {
-        const matched = tasks.filter(t => !_runnerDeferred.has(t.path) && group.includes((t.fm.status || 'todo').toLowerCase()) && !_unmetDeps(t, tasks).length);
+        const matched = tasks.filter(t => !_runnerDeferred.has(t.path) && group.includes(canonTaskStatus(t.fm.status)) && !_unmetDeps(t, tasks).length);
         if (matched.length) {
             matched.sort((a, b) => parseInt(a.fm.id || '9999', 10) - parseInt(b.fm.id || '9999', 10));
             return matched[0];

@@ -41,7 +41,7 @@ function _drJson(text, want = 'any') {
     return null;
 }
 
-async function _drPlan(question) {
+async function _drPlan(question, signal?: AbortSignal) {
     const prompt = `${_drDateContext()}
 
 You are a research strategist. Before searching, break this question down.
@@ -55,7 +55,7 @@ Return a JSON object:
   "success_criteria": "one sentence: what a complete answer looks like"
 }
 Return ONLY the JSON object.`;
-    const resp = await callLLMComplete(prompt, { maxTokens: 2048, label: 'research:plan' }).catch(() => null);
+    const resp = await callLLMComplete(prompt, { maxTokens: 2048, label: 'research:plan', signal }).catch(() => null);
     return _drJson(resp, 'object');
 }
 
@@ -76,7 +76,7 @@ ${state.report || '(nothing yet)'}
 
 Generate ${_DR_QUERIES_PER_ROUND} focused search queries.
 Return ONLY a JSON array of query strings.`;
-    const resp = await callLLMComplete(prompt, { maxTokens: 1024, label: 'research:queries' }).catch(() => null);
+    const resp = await callLLMComplete(prompt, { maxTokens: 1024, label: 'research:queries', signal: state.signal }).catch(() => null);
     const arr = _drJson(resp, 'array');
     return Array.isArray(arr) ? [...new Set(arr.filter(q => typeof q === 'string' && q.trim()).map(q => q.trim()))].slice(0, _DR_QUERIES_PER_ROUND) : [];   // a repeated query is no second vote
 }
@@ -106,7 +106,7 @@ export async function _drSearch(queries, visited) {
 // Extract only passages of `text` relevant to `goal`. Long text is chunked; each chunk is one
 // small bounded LLM call. Returns '' when nothing relevant is found. Shared by the deep-research
 // per-page extractor and the fetch_url extraction option (keeps raw bytes out of agent context).
-export async function extractRelevant(goal: any, text: any, sourceLabel: string | undefined = '', { maxChunks = _DR_CHUNKS_PER_PAGE, label = 'extract' }: { maxChunks?: number | undefined; label?: string | undefined; } | undefined = {}): Promise<any> {
+export async function extractRelevant(goal: any, text: any, sourceLabel: string | undefined = '', { maxChunks = _DR_CHUNKS_PER_PAGE, label = 'extract', signal }: { maxChunks?: number | undefined; label?: string | undefined; signal?: AbortSignal | undefined; } | undefined = {}): Promise<any> {
     if (typeof text !== 'string' || text.length < 200) return '';
     const chunks = [];
     for (let i = 0; i < text.length && chunks.length < maxChunks; i += _DR_EXTRACT_CHUNK)
@@ -120,7 +120,7 @@ export async function extractRelevant(goal: any, text: any, sourceLabel: string 
 ${sourceLabel ? `**Source:** ${sourceLabel}\n` : ''}
 ${chunk}`,
             // temperature: 0.1 — passage extraction is deterministic (quote or say NOTHING).
-            { temperature: 0.1, maxTokens: 1024, label }
+            { temperature: 0.1, maxTokens: 1024, label, signal }
         ).catch(() => '')
     ));
     return parts.filter(p => p && !/^\s*NOTHING\s*$/.test(p.trim())).join('\n').trim();
@@ -133,7 +133,7 @@ async function _drExtractPage(question, page, turnSignal?: AbortSignal) {
     const text = typeof res?.content === 'string' ? res.content : '';
     if (res?.error) { page.fetchFailed = true; return ''; }
     if (_stopped(turnSignal)) return '';   // Stop came while the page was fetched: no extraction requests for a turn that ended
-    return extractRelevant(question, text, page.url, { label: 'research:extract' });
+    return extractRelevant(question, text, page.url, { label: 'research:extract', signal: turnSignal });
 }
 
 // Integrate this round's findings into the evolving report. The model appends a GAPS
@@ -158,7 +158,7 @@ End your response with ONE line, after the report:
 GAPS: <comma-separated open questions the report still cannot answer, or "none" if coverage is sufficient>
 
 Write only the updated report followed by the GAPS line — no preamble.`;
-    const resp = await callLLMComplete(prompt, { maxTokens: 8192, label: 'research:synthesize' });
+    const resp = await callLLMComplete(prompt, { maxTokens: 8192, label: 'research:synthesize', signal: state.signal });
     if (!resp?.trim()) return false;
     // The status line is the LAST GAPS: line: a quoted source or the report body can contain an earlier one (codex R491).
     const gapsLines = [...resp.matchAll(/^GAPS:[ \t]*(.*)$/gim)];
@@ -205,7 +205,8 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
     const _turnSignal = activeAbortController?.signal;   // this run's own turn: the next one replaces activeAbortController
     if (_stopped(_turnSignal)) return { error: 'deep_research: stopped.' };   // a Stop pressed while the call was still streaming: no plan request for a turn that ended
     _step(`→ Research: planning "${question.slice(0, 60)}"`);
-    state.plan = await _drPlan(question);
+    state.signal = _turnSignal;   // every model call of this run ends with its own turn, not the next one's
+    state.plan = await _drPlan(question, _turnSignal);
     if (_stopped(_turnSignal)) return { error: 'deep_research: stopped.' };
 
     // Rounds that went through to a synthesis: what the receipt and the saved header count (the loop cursor also steps past an unexecuted round, codex R124).

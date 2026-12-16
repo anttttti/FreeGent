@@ -741,6 +741,8 @@ export class LazySnapshot {
     // undefined when the file isn't in the listing or can't be read (e.g. a directory).
     get(name: string): Promise<string | undefined> {
         if (!this._sizes.has(name)) return Promise.resolve(undefined);
+        // Code changed it before its run-start text was read: the disk now holds the changed file, which is no base for a merge (it was cached as one; W1).
+        if (this._lost.has(name) && !this._content.has(name)) return Promise.resolve(undefined);
         let p = this._content.get(name);
         if (!p) { p = agentReadFile(name).catch(() => undefined); this._content.set(name, p); }
         return p;
@@ -1701,7 +1703,7 @@ async function executeWorkers(args: any): Promise<any> {
         if (allSpecs.length > 0 && allSpecs.every(spec => getCooldownRemaining(spec) > 0)) {
             const minWaitSec = Math.min(...allSpecs.map(spec => getCooldownRemaining(spec)));
             const waitMs = Math.min(minWaitSec * 1000, 60_000);
-            if (waitMs > 500) await sleepInterruptible(waitMs);
+            if (waitMs > 500) await sleepInterruptible(waitMs, activeAbortController?.signal);   // Stop ends the wait (L8)
         }
     }
 

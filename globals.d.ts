@@ -697,7 +697,7 @@ declare global {
     // ── bridged by workers.ts ──
     var _filterRoleBody: any;
     var buildWorkerSystemPrompt: any;
-    var callLLMComplete: (prompt: string, opts?: { temperature?: number; maxTokens?: number; endpoint?: any; label?: string; history?: any[] | null; maxAttempts?: number; allowPartial?: boolean }, handle?: any) => Promise<string>;
+    var callLLMComplete: (prompt: string, opts?: { temperature?: number; maxTokens?: number; endpoint?: any; label?: string; history?: any[] | null; maxAttempts?: number; allowPartial?: boolean; allowTokenCap?: boolean; signal?: AbortSignal }, handle?: any) => Promise<string>;
     var clearMainAgentRole: any;
     var diffRegions: any;
     var executeWorkers: any;

@@ -266,7 +266,8 @@ function _matchNeedle(needle, result) {
         if (actual === undefined || actual === null) return false;
         const numVal = Number(rawVal);
         const useNum = !quoted && !isNaN(numVal) && rawVal.trim() !== '';
-        const a = useNum ? Number(actual) : String(actual);
+        // A number field compared as a number: an empty string or a boolean is no number (Number('') and Number(false) are 0, so `exit_code!=0` read an unknown code as a success; W3).
+        const a = useNum ? (typeof actual === 'number' ? actual : typeof actual === 'string' && actual.trim() !== '' ? Number(actual) : NaN) : String(actual);
         const v = useNum ? numVal : rawVal.trim();
         if (op === '==') return a == v;
         if (op === '!=') return a != v;

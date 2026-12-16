@@ -1191,7 +1191,7 @@ function _buildSkillTriggerEditor(skill) {
         lbl.style.cssText = 'display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:0.04em';
         lbl.textContent = label;
         const dflt = skill.__defaults && key in skill.__defaults ? skill.__defaults[key] : skill[key];
-        const defaultVal = dflt || '';
+        const defaultVal = (key === 'body' && !dflt && typeof skill.body_fn === 'function' ? skill.body_fn() : dflt) || '';   // a built-in written as a function shows what it renders, not an empty box (W3)
         const currentVal = overrides[key] !== undefined ? overrides[key] : defaultVal;
         const ta = document.createElement('textarea');
         ta.className = 'skill-trigger-input' + (overrides[key] !== undefined ? ' skill-trigger-input-custom' : '');
@@ -1302,7 +1302,8 @@ function _skillSetOn(skill, isBuiltin, on) {
 async function _deleteSkillEntry(skill) {
     const isRule = skill.type === 'rule';
     try {
-        await agentDeleteFile(`${isRule ? 'rules' : 'skills'}/${skill.name}/${isRule ? 'RULE' : 'SKILL'}.md`);
+        // The file it was loaded from (a `local/` skill, a `.skill.md` file), not the path a new one would be given (W3).
+        await agentDeleteFile(skill.path || `${isRule ? 'rules' : 'skills'}/${skill.name}/${isRule ? 'RULE' : 'SKILL'}.md`);
         // Deleting is deliberate: the customisation (keywords, body overrides) goes with it. Kept by name, it would mask the
         // content of a later rule created under the same name (codex report 8, case 259).
         _resetSkillTriggerOverrides(skill.name);

@@ -1626,6 +1626,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     endPreparation(_prep);
     setAgentStreaming(true);
     setActiveAbortController(new AbortController());   // owns the turn from here: a stopped turn that is still unwinding must not clear the streaming and input state set below (its teardown sees another controller)
+    const _chatAtSend = activeChatId, _prepCtrl = activeAbortController;   // the chat this message belongs to, and the controller that owns the turn until it starts (L1)
     const _stopSeq0 = _stopSeq;   // a Stop from here on, before the turn's AbortController exists, must still end this turn (codex R649)
     setInputState(false);
 
@@ -1725,6 +1726,15 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
 
     const _binaryFiles = sendFiles.filter(f => f.contentType === 'binary');
 
+    // The reader left this chat while the message was prepared (Stop, then another chat): the message must not be added to the chat they are in now, nor the turn run
+    // there. Whatever turn owns the controller now is another one and is left alone (L1).
+    if (activeChatId !== _chatAtSend) {
+        if (_earlyPlaceholder) { try { (_earlyPlaceholder as any).div?.remove(); } catch {} _earlyPlaceholder = null; }
+        _tearDownTurn(undefined, _prepCtrl ?? undefined);
+        if (_unsentText) { const box = document.getElementById('agent-input') as HTMLTextAreaElement | null; if (box && !(box.textContent || '').trim()) { box.textContent = _unsentText; try { autoResizeTextarea(box); } catch {} } }
+        _unsentText = null;
+        return;
+    }
     // History is always in OAI format. Media is stored as OAI content types
     // (image_url, input_audio, video_url) and sent directly to the OAI-compat endpoint.
     _pushHistoryMessage(provider, _mediaGeminiModel, _mediaOAIEndpoint, sendImages, _binaryFiles, historyText);
