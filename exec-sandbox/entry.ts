@@ -14,10 +14,12 @@ import './storage-shim';
 import { onCall, post, pageFetch, netCheck, packageCacheCall, workspaceCall } from './channel';
 import { sandboxFetch } from './net';
 import { runJs } from './js-run';
+import { blockOtherNetwork } from './net-block';
 
 // Everything in the frame fetches through sandboxFetch: direct, with a proxied fallback for
 // plain GETs the browser refuses (net.ts).
 globalThis.fetch = sandboxFetch as typeof fetch;
+blockOtherNetwork();   // the other network APIs would go around the checks sandboxFetch passes (S6)
 // Separately compiled trusted bundles share this channel, including its RPC IDs.
 (globalThis as any).__fgExecChannel = { workspaceCall, pageFetch, netCheck, packageCacheCall };
 

@@ -11,8 +11,10 @@
 import '../polyfills';
 import { runJs } from './js-run';
 import { installWorkerFetch, handleNetReply } from './worker-fetch';
+import { blockOtherNetwork } from './net-block';
 
 installWorkerFetch();
+blockOtherNetwork(self);   // the user's code runs in this realm: no XMLHttpRequest, WebSocket or EventSource around the checks (S6)
 
 self.onmessage = async ({ data }: MessageEvent) => {
     if (handleNetReply(data)) return;

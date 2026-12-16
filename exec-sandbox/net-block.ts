@@ -1,0 +1,15 @@
+// exec-sandbox/net-block.ts — the other ways out of the frame. Code in the sandbox reaches the network through fetch, which sandboxFetch / worker-fetch send past the host's checks
+// (credential values, the --fetch-allow list, server keys). XMLHttpRequest, WebSocket, EventSource and sendBeacon went around those checks, so they refuse here and say what to use.
+// This is a narrowing of the usual paths, not a containment: the frame's CSP is what would enforce it (see the 2026-12-15 review notes), and a child frame or a script element still
+// reach out. Pyodide and the WASM shell use fetch only.
+
+const REFUSAL = 'network access from sandboxed code goes through fetch(): XMLHttpRequest, WebSocket, EventSource and sendBeacon are not available here';
+
+export function blockOtherNetwork(scope: any = globalThis): void {
+    const refuse = () => { throw new Error(REFUSAL); };
+    for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource']) {
+        if (scope[name] === undefined) continue;
+        try { Object.defineProperty(scope, name, { value: function () { refuse(); }, configurable: true, writable: true }); } catch { /* a frozen scope: left as it is */ }
+    }
+    try { if (scope.navigator && typeof scope.navigator.sendBeacon === 'function') scope.navigator.sendBeacon = () => false; } catch { /* read-only */ }
+}

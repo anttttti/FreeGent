@@ -118,3 +118,15 @@ describe('S7: write policy and shared patch parsing', () => {
         expect(WORKSPACE_WRITE_TOOLS.at(-1)).toBe('undo_write');
     });
 });
+
+describe('S6: the other network APIs of the sandbox frame refuse', () => {
+    it('XMLHttpRequest, WebSocket, EventSource and sendBeacon say to use fetch', async () => {
+        const { blockOtherNetwork } = await import('../exec-sandbox/net-block.js');
+        const scope: any = { XMLHttpRequest: function () {}, WebSocket: function () {}, EventSource: function () {}, navigator: { sendBeacon: () => true } };
+        blockOtherNetwork(scope);
+        expect(() => new scope.XMLHttpRequest()).toThrow(/through fetch/);
+        expect(() => new scope.WebSocket('wss://x')).toThrow(/through fetch/);
+        expect(() => new scope.EventSource('https://x')).toThrow(/through fetch/);
+        expect(scope.navigator.sendBeacon('https://x', 'd')).toBe(false);
+    });
+});
