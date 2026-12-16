@@ -1016,7 +1016,7 @@ let _saveFailedAt = 0;
 if (typeof window !== 'undefined') window.addEventListener('fg-save-failed', () => {
     if (Date.now() - _saveFailedAt < 60_000) return;
     _saveFailedAt = Date.now();
-    _chatToast('This chat could not be saved in the browser (storage full or blocked). Export it (Chats → ⎘) before you close the tab.');
+    _chatToast('This chat could not be saved in the browser (storage full or blocked). Export it (Chats → ↓) before you close the tab.');
 });
 
 // Read-only view of another chat while a turn runs. The running chat keeps the live history, the

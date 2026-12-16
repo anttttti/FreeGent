@@ -1289,7 +1289,8 @@ const _enc = new TextEncoder();
 
 function _cloudWorkerUrl(): string {
     if (getPrivacyLevel() !== 'routed') return '';
-    return (localStorage.getItem(KEYS.SEARCH_PROXY) || '').trim() || DEFAULT_CF_WORKER;
+    const v = (localStorage.getItem(KEYS.SEARCH_PROXY) || '').trim();
+    return v ? (/^https?:\/\//i.test(v) ? v : `https://${v}`) : DEFAULT_CF_WORKER;   // a bare host is read as https://, as proxy.ts does
 }
 function _cloudProjectName(): string {
     return (document.getElementById('project-name-input') as HTMLInputElement | null)?.value?.trim() || localStorage.getItem('fg_project_name') || 'Project';
