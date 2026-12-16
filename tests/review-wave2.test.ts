@@ -58,3 +58,16 @@ describe('W1: a deletion that lost to two writers is reported', () => {
         expect(r.resolved['a.txt']).toBe('one\n');
     });
 });
+
+describe('wave 6: history repair names each call id once', () => {
+    it('a duplicated tool call id keeps one call and its one result', async () => {
+        const { repairHistoryArray } = await import('../history.js');
+        const out = repairHistoryArray([
+            { role: 'user', content: 'go' },
+            { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'a', arguments: '{}' } }, { id: 'c1', type: 'function', function: { name: 'a', arguments: '{}' } }] },
+            { role: 'tool', tool_call_id: 'c1', content: 'r1' }, { role: 'tool', tool_call_id: 'c1', content: 'r2' },
+        ]);
+        expect(out[1].tool_calls.length).toBe(1);
+        expect(out.filter((m: any) => m.role === 'tool').map((m: any) => m.content)).toEqual(['r1']);
+    });
+});

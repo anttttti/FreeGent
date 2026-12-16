@@ -567,7 +567,9 @@ export function repairHistoryArray(hist: any[]): any[] {
             const first = new Map<string, any>();                     // call id → the first tool message that answers it in this block
             while (j < hist.length && hist[j].role === 'tool') { if (!first.has(hist[j].tool_call_id)) first.set(hist[j].tool_call_id, hist[j]); j++; }
             if (m.tool_calls.every((tc: any) => first.has(tc.id))) {
-                repaired.push(m);
+                // Two calls with one id get one result (the first): the message names each call once, or the provider answers 400 for the call that has none.
+                const _ids = new Set<string>(), _calls = m.tool_calls.filter((tc: any) => !_ids.has(tc.id) && _ids.add(tc.id));
+                repaired.push(_calls.length === m.tool_calls.length ? m : { ...m, tool_calls: _calls });
                 const done = new Set<string>();
                 for (const tc of m.tool_calls) if (!done.has(tc.id)) { done.add(tc.id); repaired.push(first.get(tc.id)); }
             }
