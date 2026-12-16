@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 
 // Files that must stay strict-clean (noImplicitAny, strictNullChecks …). Every root module that compiled clean at the 2026-12-15 review is here; add a file when it is cleaned, never remove one.
 const STRICT = [
+    'init',
     'abort', 'address-class', 'ast', 'bench-policy', 'bootstrap-jsdom', 'browser-tools', 'build-info', 'chat-attachments',
     'chat-history', 'chat-lease', 'check-window', 'cloud-sync', 'completion-gates', 'convo-log', 'deep-research', 'detectors',
     'dev-api', 'dev-log', 'dotenv', 'edit-assist', 'editor', 'endpoint-detect', 'exec-limits', 'exec-output',

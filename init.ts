@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (settingsPanel) {
         // Model combo-box search fields are excluded: they save through their own handlers, and
         // saveSettings() re-renders Model Priority, replacing the search field on every keystroke.
-        const autoSave = e => {
+        const autoSave = (e: any) => {
             // Draft forms (Add custom model, Add MCP server, profile name …) are submitted by their own
             // button. Autosaving on their keystrokes re-rendered the catalog and wiped the half-typed form.
             if (!_settingsPopulating && !e.target.closest('#add-custom-model-form, [id^="new-"], #profile-name-input') &&
@@ -714,7 +714,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     //   .agent-turn-diff-row (per-turn action row: Copy + optional Diff)
     // data-action and data-checkpoint-id survive HTML serialization so onclick
     // properties that are lost after innerHTML restore are covered by this handler.
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const btn = (e.target as Element).closest('.agent-ckpt-btn');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
@@ -755,7 +755,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // A file in a turn's changed-file list: modified opens its diff, added opens the file. Delegated
     // because the list is plain saved HTML after a reload.
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const span = (e.target as Element).closest('.agent-turn-files > span[data-name]') as HTMLElement | null;
         if (!span || span.dataset.op === 'delete') return;
         const ckptId = (span.closest('.agent-turn-diff-row') as HTMLElement | null)?.dataset.checkpointId;
@@ -765,7 +765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // "Copy user message" delegation. The button is .user-msg-copy-btn, not .agent-ckpt-btn, so the handler above never saw it:
     // after a reload, an Edit → Cancel or a return to the chat (the bubble is rebuilt from saved HTML and loses its onclick) the
     // button did nothing, and the click reached the bubble's click-to-edit instead (codex 380).
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const btn = (e.target as Element).closest('.user-msg-copy-btn[data-action="copy-user-message"]') as HTMLElement | null;
         if (!btn) return;
         e.stopPropagation();
@@ -781,7 +781,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // The addEventListener attached in agent-core.ts is lost when the page is restored
     // from saved HTML; data-action="edit-user-message" on the button survives, so this
     // delegation re-implements the trigger.
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const editBtn = (e.target as Element).closest('.user-msg-edit-btn[data-action="edit-user-message"]') as HTMLElement | null;
         if (!editBtn) return;
         const msgEl = editBtn.closest('.agent-msg-user') as HTMLElement | null;
@@ -790,7 +790,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Step-tab delegation — addEventListener handlers are lost when innerHTML is restored.
     // Re-implements the same toggle logic using only DOM structure.
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const btn = e.target.closest('.step-tab-btn');
         if (!btn) return;
         const msgs2     = getMessagesEl();
@@ -800,8 +800,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!contentEl || !contentEl.classList.contains('step-tab-content')) return;
         const tabName  = btn.textContent;
         const isActive = btn.classList.contains('step-tab-active');
-        tabsEl.querySelectorAll('.step-tab-btn').forEach(b => b.classList.remove('step-tab-active'));
-        contentEl.querySelectorAll('.step-content-pre').forEach(p => { p.style.display = 'none'; });
+        tabsEl.querySelectorAll('.step-tab-btn').forEach((b: any) => b.classList.remove('step-tab-active'));
+        contentEl.querySelectorAll('.step-content-pre').forEach((p: any) => { p.style.display = 'none'; });
         if (isActive) {
             contentEl.style.display = 'none';
         } else {
@@ -817,7 +817,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Step-toggle delegation — collapse/expand buttons for the turn graph and event log.
     // Graph/agg rows are now inline in the turn-collapse row; check them first since
     // they are nested inside .agent-turn-collapse-row and would match that selector too.
-    getMessagesEl()?.addEventListener('click', e => {
+    getMessagesEl()?.addEventListener('click', (e: any) => {
         const btn = e.target.closest('.step-toggle');
         if (!btn) return;
         if (btn.closest('.seq-graph-row')) {
@@ -867,7 +867,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Cleanup dangling checkpoint snapshots from deleted chats
     try {
-        const validIds = getChatList().map(c => c.id);
+        const validIds = getChatList().map((c: any) => c.id);
         cleanupDanglingCheckpoints(validIds).catch(() => {});
     } catch {}
 
