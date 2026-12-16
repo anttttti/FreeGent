@@ -47,3 +47,14 @@ describe('W1: the merge answer is the object that names the conflicted files', (
         expect(_firstJsonObject(text, v => 'a.txt' in v)).toEqual({ 'a.txt': 'merged' });
     });
 });
+
+describe('W1: a deletion that lost to two writers is reported', () => {
+    it('resolveFileConflicts names the file whose deletion was not applied', async () => {
+        const { resolveFileConflicts } = await import('../workers.js');
+        const conflicts: any = Object.create(null);
+        conflicts['a.txt'] = { w1: 'one\n', w2: 'one\n', w3: null };
+        const r = await resolveFileConflicts(conflicts, new Map([['a.txt', 'base\n']]), null, async () => '{}');
+        expect(r.deletionDropped).toEqual(['a.txt']);
+        expect(r.resolved['a.txt']).toBe('one\n');
+    });
+});

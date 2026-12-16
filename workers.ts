@@ -1414,10 +1414,11 @@ export async function _mergeLostContent(content: string, maxLen: number, llm: an
     return !!(await validateOutput(content, _MERGE_CHECKS, { llm, maxTokens: 200, ctx: { maxLen } }));
 }
 
-export async function resolveFileConflicts(conflicts: Record<string, Record<string, string | null>>, snapshot: LazySnapshot | Map<string, string>, handle: any = null, llm: any = callLLMComplete): Promise<{resolved: Record<string, string | null>; stats: {auto: number; llm: number; picked: number}; picked: Record<string, string>; unresolved: string[]}> {
+export async function resolveFileConflicts(conflicts: Record<string, Record<string, string | null>>, snapshot: LazySnapshot | Map<string, string>, handle: any = null, llm: any = callLLMComplete): Promise<{resolved: Record<string, string | null>; stats: {auto: number; llm: number; picked: number}; picked: Record<string, string>; unresolved: string[]; deletionDropped: string[]}> {
     // Keyed by file path, so without a prototype: a file named __proto__ is an own key here, not the prototype (codex R625).
     const autoMerged: Record<string, any> = Object.create(null), needsLLM: Record<string, any> = Object.create(null);
     const picked: Record<string, string> = Object.create(null);
+    const deletionDropped: string[] = [];   // files written by two or more workers and deleted by another: the writers' merge is kept, and the run says the deletion was not applied
 
     for (const [path, allVersions] of Object.entries(conflicts)) {
         // A deletion is a version (null), not text: workers that all deleted the file agree; a worker that wrote it against one that deleted it keeps the
@@ -1426,6 +1427,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         if (!written.length) { autoMerged[path] = null; continue; }
         if (written.length < Object.keys(allVersions).length) {
             if (written.length === 1) { autoMerged[path] = written[0][1]; picked[path] = written[0][0]; continue; }
+            deletionDropped.push(path);
         }
         const versions: Record<string, string> = Object.fromEntries(written);
         // Distinct texts only: workers that wrote the same text agree (three identical versions went to the LLM merge: antigravity AG-05).
@@ -1442,7 +1444,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
     }
 
     if (!Object.keys(needsLLM).length)
-        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: [] };   // `picked` too: a file one worker wrote and another deleted is kept as the writer's, and the run says so
+        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: [], deletionDropped };   // `picked` too: a file one worker wrote and another deleted is kept as the writer's, and the run says so
 
     const fileDescs = Object.entries(needsLLM).map(([path, { merged, versions }]) => {
         if (merged !== null)
@@ -1470,7 +1472,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
         if (!llmResolved || typeof llmResolved !== 'object') throw new Error('Could not parse conflict resolution response');
     } catch (e) {
         if (!Object.keys(autoMerged).length) throw e;
-        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: Object.keys(needsLLM) };
+        return { resolved: autoMerged, stats: { auto: Object.keys(autoMerged).length, llm: 0, picked: Object.keys(picked).length }, picked, unresolved: Object.keys(needsLLM), deletionDropped };
     }
     // Merged-content validation (deterministic): this content is written to
     // files, so reject merges that lost most of the content, substituted placeholders,
@@ -1503,7 +1505,7 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
     return {
         resolved: { ...autoMerged, ...merged },
         stats: { auto: Object.keys(autoMerged).length, llm: Object.keys(merged).length - Object.keys(merged).filter(p => p in picked).length, picked: nPicked },
-        picked, unresolved: [],
+        picked, unresolved: [], deletionDropped,
     };
 }
 
@@ -1970,6 +1972,7 @@ export async function executeWorkers(args: any): Promise<any> {
         else binaryConflicts.push(path);
     }
 
+    let deletionsNotApplied: string[] = [];
     let resolvedFiles: Record<string, any> = Object.create(null);
     // Conflicts that were not merged: `picked` kept one worker's version, `unresolved` wrote nothing.
     let pickedFiles: Record<string, string> = Object.create(null);
@@ -1978,7 +1981,8 @@ export async function executeWorkers(args: any): Promise<any> {
         const mergeHandle = ph.addToolStep(['resolving conflicts'])[0];
         mergeHandle.setPrompt(Object.keys(conflicts).join(', '));
         try {
-            const { resolved, stats, picked, unresolved } = await resolveFileConflicts(conflicts, snapshot, mergeHandle);
+            const { resolved, stats, picked, unresolved, deletionDropped } = await resolveFileConflicts(conflicts, snapshot, mergeHandle);
+            deletionsNotApplied = deletionDropped;
             resolvedFiles = resolved;
             pickedFiles = picked;
             unresolvedFiles = unresolved;
@@ -2113,6 +2117,7 @@ export async function executeWorkers(args: any): Promise<any> {
         ...(Object.keys(idsRenamed).length > 0 ? { idsRenamed } : {}),
         conflictsResolved: Object.keys(resolvedFiles).filter(p => !(p in pickedFiles)),
         ...(Object.keys(notMerged).length > 0 ? { conflictsNotMerged: notMerged } : {}),
+        ...(deletionsNotApplied.length ? { deletionsNotApplied } : {}),   // one worker deleted these and others wrote them: they were kept, merged from the writers
         ...(unresolvedFiles.length > 0 ? { conflictsUnresolved: `${unresolvedFiles.join(', ')}: edited by more than one worker and the merge failed; none of those edits were applied to ${unresolvedFiles.length === 1 ? 'this file' : 'these files'}.` } : {}),
         blocked,
         ...outputField,
