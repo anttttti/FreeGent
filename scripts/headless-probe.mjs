@@ -5,12 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.WORKSPACE_ROOT = mkdtempSync(join(tmpdir(), 'fg-probe-ws-'));   // its own workspace: two probes at once must not share one
 import(new URL('../headless-runner.ts', import.meta.url).href).then(mod => {
-    const need = ['_runToolCalls', '_updateStuckDetector', '_normPath',
-                  'truncateResultForHistory', 'callOAI', 'repairOAIHistory',
-                  'convoLogTurn', 'runTurn', 'agentSend', 'loadSkills', 'validateOutput',
-                  'setBrowserBridge', 'browserBridgeAvailable', 'executeBrowserTool', 'browserPromptGuidance',
-                  'saveMcpServers', 'addMcpServer', 'mcpToolSpecs',
-                  'getMoonmathKey', 'getRequestyKey', 'getNumesKey', 'getVultrKey'];
+    // Names modules import from each other (detectors, history, retry) are not on globalThis any more: only what is still bridged is checked here.
+    const need = ['_runToolCalls', 'callOAI', 'convoLogTurn', 'runTurn', 'agentSend', 'loadSkills', 'validateOutput', 'setBrowserBridge', 'saveMcpServers', 'addMcpServer', 'mcpToolSpecs'];
     const missing = need.filter(n => typeof globalThis[n] !== 'function' && typeof globalThis.window?.[n] !== 'function');
     console.log('run() exported:', typeof mod.run === 'function');
     console.log('globalThis visibility:', missing.length === 0 ? 'ALL PRESENT' : 'MISSING: ' + missing.join(', '));
@@ -18,4 +14,4 @@ import(new URL('../headless-runner.ts', import.meta.url).href).then(mod => {
     console.log(`directly on globalThis: ${gt.length}/${need.length}`);
     // exit once stdout is written: process.exit right after console.log drops what a pipe has not taken yet
     process.stdout.write('', () => process.exit(missing.length ? 1 : 0));
-}).catch(e => { process.stderr.write(`BOOT FAILED: ${e.message}\n`, () => process.exit(2)); });
+}).catch(e => { process.stderr.write(`BOOT FAILED: ${e.stack}\n`, () => process.exit(2)); });

@@ -296,4 +296,4 @@ export async function runDeepResearch(question: any, { max_rounds = _DR_MAX_ROUN
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { extractRelevant, runDeepResearch });
+Object.assign(window, { extractRelevant });

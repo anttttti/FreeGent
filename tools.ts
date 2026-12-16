@@ -1,7 +1,13 @@
 // tools.js — FreeGent: tool specs, search implementations, tool execution, system prompt
 // Depends on: config.js, workspace.js, fetch-blacklist.js, history.js. All top-level consts are module-private.
 
-import { _searchSignal } from './search-providers.js';
+import { rolesRegistry, executeWorkers } from './workers.js';
+import { callMCPTool, MCP_CONTEXT7_URL, mcpToolRisk, executeMcpTool } from './mcp.js';
+import { activeTools } from './tool-schemas.js';
+import { EXEC_CODE_ALIASES, EXEC_LANG_ALIASES } from './tool-call-repair.js';
+import { runDeepResearch, extractRelevant } from './deep-research.js';
+import { _astQueryContent, _astFormatResults } from './ast.js';
+import { _searchSignal, wikipediaSearch, tavilySearch, braveSearch, performWebSearch } from './search-providers.js';
 
 /** `<source> HTTP <status>`, with the reason when the Worker itself refused (its session check, a private address): fetch_url already says so. */
 async function _relayHttpError(source: string, resp: Response): Promise<string> {
@@ -3672,4 +3678,4 @@ export function toolLabel(name, args) {
 
 
 // Window bridge for classic scripts.
-Object.assign(window, { executeToolAsync, toolLabel, _rewriteHunkCounts, revokeToolApprovals });
+Object.assign(window, { executeToolAsync, toolLabel, revokeToolApprovals });

@@ -359,4 +359,4 @@ export function buildChatPayload(ep: any, {
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, { buildChatPayload, buildRequestMessages, isCustomEndpoint });
+Object.assign(window, { buildChatPayload, isCustomEndpoint });

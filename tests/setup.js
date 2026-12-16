@@ -77,3 +77,5 @@ await import('../chat-render.ts');
 // them; the tests of those policies need them in place (tests/task-policy.test.ts covers the run without).
 const { installBenchPolicy } = await import('../bench-policy.ts');
 installBenchPolicy();
+// The test-only globals of modules that no longer bridge them (scripts/bridge-to-imports.mjs).
+await import('./test-bridge.js');

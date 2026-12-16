@@ -720,13 +720,4 @@ export function utilityEndpoint(): any {
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, {
-    _endpointCooldown, _endpointHits, _endpointNeedsProbe, _endpointSuccessSinceCooldown,
-    RATE_LIMIT_COOLDOWN_MS, RATE_LIMIT_MAX_MS, RATE_LIMIT_PENALTY_MS,
-    noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS,
-    knownLimitWaitMs, _unavailableMs, recordRequest, recordSuccess, recordCacheCapable, isCacheCapable,
-    _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining,
-    oaiEndpoint, specToEndpoint, _defaultEndpoint, firstFreeEndpoint, utilityEndpoint,
-    _anyFreeSpec, _takesTools, getRateLimitFallbackEndpoint, _switchToFreeModel, _nextRotationSpec,
-    modelFriendlyName, resolveWorkerModelSpec, withEndpointSlot, singleRequestPerEndpoint,
-});
+Object.assign(window, { _isRateLimit, getCooldownRemaining, oaiEndpoint, specToEndpoint, firstFreeEndpoint, utilityEndpoint, _takesTools, _switchToFreeModel });

@@ -1,6 +1,7 @@
 // tool-schemas.js — FreeGent: tool schema definitions and the active-tool selector
 // Depends on config.js globals (enabledTools, OPT_IN_TOOLS, pyodideStatus, getSandboxProvider,
 //   getHFKey) and state.js (mainAgentRole).
+import { mcpToolSpecs } from './mcp.js';
 import { runtime } from './runtime.js';
 import { mainAgentRole } from './state.js';
 

@@ -10,6 +10,7 @@
 // (same stranded-sibling pattern as nonStreamOAICompat before stream-decode.ts).
 //
 // Follows the step-validator/…/stream-decode pattern: ES module, exports, window bridge.
+import { _anyFreeSpec, knownLimitWaitMs, _unavailableMs, _markExactCooldown, _isServerError, noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS, _isNoAnswer, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, getRateLimitFallbackEndpoint, isNetworkError } from './model-router.js';
 import { runtime } from './runtime.js';
 import { KEYS } from './storage-keys.js';
 import { redactText } from './secrets.js';
@@ -698,9 +699,4 @@ export function _parseRetryAfter(resp) {
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, {
-    modelFailureRun, clearModelFailureRun,
-    _isTimeoutError, isTransient, isProviderSide400, parseContextOverflow, retryDelay, fmtDelay,
-    sleepInterruptible, withRetry, _parseRetryAfter, _httpErrorFromResponse,
-    _makeOAIRetryHandler,
-});
+

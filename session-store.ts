@@ -35,11 +35,11 @@ export interface SessionStoreAdapter {
 
 let _store: SessionStoreAdapter | null = null;
 
-function setSessionStore(s: SessionStoreAdapter | null) { _store = s; }
+export function setSessionStore(s: SessionStoreAdapter | null) { _store = s; }
 
 // True when the injected adapter implements `method`. Callers use it to decide whether a
 // localStorage copy is still needed (browser IDB adapter: no; no adapter / SQLite: yes).
-function sessionHas(method: keyof SessionStoreAdapter): boolean {
+export function sessionHas(method: keyof SessionStoreAdapter): boolean {
     return !!_store && typeof _store[method] === 'function';
 }
 
@@ -60,8 +60,8 @@ async function _asyncCall<T>(method: string, ...args: any[]): Promise<T | null> 
 // ── Chats ───────────────────────────────────────────────────────────────────
 
 // list: [{id, name, createdAt, lastAt}, ...] — same shape chat-state.js's getChatList() returns.
-function sessionSyncChatList(list) { _safeCall('syncChatList', list); }
-function sessionDeleteChat(id)     { _enqueueChatOp(id, { kind: 'delete' }); }
+export function sessionSyncChatList(list) { _safeCall('syncChatList', list); }
+export function sessionDeleteChat(id)     { _enqueueChatOp(id, { kind: 'delete' }); }
 export function sessionSetChatRole(id, role) { _safeCall('setChatRole', id, role); }
 
 // ── Messages ────────────────────────────────────────────────────────────────
@@ -101,7 +101,7 @@ function _enqueueChatOp(chatId: string, op: _ChatOp): void {
     }
     if (!st.active) void _pumpChatOps(chatId, st);
 }
-function sessionSaveHistory(chatId, history): Promise<boolean> {
+export function sessionSaveHistory(chatId, history): Promise<boolean> {
     if (!_store || typeof _store.replaceMessages !== 'function') return Promise.resolve(false);
     return new Promise<boolean>(resolve => _enqueueChatOp(chatId, { kind: 'save', history, waiters: [resolve] }));
 }
@@ -144,23 +144,23 @@ export function sessionCompactHistory(chatId, preHistory, postHistory) { _enqueu
 
 // ── Turn log ────────────────────────────────────────────────────────────────
 
-function sessionLogTurn(record) { _safeCall('logTurn', record); }
-async function sessionLoadTurnLog(chatId: string, limit: number): Promise<any[]> {
+export function sessionLogTurn(record) { _safeCall('logTurn', record); }
+export async function sessionLoadTurnLog(chatId: string, limit: number): Promise<any[]> {
     return (await _asyncCall<any[]>('loadTurnLog', chatId, limit)) ?? [];
 }
-function sessionPruneTurnLogFrom(chatId: string, sinceMs: number) { _safeCall('pruneTurnLogFrom', chatId, sinceMs); }
+export function sessionPruneTurnLogFrom(chatId: string, sinceMs: number) { _safeCall('pruneTurnLogFrom', chatId, sinceMs); }
 
 // ── Checkpoint attachments (adapter-only; agent-core.ts keeps them in localStorage otherwise) ──
 
-async function sessionSaveCheckpointAttachments(id: string, data: { images: any[]; files: any[] }): Promise<boolean> {
+export async function sessionSaveCheckpointAttachments(id: string, data: { images: any[]; files: any[] }): Promise<boolean> {
     if (!sessionHas('saveCheckpointAttachments')) return false;
     try { await _store!.saveCheckpointAttachments!(id, data); return true; }
     catch (e) { console.warn('[session-store] saveCheckpointAttachments failed:', (e as any)?.message); return false; }
 }
-async function sessionLoadCheckpointAttachments(id: string): Promise<{ images: any[]; files: any[] } | null> {
+export async function sessionLoadCheckpointAttachments(id: string): Promise<{ images: any[]; files: any[] } | null> {
     return _asyncCall('loadCheckpointAttachments', id);
 }
-function sessionDeleteCheckpointAttachments(ids: string[]) { if (ids.length) _safeCall('deleteCheckpointAttachments', ids); }
+export function sessionDeleteCheckpointAttachments(ids: string[]) { if (ids.length) _safeCall('deleteCheckpointAttachments', ids); }
 
 // ── Raw captures (net-new) ─────────────────────────────────────────────────────
 // Audit log for content that would otherwise be silently lost — fn-tag tool-call text before
@@ -192,7 +192,7 @@ export function sessionSaveRawMessage(chatId, entry) {
     }
 }
 
-async function sessionLoadRawMessages(chatId): Promise<any[]> {
+export async function sessionLoadRawMessages(chatId): Promise<any[]> {
     const fromStore = await _asyncCall<any[]>('loadRawMessages', chatId);
     if (fromStore?.length) return fromStore;
     try { return JSON.parse(localStorage.getItem(chatKey.raw(chatId)) || '[]'); }
@@ -205,7 +205,7 @@ async function sessionLoadRawMessages(chatId): Promise<any[]> {
 // Return data from the adapter when one is injected; empty results otherwise.
 // Callers (init.ts, chat-state.ts) fall back to localStorage when these return null/[].
 
-async function sessionLoadChatList(): Promise<{id: string; name: string; createdAt: number; lastAt: number}[]> {
+export async function sessionLoadChatList(): Promise<{id: string; name: string; createdAt: number; lastAt: number}[]> {
     return (await _asyncCall<{id: string; name: string; createdAt: number; lastAt: number}[]>('loadChatList')) ?? [];
 }
 
@@ -218,7 +218,7 @@ export async function sessionLoadHistoryStrict(chatId: string): Promise<any[] | 
     return (await _store.loadHistory(chatId)) ?? null;
 }
 
-function sessionPruneRawFrom(chatId: string, sinceMs: number): void {
+export function sessionPruneRawFrom(chatId: string, sinceMs: number): void {
     if (!chatId) return;
     _safeCall('pruneRawFrom', chatId, sinceMs);
     try {
@@ -246,7 +246,7 @@ function _missingFrom(source: any[], dest: any[], key: (r: any) => string): any[
 // The adapter has mirrored both all along, so a chat it already has rows for is only cleared. A
 // destination that holds fewer rows than the source is a partly finished migration (or newer rows
 // written beside it), not a finished one: the missing records are copied before the source goes.
-async function sessionMigrateLocalStorage(): Promise<void> {
+export async function sessionMigrateLocalStorage(): Promise<void> {
     if (!sessionHas('loadTurnLog') || !sessionHas('loadRawMessages')) return;
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -272,13 +272,4 @@ async function sessionMigrateLocalStorage(): Promise<void> {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration convention).
-Object.assign(window, {
-    setSessionStore,
-    sessionSyncChatList, sessionDeleteChat, sessionSetChatRole,
-    sessionSaveHistory, sessionCompactHistory,
-    sessionHas, sessionMigrateLocalStorage,
-    sessionLogTurn, sessionLoadTurnLog, sessionPruneTurnLogFrom,
-    sessionSaveCheckpointAttachments, sessionLoadCheckpointAttachments, sessionDeleteCheckpointAttachments,
-    sessionSaveRawMessage, sessionLoadRawMessages, sessionPruneRawFrom,
-    sessionLoadChatList, sessionLoadHistory, sessionLoadHistoryStrict,
-});
+Object.assign(window, { setSessionStore, sessionSyncChatList, sessionDeleteChat, sessionSetChatRole, sessionSaveHistory, sessionCompactHistory, sessionMigrateLocalStorage, sessionLogTurn, sessionSaveRawMessage, sessionLoadRawMessages, sessionPruneRawFrom, sessionLoadHistory });

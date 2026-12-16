@@ -1,5 +1,9 @@
 // chat-state.js — FreeGent: chat list, history persistence, chat management UI
 // Depends on: config.js, chat-render.js
+import { clearMainAgentRole, restoreRoleForChat } from './workers.js';
+import { stripInjected, extractAttachmentNames } from './history-util.js';
+import { sessionSyncChatList, sessionSaveHistory, sessionDeleteChat, sessionLoadHistoryStrict } from './session-store.js';
+import { emitNudge } from './nudge-emitter.js';
 import { KEYS, chatKey } from './storage-keys.js';
 import { getChatHistory, setChatHistory } from './chat-history.js';
 import { computeStorageUsage, fmtStorageSize, refreshStorageUsage } from './storage-usage.js';

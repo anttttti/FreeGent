@@ -1,6 +1,7 @@
 // search-providers.js — FreeGent: web-search backends (Tavily / Brave / Wikipedia)
 // Depends on: config.js globals (getTavilyKey, getBraveKey, getSearchProxy, getSearchProvider),
 //             state.js (activeAbortController live binding).
+import { annotateUrl } from './fetch-blacklist.js';
 import { activeAbortController } from './state.js';
 import { combineSignals } from './abort.js';
 import { getPrivacyLevel } from './privacy.js';
@@ -214,4 +215,4 @@ export async function performWebSearch(query: any): Promise<any> {
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { tavilySearch, braveSearch, wikipediaSearch, performWebSearch });
+

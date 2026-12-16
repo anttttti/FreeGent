@@ -15,6 +15,7 @@
 // Follows the step-validator/nudge-emitter/payload-builder pattern: ES module, exports,
 // window bridge.
 
+import { _normPath } from './history.js';
 import { shellWrites } from './shell-writes.js';
 import { hashContent } from './local-sync.js';
 import { isCheckCommand, TEST_PATH_RE } from './verification.js';
@@ -766,7 +767,7 @@ export function _updateEnvFailureDetector(
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, { _fpHash, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector });
+Object.assign(window, { _fpTrunc, _updateStuckDetector, _checkTextResponse });
 
 // Scratch files an agent creates while working — reproduction/debug scripts, temp and backup
 // copies, test-run output (report.xml, junit*.xml, .coverage, htmlcov/; v0.55 pytest-5692's whole

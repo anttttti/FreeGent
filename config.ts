@@ -1,5 +1,6 @@
 // config.js — FreeGent: global state, settings helpers, model catalog, pyodide, utilities
 // Loaded first; all other modules depend on this.
+import { buildOAITools } from './tool-schemas.js';
 import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { getChatHistory } from './chat-history.js';
 import { noteCredentialInputs } from './secret-egress.js';

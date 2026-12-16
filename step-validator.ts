@@ -107,4 +107,4 @@ export async function validateOutput(text: string, checks: any[], opts: any = {}
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { validateOutput, extractPayload, AGENT_TOOL_NAMES, RESULT_MARKERS_RE });
+Object.assign(window, { validateOutput, AGENT_TOOL_NAMES });

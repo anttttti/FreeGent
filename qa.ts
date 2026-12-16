@@ -1096,4 +1096,4 @@ async function _transitionTask(taskPath, toStatus) {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { setTaskStatus, _updateLedgerRow, transitionTask, forceTaskStatus, forgetGatePass, gatesPassedDone });
+Object.assign(window, { setTaskStatus, _updateLedgerRow, transitionTask, forceTaskStatus });

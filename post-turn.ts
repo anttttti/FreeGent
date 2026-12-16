@@ -1,5 +1,6 @@
 // post-turn.js — FreeGent: post-turn background agent system
 // Depends on: config.js, workers.js, state.js (aiBusy, setAiJob, activeChatId).
+import { executeWorkers } from './workers.js';
 import { activeChatId, aiBusy, setAiJob } from './state.js';
 import { redactSecrets, storedSecretValues } from './convo-log.js';
 import { isTaskFile, dedupeTasksByTitle, taskRootOf } from './task-status.js';

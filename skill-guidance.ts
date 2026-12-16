@@ -449,4 +449,4 @@ export function completionGateGuidance(editsHappened: boolean, blocked: boolean 
 }
 
 // Window bridge for classic scripts (and tests that access private helpers via W._name).
-Object.assign(window, { _skillExcludedForRole, _skillExcludedForMode, evaluateSkillTriggers, buildTriggeredGuidance, reactiveSkillGuidance, completionGateGuidance });
+

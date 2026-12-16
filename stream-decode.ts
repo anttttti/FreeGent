@@ -527,4 +527,4 @@ export async function decodeOAIResponse(resp: any, onChunk: any, turnSignal?: Ab
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, { readSSE, streamOAICompat, nonStreamOAICompat, decodeOAIResponse });
+

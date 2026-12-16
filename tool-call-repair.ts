@@ -651,9 +651,4 @@ export function repairAllToolCalls(raw: any[]): { bad: string[]; norm: { name: s
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, {
-    EXEC_CODE_ALIASES, EXEC_LANG_ALIASES,
-    _repairJsonArgs, _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs,
-    _repairXmlPseudoCalls, _repairLongcatPseudoCalls, _repairBracketPseudoCalls, _repairInlinePseudoCalls, _repairArgEnvelope,
-    _repairGluedArgs, _repairPathArg, _repairFetchBody, repairAllToolCalls,
-});
+Object.assign(window, { repairAllToolCalls });

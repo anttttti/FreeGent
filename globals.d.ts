@@ -321,7 +321,6 @@ declare global {
     var pruneConvoLogFrom: any;
     // ── bridged by deep-research.ts ──
     var extractRelevant: any;
-    var runDeepResearch: any;
     // ── bridged by editor.ts ──
     var createEditor: any;
     var setEditorContent: any;
@@ -386,7 +385,6 @@ declare global {
     var updateActiveModelDisplay: any;
     var _resetModelWarmup: () => void;
     // ── bridged by turn-protocol.ts ──
-    var _asksUser: any;
     var _BLOCKED_DECLARATION_RE: any;
     var _handleTurnState: any;
     var _isComplete: any;
@@ -396,8 +394,6 @@ declare global {
     var _TERMINAL_RE: any;
     // ── bridged by llm-loops.ts ──
     var callLLM: (ep: any, payload: any, onChunk: (text: string, kind: string) => void, opts?: { onRequest?: (p: any) => void; signal?: AbortSignal }) => Promise<any>;
-    var _invalidateReadDedup: any;
-    var _normPath: any;
     var _runToolCalls: any;
     var _validateStepOutput: any;
     var _saveAnswer: any;
@@ -407,14 +403,8 @@ declare global {
     var clearSessionFallback: any;
     var repairOAIHistory: any;
     var runTurn: any;
-    var truncateResultForHistory: any;
     // ── bridged by llm-shared.ts ──
-    var RATE_LIMIT_COOLDOWN_MS: any;
-    var RATE_LIMIT_MAX_MS: any;
-    var RATE_LIMIT_PENALTY_MS: any;
-    var _anyFreeSpec: any;
     var _takesTools: any;
-    var _defaultEndpoint: any;
     var firstFreeEndpoint: any;
     var utilityEndpoint: any;
     var getWorkerModel: any;
@@ -427,67 +417,18 @@ declare global {
     var textModelChoices: any;
     var saveUtilityModel: any;
     var isUtilityDisabled: any;
-    var _endpointCooldown: any;
-    var _endpointHits: any;
-    var _endpointNeedsProbe: any;
-    var _endpointSuccessSinceCooldown: any;
-    var _httpErrorFromResponse: any;
-    var _isCoolingDown: any;
     var _isRateLimit: any;
-    var _isNoAnswer: any;
-    var isNetworkError: any;
-    var _isServerError: any;
     var _lcsMatrix: any;
-    var _makeOAIRetryHandler: any;
-    var _markCooldown: any;
-    var _markExactCooldown: any;
-    var _markFlatCooldown: any;
-    var noteRefusal: any;
-    var NO_ANSWER_ROTATIONS: any;
-    var REFUSAL_LIMIT: any;
-    var REFUSAL_COOLDOWN_MS: any;
     var _switchToFreeModel: any;
     var compactHistory: any;
-    var fmtDelay: any;
     var getCooldownRemaining: any;
-    var _unavailableMs: (spec: string) => number;
-    var getRateLimitFallbackEndpoint: any;
-    var isTransient: any;
-    var knownLimitWaitMs: any;
     var loadAgentsContext: any;
     var oaiEndpoint: any;
-    var parseContextOverflow: any;
-    var recordRequest: any;
-    var recordSuccess: any;
-    var retryDelay: any;
-    var sleepInterruptible: any;
     var specToEndpoint: any;
-    var isCacheCapable: any;
-    var streamOAICompat: any;
-    var withRetry: any;
     // ── bridged by mcp.ts ──
-    var MCP_CONTEXT7_URL: any;
-    var callMCPTool: any;
-    var getMcpServers: any;
-    var getMcpLibrary: any;
-    var addMcpLibraryServer: any;
     var addMcpServer: any;
-    var removeMcpServer: any;
-    var refreshMcpServer: any;
-    var setMcpServerEnabled: any;
-    var setMcpServerTrust: any;
-    var mcpToolClaim: any;
-    var mcpAnnotationsTrusted: any;
     var setMcpToolEnabled: any;
     var mcpToolSpecs: any;
-    var mcpToolNames: any;
-    var mcpServerInstructionsBlock: any;
-    var mcpToolName: any;
-    var mcpExposedName: any;
-    var mcpToolRisk: any;
-    var executeMcpTool: any;
-    var sanitizeMcpSchema: any;
-    var redactMcpSecrets: any;
     // ── bridged by model-caps.ts ──
     var getModelToolFormat: any;
     var getTurnStopInfo: any;
@@ -500,32 +441,15 @@ declare global {
     var metricsNote: any;
     var _stripThinking: any; // llm-loops.ts — consumed by history.ts repair
     // ── bridged by retry.ts ──
-    var _isTimeoutError: any;
-    var _parseRetryAfter: any;
     // ── bridged by stream-decode.ts ──
-    var readSSE: any;
-    var nonStreamOAICompat: any;
-    var decodeOAIResponse: any;
     // ── bridged by model-router.ts ──
-    var _nextRotationSpec: any;
-    var modelFriendlyName: any;
-    var resolveWorkerModelSpec: any;
     // ── bridged by history.ts ──
     var _extractCodeBlocks: any;
     var _historyResult: any;
     var _summarizeToolResult: any;
-    var repairHistoryArray: any;
-    var resetSeenReadFiles: any;
     // ── bridged by tool-call-repair.ts ──
-    var EXEC_CODE_ALIASES: any;
-    var EXEC_LANG_ALIASES: any;
-    var _repairJsonArgs: any;
-    var _repairToolCallArgs: any;
-    var _repairToolNames: any;
-    var _repairExecCodeArgs: any;
     // ── bridged by detectors.ts ──
     var _checkTextResponse: any;
-    var _fpHash: any;
     var _fpTrunc: any;
     var _updateStuckDetector: any;
     // ── bridged by post-turn.ts ──
@@ -543,8 +467,6 @@ declare global {
     var setTaskStatus: any;
     var transitionTask: any;
     var forceTaskStatus: any;
-    var forgetGatePass: any;
-    var gatesPassedDone: any;
     // ── bridged by fetch-blacklist.ts ──
     var blacklistAdd: (url: string) => void;
     var blacklistRemove: (url: string) => void;
@@ -552,10 +474,6 @@ declare global {
     var annotateUrl: (url: string) => string;
     var stripUnavailable: (url: string) => string;
     // ── bridged by search-providers.ts ──
-    var braveSearch: any;
-    var performWebSearch: any;
-    var tavilySearch: any;
-    var wikipediaSearch: any;
     // ── bridged by session-schema.ts ──
     var SESSION_SCHEMA_SQL: any;
     // ── bridged by session-store.ts ──
@@ -569,20 +487,11 @@ declare global {
     var sessionSaveRawMessage: any;
     var sessionLoadRawMessages: any;
     var sessionPruneRawFrom: any;
-    var sessionHas: any;
     var sessionMigrateLocalStorage: any;
     var migrateCheckpointAttachments: any;
-    var sessionLoadTurnLog: any;
-    var sessionPruneTurnLogFrom: any;
-    var sessionSaveCheckpointAttachments: any;
-    var sessionLoadCheckpointAttachments: any;
-    var sessionDeleteCheckpointAttachments: any;
-    var sessionLoadChatList: () => Promise<{id: string; name: string; createdAt: number; lastAt: number}[]>;
     var sessionLoadHistory: (chatId: string) => Promise<any[] | null>;
-    var sessionLoadHistoryStrict: (chatId: string) => Promise<any[] | null>;
     var markChatCacheUnacknowledged: (id: string) => void;
     // ── bridged by idb-session-adapter.ts ──
-    var initIDBSession: () => Promise<void>;
     // ── bridged by settings-ui.ts ──
     var renderMcpTab: any;
     var showAddMcpForm: any;
@@ -606,11 +515,6 @@ declare global {
     var showModelUpdateModal: () => void;
     var updateInputModelBtn: () => void;
     // ── bridged by skill-guidance.ts ──
-    var _skillExcludedForRole: any;
-    var buildTriggeredGuidance: any;
-    var completionGateGuidance: any;
-    var evaluateSkillTriggers: any;
-    var reactiveSkillGuidance: any;
     // ── bridged by turn-context.ts ──
     var _isCompletionRequest: any;
     var isTaskCompletionRequest: (text: string, llm?: any, timeoutMs?: number) => Promise<boolean>;
@@ -671,14 +575,9 @@ declare global {
     var setToolCallHistory: any;
     // ── bridged by step-validator.ts ──
     var AGENT_TOOL_NAMES: any;
-    var extractPayload: any;
     var validateOutput: any;
-    var RESULT_MARKERS_RE: RegExp;
     // ── bridged by system-prompt.ts ──
     var buildSystemPrompt: () => string;
-    var _buildWorkspaceDesc: () => string;
-    var _buildLangsDesc: () => string;
-    var _buildEnvContext: () => string;
     // ── bridged by tabs.ts ──
     var openArtifactTab: any;
     var runPageCheck: (path: string, opts?: { actions?: any[]; probes?: string[]; waitMs?: number; expect?: any[]; askToOpenWindow?: boolean; quiet?: boolean }) => Promise<any>;
@@ -695,16 +594,10 @@ declare global {
     var resolveToolApproval: any;
     var toolLabel: any;
     // ── bridged by workers.ts ──
-    var _filterRoleBody: any;
-    var buildWorkerSystemPrompt: any;
     var callLLMComplete: (prompt: string, opts?: { temperature?: number; maxTokens?: number; endpoint?: any; label?: string; history?: any[] | null; maxAttempts?: number; allowPartial?: boolean; allowTokenCap?: boolean; signal?: AbortSignal }, handle?: any) => Promise<string>;
-    var clearMainAgentRole: any;
     var diffRegions: any;
-    var executeWorkers: any;
     var loadRoles: any;
-    var restoreRoleForChat: any;
     var rolesRegistry: any;
-    var runWorkerTurn: any;
     var setMainAgentRole: any;
     var splitLines: any;
     // ── bridged by workspace.ts ──

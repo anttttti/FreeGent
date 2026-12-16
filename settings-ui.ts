@@ -1,3 +1,6 @@
+import { rolesRegistry } from './workers.js';
+import { getMcpLibrary, addMcpLibraryServer, getMcpServers, setMcpServerEnabled, refreshMcpServer, removeMcpServer, mcpAnnotationsTrusted, setMcpServerTrust, setMcpToolEnabled, mcpToolRisk, mcpExposedName, mcpToolClaim, addMcpServer } from './mcp.js';
+import { buildChatPayload } from './payload-builder.js';
 import { providerEnvInputs } from './providers.js';
 import { KEYS, voiceListOf } from './storage-keys.js';
 import { keyVaultNames } from './key-vault.js';
@@ -9,7 +12,7 @@ import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PR
 import { rangeOf, THINKING_LEVELS, THINKING_LEVEL_LABELS } from './settings-defs.js';
 import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, samplingRangeError, pyodideStatus } from './config.js';
 import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
-import { clearAllCooldowns } from './model-router.js';
+import { clearAllCooldowns, modelFriendlyName, firstFreeEndpoint } from './model-router.js';
 import { fmtDelay } from './retry.js';
 import { bestLadder, formatLadder, MODEL_LADDER_DATE } from './ladder-info.js';
 import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
@@ -2197,7 +2200,7 @@ function renderRolesTab() {
         // For dynamic roles, the default display is the full body_fn source (body_fn.toString()).
         // new Function(extractedBody)() at runtime; window globals (enabledTools etc.) are accessible.
         const defaultFnSrc: string | null = isDynamic ? role.body_fn.toString() : null;
-        const defaultPlain: string = isDynamic ? '' : (role.body || '');
+        const defaultPlain: string = isDynamic ? '' : ((role as any).body || '');
 
         const promptLabel = document.createElement('div');
         promptLabel.className = 'settings-input-label';

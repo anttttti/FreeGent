@@ -1,5 +1,12 @@
 // init.js — FreeGent: DOMContentLoaded bootstrap, wires all modules together
 // Depends on: all other modules (loaded last)
+import { clearMainAgentRole, restoreRoleForChat } from './workers.js';
+import { sessionMigrateLocalStorage, sessionLoadChatList } from './session-store.js';
+import { initIDBSession } from './idb-session-adapter.js';
+import { buildOAITools } from './tool-schemas.js';
+import { buildSystemPrompt } from './system-prompt.js';
+import { buildChatPayload } from './payload-builder.js';
+import { isCacheCapable, _markFlatCooldown } from './model-router.js';
 import { sanitizePastedHtml } from './paste-sanitize.js';
 import { installPassHeader, installPrivacyGuard } from './proxy.js';
 import { installRelaySession } from './relay-session.js';

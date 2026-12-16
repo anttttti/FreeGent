@@ -1,0 +1,131 @@
+{
+ "deep-research.ts": [
+  "runDeepResearch"
+ ],
+ "detectors.ts": [
+  "_updateEnvFailureDetector"
+ ],
+ "history.ts": [
+  "_normPath",
+  "pruneSessionHistory",
+  "repairHistoryArray",
+  "resetSeenReadFiles",
+  "truncateResultForHistory"
+ ],
+ "retry.ts": [
+  "_httpErrorFromResponse",
+  "_makeOAIRetryHandler",
+  "_parseRetryAfter",
+  "clearModelFailureRun",
+  "fmtDelay",
+  "isProviderSide400",
+  "isTransient",
+  "modelFailureRun",
+  "parseContextOverflow",
+  "retryDelay",
+  "withRetry"
+ ],
+ "model-router.ts": [
+  "NO_ANSWER_ROTATIONS",
+  "RATE_LIMIT_MAX_MS",
+  "RATE_LIMIT_PENALTY_MS",
+  "REFUSAL_LIMIT",
+  "_anyFreeSpec",
+  "_endpointCooldown",
+  "_endpointHits",
+  "_endpointNeedsProbe",
+  "_isCoolingDown",
+  "_isServerError",
+  "_markCooldown",
+  "_markExactCooldown",
+  "_markFlatCooldown",
+  "_nextRotationSpec",
+  "getRateLimitFallbackEndpoint",
+  "isNetworkError",
+  "knownLimitWaitMs",
+  "modelFriendlyName",
+  "recordRequest",
+  "recordSuccess",
+  "resolveWorkerModelSpec",
+  "withEndpointSlot"
+ ],
+ "payload-builder.ts": [
+  "buildRequestMessages"
+ ],
+ "search-providers.ts": [
+  "braveSearch",
+  "performWebSearch",
+  "tavilySearch",
+  "wikipediaSearch"
+ ],
+ "stream-decode.ts": [
+  "decodeOAIResponse",
+  "nonStreamOAICompat",
+  "readSSE",
+  "streamOAICompat"
+ ],
+ "system-prompt.ts": [
+  "_buildDeviceContext",
+  "_buildLangsDesc",
+  "_buildWorkspaceDesc"
+ ],
+ "tool-call-repair.ts": [
+  "EXEC_CODE_ALIASES",
+  "_repairArgEnvelope",
+  "_repairBracketPseudoCalls",
+  "_repairExecCodeArgs",
+  "_repairFetchBody",
+  "_repairGluedArgs",
+  "_repairInlinePseudoCalls",
+  "_repairJsonArgs",
+  "_repairLongcatPseudoCalls",
+  "_repairPathArg",
+  "_repairToolCallArgs",
+  "_repairToolNames",
+  "_repairXmlPseudoCalls"
+ ],
+ "skill-guidance.ts": [
+  "_skillExcludedForRole",
+  "buildTriggeredGuidance",
+  "completionGateGuidance",
+  "evaluateSkillTriggers",
+  "reactiveSkillGuidance"
+ ],
+ "session-store.ts": [
+  "sessionHas"
+ ],
+ "mcp.ts": [
+  "addMcpLibraryServer",
+  "callMCPTool",
+  "executeMcpTool",
+  "getMcpLibrary",
+  "getMcpServers",
+  "mcpExposedName",
+  "mcpServerInstructionsBlock",
+  "mcpToolClaim",
+  "mcpToolName",
+  "mcpToolRisk",
+  "redactMcpSecrets",
+  "refreshMcpServer",
+  "removeMcpServer",
+  "sanitizeMcpSchema",
+  "setMcpServerEnabled",
+  "setMcpServerTrust"
+ ],
+ "workers.ts": [
+  "_filterRoleBody",
+  "_roleSkillBodies",
+  "buildWorkerSystemPrompt",
+  "clearMainAgentRole",
+  "executeWorkers",
+  "restoreRoleForChat",
+  "runWorkerTurn"
+ ],
+ "qa.ts": [
+  "forgetGatePass",
+  "gatesPassedDone"
+ ],
+ "tools.ts": [
+  "_rewriteHunkCounts"
+ ]
+}

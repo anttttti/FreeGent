@@ -15,7 +15,7 @@
 
 import { runtime } from './runtime.js';
 import { takeCrashNote } from './page-check-guard.js';
-import { _skillUnavailable } from './skill-guidance.js';
+import { _skillUnavailable, evaluateSkillTriggers, buildTriggeredGuidance } from './skill-guidance.js';
 import {
     setCurrentTurnSkills,
     mainAgentRole, pendingAgentsContextInject, activeChatId,

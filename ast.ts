@@ -300,7 +300,7 @@ const _AST_LANG_DISPATCH: Record<string, (ctx: AstCtx) => void> = {
 // Returns array of { name, type, line } sorted by line.
 // Supported queries: functions, classes, imports, exports, symbols, calls:NAME,
 //                    references:NAME, symbol_at:LINE
-function _astQueryContent(content, lang, query) {
+export function _astQueryContent(content, lang, query) {
     if (!content || !lang) return [];
 
     // The newline offsets once, then a binary search per match: counting from the start of the file for every match took 4.6 s on 20,000 functions (R33b).
@@ -350,7 +350,7 @@ function _astQueryContent(content, lang, query) {
 
 // Format results as a concise readable string for tool output.
 // references and calls get a compact line-number list; others get name:line pairs grouped by type.
-function _astFormatResults(results, query, path) {
+export function _astFormatResults(results, query, path) {
     if (!results.length) return `No ${query} found in ${path}.`;
 
     const isFlat = query.startsWith('calls:') || query.startsWith('references:');

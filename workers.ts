@@ -2,6 +2,7 @@
 // Depends on: config.js, tools.js, llm-shared.js, state.js.
 // Note: setMainAgentRole(name) here takes a role-NAME string and resolves it through rolesRegistry;
 // state.js's setMainAgentRoleObject(role) is the raw setter for direct-assignment sites.
+import { mcpToolNames } from './mcp.js';
 import { WORKSPACE_WRITE_TOOLS } from './tool-effects.js';
 import { splitFrontmatter, parseFmLines } from './frontmatter.js';
 import { isTaskPath, keepTaskFrontMatter } from './task-status.js';
@@ -15,7 +16,7 @@ import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDe
 import { validateOutput } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
 import { sleepInterruptible, withRetry, _makeOAIRetryHandler, isModelGone, parseContextOverflow, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, responseCutOff } from './retry.js';
-import { getCooldownRemaining, oaiEndpoint, recordSuccess, specToEndpoint, modelFriendlyName, resolveWorkerModelSpec, _nextRotationSpec, singleRequestPerEndpoint } from './model-router.js';
+import { getCooldownRemaining, oaiEndpoint, recordSuccess, specToEndpoint, modelFriendlyName, resolveWorkerModelSpec, _nextRotationSpec, singleRequestPerEndpoint, firstFreeEndpoint } from './model-router.js';
 import { _normPath, truncateResultForHistory, repairHistoryArray } from './history.js';
 import { isRealUserMessage, stripInjected } from './history-util.js';
 import { repairAllToolCalls } from './tool-call-repair.js';
@@ -375,7 +376,7 @@ ${toolSection}
 ];
 
 // Pre-populate with built-ins; loadRoles() overlays workspace roles/ files
-const rolesRegistry = new Map(BUILTIN_ROLES.map(r => [r.name, r]));
+export const rolesRegistry = new Map(BUILTIN_ROLES.map(r => [r.name, r]));
 
 function _parseRoleFile(content: string) {
     const split = splitFrontmatter(content);
@@ -462,12 +463,12 @@ export function setMainAgentRole(name: string): boolean {
     _saveRoleForChat(_name);
     return true;
 }
-function clearMainAgentRole(persist = true): void {
+export function clearMainAgentRole(persist = true): void {
     // Director is always the default; this restores it after a custom role is done. Startup passes false: the chat's saved role is read next (restoreRoleForChat) and must still be there.
     setMainAgentRoleObject(rolesRegistry.get('director') || null);
     if (persist) _saveRoleForChat('director');
 }
-function restoreRoleForChat(id: string): void {
+export function restoreRoleForChat(id: string): void {
     try {
         const name = localStorage.getItem(chatKey.role(id));
         // Always resolve to a role object — director is the default when nothing custom is saved.
@@ -480,7 +481,7 @@ const _fileStallCounts = new Map(); // path → consecutive stall count — rese
 // Returns skill bodies from the registry that are auto-injected for a given role name.
 // Skills declare role affinity via `roles: roleName` frontmatter.
 // toolSet: the role's effective tool set (role.tools ∩ enabledTools); undefined = use enabledTools.
-function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
+export function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
     // toolSet is role.tools ∩ enabledTools; check requires_tools against it so a skill
     // requiring write_file isn't injected into a worker whose ceiling excludes it.
     const _toolCheck = (t: string) => toolSet ? toolSet.has(t) : isToolActive(t);
@@ -504,7 +505,7 @@ function _roleSkillBodies(roleName: string, toolSet?: Set<string>): string {
 // toolSet: the role's effective tool set (role.tools ∩ enabledTools); undefined = use enabledTools.
 // Pass the effective set so that a role whose .tools ceiling excludes a tool gets its body filtered
 // even if that tool is globally enabled — the model should only see tools it can actually call.
-function _filterRoleBody(body: string, toolSet?: Set<string>): string {
+export function _filterRoleBody(body: string, toolSet?: Set<string>): string {
     const has = (name: string) => toolSet ? toolSet.has(name) : isToolActive(name);
     const hasWeb     = has('web_search');
     const hasFetch   = has('fetch_url');
@@ -658,7 +659,7 @@ function _filterRoleBody(body: string, toolSet?: Set<string>): string {
     return b;
 }
 
-function buildWorkerSystemPrompt(roleOverride: any = null): string {
+export function buildWorkerSystemPrompt(roleOverride: any = null): string {
     const concise = getAgentConcisePrompts()
         ? '\nRespond in compressed, telegraphic style — facts, findings, file paths, decisions. No preamble, no summary wrap-up, no pleasantries.'
         : '';
@@ -819,7 +820,7 @@ export async function _revertWorkerDiskEdits(context: any, epoch: number): Promi
     paths.clear();
 }
 
-async function takeWorkspaceSnapshot(): Promise<LazySnapshot> {
+export async function takeWorkspaceSnapshot(): Promise<LazySnapshot> {
     try {
         const listed = await agentListFiles();
         const files = listed.filter(f => !f.isLocal);
@@ -905,7 +906,7 @@ function _userRequestMsgs(messages: any[], roleName: string | null = null): { ro
 
 let _workerSessionSeq = 0;
 
-async function runWorkerTurn(task: string, context: any, taskHandle: any, workerModelSpec: string | null = null, role: any = null, forkBase: ForkBase | null = null, rotateEndpoints = false, explicitModel = false): Promise<{ output: string; toolCalls: { name: string; label: string }[] }> {
+export async function runWorkerTurn(task: string, context: any, taskHandle: any, workerModelSpec: string | null = null, role: any = null, forkBase: ForkBase | null = null, rotateEndpoints = false, explicitModel = false): Promise<{ output: string; toolCalls: { name: string; label: string }[] }> {
     const _workerTurnSignal = activeAbortController?.signal ?? null;   // the turn that started this worker: a later turn's controller must not decide whether the rest of its batch runs (review of c55d7d4)
     const wSpec = resolveWorkerModelSpec(workerModelSpec, role);
     let endpoint = wSpec ? specToEndpoint(wSpec) : null;
@@ -1635,7 +1636,7 @@ export function _agentsFromMangledArgs(args: any): any[] | null {
     return agent.id && agent.task ? [agent] : null;
 }
 
-async function executeWorkers(args: any): Promise<any> {
+export async function executeWorkers(args: any): Promise<any> {
     const depth = args.depth || 0;
     // Accept several calling conventions models use instead of {agents:[...]}:
     //   {workers:[...]}         — wrong key name
@@ -2099,10 +2100,4 @@ async function executeWorkers(args: any): Promise<any> {
 }
 
 // Window bridge — classic scripts and tests access these as globals.
-Object.assign(window, {
-    splitLines, diffRegions, loadRoles, rolesRegistry,
-    setMainAgentRole, clearMainAgentRole, restoreRoleForChat, takeWorkspaceSnapshot,
-    buildWorkerSystemPrompt, _filterRoleBody, _roleSkillBodies,
-    callLLMComplete,
-    runWorkerTurn, executeWorkers,
-});
+Object.assign(window, { splitLines, diffRegions, loadRoles, rolesRegistry, setMainAgentRole, takeWorkspaceSnapshot, callLLMComplete });

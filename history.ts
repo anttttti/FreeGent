@@ -601,8 +601,4 @@ export function repairOAIHistory(): void {
 }
 
 // Window bridge for free-variable access from sibling modules (house pattern).
-Object.assign(window, {
-    _normPath, resetSeenReadFiles, _invalidateReadDedup,
-    _historyResult, truncateResultForHistory,
-    pruneSessionHistory, repairHistoryArray, repairOAIHistory,
-});
+Object.assign(window, { _historyResult, repairOAIHistory });

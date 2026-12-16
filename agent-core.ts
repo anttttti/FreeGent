@@ -1,5 +1,8 @@
 // agent-core.js — FreeGent: checkpoints, input state, main send/abort/clear, textarea resize
 // Depends on: config.js, chat-render.js, chat-state.js, llm-loops.js, chat-attachments.js
+import { sessionDeleteCheckpointAttachments, sessionHas, sessionSaveCheckpointAttachments, sessionLoadCheckpointAttachments, sessionPruneRawFrom } from './session-store.js';
+import { modelFriendlyName } from './model-router.js';
+import { repairOAIHistory } from './history.js';
 import { getChatHistory, chatHistoryLength, setChatHistory, appendChatMessage, dropTrailingUserMessage, takeDroppedUserMessage } from './chat-history.js';
 import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing, type Preparation } from './turn-owner.js';
 import { type AgentSession, defaultSession, workflowMode, activeChatId, mainAgentRole, softStopPending, _lastTurnDoneToken, _lastTurnBlockedToken, aiJob, setAiJob, aiBusy } from './state.js';
@@ -14,7 +17,7 @@ import { KEYS, chatKey, ckptKey } from './storage-keys.js';
 import * as MsgQueue from './msg-queue.js';
 import { parseLoopCommand, startLoop, stopLoop, nextLoopPrompt, activeLoop, onLoopChange, describeLimits } from './loop.js';
 import { registry } from './session-registry.js';
-import { setMainAgentRole } from './workers.js';
+import { setMainAgentRole, clearMainAgentRole } from './workers.js';
 import { sandboxBusy } from './exec-sandbox-host.js';
 import { runtime } from './runtime.js';
 import { _stripTerminal } from './turn-protocol.js';

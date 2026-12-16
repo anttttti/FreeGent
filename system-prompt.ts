@@ -3,6 +3,8 @@
 //   getSearchProvider, getSandboxProvider, getAgentConcisePrompts,
 //   getAgentPlanMode, getAgentPromptTemplate, getContextThreshold,
 //   getImageModel, getAudioModel, getVideoModel) and state.js (mainAgentRole).
+import { _filterRoleBody } from './workers.js';
+import { mcpServerInstructionsBlock } from './mcp.js';
 import { _skillRequiresUnmet, skillBody, _skillExcludedForRole, _skillExcludedForMode } from './skill-guidance.js';
 import { runtime } from './runtime.js';
 import { mainAgentRole, _sessionToolFilter } from './state.js';
@@ -246,4 +248,4 @@ export function buildSystemPrompt(): string {
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { buildSystemPrompt, _buildWorkspaceDesc, _buildLangsDesc, _buildEnvContext, _buildDeviceContext });
+Object.assign(window, { buildSystemPrompt });

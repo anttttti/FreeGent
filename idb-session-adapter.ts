@@ -3,6 +3,7 @@
 // Replaces browser-sqlite-adapter.ts for deployments without cross-origin isolation.
 // Registered as the session store via setSessionStore() on initIDBSession().
 
+import { setSessionStore } from './session-store.js';
 import { KEEP_SEALED } from './session-schema.js';
 export { KEEP_SEALED };
 
@@ -325,7 +326,7 @@ export async function openIDBSession(idb: IDBFactory = indexedDB, dbName = _DB_N
     return adapter;
 }
 
-async function initIDBSession(): Promise<void> {
+export async function initIDBSession(): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
     try {
         const adapter = await openIDBSession();
@@ -337,4 +338,4 @@ async function initIDBSession(): Promise<void> {
     }
 }
 
-Object.assign(window, { initIDBSession });
+

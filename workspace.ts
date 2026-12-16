@@ -1,6 +1,8 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
+import { restoreRoleForChat, clearMainAgentRole } from './workers.js';
+import { sessionLoadHistoryStrict, sessionSaveHistory, sessionHas, sessionDeleteChat, sessionSyncChatList } from './session-store.js';
 import { normalizeWorkspacePath } from './path-norm.js';
 import { BROWSER_FOLDER_SKIP_DIRS, SKIP_DIRS } from './skip-dirs.js';
 import { escapeHtml } from './html-escape.js';

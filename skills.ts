@@ -1,6 +1,7 @@
 // skills.js — FreeGent: skills loading, rendering, toggle, install, create form, autocomplete
 // Depends on: config.js, workspace.js
 
+import { _buildLangsDesc } from './system-prompt.js';
 import { runtime } from './runtime.js';
 import { buildFrontmatter, splitFrontmatter } from './frontmatter.js';
 import { onPrefChange } from './prefs.js';

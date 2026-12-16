@@ -5,6 +5,7 @@
 //   'openai'  — standard JSON tool_calls delta (OpenAI function-calling spec)
 //   'fn-tag'  — <function=name>{"arg":"val"}</function> inline in content
 //   'none'    — model doesn't support tool calling; send no schema
+import { mcpToolNames } from './mcp.js';
 import { KEYS } from './storage-keys.js';
 import { ALL_TOOL_NAMES } from './tool-effects.js';
 
@@ -485,4 +486,4 @@ export function parseFnTagCalls(text: any, opts: { fenceRescue?: boolean } = {})
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { getModelToolFormat, parseFnTagCalls, recordToolFormat, isToolFormatListed, isToolsRejectedError, clearLearnedToolFormats });
+Object.assign(window, { getModelToolFormat, parseFnTagCalls, recordToolFormat, isToolsRejectedError, clearLearnedToolFormats });

@@ -1,6 +1,7 @@
 // convo-log.js — FreeGent: conversation logging and export
 // Depends on: config.js, chat-state.js
 // Loaded after chat-state.js, before agent-core.js
+import { sessionHas, sessionLogTurn, sessionLoadTurnLog, sessionPruneTurnLogFrom, sessionLoadRawMessages } from './session-store.js';
 import { chatKey, SESSION_KEYS } from './storage-keys.js';
 import { FG_VERSION } from './build-info.js';
 import { SESSION_ID } from './dev-log.js';

@@ -435,14 +435,11 @@
    "sendChatLog"
   ],
   "deep-research.ts": [
-   "extractRelevant",
-   "runDeepResearch"
+   "extractRelevant"
   ],
   "detectors.ts": [
    "_checkTextResponse",
-   "_fpHash",
    "_fpTrunc",
-   "_updateEnvFailureDetector",
    "_updateStuckDetector"
   ],
   "editor.ts": [
@@ -476,16 +473,7 @@
   ],
   "history.ts": [
    "_historyResult",
-   "_invalidateReadDedup",
-   "_normPath",
-   "pruneSessionHistory",
-   "repairHistoryArray",
-   "repairOAIHistory",
-   "resetSeenReadFiles",
-   "truncateResultForHistory"
-  ],
-  "idb-session-adapter.ts": [
-   "initIDBSession"
+   "repairOAIHistory"
   ],
   "init.ts": [
    "_onAttachFiles",
@@ -512,79 +500,27 @@
    "parseContextOverflow"
   ],
   "mcp.ts": [
-   "MCP_CONTEXT7_URL",
-   "addMcpLibraryServer",
    "addMcpServer",
-   "callMCPTool",
-   "executeMcpTool",
-   "getMcpLibrary",
-   "getMcpServers",
-   "mcpAnnotationsTrusted",
-   "mcpExposedName",
-   "mcpServerInstructionsBlock",
-   "mcpToolClaim",
-   "mcpToolName",
-   "mcpToolNames",
-   "mcpToolRisk",
    "mcpToolSpecs",
-   "redactMcpSecrets",
-   "refreshMcpServer",
-   "removeMcpServer",
-   "sanitizeMcpSchema",
    "saveMcpServers",
-   "setMcpServerEnabled",
-   "setMcpServerTrust",
    "setMcpToolEnabled"
   ],
   "model-caps.ts": [
    "clearLearnedToolFormats",
    "getModelToolFormat",
-   "isToolFormatListed",
    "isToolsRejectedError",
    "parseFnTagCalls",
    "recordToolFormat"
   ],
   "model-router.ts": [
-   "NO_ANSWER_ROTATIONS",
-   "RATE_LIMIT_COOLDOWN_MS",
-   "RATE_LIMIT_MAX_MS",
-   "RATE_LIMIT_PENALTY_MS",
-   "REFUSAL_COOLDOWN_MS",
-   "REFUSAL_LIMIT",
-   "_anyFreeSpec",
-   "_defaultEndpoint",
-   "_endpointCooldown",
-   "_endpointHits",
-   "_endpointNeedsProbe",
-   "_endpointSuccessSinceCooldown",
-   "_isCoolingDown",
-   "_isNoAnswer",
    "_isRateLimit",
-   "_isServerError",
-   "_markCooldown",
-   "_markExactCooldown",
-   "_markFlatCooldown",
-   "_nextRotationSpec",
    "_switchToFreeModel",
    "_takesTools",
-   "_unavailableMs",
    "firstFreeEndpoint",
    "getCooldownRemaining",
-   "getRateLimitFallbackEndpoint",
-   "isCacheCapable",
-   "isNetworkError",
-   "knownLimitWaitMs",
-   "modelFriendlyName",
-   "noteRefusal",
    "oaiEndpoint",
-   "recordCacheCapable",
-   "recordRequest",
-   "recordSuccess",
-   "resolveWorkerModelSpec",
-   "singleRequestPerEndpoint",
    "specToEndpoint",
-   "utilityEndpoint",
-   "withEndpointSlot"
+   "utilityEndpoint"
   ],
   "model-update.ts": [
    "showModelUpdateModal"
@@ -594,7 +530,6 @@
   ],
   "payload-builder.ts": [
    "buildChatPayload",
-   "buildRequestMessages",
    "isCustomEndpoint"
   ],
   "post-turn.ts": [
@@ -625,25 +560,8 @@
   "qa.ts": [
    "_updateLedgerRow",
    "forceTaskStatus",
-   "forgetGatePass",
-   "gatesPassedDone",
    "setTaskStatus",
    "transitionTask"
-  ],
-  "retry.ts": [
-   "_httpErrorFromResponse",
-   "_isTimeoutError",
-   "_makeOAIRetryHandler",
-   "_parseRetryAfter",
-   "clearModelFailureRun",
-   "fmtDelay",
-   "isProviderSide400",
-   "isTransient",
-   "modelFailureRun",
-   "parseContextOverflow",
-   "retryDelay",
-   "sleepInterruptible",
-   "withRetry"
   ],
   "runner.ts": [
    "checkInterruptedRun",
@@ -667,28 +585,14 @@
    "runnerStop",
    "toggleRunnerZone"
   ],
-  "search-providers.ts": [
-   "braveSearch",
-   "performWebSearch",
-   "tavilySearch",
-   "wikipediaSearch"
-  ],
   "session-store.ts": [
    "sessionCompactHistory",
    "sessionDeleteChat",
-   "sessionDeleteCheckpointAttachments",
-   "sessionHas",
-   "sessionLoadChatList",
-   "sessionLoadCheckpointAttachments",
    "sessionLoadHistory",
-   "sessionLoadHistoryStrict",
    "sessionLoadRawMessages",
-   "sessionLoadTurnLog",
    "sessionLogTurn",
    "sessionMigrateLocalStorage",
    "sessionPruneRawFrom",
-   "sessionPruneTurnLogFrom",
-   "sessionSaveCheckpointAttachments",
    "sessionSaveHistory",
    "sessionSaveRawMessage",
    "sessionSetChatRole",
@@ -771,14 +675,6 @@
    "updateActiveModelDisplay",
    "updateInputModelBtn"
   ],
-  "skill-guidance.ts": [
-   "_skillExcludedForMode",
-   "_skillExcludedForRole",
-   "buildTriggeredGuidance",
-   "completionGateGuidance",
-   "evaluateSkillTriggers",
-   "reactiveSkillGuidance"
-  ],
   "skills.ts": [
    "BUILTIN_RULES",
    "BUILTIN_SKILLS",
@@ -793,21 +689,9 @@
   ],
   "step-validator.ts": [
    "AGENT_TOOL_NAMES",
-   "RESULT_MARKERS_RE",
-   "extractPayload",
    "validateOutput"
   ],
-  "stream-decode.ts": [
-   "decodeOAIResponse",
-   "nonStreamOAICompat",
-   "readSSE",
-   "streamOAICompat"
-  ],
   "system-prompt.ts": [
-   "_buildDeviceContext",
-   "_buildEnvContext",
-   "_buildLangsDesc",
-   "_buildWorkspaceDesc",
    "buildSystemPrompt"
   ],
   "tabs.ts": [
@@ -836,20 +720,6 @@
    "syncLedgerWithTaskFiles"
   ],
   "tool-call-repair.ts": [
-   "EXEC_CODE_ALIASES",
-   "EXEC_LANG_ALIASES",
-   "_repairArgEnvelope",
-   "_repairBracketPseudoCalls",
-   "_repairExecCodeArgs",
-   "_repairFetchBody",
-   "_repairGluedArgs",
-   "_repairInlinePseudoCalls",
-   "_repairJsonArgs",
-   "_repairLongcatPseudoCalls",
-   "_repairPathArg",
-   "_repairToolCallArgs",
-   "_repairToolNames",
-   "_repairXmlPseudoCalls",
    "repairAllToolCalls"
   ],
   "tool-schemas.ts": [
@@ -858,7 +728,6 @@
    "buildOAITools"
   ],
   "tools.ts": [
-   "_rewriteHunkCounts",
    "executeToolAsync",
    "revokeToolApprovals",
    "toolLabel"
@@ -875,7 +744,6 @@
   "turn-protocol.ts": [
    "_BLOCKED_DECLARATION_RE",
    "_TERMINAL_RE",
-   "_asksUser",
    "_handleTurnState",
    "_isComplete",
    "_isUserQuestion",
@@ -891,17 +759,10 @@
    "toggleVoiceInput"
   ],
   "workers.ts": [
-   "_filterRoleBody",
-   "_roleSkillBodies",
-   "buildWorkerSystemPrompt",
    "callLLMComplete",
-   "clearMainAgentRole",
    "diffRegions",
-   "executeWorkers",
    "loadRoles",
-   "restoreRoleForChat",
    "rolesRegistry",
-   "runWorkerTurn",
    "setMainAgentRole",
    "splitLines",
    "takeWorkspaceSnapshot"

@@ -1,3 +1,5 @@
+import { activeHistory } from './history-util.js';
+import { _markCooldown } from './model-router.js';
 // prompt-suggest.ts — post-turn prompt suggestion ("what would the user type next").
 // Uses callLLMComplete (the shared LLM router) — handles endpoint selection, cooldown,
 // model rotation, and retry exactly like all other background LLM calls in the codebase.

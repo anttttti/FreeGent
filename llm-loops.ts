@@ -1,3 +1,4 @@
+import { buildWorkerSystemPrompt } from './workers.js';
 import { collectRanAsBash } from './step-shared.js';
 import { runtime } from './runtime.js';
 import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
