@@ -29,7 +29,7 @@ import { FG_VERSION, FG_VERSION_URL } from './build-info.js';
 // Written to window so init.ts can read it by name without importing this module.
 window._settingsPopulating = false;
 
-function switchSettingsTab(tab) {
+function switchSettingsTab(tab: any) {
     document.querySelectorAll('.settings-tab-btn').forEach(btn =>
         btn.classList.toggle('active', (btn as HTMLElement).dataset.tab === tab));
     document.querySelectorAll('.settings-tab-panel').forEach(panel =>
@@ -61,20 +61,20 @@ const _VOICE_TTS_CATALOG = [
     { key: 'openrouter|x-ai/grok-voice-tts-1.0',                 label: 'Grok Voice TTS 1.0',       provider: 'openrouter', note: 'xAI' },
 ];
 
-function _getVoiceList(storageKey, defaultList) {
+function _getVoiceList(storageKey: any, defaultList: any) {
     try { return voiceListOf(JSON.parse(localStorage.getItem(storageKey) || 'null'), defaultList); }
     catch { return defaultList; }
 }
 
-function _saveVoiceList(storageKey, arr) {
+function _saveVoiceList(storageKey: any, arr: any) {
     localStorage.setItem(storageKey, JSON.stringify(arr));
 }
 
-function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList) {
+function _renderVoicePriorityList(containerId: any, catalog: any, storageKey: any, defaultList: any) {
     const container = (document.getElementById(containerId) as HTMLInputElement);
     if (!container) return;
     const list = _getVoiceList(storageKey, defaultList);
-    const byKey = Object.fromEntries(catalog.map(e => [e.key, e]));
+    const byKey = Object.fromEntries(catalog.map((e: any) => [e.key, e]));
 
     let html = '<div class="model-priority-list">';
     if (!list.length) {
@@ -97,11 +97,11 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
     }
     html += '</div>';
 
-    const available = catalog.filter(e => !list.includes(e.key));
+    const available = catalog.filter((e: any) => !list.includes(e.key));
     html += `<div style="margin-top:6px;display:flex;gap:8px;align-items:center">
   <select class="settings-input model-priority-add-select" id="${containerId}-add-sel" style="flex:1">
     <option value="">— Add model —</option>
-    ${available.map(e => `<option value="${escapeHtml(e.key)}">${escapeHtml(_providerLabel(e.provider))} — ${escapeHtml(e.label)}</option>`).join('')}
+    ${available.map((e: any) => `<option value="${escapeHtml(e.key)}">${escapeHtml(_providerLabel(e.provider))} — ${escapeHtml(e.label)}</option>`).join('')}
   </select>
   <button class="ws-action-btn" data-onclick="_addVoiceItem('${storageKey}','${containerId}','${catalog === _VOICE_STT_CATALOG ? 'stt' : 'tts'}')">Add</button>
 </div>`;
@@ -109,7 +109,7 @@ function _renderVoicePriorityList(containerId, catalog, storageKey, defaultList)
     container.innerHTML = html;
 }
 
-function _addVoiceItem(storageKey, containerId, type) {
+function _addVoiceItem(storageKey: any, containerId: any, type: any) {
     const sel = (document.getElementById(`${containerId}-add-sel`) as HTMLInputElement);
     if (!sel?.value) return;
     const list = _getVoiceList(storageKey, type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech']);
@@ -117,7 +117,7 @@ function _addVoiceItem(storageKey, containerId, type) {
     _renderVoicePriorityList(containerId, type === 'stt' ? _VOICE_STT_CATALOG : _VOICE_TTS_CATALOG, storageKey, list);
 }
 
-function _removeVoiceItem(storageKey, idx, containerId, type) {
+function _removeVoiceItem(storageKey: any, idx: any, containerId: any, type: any) {
     const def = type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech'];
     const list = _getVoiceList(storageKey, def);
     list.splice(idx, 1);
@@ -125,7 +125,7 @@ function _removeVoiceItem(storageKey, idx, containerId, type) {
     _renderVoicePriorityList(containerId, type === 'stt' ? _VOICE_STT_CATALOG : _VOICE_TTS_CATALOG, storageKey, def);
 }
 
-function _moveVoiceItem(storageKey, idx, dir, containerId, type) {
+function _moveVoiceItem(storageKey: any, idx: any, dir: any, containerId: any, type: any) {
     const def = type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech'];
     const list = _getVoiceList(storageKey, def);
     if (idx < 0 || idx >= list.length) return;
@@ -139,7 +139,7 @@ function _moveVoiceItem(storageKey, idx, dir, containerId, type) {
 // ── Voice settings save / populate ──────────────────────────────────────────
 
 function saveVoiceSettings() {
-    const get = id => (document.getElementById(id) as HTMLInputElement);
+    const get = (id: any) => (document.getElementById(id) as HTMLInputElement);
     patchPrefs({
         fg_voice_stt_lang:  get('voice-stt-lang')?.value  || '',
         fg_voice_tts_auto:  get('voice-tts-auto')?.checked ? '1' : '0',
@@ -156,7 +156,7 @@ function populateVoiceTab() {
         ['browser|webspeech']);
     renderMediaModelSelectors();
 
-    const set = (id, val) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = val; };
+    const set = (id: any, val: any) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = val; };
     set('voice-stt-lang',  localStorage.getItem('fg_voice_stt_lang')  || '');
     set('voice-tts-rate',  localStorage.getItem('fg_voice_tts_rate')  || '1');
     set('voice-tts-pitch', localStorage.getItem('fg_voice_tts_pitch') || '1');
@@ -193,7 +193,7 @@ function showSettings(tab: 'model' | 'credentials' = 'model') {
     switchSettingsTab(tab);
 }
 
-function _applySandboxProviderUI(val) {
+function _applySandboxProviderUI(val: any) {
     const wasmHint  = (document.getElementById('sandbox-wasm-hint') as HTMLElement);
     const localHint = (document.getElementById('sandbox-local-hint') as HTMLElement);
     if (wasmHint)  wasmHint.style.display  = val === 'wasm'  ? '' : 'none';
@@ -261,7 +261,7 @@ function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
     }
 }
 
-function onPyodideAutoloadChange(checked) {
+function onPyodideAutoloadChange(checked: any) {
     setPref('fg_pyodide_autoload', checked ? '1' : '0');
     if (checked && (typeof pyodideStatus === 'undefined' || pyodideStatus === 'idle' || pyodideStatus === 'error'))
         startPyodide?.();
@@ -513,7 +513,7 @@ function populateSettingsForm() {
     if (ver) { ver.textContent = FG_VERSION; ver.href = FG_VERSION_URL; }
     // Mark each input as populated so saveKey() can distinguish a deliberately-cleared
     // field from one that was never shown a value (race with the keys endpoint).
-    const set = (id, val) => {
+    const set = (id: any, val: any) => {
         const el = document.getElementById(id) as HTMLInputElement | null;
         if (!el) return;
         // Keys held by the dev server reach the page only as placeholders: leave the field empty and say where the key is,
@@ -636,15 +636,15 @@ const _cooldownTickMs = ('ontouchstart' in window && !window.matchMedia('(hover:
 setInterval(() => { if (!document.hidden) refreshCooldowns(); }, _cooldownTickMs);
 
 // ── Model cooldown popup ──────────────────────────────────────────────────
-let _cooldownPopupTimer: number | null = null;
+let _cooldownPopupTimer: ReturnType<typeof setInterval> | null = null;
 
 function _renderCooldownPopup() {
     const popup = (document.getElementById('model-cooldown-popup') as HTMLInputElement);
     if (!popup) return;
     const list = getActiveMainModelList();
     const rows = [];
-    const activeIdx = list.findIndex(k => getCooldownRemaining(k) === 0);
-    list.forEach((k, i) => {
+    const activeIdx = list.findIndex((k: any) => getCooldownRemaining(k) === 0);
+    list.forEach((k: any, i: any) => {
         const rem   = getCooldownRemaining(k);
         const label = modelFriendlyName(k) || k.split('|').pop();
         const isActive = i === (activeIdx === -1 ? 0 : activeIdx);
@@ -653,7 +653,7 @@ function _renderCooldownPopup() {
         rows.push(`<div class="mcp-row"><span class="mcp-name${isActive ? ' mcp-active' : ''}">${escapeHtml(label)}</span>${badge}</div>`);
     });
     // Cooldowns now survive a reload, so reloading is no longer a way to retry at once.
-    if (list.some(k => getCooldownRemaining(k) > 0))
+    if (list.some((k: any) => getCooldownRemaining(k) > 0))
         rows.push(`<div class="mcp-row"><button type="button" class="mcp-clear" onmousedown="clearModelCooldowns()" title="Forget which models are rate limited or out of quota and try them again">Clear cooldowns</button></div>`);
     popup.innerHTML = rows.join('');
 }
@@ -669,7 +669,7 @@ function showModelCooldownPopup() {
 
 function hideModelCooldownPopup() {
     (document.getElementById('model-cooldown-popup') as HTMLInputElement)?.classList.remove('visible');
-    clearInterval(_cooldownPopupTimer);
+    clearInterval(_cooldownPopupTimer as any);
     _cooldownPopupTimer = null;
 }
 
@@ -687,7 +687,7 @@ function applyHdrReasoning() {
     if (sel) setPref('fg_thinking_level', sel.value);
 }
 
-function saveSamplingSetting(key, value, el?: HTMLInputElement) {
+function saveSamplingSetting(key: any, value: any, el?: HTMLInputElement) {
     // A value outside the field's range is not saved, and the field says why (codex R255): it used to be saved and sent as it was.
     const why = samplingRangeError(key, value);
     el?.setCustomValidity?.(why ? `Not saved: ${why}` : '');
@@ -696,7 +696,7 @@ function saveSamplingSetting(key, value, el?: HTMLInputElement) {
     setPref(key, value.trim());
 }
 function populateSamplingSettings() {
-    const set = (id, lsKey, getter) => {
+    const set = (id: any, lsKey: any, getter: any) => {
         const el = (document.getElementById(id) as HTMLInputElement);
         if (!el) return;
         // min / max / step come from settings-defs.ts, the one place a setting's range is written.
@@ -731,14 +731,14 @@ function updateReasoningSelect() {
 }
 
 
-function _providerLabel(p) {
-    return { google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', vultr:'Vultr', custom:'Custom' }[p] || p;
+function _providerLabel(p: any) {
+    return ({ google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', vultr:'Vultr', custom:'Custom' } as Record<string, string>)[p] || p;
 }
 
 let _modelSort: { col: string | null; dir: string } = { col: null, dir: 'asc' };
 
 
-function _sortModelCatalog(col) {
+function _sortModelCatalog(col: any) {
     if (_modelSort.col === col) {
         _modelSort = _modelSort.dir === 'asc' ? { col, dir: 'desc' } : { col: null, dir: 'asc' };
     } else {
@@ -754,12 +754,12 @@ function renderModelCatalogTable() {
     if (typeof fillMissingReleased === 'function') fillMissingReleased();
     const all = getAllModels();
 
-    const _fmtParams = p => p == null ? '—' : p >= 1000 ? `${(p/1000).toFixed(0)}T` : `${p}B`;
+    const _fmtParams = (p: any) => p == null ? '—' : p >= 1000 ? `${(p/1000).toFixed(0)}T` : `${p}B`;
 
     // Stable sort — JS Array.sort is stable, so equal values preserve original order.
     const rows = _modelSort.col
         ? [...all].sort((a, b) => {
-            const av = a[_modelSort.col], bv = b[_modelSort.col];
+            const av = (a as any)[_modelSort.col as string], bv = (b as any)[_modelSort.col as string];
             if (av == null && bv == null) return 0;
             if (av == null) return 1;   // nulls always last
             if (bv == null) return -1;
@@ -770,7 +770,7 @@ function renderModelCatalogTable() {
         })
         : all;
 
-    const _th = (col, label, tip = '') => {
+    const _th = (col: any, label: any, tip = '') => {
         const active = _modelSort.col === col;
         const arrow  = active ? (_modelSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
         const ta     = tip ? ` title="${tip}"` : '';
@@ -985,7 +985,7 @@ function addCustomModel() {
         entry.apiFormat = apiFormat;
     }
     const custom = getCustomModels();
-    if (custom.some(c => c.provider === provider && c.model === model)) {
+    if (custom.some((c: any) => c.provider === provider && c.model === model)) {
         _setDetectStatus('new-model-detect-status', `A custom model "${model}" is already in the list: edit that row, or use another model ID.`, true);
         return;
     }
@@ -999,27 +999,27 @@ function addCustomModel() {
 function deleteModel(key: string) {
     // Custom models: remove from fg_custom_models
     const custom = getCustomModels();
-    const isCustom = custom.some(c => `${c.provider}|${c.model}` === key);
+    const isCustom = custom.some((c: any) => `${c.provider}|${c.model}` === key);
     if (isCustom) {
-        saveCustomModels(custom.filter(c => `${c.provider}|${c.model}` !== key));
+        saveCustomModels(custom.filter((c: any) => `${c.provider}|${c.model}` !== key));
     } else {
         // Built-in models: add to the hidden-models exclusion set
         hideBuiltinModel?.(key);
     }
-    saveMainModelList(getMainModelList().filter(k => k !== key));
+    saveMainModelList(getMainModelList().filter((k: any) => k !== key));
     renderModelCatalogTable();
     renderMainModelList();
     updateActiveModelDisplay();
 }
 
 // Legacy alias kept for any lingering inline onclick references
-function deleteCustomModel(key) { deleteModel(key); }
+function deleteCustomModel(key: any) { deleteModel(key); }
 
 // ── Edit model dialog ────────────────────────────────────────────────────────
 
 function openEditModelDialog(key: string) {
     const all = getAllModels();
-    const m   = all.find(x => `${x.provider}|${x.model}` === key);
+    const m   = all.find((x: any) => `${x.provider}|${x.model}` === key);
     if (!m) return;
     const isCustomProvider = m.provider === 'custom' || m.provider === 'vllm';
 
@@ -1116,8 +1116,8 @@ function saveEditModel() {
     const model    = key.slice(sep + 1);
 
     const custom = getCustomModels();
-    const idx    = custom.findIndex(c => `${c.provider}|${c.model}` === key);
-    const orig   = idx === -1 ? getAllModels().find(x => `${x.provider}|${x.model}` === key) : null;
+    const idx    = custom.findIndex((c: any) => `${c.provider}|${c.model}` === key);
+    const orig   = idx === -1 ? getAllModels().find((x: any) => `${x.provider}|${x.model}` === key) : null;
     if (idx === -1 && !orig) {
         dialog?.remove();
         alert('This model no longer exists (it was removed in another tab), so nothing was saved.');
@@ -1260,13 +1260,13 @@ function _priorityRowClick(event: MouseEvent, key: string): void {
     renderMainModelList();
 }
 
-function _handleDragStart(event, containerId, idx) {
+function _handleDragStart(event: any, containerId: any, idx: any) {
     event.dataTransfer.setData('text/plain', idx);
     event.target.classList.add('model-priority-dragging');
     event.dataTransfer.effectAllowed = 'move';
 }
 
-function _handleDragEnd(event) {
+function _handleDragEnd(event: any) {
     // Always clean up the dragging highlight — fires whether or not a drop occurred.
     event.target.classList.remove('model-priority-dragging');
     // Also clear any stale drag-over highlights left on other rows.
@@ -1281,17 +1281,17 @@ function _priorityRow(el: EventTarget | null): Element | null {
     return el.closest('.model-priority-row') ?? el;
 }
 
-function _handleDragOver(event) {
+function _handleDragOver(event: any) {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     _priorityRow(event.target)?.classList.add('model-priority-drag-over');
 }
 
-function _handleDragLeave(event) {
+function _handleDragLeave(event: any) {
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
 }
 
-function _handleDrop(event, containerId, targetIdx) {
+function _handleDrop(event: any, containerId: any, targetIdx: any) {
     event.preventDefault();
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
     const list = getMainModelList();
@@ -1301,10 +1301,10 @@ function _handleDrop(event, containerId, targetIdx) {
     if (_prioritySelected.size > 1 && _prioritySelected.has(list[sourceIdx])) {
         // Multi-drag: move all selected items to the drop position.
         if (sourceIdx === targetIdx) return;
-        const selectedKeys = list.filter(k => _prioritySelected.has(k)); // preserve relative order
-        const remaining    = list.filter(k => !_prioritySelected.has(k));
+        const selectedKeys = list.filter((k: any) => _prioritySelected.has(k)); // preserve relative order
+        const remaining    = list.filter((k: any) => !_prioritySelected.has(k));
         // Count non-selected items strictly before targetIdx — that's the insertion point in `remaining`.
-        const insertionPoint = list.slice(0, targetIdx).filter(k => !_prioritySelected.has(k)).length;
+        const insertionPoint = list.slice(0, targetIdx).filter((k: any) => !_prioritySelected.has(k)).length;
         remaining.splice(insertionPoint, 0, ...selectedKeys);
         saveMainModelList(remaining);
     } else {
@@ -1336,7 +1336,7 @@ function _modelHasKey(m: any): boolean {
         : true;
 }
 
-function _renderPriorityList(containerId, list) {
+function _renderPriorityList(containerId: any, list: any) {
     const container = (document.getElementById(containerId) as HTMLInputElement);
     if (!container) return;
 
@@ -1349,10 +1349,10 @@ function _renderPriorityList(containerId, list) {
     // out here, which made a saved entry silently vanish (an NVIDIA provider missing from a ranked
     // model's group) and skewed the row indices the move/remove buttons pass for the saved list.
     const _allModelMap = new Map((getAllModels() as any[]).map(m => [`${m.provider}|${m.model}`, m]));
-    const noKeySet  = new Set(list.filter(k => { const m = _allModelMap.get(k); return !!m && !_modelHasKey(m); }));
+    const noKeySet  = new Set(list.filter((k: any) => { const m = _allModelMap.get(k); return !!m && !_modelHasKey(m); }));
     // Settings → Privacy rules these out of routing too (Kilo and NVIDIA at Provider-only on a static host). They were drawn
     // as active, so a new user saw ranked Kilo models while the chat said "no model", and adding a key changed nothing.
-    const blockedSet = new Set(list.filter(k => specBlockedByPrivacy(k)));
+    const blockedSet = new Set(list.filter((k: any) => specBlockedByPrivacy(k)));
     const pausedSet = new Set(getPausedMainModels());
     const _inactive = (k: string) => pausedSet.has(k) || noKeySet.has(k) || blockedSet.has(k);
     const multiSel  = _prioritySelected.size > 1;
@@ -1440,7 +1440,7 @@ function _renderPriorityList(containerId, list) {
     container.innerHTML = html;
 }
 
-function _togglePauseItem(key) {
+function _togglePauseItem(key: any) {
     setMainModelPaused(key, !getPausedMainModels().includes(key));
     renderMainModelList();
     updateActiveModelDisplay();
@@ -1483,7 +1483,7 @@ function updateInputModelBtn(): void {
 function _noModelReason(): string {
     const list = typeof getMainModelList === 'function' ? getMainModelList() : [];
     if (!list.length) return 'The priority list is empty: add a model in Settings → Models.';
-    if (list.some(k => specBlockedByPrivacy(k)))
+    if (list.some((k: any) => specBlockedByPrivacy(k)))
         return `Settings → Privacy is ${PRIVACY_LABELS[getPrivacyLevel()]}, which rules out ${getPrivacyLevel() === 'local' ? 'every cloud model' : 'Kilo, NVIDIA and Numes (they cannot be called from a browser without the Worker)'}. Set Privacy to Routed, or add a model from another provider.`;
     return 'Every model in the priority list is paused or has no API key: resume one or add a key in Settings → Credentials.';
 }
@@ -1518,7 +1518,7 @@ function _renderInputModelPicker(picker: HTMLElement): void {
     const all  = typeof getAllModels === 'function' ? getAllModels() : [];
     // Filter to models the user has a key for (mirrors _renderPriorityList behaviour), and to those the privacy level allows.
     const _allModelMap = new Map((all as any[]).map(m => [`${m.provider}|${m.model}`, m]));
-    const list = raw.filter(k => { const m = _allModelMap.get(k); return (!m || _modelHasKey(m)) && !specBlockedByPrivacy(k); });
+    const list = raw.filter((k: any) => { const m = _allModelMap.get(k); return (!m || _modelHasKey(m)) && !specBlockedByPrivacy(k); });
     // The highlighted model is the one requests are routed to: the first that is not paused, not the first in the list.
     const paused = new Set(getPausedMainModels());
     const active = (typeof getActiveMainModelList === 'function' ? getActiveMainModelList() : list)[0] || '';
@@ -1541,7 +1541,7 @@ function _renderInputModelPicker(picker: HTMLElement): void {
     ).join('') +
     // With nothing to choose from, say why, and offer the Privacy tab when that is the cause.
     (items.length ? '' : `<div class="picker-note">${escapeHtml(_noModelReason())}</div>` +
-        (raw.some(k => specBlockedByPrivacy(k)) ? `<div class="picker-model-item picker-all-link" role="option" tabindex="0" data-onclick="activateTab('settings');switchSettingsTab('privacy');closeInputModelPicker()">Privacy settings…</div>` : '')) +
+        (raw.some((k: any) => specBlockedByPrivacy(k)) ? `<div class="picker-model-item picker-all-link" role="option" tabindex="0" data-onclick="activateTab('settings');switchSettingsTab('privacy');closeInputModelPicker()">Privacy settings…</div>` : '')) +
     `<div class="picker-model-item picker-all-link" role="option" tabindex="0" data-onclick="showSettings();closeInputModelPicker()">Browse all models…</div>`;
     if (!(picker as any)._kbd) {
         (picker as any)._kbd = true;
@@ -1560,9 +1560,9 @@ function _selectInputModel(spec: string): void {
     // Choosing a model is choosing to use it: a paused one is resumed. (It used to move to the front and stay paused,
     // so the button, the highlight and the routing disagreed about which model was in use.)
     const paused = getPausedMainModels();
-    if (paused.includes(spec)) savePausedMainModels(paused.filter(s => s !== spec));
+    if (paused.includes(spec)) savePausedMainModels(paused.filter((s: any) => s !== spec));
     const list    = typeof getMainModelList === 'function' ? getMainModelList() : [];
-    const newList = [spec, ...list.filter(s => s !== spec)];
+    const newList = [spec, ...list.filter((s: any) => s !== spec)];
     if (typeof saveMainModelList === 'function') saveMainModelList(newList);
     updateInputModelBtn();
     if (typeof updateModelLabel     === 'function') updateModelLabel();
@@ -1570,7 +1570,7 @@ function _selectInputModel(spec: string): void {
     document.getElementById('input-model-picker')?.classList.remove('picker-open');
 }
 
-function saveMediaModel(type, value) {
+function saveMediaModel(type: any, value: any) {
     if (type === 'image') saveImageModel(value);
     else if (type === 'audio') saveAudioModel(value);
     else if (type === 'video') saveVideoModel(value);
@@ -1645,7 +1645,7 @@ async function autoPopulateModelPriority() {
         // Filtering them out dropped providers from a model's group — Nemotron Ultra was ranked
         // with only 2 of its 4 providers while OpenRouter and NVIDIA were rate-limited.
         const all = typeof getAllModels === 'function' ? getAllModels() : [];
-        const available = all.filter(m => !m.media || m.media.includes('text'));
+        const available = all.filter((m: any) => !m.media || m.media.includes('text'));
         if (!available.length) { alert('No text models found in the catalog.'); return; }
 
         // Current model details from OpenRouter's public model list (no auth, CORS open): context
@@ -1838,9 +1838,9 @@ function renderMediaModelSelectors() {
     container.innerHTML = rows.map(({ type, label, get }) => {
         const current = get();
         // Usable models only; a saved choice that has lost its key stays listed, marked, so the selection shows what is saved.
-        const models = getAllModelsForMedia(type).filter(m => { const spec = `${m.provider}|${m.model}`; return spec === current || _choiceUsable(spec); });
+        const models = getAllModelsForMedia(type).filter((m: any) => { const spec = `${m.provider}|${m.model}`; return spec === current || _choiceUsable(spec); });
         const opts = [`<option value="">Auto</option>`]
-            .concat(models.map(m => {
+            .concat(models.map((m: any) => {
                 const spec = `${m.provider}|${m.model}`;
                 const sel  = current === spec ? ' selected' : '';
                 const mark = _choiceUsable(spec) ? '' : ' (no key)';
@@ -1906,7 +1906,7 @@ function renderUtilityModelSelector() {
 }
 
 /** ↑ (dir -1) moves the row to the top of the ranking, ↓ (dir 1) to the bottom. With several rows selected, all of them move, keeping their order. */
-function _movePriorityItem(containerId, idx, dir) {
+function _movePriorityItem(containerId: any, idx: any, dir: any) {
     const list = getMainModelList();
     if (idx < 0 || idx >= list.length) return;
     const moving = _prioritySelected.size > 1 && _prioritySelected.has(list[idx]) ? _prioritySelected : new Set<string>([list[idx]]);
@@ -1915,7 +1915,7 @@ function _movePriorityItem(containerId, idx, dir) {
     updateActiveModelDisplay();
 }
 
-function _removePriorityItem(containerId, idx) {
+function _removePriorityItem(containerId: any, idx: any) {
     const key = getMainModelList()[idx];
     if (!key) return;
     removeMainModel(key);
@@ -1923,7 +1923,7 @@ function _removePriorityItem(containerId, idx) {
     updateActiveModelDisplay();
 }
 
-function _addPriorityItem(containerId) {
+function _addPriorityItem(containerId: any) {
     const sel = (document.getElementById(`${containerId}-add-sel`) as HTMLInputElement);
     const key = sel?.value;
     if (!key) return;
@@ -1933,7 +1933,7 @@ function _addPriorityItem(containerId) {
 }
 
 
-function saveAgentSetting(key, value) {
+function saveAgentSetting(key: any, value: any) {
     if (typeof value === 'boolean') value = value ? 'true' : 'false';
     setPref(key, String(value));
     if (key === 'fg_agent_compact_tokens') { try { syncHdrCompactSelect(); } catch {} }
@@ -1949,9 +1949,9 @@ function updateCompactEffective() {
 }
 
 function populateAgentSettings() {
-    const cb  = (id, val) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.checked = val; };
-    const num = (id, val) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = val; };
-    const sel = (id, val) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = String(val); };
+    const cb  = (id: any, val: any) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.checked = val; };
+    const num = (id: any, val: any) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = val; };
+    const sel = (id: any, val: any) => { const el = (document.getElementById(id) as HTMLInputElement); if (el) el.value = String(val); };
 
     cb('agent-tool-truncation',   getAgentToolTruncation());
     num('agent-tool-result-size', getAgentMaxToolResult());
@@ -2079,7 +2079,7 @@ function renderRolesTab() {
         const roleSkills = typeof skillsRegistry !== 'undefined'
             ? [...skillsRegistry.values()].filter(s => {
                 if (!s.roles) return false;
-                return s.roles.split(',').map(r => r.trim().toLowerCase()).includes(role.name.toLowerCase());
+                return s.roles.split(',').map((r: any) => r.trim().toLowerCase()).includes(role.name.toLowerCase());
             })
             : [];
 
