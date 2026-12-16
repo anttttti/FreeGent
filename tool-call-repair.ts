@@ -477,7 +477,7 @@ function _parseCallArgs(s: string, order: string[]): Record<string, any> | null 
 }
 function _literal(s: string): any {
     const t = s.trim();
-    if (/^'(?:[^'\\]|\\.)*'$/.test(t)) return t.slice(1, -1).replace(/\\(['\\])/g, '$1').replace(/\\n/g, '\n');
+    if (/^'(?:[^'\\]|\\.)*'$/.test(t)) return t.slice(1, -1).replace(/\\(['\\n])/g, (_m, c) => c === 'n' ? '\n' : c);   // one pass: 'C:\\\\new' is C:\\new, not a newline
     if (/^(?:True|False|None)$/.test(t)) return t === 'None' ? null : t === 'True';
     try { return JSON.parse(t); } catch { return undefined; }
 }

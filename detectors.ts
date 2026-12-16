@@ -564,7 +564,7 @@ export function isNegativeProbe(args: any, result: any): boolean {
     const last = code.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).pop() ?? '';
     // the last pipeline segment decides the exit status: `cmd | grep x`, `grep -rn x .`, `diff a b`
     const tail = last.split(/\|(?!\|)|&&|;/).pop()!.trim();
-    return /^(?:sudo\s+)?(?:grep|egrep|fgrep|zgrep|rg|ag|diff|cmp|comm|test|\[)\b/.test(tail);
+    return /^(?:sudo\s+)?(?:(?:grep|egrep|fgrep|zgrep|rg|ag|diff|cmp|comm|test)\b|\[(?=\s))/.test(tail)   // `[ -f x ]`: a `[` is no word, \b never matched after it;
 }
 
 export function failStreakKind(name: string, result: any, readOnly: Set<string>, args?: any): 'progress' | 'fail' | 'neutral' {
