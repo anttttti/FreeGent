@@ -10188,7 +10188,7 @@
     }
   ],
   "sourceSha256": {
-    "exec-sandbox/bash-run.ts": "f90d3a14d3470866b3b7723177f7fdba9dbbc323755d20cc17a82ee65fc6198e",
+    "exec-sandbox/bash-run.ts": "e0e37d2a22084c5a76f8ca70af14744ecc7a0f256bf71f8f72a026b08ebc9e9e",
     "exec-sandbox/channel.ts": "fd995057ec544b68e1746d301d22e2c7798741c4373676abbae16631c0073638",
     "exec-sandbox/entry.ts": "080469633e9566e00714305f3d8c0753849b62fbc3c6304003fc39dc9c6493f9",
     "headless-runner.ts": "dfe198c95f0a23e0180047289b2f88c717545795334fd9785ada9268e83e80ac",
@@ -10364,7 +10364,7 @@
     "shiro/node-compat/types.ts": "c99c079bd9126f26ea0830473c5b7b3dd6401da605089d8c47b103b52f3c8497",
     "shiro/runtime-filesystem.ts": "a9c64262fefc2999a27659f839fba504fb33cbb2d219a161fe5ad8edc2b0f9f8",
     "shiro/runtime-lock.ts": "ec367fa4c0285a35341e8ae67d1abe3aa970974621ff2538c82704e0ac185cb3",
-    "shiro/shell-singleton.ts": "5de2647ec496489ca790c161ef3b986c050c3acd9c07f15a535deaeac274d830",
+    "shiro/shell-singleton.ts": "1730dc3f23a3939ad142292b3917f27e334d2364d7ea6a1b52dae2d06b88735a",
     "shiro/shell.ts": "6b21eecac671ee3226d65b070613886ddca1ac887870eee45b48bb75fc49cf31",
     "shiro/utils/archive-path.ts": "8772e3ba2dcb4aaa435f6e9f39d55fa1e4ccc6307e8118aa8339006019d618bb",
     "shiro/utils/bytes.ts": "5bc68f176a8069ba5004ef6dc9bd64c7259f462b0615e981210411c12846f81c",

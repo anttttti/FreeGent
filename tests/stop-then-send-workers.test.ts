@@ -30,6 +30,7 @@ describe('Stop, then send: workers', () => {
         setActiveAbortController(new AbortController());   // the next message starts its turn while the batch unwinds
         await run;
         setActiveAbortController(null);
+        expect(seen.length).toBeGreaterThanOrEqual(1);   // the batch got as far as a request: an early throw must not pass
         expect(seen.every(a => a)).toBe(true);   // every request the stopped batch made carried its own, aborted signal
         expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(2);
     });

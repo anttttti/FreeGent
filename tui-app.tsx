@@ -28,7 +28,7 @@ import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainMod
 import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
-import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, type FieldDef } from './panel-defs.js';
+import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, RAW_COUNT_KEYS, type FieldDef } from './panel-defs.js';
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 import { _stripTerminal } from './turn-protocol.js';
 import * as InputHistory from './tui-input-history.js';
@@ -1778,9 +1778,9 @@ async function _handleSlashInner(cmd: string) {
             if (!key) { Store.openPanel('settings'); break; }
             const field = keyedFields(SETTINGS_DEF).find(f => f.key === key);
             if (!field && !(Object.values(KEYS) as string[]).includes(key)) { say(`_Unknown setting \`${key}\`. \`/settings\` lists the common ones with their keys._`); break; }
-            // 256k / 1.5m for a number field, and for a raw key given as a bare count (fg_openai_context): stored as "256k" it read as 256.
+            // 256k / 1.5m for a number field and for the raw keys that hold a token count; not for any raw key (5m is five minutes to a cooldown): stored as "256k" it read as 256.
             const _raw = valParts.join(' ');
-            const val = field?.kind === 'number' || (!field && /^\d+(\.\d+)?[km]$/i.test(_raw.trim())) ? expandCount(_raw) : _raw;
+            const val = field?.kind === 'number' || (!field && RAW_COUNT_KEYS.has(key!)) ? expandCount(_raw) : _raw;
             if (field?.kind === 'select' && val && !field.options.some(o => o.value === val)) {
                 say(`_\`${key}\` takes one of: ${field.options.map(o => o.value || '(default)').join(', ')}._`); break;
             }

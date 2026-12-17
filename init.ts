@@ -721,6 +721,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // "Copy response" — doesn't need checkpoint data; reads the response text directly.
         if (action === 'copy-response') {
+            if ((btn as HTMLElement).onclick) return;   // a live button copies by itself; this is for one restored from saved HTML
             const responseEl = btn.closest('.agent-msg-bubble')?.querySelector('.agent-response-text') as HTMLElement | null;
             if (!responseEl) return;
             copyChatText((window as any).plainTextOf(responseEl, 'button, [data-action], .artifact-run-btn, .agent-turn-diff-row')).then(() => {

@@ -577,8 +577,7 @@ export function buildResponseActionRow(responseEl: HTMLElement): HTMLElement {
     copyResponseBtn.dataset.action = 'copy-response';
     copyResponseBtn.textContent = '❐';
     copyResponseBtn.title = 'Copy this response to clipboard';
-    copyResponseBtn.onclick = (e) => {
-        e.stopPropagation();   // the click handler on the messages list copies too, for buttons restored from saved HTML: it copied twice
+    copyResponseBtn.onclick = () => {
         copyChatText(plainTextOf(responseEl, _RESPONSE_CONTROLS)).then(() => {
             copyResponseBtn.textContent = '✓';
             setTimeout(() => { copyResponseBtn.textContent = '❐'; }, 1500);

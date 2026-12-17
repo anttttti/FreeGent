@@ -73,3 +73,11 @@ describe('W1: execute_code of parallel workers', () => {
         expect(await run(a, 'cat /tmp/scratch')).toContain('secret-A');
     });
 });
+
+describe('/set count keys', () => {
+    it('only token-count keys read k/m as a count', async () => {
+        const { RAW_COUNT_KEYS } = await import('../panel-defs.ts');
+        expect(RAW_COUNT_KEYS.has('fg_openai_context')).toBe(true);
+        expect(RAW_COUNT_KEYS.has('fg_rate_limit_cooldown_min')).toBe(false);
+    });
+});

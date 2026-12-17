@@ -23,7 +23,8 @@ const SCOPED_MAX = 32;
 
 async function _scopedFs(scope: string): Promise<FWFileSystem> {
     let fs = _scoped.get(scope);
-    if (!fs) {
+    if (fs) { _scoped.delete(scope); _scoped.set(scope, fs); }   // least recently used goes first: a worker still running keeps its /tmp
+    else {
         fs = new FWFileSystem();
         if (_scoped.size >= SCOPED_MAX) _scoped.delete(_scoped.keys().next().value!);
         _scoped.set(scope, fs);
@@ -70,7 +71,8 @@ export async function getShell(): Promise<Shell> {
 /**
  * A new shell on the singleton's filesystem and commands, starting in /workspace — for a run
  * that should start fresh, like a new bash process: no variables, functions, aliases, options or
- * traps from earlier runs. Files (the workspace, /tmp, folders made with mkdir) are shared.
+ * traps from earlier runs. The workspace is shared by every call; /tmp and folders made with
+ * mkdir are shared by the calls of one scope (a worker), or by all unscoped calls.
  */
 export async function newShell(scope?: string): Promise<Shell> {
     const base = await getShell();

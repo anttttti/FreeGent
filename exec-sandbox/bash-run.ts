@@ -4,8 +4,8 @@
 // with no variables, functions, aliases or options from earlier calls. A `cd` or `export` in one
 // call deciding what the next did was a difference between the backends (after `cd /tmp`, later
 // relative writes landed outside the workspace and never synced). Files persist: the workspace,
-// /tmp and folders made with mkdir. Each call has its own shell, so parallel workers' calls
-// don't disturb each other.
+// and /tmp and folders made with mkdir within one scope (each worker has its own). Each call has
+// its own shell, so parallel workers' calls don't disturb each other.
 import { newShell } from '../shiro/shell-singleton';
 import { toDisplayText } from '../shiro/utils/bytes';
 
