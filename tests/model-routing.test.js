@@ -23,9 +23,9 @@ describe('resolveWorkerModelSpec — tier routing', () => {
     });
 
     it('defaults to the next model in the priority list after the main one, and to the main one when there is no other', () => {
-        localStorage.setItem('fg_main_models', JSON.stringify(['kilo|nvidia/nemotron-3-ultra-550b-a55b:free', 'kilo|reflection/beam-contributor']));
-        expect(W.resolveWorkerModelSpec(null, null)).toBe('kilo|reflection/beam-contributor');
-        expect(W.resolveWorkerModelSpec(null, { tier: 'execution' })).toBe('kilo|reflection/beam-contributor');
+        localStorage.setItem('fg_main_models', JSON.stringify(['kilo|nvidia/nemotron-3-ultra-550b-a55b:free', 'kilo|nvidia/nemotron-3.5-super-vl:free']));
+        expect(W.resolveWorkerModelSpec(null, null)).toBe('kilo|nvidia/nemotron-3.5-super-vl:free');
+        expect(W.resolveWorkerModelSpec(null, { tier: 'execution' })).toBe('kilo|nvidia/nemotron-3.5-super-vl:free');
     });
 
     it('returns first active model for execution tier (no special routing)', () => {

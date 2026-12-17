@@ -126,7 +126,7 @@ describe('priority arrows move to the top or bottom', () => {
     it('↑ puts the row first and ↓ last', () => {
         localStorage.clear();
         const W = window as any;
-        const [a, b, c] = ['kilo|nvidia/nemotron-3.5-lightning:free', 'kilo|nvidia/nemotron-3-ultra-550b-a55b:free', 'kilo|reflection/beam-contributor'];
+        const [a, b, c] = ['kilo|nvidia/nemotron-3.5-lightning:free', 'kilo|nvidia/nemotron-3-ultra-550b-a55b:free', 'kilo|nvidia/nemotron-3.5-super-vl:free'];
         const keys = [a, b, c];
         localStorage.setItem('fg_main_models', JSON.stringify(keys));
         document.body.innerHTML = '<div id="main-model-list"></div>';

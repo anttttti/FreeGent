@@ -557,8 +557,6 @@ const MODEL_CATALOG = [
     { provider:'kilo', model:'nvidia/nemotron-3.5-super-vl:free',               label:'Nemotron 3.5 Super VL (free)',     released:'2026-10', contextK:1000, params:120, media:['text','image'], tools:true, thinking:true, note:'120B MoE; 1M ctx; tool call verified 2026-10-17; free via Kilo' },
     { provider:'kilo', model:'stealth/glyph-cluster',                           label:'Glyph Cluster (stealth, free)',    released:'2026-10', contextK:256,  params:null, media:['text'],        tools:true, thinking:true, note:'Anonymous early-access model; tool call verified 2026-10-17; the provider may retain prompts and outputs' },
     { provider:'kilo', model:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label:'Nemotron 3 Nano Omni 30B (free)', released:'2026-04', contextK:256, params:30, media:['text','image'], tools:true, thinking:true,  note:'30B MoE (3B active); 256K ctx; omni reasoning; free via Kilo' },
-    { provider:'kilo', model:'reflection/beam-contributor', label:'Beam 1.0 Contributor (free)', released:'2026-12', contextK:1048, params:501, media:['text'], tools:true, thinking:true, note:'Reflection Beam 1.0; 501B MoE (23B active); 1M ctx; free via Kilo under contributor terms: Reflection may use prompts and outputs to improve its models; HTTP 402 on 2026-12-03, free and tool call verified 2026-12-05; long-chat test 2026-12-05: 87.5% of microtasks (56 of 64), 246K ceiling in the 10K conversation, Kilo\'s free-model limit (429) stopped the 20K one at 186K, 92 tok/s; the Vercel route of the same model scored 92.2% in two runs' },
-    { provider:'kilo', model:'meta/muse-ember-1.1:free', label:'Muse Ember 1.1 (free)', released:'2026-12', contextK:1048, params:null, media:['text'], tools:true, thinking:true, note:'Meta Muse Ember 1.1; 1M ctx; free via Kilo; Meta\'s data terms not checked; long-chat test 2026-12-12: 93.3% of microtasks (98 of 105), 240-245K ceiling in all three conversations, 55 tok/s, no quota stop in 35M tokens; the Vercel route scored 68.4% (78 of 114) and is not in the catalog' },
     { provider:'kilo', model:'recursive/flint-v1.1:free', label:'Flint v1.1 (free)', released:'2026-12', contextK:262, params:40, media:['text'], tools:true, thinking:true, note:'39.8B MoE (2.5B active); 262K ctx; built for coding agents; tool call verified 2026-12-05; not run through the long-chat test on this route: the Vercel route of the same model scored 44.1% (2026-12-05); free via Kilo' },
 
     // ── Vercel AI Gateway ──────────────────────────────────────────────────────
@@ -801,6 +799,8 @@ export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
     'nous|qwen/qwen4-max:free',                  // HTTP 404 "free period has ended" (2026-11-27)
     'vercel|reflection/beam-free',               // HTTP 404 "free tier has ended" (2026-12-03)
     'vercel|reflection/beam',                    // priced on Vercel since 2026-12-03 ($0.125 in / $0.40 out per M tokens): a saved selection would send billable requests to a route chosen as free
+    'kilo|meta/muse-ember-1.1:free',             // HTTP 404 "The requested model does not exist" (2026-12-18)
+    'kilo|reflection/beam-contributor',          // HTTP 402 "Add credits to continue": priced on Kilo (2026-12-18)
     'kilo|reflection/beam-free',                 // HTTP 404 "model does not exist"; Kilo lists only beam-contributor (HTTP 402 "paid model") now (2026-12-03)
     'openrouter|inclusionai/ling-3.2-flash:free', // HTTP 404 "no longer available on OpenRouter: no provider serves this model" (2026-12-03)
     'nous|tencent/hy4-flash:free',               // HTTP 404 "free period has ended"; tencent/hy4-flash is priced now (2026-12-03)
@@ -874,6 +874,7 @@ const _DEFAULT_MAIN_MODELS = [
     // 2026-12-06: Tinsel Alpha (stealth, released 12-04; OpenRouter, Kilo, Vercel, Nous) is catalog only: 70.5% on Vercel (coding 19/46, knowledge 42/43), 250K in all three conversations, 30 tok/s; stealth models have gone without notice before.
     // 2026-12-12: Muse Ember 1.1 on Kilo (93.3%, 55 tok/s) joined after Step 5. Left out, measured: Vercel's Muse Ember route (68.4%), Ergo 1.0 (100% on 58 tasks but 10.5 tok/s, stopped at 164K), SubQ Savant 1.4 (25 tasks, a provider limit at 171K),
     // Kimi K3.1 Pro on NVIDIA (25 tasks, 7 tok/s, limit at 173K) and Nemotron 3.5 Bolt E4B (28%).
+    // 2026-12-18: Kilo's Muse Ember 1.1 (404) and Beam Contributor (402, priced) left the list and are blacklisted.
     // 2026-12-15: order unchanged (no new long-chat results). TokenHarbor (429 weekly allowance) and MoonMath (402) stay; every other entry answered a tool call. GLM 5.3 went free on Kilo and OpenRouter but answers 429 upstream, so it is not catalogued yet.
     // 2026-12-09: Vultr's two free models joined after the long-chat test (convo-20261208-225513 and convo-20261209-012108): Qwen 3.8 Flash Next 95.7% goes after GLM 5.3 Flash (97.1%) and ahead of Step 5 (90.1%); the Vultr DeepSeek
     // route (90.8%) sits with the other DeepSeek routes. Neither hit a quota in 100M tokens, so the window is unmeasured; Vultr's data terms were not found, so both stay below the routes known to keep prompts private.
@@ -890,8 +891,6 @@ const _DEFAULT_MAIN_MODELS = [
     'nvidia|z-ai/glm-5.3-flash',                      // NIM free credits; slow (36 tok/s)
     'vultr|qwen3.8-flash-next:free',                   // 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
     'nvidia|stepfun-ai/step-5-preview',                // NIM free credits; slow (22 tok/s)
-    'kilo|meta/muse-ember-1.1:free',                   // 93.3% (98 of 105), 250K in all three conversations, 55 tok/s, no quota stop in 35M tokens; Kilo free limit 200 requests an hour; data terms not checked
-    'kilo|reflection/beam-contributor',                // same model as the Vercel route (Reflection may train on prompts); 87.5% (56 of 64), Kilo's free-model limit stopped one conversation at 186K, 92 tok/s
     'nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b',   // 120B MoE, 1M ctx, images
     'openrouter|nvidia/nemotron-3.5-super-vl:free',    // same model; OpenRouter free: about 50 requests a day
     'kilo|nvidia/nemotron-3.5-super-vl:free',
