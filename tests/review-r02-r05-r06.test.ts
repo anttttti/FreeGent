@@ -1,7 +1,8 @@
 // Regression tests for the codex v0.61 commit-review findings R02, R05 and R06.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -37,18 +38,25 @@ describe('R05: an expired negative tool format is renewed', () => {
 });
 
 describe('R06: history secret scan under pipefail', () => {
-    it.skipIf(!existsSync(DEPLOY_SH))('finds a secret early in a large commit', () => {
+    it.skipIf(!existsSync(DEPLOY_SH))('finds a secret early in a large commit, unless that line is allowlisted for that file', { timeout: 60_000 }, () => {
         const dir = mkdtempSync(join(tmpdir(), 'r06-'));
         const sh = (c: string) => execFileSync('bash', ['-c', c], { cwd: dir, encoding: 'utf8' });
         sh('git init -q && git config user.email a@b && git config user.name t && git commit -q --allow-empty -m base');
         const secret = 'ghp_' + 'A'.repeat(36);
         writeFileSync(join(dir, 'big.txt'), secret + '\n' + 'filler line\n'.repeat(200000));
         sh('git add . && git commit -q -m big');
-        // The exact scan lines from deploy.sh, run under its shell options.
-        const src = readFileSync(DEPLOY_SH, 'utf8');
-        const m = src.match(/_hits=\$\(git show[\s\S]*?\|\| true\)\n\s*if \[ "\$\{_hits:-0\}" -gt 0 \]/);
+        // The scan section of deploy.sh, run under its shell options. Only the history findings are read.
+        const m = readFileSync(DEPLOY_SH, 'utf8').match(/# Verified false positives:[\s\S]*?(?=if \[ \$\{#LEAKS\[@\]\} -gt 0 \])/);
         expect(m).not.toBeNull();
-        const out = sh(`set -euo pipefail; SECRET_RE='ghp_[A-Za-z0-9]{36,}'; _hash=$(git rev-parse HEAD); ${m![0]}; then echo FOUND; else echo MISSED; fi`);
-        expect(out.trim()).toBe('FOUND');
+        const scan = () => sh(`set -euo pipefail; SECRET_RE='ghp_[A-Za-z0-9]{36,}'; _PUSH_RANGE=HEAD~1..HEAD; ${m![0]}
+            if printf '%s\\n' "\${LEAKS[@]:-}" | grep -c 'added in pending commit' >/dev/null; then echo FOUND; else echo MISSED; fi`).trim();
+        expect(scan()).toBe('FOUND');
+        // A hand-checked false positive is skipped by path and exact line, and only there.
+        mkdirSync(join(dir, 'bench'));
+        const hash = createHash('sha256').update(secret).digest('hex');
+        writeFileSync(join(dir, 'bench', 'deploy-secret-allow.txt'), `${hash} other.txt\n`);
+        expect(scan()).toBe('FOUND');
+        writeFileSync(join(dir, 'bench', 'deploy-secret-allow.txt'), `${hash} big.txt\n`);
+        expect(scan()).toBe('MISSED');
     });
 });
