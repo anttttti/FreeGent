@@ -151,6 +151,24 @@ describe('autonomous run: BLOCKED: <question> is the way to ask the user', () =>
         expect(r.kind).toBe('continue');
         expect(pushed.join(' ')).toMatch(/BLOCKED: <the exact question/);
     });
+    it('rejects a JSON tool call written as text, then accepts the retry', async () => {
+        const state = ps();
+        const r = await _handleTurnState('{"name": "read_file", "arguments": {"path": "a.txt"}}\nCOMPLETED', 3, state, adapter());
+        expect(r.kind).toBe('continue');
+        expect(state.substCheck).toBe(1);
+        expect(pushed.join(' ')).toMatch(/structured function-call/);
+        // second attempt: substCheck is spent, the same shape must go through
+        const r2 = await _handleTurnState('{"name": "read_file", "arguments": {"path": "a.txt"}}\nCOMPLETED', 3, state, adapter());
+        expect(r2.kind).toBe('return');
+    });
+    it('on the turn\'s real last step accepts COMPLETED instead of bouncing', async () => {
+        // loopMax is the per-call budget (the Director's closing turn runs smaller than the global
+        // setting); without it the guards think there is room and bounce a COMPLETED on the last step.
+        const state = ps();
+        const r = await _handleTurnState('{"name": "read_file", "arguments": {"path": "a.txt"}}\nCOMPLETED', 4, state, adapter(), 5);
+        expect(r.kind).toBe('return');
+        expect(pushed).toEqual([]);
+    });
 });
 
 describe('graded-test gate: a run that could not collect the tests still ran them', () => {

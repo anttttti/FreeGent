@@ -418,6 +418,12 @@ export function setActivePanel(panel: string | null): void {
     _notify();
 }
 
+/** Show `panel`, and keep it shown when it already is: setActivePanel toggles, so `/set key value` on an open Settings panel closed it. */
+export function openPanel(panel: string): void {
+    if (_state.activePanel !== panel) { _state.activePanel = panel; _state.panelCursor = 0; }
+    _notify();
+}
+
 /** Move the highlight of a selectable panel by `delta` rows, staying inside its `count` rows. */
 export function movePanelCursor(delta: number, count: number): void {
     _state.panelCursor = Math.min(Math.max(0, count - 1), Math.max(0, _state.panelCursor + delta));

@@ -28,7 +28,7 @@ import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainMod
 import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
-import { SETTINGS_DEF, keyedFields, numberFieldError, type FieldDef } from './panel-defs.js';
+import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, type FieldDef } from './panel-defs.js';
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 import { _stripTerminal } from './turn-protocol.js';
 import * as InputHistory from './tui-input-history.js';
@@ -1218,6 +1218,8 @@ function QueueItemRow({ item, index, total }: { item: Store.QueuedMsg; index: nu
         reg(cancelRef, () => q?.cancel(item.id));
         if (index > 0)           reg(upRef,   () => q?.move(item.id, -1));
         if (index < total - 1)   reg(downRef, () => q?.move(item.id,  1));
+        // Gone with the row: a queue item that is sent or cancelled left its hit boxes behind, answering clicks on whatever is drawn there now.
+        return () => { for (const k of prevKeys.current) _clickTargets.delete(k); prevKeys.current = []; };
     });
 
     const isSteering = item.mode === 'steering';
@@ -1773,10 +1775,10 @@ async function _handleSlashInner(cmd: string) {
         case '/set': {
             const [key, ...valParts] = parts.slice(1);
             const say = (msg: string) => Store.addNotice(msg);
-            if (!key) { Store.setActivePanel('settings'); break; }
+            if (!key) { Store.openPanel('settings'); break; }
             const field = keyedFields(SETTINGS_DEF).find(f => f.key === key);
             if (!field && !(Object.values(KEYS) as string[]).includes(key)) { say(`_Unknown setting \`${key}\`. \`/settings\` lists the common ones with their keys._`); break; }
-            const val = valParts.join(' ');
+            const val = field?.kind === 'number' ? expandCount(valParts.join(' ')) : valParts.join(' ');
             if (field?.kind === 'select' && val && !field.options.some(o => o.value === val)) {
                 say(`_\`${key}\` takes one of: ${field.options.map(o => o.value || '(default)').join(', ')}._`); break;
             }
@@ -1790,7 +1792,7 @@ async function _handleSlashInner(cmd: string) {
             // Without a value the setting goes back to its default.
             if (val) _lsSet(key, val); else { try { dom.window.localStorage?.removeItem(key); } catch {} }
             if (key === KEYS.PRIVACY_LEVEL || key === KEYS.DEV_KEY) loadCfWorkerKeys().catch(() => {});   // which Worker keys this session may use depends on both
-            Store.setActivePanel('settings');
+            Store.openPanel('settings');
             break;
         }
         case '/approval': {   // the Tool approval level: off, high (host commands and deletes), all (every write)

@@ -7,8 +7,10 @@
 //
 // Never imported by browser code — Node.js only.
 
+import { _stripTerminal } from './turn-terminal.js';   // the pure part: turn-protocol.js imports the model layer, which needs the window this file's next import makes
 import { dom, virtualConsole } from './bootstrap-jsdom.js';
 import { credentialFreeSettings } from './profile-keys.js';
+import { expandCount } from './panel-defs.js';
 import { KEYS, isChatDataKey } from './storage-keys.js';
 import { newVerification, noteStep, verdict } from './verification.js';
 import { checkChangedFiles, type ChangedFile } from './finish-summary.js';
@@ -194,6 +196,7 @@ function _configureHeadless(provider: any, model: any, apiKey: any, apiUrl: any,
     // We want at least MIN_SUMMARY tokens of output headroom.
     // Safe limit = (contextWindow - MIN_SUMMARY - 512) / 1.1 - SYS_OVERHEAD
     // where SYS_OVERHEAD ≈ 6500 (system prompt ~6k + compact instruction ~300 + margin).
+    if (compactionLimit < 0) _ls.setItem('fg_agent_proactive_compact', 'false');   // --compaction-limit 0
     if (compactionLimit > 0) {
         const MIN_SUMMARY  = 4000;
         const SYS_OVERHEAD = 6500;
@@ -317,6 +320,7 @@ export function saveProfile(): void {
 
 // ── Logging ───────────────────────────────────────────────────────────────────
 // Installed once per process when the first run() / setup() call has a logFile.
+let _runsInProcess = 0;
 let _loggingInstalled = false;
 let _sessionAdapter: NodeSqliteAdapter | null = null;
 let _workspacePrefix = '';   // 16-char hex prefix for the active workspace
@@ -335,8 +339,8 @@ function _parseOpts(opts: any) {
         // null is an explicit "no log" (--no-log); only undefined falls back to the environment and the default.
         logFile         : opts.logFile === null ? null : (opts.logFile ?? e.FREEGENT_LOG_FILE ?? defaultLogPath('fg-agent.log')),
         sidecarDir      : opts.sidecarDir      || e.FREEGENT_SIDECAR_DIR || '',
-        contextWindow   : opts.contextWindow   || (parseInt(e.FREEGENT_CONTEXT_WINDOW  ?? '') || 0),
-        compactionLimit : opts.compactionLimit || (parseInt(e.FREEGENT_COMPACTION_LIMIT ?? '') || 0),
+        contextWindow   : opts.contextWindow   || (parseInt(expandCount(e.FREEGENT_CONTEXT_WINDOW  ?? ''), 10) || 0),
+        compactionLimit : opts.compactionLimit || (parseInt(expandCount(e.FREEGENT_COMPACTION_LIMIT ?? ''), 10) || 0),
         disabledTools   : opts.disabledTools   || e.FREEGENT_DISABLED_TOOLS || '',
         mainRole        : opts.mainRole        || e.FREEGENT_MAIN_ROLE || '',
         workflowMode    : opts.workflowMode    ?? e.FREEGENT_WORKFLOW_MODE === '1',
@@ -629,7 +633,7 @@ async function _setupOnce(opts: Record<string, any> = {}): Promise<void> {
         // Random suffix: concurrent benchmark containers share workspaceRoot (/workspace) and can
         // start in the same millisecond; identical IDs made their event logs share one file.
         // An explicit session id from another workspace would restore that conversation while the tools work in this one; the picker already filters by this prefix (codex R1185).
-        if (resumeSessionId && !resumeSessionId.startsWith(_wsPrefix)) throw new Error(`session ${resumeSessionId.slice(0, 40)} does not belong to this workspace (${workspaceRoot}); resume it from its own directory`);
+        if (resumeSessionId && !resumeSessionId.startsWith(_wsPrefix)) throw Object.assign(new Error(`session ${resumeSessionId.slice(0, 40)} does not belong to this workspace (${workspaceRoot}); resume it from its own directory`), { code: 'FG_RESUME_MISMATCH' });
         const chatId = resumeSessionId || `${_wsPrefix}${Date.now().toString(36).padStart(9, '0')}${randomBytes(3).toString('hex')}`;
         const chatName = resumeSessionId
             ? undefined  // don't overwrite existing name of a resumed session
@@ -665,6 +669,7 @@ async function _setupOnce(opts: Record<string, any> = {}): Promise<void> {
             if (!mainRole) await _restoreChatRole(adapter, chatId);
         }
     } catch (e: any) {
+        if (e?.code === 'FG_RESUME_MISMATCH') throw e;   // a session of another workspace is refused, not swallowed into a run with no session store
         console.warn('[headless] session store init failed:', e?.message);
     }
     _t('setup:after_sqlite');
@@ -718,15 +723,18 @@ export async function listWorkspaceSessions(): Promise<
         const all = await _sessionAdapter.loadChatList();
         const mine = all.filter(s => s.id.startsWith(_workspacePrefix)).sort((a, b) => b.lastAt - a.lastAt);
         // Every launch starts a session; those never used hold nothing to resume and would be picked first.
-        const info = await Promise.all(mine.map(async s => {
+        // The newest few, one history at a time: every session's whole history was held in memory at once, and the module was imported again for each.
+        const { writtenText } = await import('./tui-input-history.js');
+        const recent = mine.slice(0, 60);
+        const info: { messages: number; firstMessage: string }[] = [];
+        for (const s of recent) {
             try {
                 // What the person wrote, as the resumed transcript shows it: not the workspace block, a nudge or a text-format tool result the harness added (codex M17).
-                const { writtenText } = await import('./tui-input-history.js');
                 const written = ((await _sessionAdapter!.loadHistory(s.id)) ?? []).filter((m: any) => m.role === 'user').map(writtenText).filter((t): t is string => t !== null);
-                return { messages: written.length, firstMessage: written[0] ? written[0].replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
-            } catch { return { messages: 0, firstMessage: '' }; }
-        }));
-        return mine.map((s, i) => ({ ...s, ...info[i] })).filter(s => s.messages > 0);
+                info.push({ messages: written.length, firstMessage: written[0] ? written[0].replace(/\s+/g, ' ').trim().slice(0, 80) : '' });
+            } catch { info.push({ messages: 0, firstMessage: '' }); }
+        }
+        return recent.map((s, i) => ({ ...s, ...info[i] })).filter(s => s.messages > 0);
     } catch { return []; }
 }
 
@@ -939,7 +947,16 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
 
     // create an event-log session for this task run and set it active.
     // ID is based on the activeChatId so it matches what agent-core's turn events use.
-    const _evtChatId = (dom.window as any).activeChatId ?? `task-${Date.now()}`;
+    // A second run in this process (each round of `fg-run -p "/loop …"`) is its own chat: it saved its history over the first run's under the same id.
+    let _evtChatId = (dom.window as any).activeChatId ?? `task-${Date.now()}`;
+    if (++_runsInProcess > 1 && (dom.window as any).activeChatId) {
+        const base = (dom.window as any).activeChatId as string, id = `${base.replace(/-r\d+$/, '')}-r${_runsInProcess}`;
+        try {
+            (dom.window as any).sessionSyncChatList?.([{ id, name: `run ${_runsInProcess}`, createdAt: Date.now(), lastAt: Date.now() }]);
+            (dom.window as any).setActiveChatId?.(id);
+            _evtChatId = id;
+        } catch { /* kept under the first run's id */ }
+    }
     const _evtSessionId = `${_evtChatId}-${Date.now()}`;
     try {
         const _evtSession = registry.create({ id: _evtSessionId, chatId: _evtChatId });

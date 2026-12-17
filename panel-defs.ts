@@ -52,7 +52,14 @@ interface HintField    { kind: 'hint';    text: string }
 
 /** Why `value` is not acceptable for a number field (not a number, below min, above max), or null. The panels and /set share it
  *  so a value the panel would refuse cannot be set from the command line (TUI report case 036: /set fg_temperature 3.5 was sent as is). */
+/** A count with an optional k/K (thousands) or m/M (millions) suffix, decimal: "230k" is 230000. Anything else passes through unchanged. */
+export function expandCount(value: string): string {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*([kKmM])\s*$/.exec(value);
+    return m ? String(Math.round(parseFloat(m[1]) * (m[2].toLowerCase() === 'k' ? 1e3 : 1e6))) : value;
+}
+
 export function numberFieldError(field: { min?: number; max?: number; step?: number; label?: string }, value: string): string | null {
+    value = expandCount(value);
     const n = Number(value);
     if (value.trim() === '' || !Number.isFinite(n)) return 'is not a number';
     if (field.step === 1 && !/^\s*[+-]?\d+\s*$/.test(value)) return 'must be a whole number';   // 1.5 and 1e2 were stored as typed and read as 1 (codex R1158, R1161)

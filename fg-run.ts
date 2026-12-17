@@ -9,6 +9,7 @@ import { run, prompt as llmPrompt, getHeadlessPrimaryModel } from './headless-ru
 import { finishLines } from './finish-summary.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { expandCount } from './panel-defs.js';
 import { loadDotenv } from './dotenv.js';
 import { defaultLogPath } from './safe-log.js';
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
@@ -91,8 +92,8 @@ Options:
   --log         <path>  JSONL log of every LLM turn (default: ~/.freegent/fg-agent.log)
   --no-log              Disable LLM turn logging
   --sidecar-dir     <path>  Redirect fg-tasks/ and memory/ writes here (keeps workspace git tree clean)
-  --context-window  <n>     Total token budget (input+output); enables per-step clamping (default: none)
-  --compaction-limit <n>    Compact history when estimated tokens exceed this (default: 80000)
+  --context-window  <n>     Total token budget (input+output); k=thousands, 256k; enables per-step clamping (default: none)
+  --compaction-limit <n>    Compact history when estimated tokens exceed this (default: 80000; 0 = only at the model's hard limit)
   --disable-tools <list>    Comma-separated tool names to disable (e.g. fetch_url,web_search)
   --enable-tools <list>     Comma-separated tools to enable and add to the director's
                             headless tool set (e.g. fetch_url)
@@ -158,8 +159,10 @@ const _timeoutRaw   = parseInt(_arg('--timeout') ?? '', 10);
 const timeoutMs     = Number.isFinite(_timeoutRaw) && _timeoutRaw > 0 ? _timeoutRaw : undefined;
 const logFile       = _flag('--no-log') ? null : (_arg('--log') || defaultLogPath('fg-agent.log'));
 const sidecarDir      = _arg('--sidecar-dir') || '';
-const contextWindow   = Math.max(0, parseInt(_arg('--context-window') || '') || 0);
-const compactionLimit = parseInt(_arg('--compaction-limit') || '') || 0;
+const contextWindow   = Math.max(0, parseInt(expandCount(_arg('--context-window') || '')) || 0);
+// An explicit 0 turns the proactive compaction off (-1 to the runner: 0 there means "not given"); compaction at the model's hard limit stays.
+const _clArg = _arg('--compaction-limit');
+const compactionLimit = _clArg != null && /^\s*0+\s*$/.test(_clArg) ? -1 : parseInt(expandCount(_clArg || '')) || 0;
 const disabledTools   = _arg('--disable-tools') || '';
 const fetchAllow      = _arg('--fetch-allow') || '';
 const writeAllow      = _arg('--write-allow') || '';

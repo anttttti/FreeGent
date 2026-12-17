@@ -7,10 +7,14 @@
 // the terminal UI's "send this message at start"; the plain model call is `-p … --no-tools`.
 const CLI_FLAGS = new Set(['-p', '--print', '--workflow', '--task', '--task-file', '--print-model']);
 
+// Options whose next word is a value (a request, a task, a key): `-p "explain -h"` is a request about -h, not a call for help.
+const VALUE_FLAGS = new Set(['-p', '--print', '--prompt', '--task', '--task-file', '--workflow', '--api-key', '--model', '--provider', '--api-url']);
+const flagged = (args, ...names) => args.some((a, i) => names.includes(a) && !(i > 0 && VALUE_FLAGS.has(args[i - 1])));
+
 export function route(args, { stdinTTY, stdoutTTY }) {
-    if (args.includes('--help') || args.includes('-h')) return { program: 'help', args };
-    if (args.includes('--version') || args.includes('-v')) return { program: 'version', args };
-    if (args.some(a => CLI_FLAGS.has(a))) return { program: 'cli', args };
+    if (flagged(args, '--help', '-h')) return { program: 'help', args };
+    if (flagged(args, '--version', '-v')) return { program: 'version', args };
+    if (args.some((a, i) => CLI_FLAGS.has(a) && !(i > 0 && VALUE_FLAGS.has(args[i - 1])))) return { program: 'cli', args };
     // The terminal UI needs a terminal on both sides; without one, the pipeline form is the only thing that can work.
     // The UI's `--prompt "message"` is then the request: as `-p --prompt …` the pipeline program refused it (an empty request, or two inputs
     // with text piped in; codex R312).
