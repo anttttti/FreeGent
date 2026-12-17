@@ -42,9 +42,9 @@ routes = [{ pattern = "proxy.freegent.ai", custom_domain = true }]
 TURNSTILE_SITE_KEY = "0x4AAAAAAFvcqAzSWCvGLnTU"
 
 # Per-client-IP rate limit for requests that use a Worker key above (with the Developer key or as the
-# guest quota), for guesses at the Developer key, and for the open ?url= fetch path. Anyone can call this
+# guest quota), for guesses at the Developer key or a /sync token, and for the open ?url= fetch path. Anyone can call this
 # Worker (an Origin header is easy to fake). worker.js keys the limit as "key:<ip>" / "get:<ip>" /
-# "devkey:<ip>".
+# "devkey:<ip>" / "synctoken:<ip>".
 # period must be 10 or 60 seconds; namespace_id is any number unique within the account.
 [[ratelimits]]
 name = "FG_RATE_LIMITER"

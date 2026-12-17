@@ -102,7 +102,8 @@ FreeGent has four parts, and they have different exposure:
 - The app page's Content-Security-Policy disables plugin content and `<base>`, and its `script-src`
   has no `'unsafe-inline'` (its own inline scripts are allowed by hash). It still allows
   `'unsafe-eval'` and `blob:`, and connections are not allowlisted. Previews, `check_page` and the
-  code sandbox load through `fg-frame.html` in frames with an opaque origin and do not inherit the
+  code sandbox load through `fg-frame.html` (`check_page` in its isolated window: through
+  `fg-check-window.html`) in frames with an opaque origin and do not inherit the app page's
   policy: the pages the agent builds run inline scripts and load libraries from any CDN.
 - Without bubblewrap, `/api/execute` is not isolated (see above).
 - The headless runner (benchmarks) runs commands on the host or in a task container without

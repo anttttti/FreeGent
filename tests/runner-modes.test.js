@@ -124,6 +124,18 @@ describe('one job at a time', () => {
     });
 });
 
+describe('a /loop between its runs', () => {
+    it.each(['runnerStart', 'runnerAutopilot'])('%s refuses to start and says why', async (fn) => {
+        const { startLoop, stopLoop, parseLoopCommand } = await import('../loop.ts');
+        startLoop(parseLoopCommand('say hi'), 'c1');
+        try {
+            W[fn]();
+            expect(W.isRunnerRunning()).toBe(false);
+            expect(document.getElementById('runner-status').textContent).toMatch(/A \/loop is running/);
+        } finally { stopLoop('reset'); }
+    });
+});
+
 describe('a job that takes the chat while Autopilot waits for its Web Lock', () => {
     it('leaves the Tasks tab idle and says why, instead of running for ever', async () => {
         const had = Object.getOwnPropertyDescriptor(navigator, 'locks');

@@ -17,7 +17,7 @@ A small proxy that lets the static FreeGent site call model providers, which mos
 
 - **Origin check.** Only the origins in `ALLOWED_ORIGINS` are served (freegent.ai, the old GitHub Pages URL and local dev ports). An `Origin` header is easy to forge from a non-browser client, so it stops other websites, not other programs.
 - **Turnstile on the fetch path.** Without it, `?url=` would be an open web relay for any script. The page passes an invisible Cloudflare Turnstile check once per session and trades it at `POST /session` for a session token: an HMAC over the expiry and the client's network (IPv4 address or IPv6 /64), valid four hours. The page sends the token as `X-FG-Session` (`relay-session.ts`). Without `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` and `FG_SESSION_KEY`, the fetch path answers `503`, unless `FG_OPEN_RELAY=1` marks the Worker as private.
-- **Rate limit.** A per-IP limit (the `FG_RATE_LIMITER` binding, `ratelimits` in `wrangler.toml`) bounds use of Worker keys (Developer key and guest quota) and of the open `?url=` fetch path, and guesses at the Developer key.
+- **Rate limit.** A per-IP limit (the `FG_RATE_LIMITER` binding, `ratelimits` in `wrangler.toml`) bounds use of Worker keys (Developer key and guest quota) and of the open `?url=` fetch path, and guesses at the Developer key and at `/sync` tokens.
 - **Host allow-list** for `POST`, HTTPS only, no credentials in URLs.
 - **Nothing is retained** apart from the opt-in logs above and, with the guest quota on, one counter per client network (the Durable Object `GuestCounter`, named by the IPv4 address or the IPv6 /64: the UTC day and a request count, kept until you delete the object). API keys, whether the user's or injected, are forwarded to the provider and not stored.
 
