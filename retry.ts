@@ -340,21 +340,25 @@ export const EMPTY_REPLY_ATTEMPTS = 4;
 // onContextOverflow(maxTokens): called on context-length errors to reduce max_tokens.
 // onContextTruncate(): called for workers when prompt itself exceeds limit; should trim localHistory.
 export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, onNote, onModelChange = null as any, forWorker = false, onContextOverflow = null as any, onContextTruncate = null as any, wait429 = { ms: 0 } }: { getEp: any; setEp: any; setFallback?: any; onNote: any; onModelChange?: any; forWorker?: boolean; onContextOverflow?: any; onContextTruncate?: any; wait429?: { ms: number } }) {
-    // Lock the tool-call format to the session-start model so rotation never switches
-    // from native OAI tool calls to fn-tag (or vice-versa) mid-conversation. The history
-    // already contains tool messages in the opening format; mixing formats produces
-    // <tool_response> user messages instead of proper role:tool entries.
+    // Rotation prefers the session-start model's tool-call format: the history already contains
+    // tool messages in that format, and mixing formats produces <tool_response> user messages
+    // instead of role:tool entries. It is a preference: with no model of that format free, one of
+    // the other format is used (NVIDIA models default to fn-tag, so a failing one hid every free
+    // OpenAI-format model and the turn waited on "all endpoints cooling"). A 'none' model cannot call tools and is no stand-in.
     const _sessionEp = getEp();
     const _sessionFormat = typeof getModelToolFormat === 'function'
         ? getModelToolFormat(_sessionEp.provider, _sessionEp.model)
         : 'openai';
-    const _sameFormat = (spec: string) => {
+    const _formatOf = (spec: string) => {
         const bar = spec.indexOf('|');
-        if (bar < 0) return true;
-        const fmt = typeof getModelToolFormat === 'function'
-            ? getModelToolFormat(spec.slice(0, bar), spec.slice(bar + 1))
-            : 'openai';
-        return fmt === _sessionFormat;
+        if (bar < 0) return _sessionFormat;
+        return typeof getModelToolFormat === 'function' ? getModelToolFormat(spec.slice(0, bar), spec.slice(bar + 1)) : 'openai';
+    };
+    const _sameFormat = (spec: string) => _formatOf(spec) === _sessionFormat;
+    // The models a request may move to, those of the session's format first.
+    const _pool = (): string[] => {
+        const list: string[] = getActiveMainModelList();
+        return [...list.filter(_sameFormat), ...list.filter((c) => !_sameFormat(c) && _formatOf(c) !== 'none')];
     };
     // Where a spec actually sends requests. A CLI run's endpoint is `custom|m` while its model list holds `openai|m`: the same server and
     // model under another name, so "rotating" to it re-sent the same request at once, forever (self-analysis P1 2026-10-29: 551 cut-off
@@ -364,11 +368,10 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
         catch { return spec; }
     };
     const _takesTools = (spec: string) => typeof globalThis._takesTools !== 'function' || globalThis._takesTools(spec);   // a model the catalog says takes no tools is no rotation target (model-router)
-    const _anyFreeSpecSameFormat = (curKey: string): string | null => {
+    const _anyFreeSpecPreferred = (curKey: string): string | null => {
         if (typeof getActiveMainModelList !== 'function') return _anyFreeSpec(curKey);
-        const list = getActiveMainModelList().filter(_sameFormat);
         const here = _target(curKey);
-        for (const candidate of list) {
+        for (const candidate of _pool()) {
             if (candidate === curKey || _target(candidate) === here || !_takesTools(candidate)) continue;
             // A model whose known quota is spent is no candidate: two of them sharing an account's daily count bounced the request between them (8ef99f2#1).
             const spent = (() => { try { return typeof knownLimitWaitMs === 'function' && typeof specToEndpoint === 'function' && knownLimitWaitMs(specToEndpoint(candidate)) > 0; } catch { return false; } })();
@@ -378,11 +381,11 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
     };
     // Nothing in the pool is free: the model that comes free first, with its wait in ms, so the request moves on to it instead of
     // re-sending to the one that just failed (the WebUI sent the same request to one endpoint twenty times while the rest of the pool cooled).
-    const _soonestSpecSameFormat = (curKey: string): { spec: string; ms: number } | null => {
+    const _soonestSpec = (curKey: string): { spec: string; ms: number } | null => {
         if (typeof getActiveMainModelList !== 'function' || typeof getCooldownRemaining !== 'function') return null;
         const here = _target(curKey);
         let best: { spec: string; ms: number } | null = null;
-        for (const c of getActiveMainModelList().filter(_sameFormat)) {
+        for (const c of _pool()) {
             if (c === curKey || _target(c) === here || !_takesTools(c)) continue;
             const ms = typeof _unavailableMs === 'function' ? _unavailableMs(c) : getCooldownRemaining(c) * 1000;   // a spent quota counts as a wait too (L3)
             if (!best || ms < best.ms) best = { spec: c, ms };
@@ -395,7 +398,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
     const _untriedSpec = (): string | null => {
         if (typeof getActiveMainModelList !== 'function') return null;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
-        const left = getActiveMainModelList().filter((c: string) => _sameFormat(c) && _takesTools(c) && !_unanswered.has(_target(c)) && _unavailableMs(c) === 0);
+        const left = _pool().filter((c: string) => _takesTools(c) && !_unanswered.has(_target(c)) && _unavailableMs(c) === 0);
         const failed = new Set(_unanswered.values());
         return left.find((c: string) => !failed.has(c.slice(0, c.indexOf('|')))) ?? left[0] ?? null;
     };
@@ -431,7 +434,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
             if (forWorker) return false;
             const ep = getEp();
             const curKey = `${ep.provider}|${ep.model}`;
-            const next = _anyFreeSpecSameFormat(curKey);
+            const next = _anyFreeSpecPreferred(curKey);
             if (next) {
                 const nextEp = specToEndpoint(next);
                 _markExactCooldown(ep, 30_000);
@@ -478,7 +481,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
             const noVisionKey = `${ep.provider}|${ep.model}`;
             _markExactCooldown(ep, 30 * 60_000);
             onNote(`[${noVisionKey}][no image input — skipped for 30 min]`);
-            const next = _anyFreeSpecSameFormat(noVisionKey);   // every rotation keeps the session's tool format (codex R209)
+            const next = _anyFreeSpecPreferred(noVisionKey);   // every rotation prefers the session's tool format (codex R209)
             if (next) { setEp(specToEndpoint(next)); setFallback?.(specToEndpoint(next)); onModelChange?.(next); return 0; }
             return false;
         }
@@ -493,7 +496,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
             // there is nothing to count; skip it for a day at the first answer.
             const planRefusal = ACCOUNT_PLAN_REFUSAL_RE.test(e.message || '');
             if (noteRefusal(ep) >= REFUSAL_LIMIT || planRefusal) {
-                const next = _anyFreeSpecSameFormat(refKey);
+                const next = _anyFreeSpecPreferred(refKey);
                 if (next) {
                     const skipMs = planRefusal ? 24 * 3_600_000 : REFUSAL_COOLDOWN_MS;
                     _markExactCooldown(ep, skipMs);
@@ -511,7 +514,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
                 if (!_paused.includes(goneKey)) savePausedMainModels([..._paused, goneKey]);
             }
             onNote(`[${goneKey}][paused: ${e.message?.slice(0, 80) ?? 'HTTP 401/404'}]`);
-            const next = _anyFreeSpecSameFormat(goneKey);
+            const next = _anyFreeSpecPreferred(goneKey);
             if (next) { setEp(specToEndpoint(next)); setFallback?.(specToEndpoint(next)); onModelChange?.(next); return 0; }
             return false;
         }
@@ -577,7 +580,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
                 return fbDelay;
             }
             const curKey = `${ep.provider}|${ep.model}`;
-            const next = _anyFreeSpecSameFormat(curKey);
+            const next = _anyFreeSpecPreferred(curKey);
             if (next) {
                 const nextEp = specToEndpoint(next);
                 setEp(nextEp);
@@ -587,7 +590,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
                 return 0;
             }
             // Nothing free: when another model comes free sooner than this one, wait for that one and move to it.
-            const soon = _soonestSpecSameFormat(curKey);
+            const soon = _soonestSpec(curKey);
             if (soon) {
                 const own = is429 && e.retryAfterMs != null ? Math.max(e.retryAfterMs, 5_000) : getCooldownRemaining(curKey) * 1000;
                 if (own > 0 && soon.ms < own) {

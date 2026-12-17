@@ -9,7 +9,7 @@ import { _BLOCKED_DECLARATION_RE, _isComplete, _handleTurnState, _stripTerminal 
 import { validateOutput, AGENT_TOOL_NAMES, RESULT_MARKERS_RE } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
 import { MIN_USEFUL_OUTPUT, IMAGE_REFUSAL_RE, isThinkingFieldRefusal, isReasoningEchoDemand, isProviderSide400, parseContextOverflow, fmtDelay, sleepInterruptible, withRetry, isModelGone, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, asTransportError, _makeOAIRetryHandler, _httpErrorFromResponse, _parseRetryAfter } from './retry.js';
-import { _endpointNeedsProbe, knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, _isRateLimit, _isServerError, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining, oaiEndpoint, _defaultEndpoint, specToEndpoint, _anyFreeSpec, getRateLimitFallbackEndpoint, _nextRotationSpec, modelFriendlyName, withEndpointSlot } from './model-router.js';
+import { _endpointNeedsProbe, knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, _isRateLimit, _isServerError, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining, oaiEndpoint, _defaultEndpoint, specToEndpoint, _anyFreeSpec, _takesTools, _unavailableMs, getRateLimitFallbackEndpoint, _nextRotationSpec, modelFriendlyName, withEndpointSlot } from './model-router.js';
 import { _normPath, _invalidateReadDedup, resetSeenReadFiles, _historyResult, pruneSessionHistory, repairOAIHistory } from './history.js';
 import { stripInjected, parseArgs } from './history-util.js';
 import { _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs, _repairXmlPseudoCalls, _repairLongcatPseudoCalls, _repairBracketPseudoCalls, _repairInlinePseudoCalls, _repairArgEnvelope, repairAllToolCalls, repairToolCallIds } from './tool-call-repair.js';
@@ -2009,7 +2009,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
             }
             if (_is429 || _isErr) {
-                // Recovery keeps the turn's tool format, as the inner retry handler does: a fn-tag model's history is not what an OpenAI-format one expects (fa91204#8).
+                // Recovery prefers the turn's tool format, as the inner retry handler does (fa91204#8), and takes a free model of the other format before it waits.
                 const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
                 const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
                 const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
@@ -2020,8 +2020,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     thinkTask.abort(); continue;
                 }
                 const curKey = `${_oEp.provider ?? getProvider()}|${_oEp.model}`;
-                const next = _anyFreeSpec(curKey);
-                if (next && _sameFmt(next)) {
+                const _free = getActiveMainModelList().filter((k: string) => k !== curKey && _takesTools(k) && _unavailableMs(k) === 0);
+                const next = _free.find(_sameFmt) ?? _free.find((k: string) => { const b = k.indexOf('|'); return _fmtOf(k.slice(0, b), k.slice(b + 1)) !== 'none'; });
+                if (next) {
                     activeEndpoint = specToEndpoint(next); _sessionFallback = activeEndpoint;
                     thinkTask.setModel(modelFriendlyName(next));
                     thinkTask.append(`\n[${curKey}][${_is429 ? 'rate limited' : 'server error'}: rotating to ${next}]\n`, 'error');
@@ -2034,7 +2035,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
                     await sleepInterruptible(_waitMs, _myAbort?.signal);
                     const recovered = _anyFreeSpec(curKey);
-                    if (recovered && _sameFmt(recovered)) { activeEndpoint = specToEndpoint(recovered); _sessionFallback = activeEndpoint; }
+                    if (recovered) { activeEndpoint = specToEndpoint(recovered); _sessionFallback = activeEndpoint; }
                     thinkTask.abort(); continue;
                 }
             }

@@ -331,3 +331,27 @@ describe('a cloud endpoint rate-limited for hours (ZE45)', () => {
         expect(notes.at(-1)).toMatch(/giving up: \d+ min of waiting on rate limits/);
     });
 });
+
+// NVIDIA models default to the fn-tag format and most providers to openai. The format was a hard filter on rotation, so a failing NVIDIA model
+// waited on "all endpoints cooling" with a free model right below it.
+describe('rotation and the tool-call format', () => {
+    const at = (spec: string) => { const [provider, model] = spec.split('|'); return { provider, model, url: `https://${provider}.test/${model}` }; };
+    const keep = (window as any).specToEndpoint;
+    afterEach(() => { (window as any).specToEndpoint = keep; });
+    const after500 = (list: string[]) => {
+        (window as any).getActiveMainModelList = () => list;
+        (window as any).specToEndpoint = at;
+        const { h, ep } = handler(at(list[0]));
+        const wait = h(0, err('HTTP 500: upstream error'), 3000);
+        return { wait, now: `${ep().provider}|${ep().model}` };
+    };
+    it('moves to a free model of the other format when no other is free', () => {
+        expect(after500(['nvidia|fmt-bad-1', 'kilo|fmt-free-1'])).toEqual({ wait: 0, now: 'kilo|fmt-free-1' });
+    });
+    it('prefers a free model of the same format, further down the list', () => {
+        expect(after500(['nvidia|fmt-bad-2', 'kilo|fmt-free-2', 'nvidia|fmt-same-2']).now).toBe('nvidia|fmt-same-2');
+    });
+    it('does not move to a model that cannot call tools', () => {
+        expect(after500(['nvidia|fmt-bad-3', 'nvidia|minimaxai/minimax-m2.7']).now).toBe('nvidia|fmt-bad-3');
+    });
+});
