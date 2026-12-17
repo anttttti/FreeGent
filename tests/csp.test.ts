@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const html = readFileSync('index.html', 'utf8');
-const scriptSrc = /script-src ([^;"]*)/.exec(html)![1].split(' ');
+const scriptSrc = /http-equiv="Content-Security-Policy" content="script-src ([^;"]*)/.exec(html)![1].split(' ');
 
 describe('Content-Security-Policy of index.html', () => {
     it('does not allow inline scripts in general', () => {
