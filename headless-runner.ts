@@ -340,7 +340,7 @@ function _parseOpts(opts: any) {
         logFile         : opts.logFile === null ? null : (opts.logFile ?? e.FREEGENT_LOG_FILE ?? defaultLogPath('fg-agent.log')),
         sidecarDir      : opts.sidecarDir      || e.FREEGENT_SIDECAR_DIR || '',
         contextWindow   : opts.contextWindow   || (parseInt(expandCount(e.FREEGENT_CONTEXT_WINDOW  ?? ''), 10) || 0),
-        compactionLimit : opts.compactionLimit || (parseInt(expandCount(e.FREEGENT_COMPACTION_LIMIT ?? ''), 10) || 0),
+        compactionLimit : opts.compactionLimit || (/^\s*0+$/.test(e.FREEGENT_COMPACTION_LIMIT ?? '') ? -1 : (parseInt(expandCount(e.FREEGENT_COMPACTION_LIMIT ?? ''), 10) || 0)),   // 0 = only at the model's hard limit, as the flag
         disabledTools   : opts.disabledTools   || e.FREEGENT_DISABLED_TOOLS || '',
         mainRole        : opts.mainRole        || e.FREEGENT_MAIN_ROLE || '',
         workflowMode    : opts.workflowMode    ?? e.FREEGENT_WORKFLOW_MODE === '1',
