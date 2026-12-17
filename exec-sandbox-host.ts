@@ -14,6 +14,7 @@
 //
 // Not used headless: there execute_code runs through nativeExec.
 
+import { setFrameDoc } from './frame-host.js';
 import { normalizeWorkspacePath } from './path-norm.js';
 import { checkFetchAllowed } from './fetch-allow.js';
 import { secretEgressReason, noteSecrets } from './secret-egress.js';
@@ -221,7 +222,7 @@ function _ensureFrame(): Promise<void> {
     frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
     const src = sandboxScriptUrl().replace(/"/g, '&quot;');
     const srcdoc = (retry: boolean) => `<!DOCTYPE html><html><head><meta charset="utf-8">${_frameCsp}<script src="${src}" onerror="parent.postMessage({fg:'load-error'},'*')"></script></head><body><!--${retry ? 'retry' : 'first'}--></body></html>`;
-    frame.srcdoc = srcdoc(false);
+    setFrameDoc(frame, srcdoc(false));
     const ownedFrame = frame;
     ready = new Promise<void>((resolve, reject) => {
         const onReady = (e: MessageEvent) => {
@@ -239,7 +240,7 @@ function _ensureFrame(): Promise<void> {
             if (boot?.frame !== ownedFrame) return;
             if (!retried) {
                 retried = true;
-                ownedFrame.srcdoc = srcdoc(true);
+                setFrameDoc(ownedFrame, srcdoc(true));
                 timer = arm(); boot.timer = timer;
                 return;
             }

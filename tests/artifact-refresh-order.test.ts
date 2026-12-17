@@ -1,4 +1,5 @@
 // codex R346: an older asynchronous preview rebuild must not overwrite a newer one.
+import { frameDoc } from '../frame-host';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 
 const W = window as any;
@@ -24,8 +25,8 @@ describe('artifact preview refresh ordering', () => {
             pending[0]('<html><body>v1</body></html>');  // the older read arrives last
             await vi.advanceTimersByTimeAsync(10);
         } finally { vi.useRealTimers(); }
-        expect(iframe().srcdoc).toContain('v2');
-        expect(iframe().srcdoc).not.toContain('v1');
+        expect(frameDoc(iframe())).toContain('v2');
+        expect(frameDoc(iframe())).not.toContain('v1');
     });
 
     it('an SVG opened as a page is rebuilt from the file', async () => {
@@ -39,6 +40,6 @@ describe('artifact preview refresh ordering', () => {
             W.scheduleArtifactRefresh('chart.svg');
             await vi.advanceTimersByTimeAsync(900);
         } finally { vi.useRealTimers(); }
-        expect(iframe().srcdoc).toContain('v1');
+        expect(frameDoc(iframe())).toContain('v1');
     });
 });

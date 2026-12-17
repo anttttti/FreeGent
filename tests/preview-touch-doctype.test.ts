@@ -1,4 +1,5 @@
 // codex R410 (an options object without `passive` kept Chrome's passive default) and R412 (an uppercase </HEAD> put the shim before the doctype).
+import { frameDoc } from '../frame-host';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { JSDOM } from 'jsdom';
 
@@ -10,7 +11,7 @@ async function srcdocOf(html: string): Promise<string> {
     W.getEffectiveProxy = () => 'https://px.test';
     document.body.innerHTML = '<div id="tab-bar"></div><div id="tab-content"></div>';
     await W.openArtifactTab(`t${++n}.html`, html);
-    return (document.querySelector('iframe.artifact-iframe') as HTMLIFrameElement).srcdoc;
+    return frameDoc(document.querySelector('iframe.artifact-iframe'));
 }
 
 describe('preview shim', () => {

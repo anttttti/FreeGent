@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 // Files that must stay strict-clean (noImplicitAny, strictNullChecks …). Every root module that compiled clean at the 2026-12-15 review is here; add a file when it is cleaned, never remove one.
 const STRICT = [
     'checkpoint-delta',
-    'fetch-pipeline', 'file-tree', 'job', 'workspace-file-list',
+    'fetch-pipeline', 'file-tree', 'frame-host', 'job', 'workspace-file-list',
     'tools',
     'workspace',
     'settings-ui',

@@ -1,5 +1,6 @@
 // tabs.js — FreeGent: tab management, file tabs, notify local file changed
 // Depends on: config.js, settings-ui.js, skills.js, tasks.js, editor.js
+import { setFrameDoc } from './frame-host.js';
 import { escapeHtml } from './html-escape.js';
 import { injectIntoHead, headCloseStart } from './html-inject.js';
 import { workspaceEpoch } from './exec-limits.js';
@@ -1219,7 +1220,7 @@ async function runPageCheck(path: string, { actions = [] as any[], probes = [] a
     const pc = useWindow ? null : beginPageCheck(path, fingerprint, typeof activeChatId !== 'undefined' ? activeChatId : null);   // in a window the tab is not at risk, and is not blamed
     try {
         if (useWindow) { if (!aborted) cw = loadInCheckWindow(path, content, onData); }
-        else { iframe.srcdoc = content; document.body.appendChild(wrap); }
+        else { setFrameDoc(iframe, content); document.body.appendChild(wrap); }
         loaded = await Promise.race([ready, sleep(8000).then(() => false)]);
         // Slow device: scripts that start are given longer before the page is called not-loaded.
         if (!loaded && alive) loaded = await Promise.race([ready, sleep(12000).then(() => false)]);
@@ -1374,7 +1375,7 @@ async function openArtifactTab(title: any, html: any, { isPreview = true, genera
     if (existing) {
         if (existing._rev === rev || !open) {
             const iframe = existing.panel.querySelector('.artifact-iframe');
-            if (iframe) iframe.srcdoc = content;
+            if (iframe) setFrameDoc(iframe, content);
             existing.deps = deps;
         }
         activateTab(key);
@@ -1399,7 +1400,7 @@ async function openArtifactTab(title: any, html: any, { isPreview = true, genera
     iframe.className = 'artifact-iframe';
     iframe.title = 'Preview';
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
-    iframe.srcdoc = content;
+    setFrameDoc(iframe, content);
     panel.appendChild(iframe);
     document.getElementById('tab-content')!.appendChild(panel);
 
@@ -1442,7 +1443,7 @@ function scheduleArtifactRefresh(changedName = '') {
                 const doc = _wrapArtifact(await _inlineWorkspaceRefs(html, title, deps));
                 if (ft._rev !== rev || !ft.tab.isConnected) continue;   // a newer rebuild started, or the tab was closed
                 ft.savedContent = html;
-                iframe.srcdoc = doc;
+                setFrameDoc(iframe, doc);
                 ft.deps = deps;
             } catch {}
         }

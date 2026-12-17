@@ -2,6 +2,7 @@
 // proxy rejects. Their fetch shim relays cross-origin GETs to the parent page, which fetches them
 // through the proxy with its own origin; the proxy's own errors reach the app as fetch failures,
 // not as a JSON body the app would parse as data.
+import { frameDoc } from '../frame-host';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
@@ -87,7 +88,7 @@ describe('iframe fetch shim', () => {
         W.getEffectiveProxy = () => 'https://px.test';
         document.body.innerHTML = '<div id="tab-bar"></div><div id="tab-content"></div>';
         await W.openArtifactTab('app.html', '<html><head></head><body></body></html>');
-        const srcdoc = (document.querySelector('iframe.artifact-iframe') as HTMLIFrameElement).srcdoc;
+        const srcdoc = frameDoc(document.querySelector('iframe.artifact-iframe'));
         shim = srcdoc.match(/<script>(?:(?!<\/script>)[\s\S])*fg-fetch[\s\S]*?<\/script>/)![0];
     });
 

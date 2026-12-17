@@ -6,7 +6,7 @@
          connections are not allowlisted on purpose: preview iframes (srcdoc) inherit this
          policy, and the pages the agent builds load libraries from any CDN. Script injection is
          handled by DOMPurify, same-origin vendoring of every script the page itself loads (no CDN, so no SRI), and the exec sandbox for agent code. -->
-    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://challenges.cloudflare.com 'sha256-dFJyEwpdS8kpqzwzSAYtwwqrgsF+mCTiToYvUTQ6ZGY=' 'sha256-TD3hxOH/GE00A4VlnAfNyiIZdgYmkTXvE/8tLXpbhNk=' 'sha256-ExYGJm5SmXaJqY+bkk5juwqiEcFuOEeP77wAE9kG2lU=' 'sha256-U6bv6MQspnwifCBEP5c+YcusdVXjcIpq4APN7EE2Rjw=' 'sha256-2cn66kiknZ+7Ho6uKzRDSla0/7rfZNoKneGJS+yWDtU='; object-src 'none'; base-uri 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FreeGent</title>
     <link rel="icon" href="data:,">

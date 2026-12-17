@@ -123,6 +123,18 @@ export default defineConfig(() => {
     next();
   }
 
+  // The app is never framed (server.headers below); the host of its own scripted frames is framed by it, and by nothing from another origin.
+  function frameHostHeaders(req: IncomingMessage, res: ServerResponse, next: () => void) {
+    if ((req.url ?? '').split('?')[0] === `${base}fg-frame.html`) {
+      const set = res.setHeader.bind(res);
+      res.setHeader = ((k: string, v: number | string | readonly string[]) => {
+        const n = k.toLowerCase();
+        return set(k, n === 'x-frame-options' ? 'SAMEORIGIN' : n === 'content-security-policy' ? "frame-ancestors 'self'" : v);
+      }) as typeof res.setHeader;
+    }
+    next();
+  }
+
   function printLanUrls(server: any, https: boolean) {
     if (LOOPBACK && embedToken) return;
     server.httpServer?.once('listening', () => setTimeout(() => {
@@ -140,6 +152,7 @@ export default defineConfig(() => {
       console.log(isolation === 'bwrap'
         ? '  FreeGent: local code execution is isolated with bubblewrap (no access to your home directory).'
         : '  FreeGent: local code execution is NOT isolated (bubblewrap unavailable): commands run as you and can read your files; the agent asks before each one.');
+      server.middlewares.use(frameHostHeaders);
       server.middlewares.use(hmrStubAndWellKnown);
       server.middlewares.use(devApi.middleware);
       printLanUrls(server, useSsl);
@@ -148,6 +161,7 @@ export default defineConfig(() => {
     // /api/* requests fall through to the SPA and silently return index.html.
     // transformIndexHtml doesn't run for preview, so the page script is added here.
     configurePreviewServer(server: any) {
+      server.middlewares.use(frameHostHeaders);
       server.middlewares.use(hmrStubAndWellKnown);
       server.middlewares.use(devApi.middleware);
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {

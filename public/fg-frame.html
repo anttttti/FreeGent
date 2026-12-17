@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><script>
+// Host of FreeGent's scripted frames (previews, check_page, the code sandbox). A srcdoc frame inherits the app page's Content-Security-Policy, which
+// allows no inline scripts; a frame loaded from a URL does not. The document to show comes from the app by postMessage (frame-host.ts).
+// Only in a sandboxed frame without allow-same-origin, where the origin is opaque: anywhere else this would run any embedder's HTML as this site.
+(function () {
+  if (self.origin !== 'null' || parent === self) return;
+  var key = location.hash.slice(1);
+  function on(e) {
+    if (e.source !== parent || !e.data || e.data.fgFrame !== key || typeof e.data.doc !== 'string') return;
+    removeEventListener('message', on);
+    // Navigated to, not document.write: scripts run inside a write() get no microtask checkpoints between them, so a page's observers and promises would run late.
+    location.replace(URL.createObjectURL(new Blob([e.data.doc], { type: 'text/html;charset=utf-8' })));
+  }
+  addEventListener('message', on);
+  parent.postMessage({ fg: 'frame-ready', key: key }, '*');
+})();
+</script></head><body></body></html>

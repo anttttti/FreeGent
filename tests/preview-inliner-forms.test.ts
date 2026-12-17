@@ -1,4 +1,5 @@
 // codex R465, R467, R468, R471, R472: the workspace inliner meets valid HTML written another way.
+import { frameDoc } from '../frame-host';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 const W = window as any;
@@ -15,7 +16,7 @@ async function srcdocOf(html: string): Promise<string> {
     W.getEffectiveProxy = () => 'https://px.test';
     document.body.innerHTML = '<div id="tab-bar"></div><div id="tab-content"></div>';
     await W.openArtifactTab(`inl${++n}.html`, html);
-    return (document.querySelector('iframe.artifact-iframe') as HTMLIFrameElement).srcdoc;
+    return frameDoc(document.querySelector('iframe.artifact-iframe'));
 }
 
 describe('workspace reference inlining', () => {

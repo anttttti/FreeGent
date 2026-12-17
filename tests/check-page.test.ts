@@ -1,6 +1,7 @@
 // check_page (tools.ts / tabs.ts runPageCheck): browser-only page check. The page-running part is
 // exercised in a real browser (jsdom does not run sandboxed srcdoc iframes); these cover the tool's
 // guards and its registration.
+import { frameDoc } from '../frame-host';
 import { describe, it, expect, afterEach } from 'vitest';
 
 const W = window as any;
@@ -104,7 +105,7 @@ describe('page references resolve from the page\'s folder', () => {
         W.agentReadFile = async (p: string) => { if (p in files) return files[p]; throw new Error(`File not found: ${p}`); };
         try {
             await W.openArtifactTab('app/index.html', '<html><head><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script></body></html>');
-            const srcdoc = [...document.querySelectorAll('iframe')].map(f => f.srcdoc).find(s => s.includes('WHICH')) ?? '';
+            const srcdoc = [...document.querySelectorAll('iframe')].map(f => frameDoc(f)).find(s => s.includes('WHICH')) ?? '';
             expect(srcdoc).toContain('window.WHICH = "app"');
             expect(srcdoc).toContain('color:red');
             expect(srcdoc).not.toContain('"root"');
@@ -123,7 +124,7 @@ describe('page references resolve from the page\'s folder', () => {
         try {
             await W.openArtifactTab('app/index.html', '<html><head><link rel="icon" href="icon.svg"><link rel="stylesheet" href="css/site.css"></head>'
                 + '<body><img src="img/logo.png" alt="x"><img src="https://example.com/remote.png"><div class="hero"></div></body></html>');
-            const srcdoc = [...document.querySelectorAll('iframe')].map(f => f.srcdoc).find(s => s.includes('LOGO') || s.includes('TE9HTw')) ?? '';
+            const srcdoc = [...document.querySelectorAll('iframe')].map(f => frameDoc(f)).find(s => s.includes('LOGO') || s.includes('TE9HTw')) ?? '';
             expect(srcdoc).toContain('src="data:image/png;base64,TE9HTw=="');            // <img>, relative to the page
             expect(srcdoc).toContain('url("data:image/png;base64,Qkc=")');              // CSS url(), relative to the CSS file
             expect(srcdoc).toContain('href="data:image/svg+xml;charset=utf-8,');        // text SVG icon

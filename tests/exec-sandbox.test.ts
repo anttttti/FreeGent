@@ -4,6 +4,7 @@
 //   - the sandbox bundle (dev-api.ts buildExecSandbox) swaps Web Storage/IndexedDB for stand-ins
 //     and uses the workspace channel instead of the page's workspace module
 //   - bubblewrap isolation for /api/execute (dev-api.ts bwrapArgs / toolchainBinds)
+import { frameDoc } from '../frame-host';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +34,7 @@ describe('exec sandbox host', () => {
 
     it('is an opaque-origin frame loading the sandbox bundle', () => {
         expect(frame.getAttribute('sandbox')).toBe('allow-scripts');   // no allow-same-origin
-        expect(frame.srcdoc).toContain('fg-exec-sandbox.js');
+        expect(frameDoc(frame)).toContain('fg-exec-sandbox.js');
     });
 
     describe('one call ending early does not take the others with it', () => {
@@ -568,7 +569,7 @@ describe('a privacy level change', () => {
         const b = host.sandboxCall('js', { code: '1' }); b.catch(() => {});
         const fb = document.querySelector('iframe[sandbox]') as HTMLIFrameElement;
         expect(fb).not.toBe(fa);
-        expect(fb.srcdoc).toMatch(/Content-Security-Policy/);
+        expect(frameDoc(fb)).toMatch(/Content-Security-Policy/);
         localStorage.removeItem('fg_privacy_level');
         host.resetSandbox();
     });
