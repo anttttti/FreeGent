@@ -1,7 +1,8 @@
 // post-turn.js — FreeGent: post-turn background agent system
-// Depends on: config.js, workers.js, state.js (aiBusy, setAiJob, activeChatId).
+// Depends on: config.js, workers.js, state.js (aiBusy, activeChatId).
 import { executeWorkers } from './workers.js';
-import { activeChatId, aiBusy, setAiJob } from './state.js';
+import { activeChatId, aiBusy } from './state.js';
+import { claimJob } from './job.js';
 import { redactSecrets, storedSecretValues } from './convo-log.js';
 import { isTaskFile, dedupeTasksByTitle, taskRootOf } from './task-status.js';
 
@@ -275,15 +276,15 @@ Omit sections where no information was found. Do not invent commands.`;
 
     // Re-check after the awaits above; the worker runs outside any chat turn, so mark it as
     // the AI job or a chat turn could start and write the workspace alongside it.
-    if (aiBusy()) return;
-    setAiJob('init');
+    const release = claimJob('init');
+    if (!release) return;
     try {
         await executeWorkers({ agents: [{ id: 'init', task, role: 'coder' }] });
         loadAgentsContext?.();
     } catch (e: any) {
         console.warn('[init] background init failed:', e.message);
     } finally {
-        setAiJob('');
+        release();
     }
 }
 

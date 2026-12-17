@@ -5,7 +5,8 @@ import { modelFriendlyName } from './model-router.js';
 import { repairOAIHistory } from './history.js';
 import { getChatHistory, chatHistoryLength, setChatHistory, appendChatMessage, dropTrailingUserMessage, takeDroppedUserMessage } from './chat-history.js';
 import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing, type Preparation } from './turn-owner.js';
-import { type AgentSession, defaultSession, workflowMode, activeChatId, mainAgentRole, softStopPending, _lastTurnDoneToken, _lastTurnBlockedToken, aiJob, setAiJob, aiBusy } from './state.js';
+import { type AgentSession, defaultSession, workflowMode, activeChatId, mainAgentRole, softStopPending, _lastTurnDoneToken, _lastTurnBlockedToken, aiJob, aiBusy } from './state.js';
+import { claimJob, jobRefusal } from './job.js';
 import { syncGuidanceMemory, _skillUnavailable } from './skill-guidance.js';
 import { type Lease } from './lease.js';
 import { GOAL_PATH, startGoal, resumeGoal, stopGoal, steerGoal, loadGoal, clearGoal, goalRunning, describeGoal, parseGoalCommand, type GoalHost, type GoalRecord } from './goal.js';
@@ -2342,19 +2343,21 @@ async function runGoalCommand(text: string, _container: HTMLElement | null = nul
     if (cmd.op === 'clear') { if (await clearGoal(host)) _goalNote('Goal cleared.'); return; }
     // start / resume: the loop is a background job that owns the chat between its turns, like Autopilot.
     // Between a /loop's runs nothing is busy, so it is asked for by name: the two would send turns into one chat by turns.
-    if (activeLoop()) { _goalNote('A loop is running — end it with /loop alone (or Stop), then run /goal again.'); return; }
-    if (aiBusy()) { _goalNote('Something is already running in this chat. Stop it, or wait for it to finish, then run /goal again.'); return; }
+    const refused = jobRefusal('goal');
+    if (refused === 'loop') { _goalNote('A loop is running — end it with /loop alone (or Stop), then run /goal again.'); return; }
+    if (refused) { _goalNote('Something is already running in this chat. Stop it, or wait for it to finish, then run /goal again.'); return; }
     if (!getActiveMainModelList().length) { _goalNote('No model is configured. Choose one in Settings, then run /goal again.'); return; }
     if (!acquireChatLease(activeChatId)) { _goalNote('This chat is running a turn in another browser tab.'); return; }
     const chat = activeChatId as string | null;
-    setAiJob('goal');
+    const release = claimJob('goal');
+    if (!release) { releaseChatLease(chat); return; }
     let loop: Promise<GoalRecord> | null = null;
     try { loop = cmd.op === 'resume' ? (await resumeGoal(host))?.done ?? null : startGoal(cmd.text, host); }
     catch (e: any) { _goalNote(`The goal could not start: ${e?.message ?? e}`); }
-    if (!loop) { setAiJob(''); releaseChatLease(chat); return; }
+    if (!loop) { release(); releaseChatLease(chat); return; }
     try { await loop; }
     catch (e: any) { console.error('[goal]', e); _goalNote(`The goal stopped with an error: ${e?.message ?? e}`); }   // the TUI catches it too; here it was an unhandled rejection
-    finally { setAiJob(''); releaseChatLease(chat); _setGoalStatus(await loadGoal(host)); setTimeout(() => _processQueue(), 0); }
+    finally { release(); releaseChatLease(chat); _setGoalStatus(await loadGoal(host)); setTimeout(() => _processQueue(), 0); }
 }
 // A stop that reaches a turn in progress as well as the loop.
 function dom_stopNowForGoal(): void { if (agentStreaming) stopNow(); }

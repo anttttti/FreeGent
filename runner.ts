@@ -3,6 +3,7 @@
 import { forgetGatePass, gatesPassedDone } from './qa.js';
 import { clearMainAgentRole, setMainAgentRole } from './workers.js';
 import { setWorkflowMode, _clearHistory, setAiJob, aiBusy } from './state.js';
+import { claimJob, jobRefusal } from './job.js';
 import { enabledTools, coworkEnabledTools } from './config.js';
 import { canonTaskStatus, dependencyTasks } from './task-status.js';
 import { workspaceEpoch } from './exec-limits.js';
@@ -102,6 +103,11 @@ function _cancelRunnerWait(): void {
 
 function _startRunner(all: boolean, onlyPath: string | null = null) {
     if (_runnerRunning) return;
+    if (jobRefusal('runner') === 'loop') {
+        const statusEl = document.getElementById('runner-status');
+        if (statusEl) statusEl.textContent = 'A /loop is running — end it with /loop alone (or Stop), then start Autopilot';
+        return;
+    }
     if (agentStreaming || aiBusy()) {
         const statusEl = document.getElementById('runner-status');
         if (!all) {
@@ -226,10 +232,11 @@ function runnerRestart() {
 // ── Loop core ──────────────────────────────────────────────────────────────
 
 async function _runLoop() {
+    const release = claimJob('runner');
+    if (!release) return;
     _runnerRunning       = true;
     _interruptedNote     = '';
     _runnerStartedPaths.clear();
-    setAiJob('runner');
     _runnerPaused        = false;
     _runnerAbort         = false;
     setSoftStopPending(false);   // a stop left from an earlier run must not cancel this one's first turn
@@ -356,7 +363,7 @@ async function _runLoop() {
     } finally {
         _runnerRunning = false;
         _runnerOnlyPath = null;
-        setAiJob('');
+        release();
         setTimeout(() => (window as any)._processQueue?.(), 0);   // messages queued while the run owned the chat (codex R112)
         _runnerPaused  = false;
         _runnerAbort   = false;
