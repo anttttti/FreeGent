@@ -355,3 +355,17 @@ describe('rotation and the tool-call format', () => {
         expect(after500(['nvidia|fmt-bad-3', 'nvidia|minimaxai/minimax-m2.7']).now).toBe('nvidia|fmt-bad-3');
     });
 });
+
+// A page opened without #fg_token gets a 401 for every model request: read as the model failing, it cooled the whole list and hid the message.
+describe('the dev server refusing its access token', () => {
+    it('is no server error, no rate limit and not retried', async () => {
+        const { _isServerError, _isRateLimit } = await import('../model-router.ts');
+        const { isTransient } = await import('../retry.ts');
+        for (const m of ['[groq|x] HTTP 401: Missing or wrong FreeGent token. Open the URL printed by the dev server (it includes #fg_token=…).', '[groq|x] HTTP 429: Too many failed token attempts']) {
+            expect(_isServerError(m), m).toBe(false);
+            expect(_isRateLimit(m, { provider: 'groq', model: 'x' }), m).toBe(false);
+            expect(isTransient(new Error(m)), m).toBe(false);
+        }
+        expect(_isServerError('[groq|x] HTTP 401: Invalid API Key')).toBe(true);
+    });
+});

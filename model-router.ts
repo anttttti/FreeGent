@@ -218,6 +218,7 @@ export function isCacheCapable(endpoint: any): boolean {
 // retry at all; every message _isRateLimit accepts must also be transient (pinned by
 // tests/retry-consistency.test.ts). _isServerError is wider on purpose: any HTTP 4xx/5xx rotates.
 export function _isRateLimit(msg: string, ep?: any): boolean {
+    if (isDevServerRefusal(String(msg ?? ''))) return false;
     // 429: standard rate limit. 402: payment required / quota exhausted. 503: provider throttle —
     // but from the user's own server (custom/vLLM) a 503 is "busy / still loading", a server error to
     // retry in seconds, not a quota to wait out for minutes.
@@ -228,7 +229,13 @@ export function _isRateLimit(msg: string, ep?: any): boolean {
 // same model without a cooldown or a rotation.
 // An abort that is not the user's Stop (withRetry throws those first) is the request's own timeout; Safari words it "Fetch is aborted": without a match here
 // the model was never cooled or rotated away from, and one nvidia model got 57 requests in 3 h (uploaded log 6b0b3a3b, v1.0.121).
+/** The local dev server refused the request for its access token (dev-api.ts), before any provider saw it. No model failed: cooling and rotating
+ *  put every model on cooldown and showed "all endpoints cooling" instead of the message that says which URL to open. */
+export function isDevServerRefusal(msg: string): boolean {
+    return /Missing or wrong FreeGent token|Too many failed token attempts/.test(msg || '');
+}
 export function _isServerError(msg: string): boolean {
+    if (isDevServerRefusal(msg)) return false;
     return /HTTP [45]\d\d|idle timeout|signal timed out|read operation timed out|stream error|fetch is aborted|operation was aborted|user aborted a request|failed to fetch|networkerror|load failed|connection reset|connection refused|econnreset|socket hang up|bodystreambuffer|stream.*aborted|service unavailable|bad gateway|gateway time-?out|high traffic|overloaded|temporarily unavailable|upstream connect error|no healthy upstream|error code: (?:1015|5\d\d)|connection error|request timed out|internal error|network error|net::ERR_|error in input stream|network connection was lost|software caused connection abort|fetch failed|^terminated$|^aborted$|other side closed|premature close|\bE(?:TIMEDOUT|NOTFOUND|AI_AGAIN)\b|(?:body|headers|connect) timeout error|network request failed/i.test(msg || '');
 }
 /** The request never got an HTTP answer, in any engine's words: Chrome "Failed to fetch", Firefox "NetworkError", Safari "Load failed", undici (the CLI, the TUI, headless runs)

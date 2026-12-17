@@ -10,7 +10,7 @@
 // (same stranded-sibling pattern as nonStreamOAICompat before stream-decode.ts).
 //
 // Follows the step-validator/…/stream-decode pattern: ES module, exports, window bridge.
-import { _anyFreeSpec, knownLimitWaitMs, _unavailableMs, _markExactCooldown, _isServerError, noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS, _isNoAnswer, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, getRateLimitFallbackEndpoint, isNetworkError } from './model-router.js';
+import { _anyFreeSpec, isDevServerRefusal, knownLimitWaitMs, _unavailableMs, _markExactCooldown, _isServerError, noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS, _isNoAnswer, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, getRateLimitFallbackEndpoint, isNetworkError } from './model-router.js';
 import { runtime } from './runtime.js';
 import { KEYS } from './storage-keys.js';
 import { redactText } from './secrets.js';
@@ -105,7 +105,7 @@ export function isTransient(e: any) {
     if (e == null) return false;   // `throw null` is not a network error
     const msg = e.message || '';
     // Permanent configuration errors — model ID or endpoint wrong, retrying won't help
-    if (/does not exist|you do not have access|model not found|no such model/i.test(msg)) return false;
+    if (/does not exist|you do not have access|model not found|no such model/i.test(msg) || isDevServerRefusal(msg)) return false;
     if (e && typeof e === 'object' && _transportErrors.has(e)) return true;
     if (_NET_CODE_RE.test(e.code ?? '') || _NET_CODE_RE.test(e.cause?.code ?? '')) return true;
     if (_isTimeoutError(e)) return true;
