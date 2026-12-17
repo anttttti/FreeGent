@@ -101,11 +101,13 @@ function _cancelRunnerWait(): void {
     if (_runnerWaitPoll) { clearInterval(_runnerWaitPoll); _runnerWaitPoll = null; }
 }
 
+const _LOOP_REFUSAL = 'A /loop is running — end it with /loop alone (or Stop), then try again';
+
 function _startRunner(all: boolean, onlyPath: string | null = null) {
     if (_runnerRunning) return;
     if (jobRefusal('runner') === 'loop') {
         const statusEl = document.getElementById('runner-status');
-        if (statusEl) statusEl.textContent = 'A /loop is running — end it with /loop alone (or Stop), then start Autopilot';
+        if (statusEl) statusEl.textContent = _LOOP_REFUSAL;
         return;
     }
     if (agentStreaming || aiBusy()) {
@@ -233,7 +235,13 @@ function runnerRestart() {
 
 async function _runLoop() {
     const release = claimJob('runner');
-    if (!release) return;
+    if (!release) {   // a goal, project init or a /loop started while the Web Lock was asked for
+        _runnerRunning = false;
+        _updateRunnerUI();
+        const statusEl = document.getElementById('runner-status');
+        if (statusEl) statusEl.textContent = jobRefusal('runner') === 'loop' ? _LOOP_REFUSAL : 'Another AI task is running — wait for it to finish';
+        return;
+    }
     _runnerRunning       = true;
     _interruptedNote     = '';
     _runnerStartedPaths.clear();

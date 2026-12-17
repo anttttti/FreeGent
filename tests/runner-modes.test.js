@@ -124,6 +124,25 @@ describe('one job at a time', () => {
     });
 });
 
+describe('a job that takes the chat while Autopilot waits for its Web Lock', () => {
+    it('leaves the Tasks tab idle and says why, instead of running for ever', async () => {
+        const had = Object.getOwnPropertyDescriptor(navigator, 'locks');
+        let grant;
+        Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (_n, _o, cb) => new Promise(res => { grant = async () => res(await cb({})); }) } });
+        try {
+            W.runnerAutopilot();
+            W.setAiJob('init');
+            await grant();
+            expect(W.isRunnerRunning()).toBe(false);
+            expect(turns).toEqual([]);
+            expect(document.getElementById('runner-status').textContent).toMatch(/Another AI task/);
+        } finally {
+            W.setAiJob('');
+            if (had) Object.defineProperty(navigator, 'locks', had); else delete navigator.locks;
+        }
+    });
+});
+
 describe('start gates and unblock (v0.62 review R14, R15)', () => {
     it('R14: a task the start gate refuses is not worked on and is skipped, not re-picked', async () => {
         W.getRunnerQa = () => true;
