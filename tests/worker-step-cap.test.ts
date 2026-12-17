@@ -52,6 +52,22 @@ describe('worker step limit', () => {
     });
 });
 
+describe('worker step-limit report', () => {
+    it('is cancelled by the Stop of the turn that started the worker (L8)', async () => {
+        const turn = new AbortController();
+        const replay = makeReplayFetch([...Array.from({ length: 30 }, (_, i) => grep(i)), { content: 'report' }]);
+        let n = 0; let stopped: boolean | null = null;
+        W.fetch = (async (url: any, init: any) => {
+            if (++n === 31) { turn.abort(); stopped = !!init?.signal?.aborted; }
+            return replay(url, init);
+        }) as typeof fetch;
+        const ctx = { snapshot: new Map(), staging: new Map(), depth: 0 };
+        await W.runWorkerTurn('Find where pattern is parsed.', ctx, NULL_TASK_HANDLE, 'openrouter|test-model', W.rolesRegistry.get('researcher'), null, false, false, turn.signal);
+        expect(n).toBeGreaterThanOrEqual(31);
+        expect(stopped).toBe(true);
+    });
+});
+
 describe('worker role names', () => {
     it('strips quotes and fixes case for registered roles, keeps custom names', async () => {
         const { _normWorkerRole } = await import('../workers.ts');

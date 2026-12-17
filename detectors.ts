@@ -170,6 +170,26 @@ export function _updateRepeatGuard(g: RepeatGuard, callSig: string, resSig: stri
     return next;
 }
 
+/** The repeat guard's part of one tool step, shared by the main loop (runTurn) and the worker loop (runWorkerTurn): whether these calls
+ *  are refused, the result a refused call gets, and the guard after the step. `paths` adds the endpoint guard below; both are the main loop's. */
+export function beginToolStep(g: RepeatGuard, calls: Array<{ name: string; args: any }>, { paths = false } = {}) {
+    const callSig = _callSig(calls);
+    const pathSig = paths ? _pathSig(calls) : null;
+    const pathRefused = paths && _pathRepeatRefused(g, pathSig, callSig);
+    const refused = _repeatRefused(g, callSig) || pathRefused;
+    return {
+        refused, callSig,
+        refusal: (): { error: string } => pathRefused ? _pathRepeatRefusalResult(_pathRepeatCount(g, pathSig), pathSig!) : _repeatRefusalResult(_repeatCount(g, callSig)),
+        /** `free`: a refusal that does not count toward the turn's stop. `credit`: a clean step with a new result forgives an earlier refusal. */
+        settle(exec: Array<{ name: string; result: any }>, { free = false, credit = false } = {}): RepeatGuard {
+            if (refused) return { ...g, refused: g.refused + (free ? 0 : 1) };
+            const resSig = _resultSig(exec);
+            const next = _updateRepeatGuard(g, callSig, resSig, pathSig);
+            return credit ? _creditProgress(next, resSig, exec.every(r => !r.result?.error)) : next;
+        },
+    };
+}
+
 // ── Endpoint repeat guard ────────────────────────────────────────────────────
 // The exact-call guard above hashes the whole URL, so a model that rewords a query string every time
 // (`/search?query=name:checklist` → `name:return` → `get+lead` → …) is never "repeating" — even when

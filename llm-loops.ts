@@ -3,7 +3,7 @@ import { collectRanAsBash } from './step-shared.js';
 import { runtime } from './runtime.js';
 import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
 import { activeAbortController, softStopPending, activeChatId, mainAgentRole, workflowMode, type AgentSession, defaultSession, _reactiveFired, currentTurnSkills, setLastTurnDoneToken, setLastTurnBlockedToken } from './state.js';
-import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine } from './detectors.js';
+import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, beginToolStep, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine } from './detectors.js';
 export { isScratchPath };
 import { _BLOCKED_DECLARATION_RE, _isComplete, _handleTurnState, _stripTerminal } from './turn-protocol.js';
 import { validateOutput, AGENT_TOOL_NAMES, RESULT_MARKERS_RE } from './step-validator.js';
@@ -2217,10 +2217,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _repeatedNames: string[] = [];
         // Repeat guard: a call that recently returned the same result REPEAT_LIMIT times is refused
         // (error result, not executed); after a few refusals the turn ends as BLOCKED below.
-        const _thisCallSig = _callSig(_normCalls);
-        const _thisPathSig = _pathSig(_normCalls);
-        const _pathRefused = _pathRepeatRefused(_repeatGuard, _thisPathSig, _thisCallSig);
-        const _refused = _repeatRefused(_repeatGuard, _thisCallSig) || _pathRefused;
+        const _toolStep = beginToolStep(_repeatGuard, _normCalls, { paths: true });
+        const _refused = _toolStep.refused;
         // A refused call made only of workspace reads pauses those tools for the next steps instead
         // of counting toward the turn stop: v0.60 SWE runs ended on read-only repeat stops with
         // 20–75 steps unused, 5 of 8 Verified ones with an empty patch. fetch_url is not paused — in
@@ -2230,9 +2228,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _refusalPause = _readOnlyRefusal ? Math.max(...[...new Set(_normCalls.map(c => c.name))].map(t => _pauseTool(t, step))) : 0;
         const _exec = _refused
             ? _normCalls.map(({ name, args }, i) => {
-                const _r = _pathRefused
-                    ? _pathRepeatRefusalResult(_pathRepeatCount(_repeatGuard, _thisPathSig), _thisPathSig!)
-                    : _repeatRefusalResult(_repeatCount(_repeatGuard, _thisCallSig));
+                const _r = _toolStep.refusal();
                 const result = _readOnlyRefusal
                     ? { error: `${_r.error} ${[...new Set(_normCalls.map(c => c.name))].join(' and ')} ${_normCalls.length > 1 ? 'are' : 'is'} paused ${pauseText(_refusalPause)}.` }
                     : _r;
@@ -2256,15 +2252,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // taken away for the rest of the turn; after that it counts, so the turn ends cleanly instead
         // of cycling pause → re-ask → pause to the step cap (sympy-15875, scikit-learn-12471, django-15957).
         const _freeRefusal = _readOnlyRefusal && readRefusalIsFree(step, _loopMax, _normCalls.map(c => _pauseCount.get(c.name) ?? 0));
-        const _execOk = _exec.filter(r => !r.result?.error).length;
-        if (_refused) {
-            _repeatGuard = { ..._repeatGuard, refused: _repeatGuard.refused + (_freeRefusal ? 0 : 1) };
-        } else {
-            const _thisResSig = _resultSig(_exec);
-            // A clean step with a result this turn has never seen forgives one earlier refusal (detectors.ts).
-            _repeatGuard = _creditProgress(_updateRepeatGuard(_repeatGuard, _thisCallSig, _thisResSig, _thisPathSig),
-                _thisResSig, _execOk === _exec.length);
-        }
+        _repeatGuard = _toolStep.settle(_exec, { free: _freeRefusal, credit: true });
         // Failure streak (detectors.ts updateFailStreak): real progress resets it, real failures
         // add to it; read-only tools, silent exit-0 runs and missing-environment errors are neutral.
         // A diagnostic ls between failing attempts therefore neither masks nor extends a loop.
@@ -2314,7 +2302,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const stalledPaths = new Set(calls.map((tc: any) => parseArgs(tc.function.arguments)?.path).filter(Boolean).map(_normPath)) as Set<string>;
         let stuckNudge;
         ({ resultHashes, stuckMsg: stuckNudge } = _updateStuckDetector(resSig, stalledPaths, resultHashes));
-        _stuckCallSigs = [..._stuckCallSigs, _thisCallSig].slice(-3);
+        _stuckCallSigs = [..._stuckCallSigs, _toolStep.callSig].slice(-3);
         if (stuckNudge && results.every(r => r.name === 'execute_code') && new Set(_stuckCallSigs).size > 1)
             stuckNudge = sameOutputMsg(results.map(r => r.result?.stdout ?? r.result?.content ?? ''));
         let envFailNudge: string | null;

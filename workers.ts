@@ -14,7 +14,7 @@ import { setMainAgentRoleObject, activePlaceholder, softStopPending, activeChatI
 import { _skillExcludedForRole, _skillExcludedForMode, skillBody } from './skill-guidance.js';
 import type { ForkBase } from './llm-loops.js';
 import { NULL_TASK_HANDLE } from './render-adapter.js';
-import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, newRepeatGuard, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, REPEAT_REFUSALS_BEFORE_STOP } from './detectors.js';
+import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, newRepeatGuard, beginToolStep, REPEAT_REFUSALS_BEFORE_STOP } from './detectors.js';
 import { validateOutput } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
 import { sleepInterruptible, withRetry, _makeOAIRetryHandler, isModelGone, parseContextOverflow, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, responseCutOff } from './retry.js';
@@ -1170,19 +1170,16 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
             // (dispatch rejects empty code with a targeted message).
             const { norm: _normCalls } = repairAllToolCalls(calls);
             // Repeat guard (same as the main loop): refuse a call that already repeated with the same result.
-            const _wCallSig = _callSig(_normCalls);
-            const _wRefused = _repeatRefused(_wRepeatGuard, _wCallSig);
+            const _wStep = beginToolStep(_wRepeatGuard, _normCalls);
             // The tools this step's request offered; dispatch refuses anything else (tools.ts).
             context.allowedTools = _offeredToolNames();
-            const _exec = _wRefused
-                ? _normCalls.map(({ name, args }) => ({ name, args, result: _repeatRefusalResult(_repeatCount(_wRepeatGuard, _wCallSig)) }))
+            const _exec = _wStep.refused
+                ? _normCalls.map(({ name, args }) => ({ name, args, result: _wStep.refusal() }))
                 : await _runToolCalls(_normCalls, null, {
                     forWorker: true, context, repeatCache: _workerRepeatCache, signal: _workerTurnSignal,
                     onStart: (name: any, args: any) => taskHandle.append(`→ ${toolLabel(name, args)}\n`, 'thinking'),
                 });
-            _wRepeatGuard = _wRefused
-                ? { ..._wRepeatGuard, refused: _wRepeatGuard.refused + 1 }
-                : _updateRepeatGuard(_wRepeatGuard, _wCallSig, _resultSig(_exec));
+            _wRepeatGuard = _wStep.settle(_exec);
             // Record every tool call this step into the per-worker log (name + compact label).
             for (const c of _normCalls) _wToolCalls.push({ name: c.name, label: toolLabel(c.name, c.args) });
             const results = _exec.map((r: any, i: any) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
@@ -1245,6 +1242,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
             () => callOAI(() => {}, () => {}, {
                 localHistory: _capOH, forWorker: true, endpointOverride: endpoint, roleOverride: localRole,
                 toolFilterOverride: localToolFilter, forkPrefix: isFork ? { system: forkBase!.system, tools: forkBase!.tools } : null,
+                signal: _workerTurnSignal ?? undefined,
             }),
             `worker:${localRole?.name ?? 'anon'}:step-cap:retry`, 'worker:step-cap:retry');
         _report = typeof _m?.content === 'string' ? _m.content.trim() : '';
