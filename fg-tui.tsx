@@ -26,6 +26,7 @@ import { getHeapStatistics } from 'node:v8';
 import { join as joinPath } from 'node:path';
 import { rmSync, readFileSync, mkdtempSync } from 'node:fs';
 import { startGoal, resumeGoal, stopGoal, loadGoal, clearGoal, describeGoal, parseGoalCommand, GOAL_PATH, type GoalHost } from './goal.js';
+import { activeLoop } from './loop.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { startLoopWatch, stallAnnouncer } from './loop-watch.js';
 import { logAppend, defaultLogPath, rotateLog } from './safe-log.js';
@@ -400,6 +401,7 @@ export async function runGoal(arg: string): Promise<void> {
         return;
     }
     if (cmd.op === 'clear') { if (await clearGoal(host)) Store.addNotice('_Goal cleared._'); return; }
+    if (activeLoop()) { Store.addNotice('_A loop is running — end it with /loop alone, then run /goal again._'); return; }   // as in the WebUI: between its runs nothing is busy
     if (isTurnBusy()) { Store.addNotice('_A reply is still running — wait for it or stop it (Ctrl+C or /stop), then run /goal again._'); return; }
     if (!(dom.window.getActiveMainModelList?.() ?? []).length) { Store.addNotice('_No model is configured. Choose one with `/model <provider>|<model>`, then run /goal again._'); return; }
     setAiJob('goal'); Store.syncRunning();

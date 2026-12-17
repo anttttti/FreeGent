@@ -1492,6 +1492,11 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
             runLoopCommand(_qText.replace(/^\/loop/i, ''));
             return;
         }
+        if (_qText && /^\/goal(\s|$)/i.test(_qText)) {   // nor is a goal command: queued, it reached the model as text and no goal started
+            if (_qInput) { _qInput.innerHTML = ''; autoResizeTextarea(_qInput as any); }
+            void runGoalCommand(_qText.replace(/^\/goal/i, '').trim());
+            return;
+        }
         if (_qText) {
             MsgQueue.enqueue(_qText, 'queued', activeChatId);
             if (_qInput) { _qInput.innerHTML = ''; autoResizeTextarea(_qInput as any); }
@@ -2336,6 +2341,8 @@ async function runGoalCommand(text: string, _container: HTMLElement | null = nul
     }
     if (cmd.op === 'clear') { if (await clearGoal(host)) _goalNote('Goal cleared.'); return; }
     // start / resume: the loop is a background job that owns the chat between its turns, like Autopilot.
+    // Between a /loop's runs nothing is busy, so it is asked for by name: the two would send turns into one chat by turns.
+    if (activeLoop()) { _goalNote('A loop is running — end it with /loop alone (or Stop), then run /goal again.'); return; }
     if (aiBusy()) { _goalNote('Something is already running in this chat. Stop it, or wait for it to finish, then run /goal again.'); return; }
     if (!getActiveMainModelList().length) { _goalNote('No model is configured. Choose one in Settings, then run /goal again.'); return; }
     if (!acquireChatLease(activeChatId)) { _goalNote('This chat is running a turn in another browser tab.'); return; }
