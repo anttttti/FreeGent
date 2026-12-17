@@ -1,7 +1,7 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
-import { CKPT_MAX, foldCheckpointDeltas, replayCkpts } from './checkpoint-delta.js';
+import { CKPT_MAX, foldCheckpointDeltas, replayCkpts, ckptDelta, replayCkptState } from './checkpoint-delta.js';
 export { CKPT_MAX, foldCheckpointDeltas };
 import { buildFileTreeFrom } from './file-tree.js';
 import { restoreRoleForChat, clearMainAgentRole } from './workers.js';
@@ -455,44 +455,31 @@ async function _saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> 
     const prevIdbH   = Object.assign(Object.create(null), prev?.idbHashes);
     const prevLocalH = Object.assign(Object.create(null), prev?.localHashes);
 
-    // IDB delta
-    const idbFiles = await listWorkspaceFiles();
-    const idbHashes = Object.create(null);
-    const idbDelta  = [];
-    for (const f of idbFiles) {
-        const h = _ckptHash(f.content || '');
-        idbHashes[f.name] = h;
-        const op = prevIdbH[f.name] === undefined ? 'add' : prevIdbH[f.name] !== h ? 'modify' : null;
+    const idb = ckptDelta(prevIdbH, (await listWorkspaceFiles()).map((f: any) => ({
+        name: f.name, hash: _ckptHash(f.content || ''),
         // `encoding` is the record's own tag ('base64' for binary): without it a restored image came back as
         // base64 text under a .png name (uploads review 2026-10-14, 7.2). Absent for text and for older deltas.
-        if (op) idbDelta.push({ name: f.name, content: f.content || '', op, ...(f.encoding ? { encoding: f.encoding } : {}) });
-    }
-    for (const name of Object.keys(prevIdbH)) {
-        if (!idbHashes[name]) idbDelta.push({ name, content: null, op: 'delete' });
-    }
+        rec: { content: f.content || '', ...(f.encoding ? { encoding: f.encoding } : {}) } })));
+    const idbHashes = idb.hashes, idbDelta = idb.delta;
 
     // Local (FSA) delta. A binary file is kept as base64 with its encoding, as the IDB delta does: read as text it came back as text over
     // the image (codex R317). The record names its folder, so a restore never writes into another one (R318), and lists the files it could
     // not read, so a restore does not take them for files made after the snapshot (R308).
-    const localHashes = Object.create(null);
-    const localDelta  = [];
+    let localHashes: any = Object.create(null), localDelta: any[] = [];
     const localUnread: string[] = [];
     let localIncomplete = false;   // the folder could not be listed: this snapshot says nothing about which files exist, so a restore to it deletes none (codex R100-02)
     if (fsaHandle) {
         try {
             const names = (await listFsaFiles(null, '', 0, true)).filter((n: any) => !n.endsWith('/'));
+            const entries: Array<{ name: string; hash: string; rec: any }> = [];
             await Promise.all(names.map(async (name: any) => {
                 try {
                     const { content, encoding, exact } = await _readFsaRecord(name);
-                    const h = _ckptHash(exact ?? content);   // the bytes when they differ from the text: a BOM added or removed changes no character
-                    localHashes[name] = h;
-                    const op = prevLocalH[name] === undefined ? 'add' : prevLocalH[name] !== h ? 'modify' : null;
-                    if (op) localDelta.push({ name, content, op, ...(encoding ? { encoding } : {}), ...(exact ? { exact } : {}) });
-                } catch { localUnread.push(name); if (prevLocalH[name] !== undefined) localHashes[name] = prevLocalH[name]; }
+                    // the bytes when they differ from the text: a BOM added or removed changes no character
+                    entries.push({ name, hash: _ckptHash(exact ?? content), rec: { content, ...(encoding ? { encoding } : {}), ...(exact ? { exact } : {}) } });
+                } catch { localUnread.push(name); }
             }));
-            for (const name of Object.keys(prevLocalH)) {
-                if (!localHashes[name]) localDelta.push({ name, content: null, op: 'delete' });
-            }
+            ({ hashes: localHashes, delta: localDelta } = ckptDelta(prevLocalH, entries, localUnread));
         } catch { localIncomplete = true; }
     }
 
@@ -533,21 +520,7 @@ async function restoreCheckpointWorkspace(chatId: any, ckptId: any) {
     if (targetIdx < 0) return { localFiles: [], localFolder: null, localFolderMismatch: false, found: false };   // no snapshot of this point: the caller says so, it did not restore anything
 
     // Replay deltas from first checkpoint up to target to reconstruct state
-    const idbState   = Object.create(null);
-    const idbEnc     = Object.create(null);
-    const localState = Object.create(null);
-    const localEnc   = Object.create(null);
-    for (let i = 0; i <= targetIdx; i++) {
-        for (const f of ckpts[i].idbDelta) {
-            if (f.content === null) { delete idbState[f.name]; delete idbEnc[f.name]; }
-            else { idbState[f.name] = f.content; if (f.encoding) idbEnc[f.name] = f.encoding; else delete idbEnc[f.name]; }
-        }
-        for (const f of ckpts[i].localDelta) {
-            if (f.content === null) { delete localState[f.name]; delete localEnc[f.name]; }
-            else if (f.exact) { localState[f.name] = f.exact; localEnc[f.name] = 'base64'; }   // the bytes of a text file that does not re-encode to itself
-            else { localState[f.name] = f.content; if (f.encoding) localEnc[f.name] = f.encoding; else delete localEnc[f.name]; }
-        }
-    }
+    const { idbState, idbEnc, localState, localEnc } = replayCkptState(ckpts, targetIdx);
 
     // One transaction: the target's files are written and the files it does not have are deleted together, or nothing changes.
     // (Before, each file was its own transaction, with a rollback for a thrown error that a crash or a closed tab never reached.)
