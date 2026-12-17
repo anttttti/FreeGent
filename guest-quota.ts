@@ -109,8 +109,11 @@ export function installGuestQuotaWatch(): void {
     const w = window as any;
     if (w._fgGuestQuotaWatch) return;
     w._fgGuestQuotaWatch = true;
-    const inner = window.fetch;
-    window.fetch = async function (input: any, init?: any) {
+    window.fetch = withGuestQuotaWatch(window.fetch);
+    startGuestQuotaRefresh();
+}
+export function withGuestQuotaWatch(inner: typeof fetch): typeof fetch {
+    return async function (input: any, init?: any) {
         const resp = await inner.call(window, input, init);
         try {   // a failing watcher must never break the request the person is waiting on
             const kind = isWorkerUrl(typeof input === 'string' ? input : input?.url ?? String(input)) ? resp.headers?.get?.('X-FG-Guest') : null;   // another origin cannot pause our guest quota (S9)
@@ -119,6 +122,8 @@ export function installGuestQuotaWatch(): void {
         } catch (e: any) { console.warn('[guest-quota] watcher failed:', e?.message); }
         return resp;
     } as typeof fetch;
+}
+export function startGuestQuotaRefresh(): void {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _refresh(); });
     window.addEventListener('focus', () => _refresh());
     setInterval(() => { if (document.visibilityState === 'visible') _refresh(); }, REFRESH_EVERY_MS);

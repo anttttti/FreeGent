@@ -8,9 +8,7 @@ import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload } from './payload-builder.js';
 import { isCacheCapable, _markFlatCooldown } from './model-router.js';
 import { sanitizePastedHtml } from './paste-sanitize.js';
-import { installPassHeader, installPrivacyGuard } from './proxy.js';
-import { installRelaySession } from './relay-session.js';
-import { installGuestQuotaWatch } from './guest-quota.js';
+import { installFetchPipeline } from './fetch-pipeline.js';
 import { getPrivacyLevel } from './privacy.js';
 import { maybeShowHelp } from './help.js';
 import { installDevLog, sendTaskLog } from './dev-log.js';
@@ -166,10 +164,7 @@ installDevLog();   // capture errors/warnings from the start; sends only while a
 document.addEventListener('DOMContentLoaded', async () => {
     // The fetch layers go on before anything can send: the passkey prompt below can stay open for as long as the person likes, and the other start-up handlers run meanwhile, so a
     // privacy level (Local, Provider-only) did not yet apply to what they requested (deep review §1.4). The layers read the Developer key and the level when a request is made, not now.
-    installPassHeader();
-    installPrivacyGuard();
-    installRelaySession();   // its own /session call still passes the privacy guard
-    installGuestQuotaWatch();   // outermost: sees the final reply, after a session retry
+    installFetchPipeline();   // fetch-pipeline.ts has the layers and their order
     // Key lock on: offer the passkey before anything below sends a request with a key.
     await globalThis.unlockKeysAtStartup?.().catch((e: Error) => console.warn('[key-vault]', e.message));
     await loadServerKeys(); // load env-var keys from Python server before anything else

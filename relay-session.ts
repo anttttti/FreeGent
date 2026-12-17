@@ -119,8 +119,10 @@ export function installRelaySession(): void {
     const w = window as any;
     if (w._fgRelaySession) return;
     w._fgRelaySession = true;
-    const inner = window.fetch;
-    window.fetch = async function (input: any, init?: any) {
+    window.fetch = withRelaySession(window.fetch);
+}
+export function withRelaySession(inner: typeof fetch): typeof fetch {
+    return async function (input: any, init?: any) {
         const origin = relayOrigin(input, init);
         if (!origin) return inner.call(window, input, init);
         let used: string | undefined;   // the session this request went out with, to tell a refusal of the current one from a late reply about an older one

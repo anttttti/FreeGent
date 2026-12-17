@@ -68,9 +68,9 @@ export function tuiRouted(): boolean {
 }
 
 // Requests to the CF Worker carry the saved Developer key, if any.
-export function installPassHeader(): void {
-    const _origFetch = window.fetch;
-    window.fetch = function (input: any, init?: any) {
+export function installPassHeader(): void { window.fetch = withPassHeader(window.fetch); }
+export function withPassHeader(_origFetch: typeof fetch): typeof fetch {
+    return function (input: any, init?: any) {
         try {
             const url = typeof input === 'string' ? input : input?.url ?? String(input);
             const pass = getDevKey();
@@ -92,8 +92,10 @@ export function installPassHeader(): void {
 export function installPrivacyGuard(): void {
     if ((window as any)._fgPrivacyGuard) return;
     (window as any)._fgPrivacyGuard = true;
-    const _origFetch = window.fetch;
-    window.fetch = function (input: any, init?: any) {
+    window.fetch = withPrivacyGuard(window.fetch);
+}
+export function withPrivacyGuard(_origFetch: typeof fetch): typeof fetch {
+    return function (input: any, init?: any) {
         let guarded = false;
         try {
             const level = getPrivacyLevel();
@@ -120,5 +122,5 @@ export function installPrivacyGuard(): void {
             console.warn('[privacy] the guard failed on a request:', e?.message);
         }
         return _origFetch.call(window, input, init);
-    } as typeof window.fetch;
+    } as typeof fetch;
 }
