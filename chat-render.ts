@@ -548,6 +548,50 @@ export function copyChatText(text: string): Promise<void> {
     } catch (error) { return Promise.reject(error); }
 }
 
+/** Makes `from`'s children equal to `to`'s, touching only what differs and appending to text that grew. The streaming preview is re-rendered
+ *  several times a second: replacing it whole dropped the reader's text selection on every token. */
+export function patchChildren(from: Node, to: Node): void {
+    const next = Array.from(to.childNodes);
+    next.forEach((n, i) => {
+        const o = from.childNodes[i];
+        if (!o) { from.appendChild(n); return; }
+        if (o.isEqualNode(n)) return;
+        if (o.nodeType === Node.TEXT_NODE && n.nodeType === Node.TEXT_NODE) {
+            const t = o as Text, data = (n as Text).data;
+            if (data.startsWith(t.data)) t.appendData(data.slice(t.data.length)); else t.data = data;
+        } else if (o.nodeType === Node.ELEMENT_NODE && o.cloneNode(false).isEqualNode(n.cloneNode(false))) patchChildren(o, n);
+        else from.replaceChild(n, o);
+    });
+    while (from.childNodes.length > next.length) from.removeChild(from.lastChild!);
+}
+
+/** The text selected inside `el` and where it starts, for selecting it again in the element that replaces `el`. */
+function _selectionIn(el: Element | null): { text: string; start: number } | null {
+    const sel = window.getSelection();
+    if (!el || !sel?.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
+    const before = document.createRange();
+    before.selectNodeContents(el);
+    before.setEnd(range.startContainer, range.startOffset);
+    return { text: range.toString(), start: before.toString().length };
+}
+function _reselectIn(el: Element, saved: { text: string; start: number }): void {
+    const full = el.textContent ?? '';
+    // The occurrence nearest to where it was: the final render can add or drop a little text before it.
+    let at = -1;
+    for (let i = full.indexOf(saved.text); i !== -1; i = full.indexOf(saved.text, i + 1)) if (at === -1 || Math.abs(i - saved.start) < Math.abs(at - saved.start)) at = i;
+    if (at === -1 || !saved.text) return;
+    const range = document.createRange(), walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), end = at + saved.text.length;
+    let pos = 0, started = false;
+    for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+        const len = t.data.length;
+        if (!started && at < pos + len) { range.setStart(t, at - pos); started = true; }
+        if (started && end <= pos + len) { range.setEnd(t, end - pos); window.getSelection()?.removeAllRanges(); window.getSelection()?.addRange(range); return; }
+        pos += len;
+    }
+}
+
 /** What the reader sees of a model reply, from its text: markdown, image slots, file links, ❐/▶ buttons on code blocks. Live
  *  replies (finalize) and replies rebuilt from saved history (renderTurn) both come from here, so they cannot drift apart. */
 export function buildResponseEl(text: string): HTMLElement {
@@ -988,7 +1032,11 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         }
         // Strip terminal tokens (COMPLETED/BLOCKED) from the live preview — they are
         // protocol markers, not content, and should not be visible to the user during streaming.
-        try { _previewEl.innerHTML = renderMarkdown(_stripTerminal(_previewText)); } catch {}
+        try {
+            const next = document.createElement('template');
+            next.innerHTML = renderMarkdown(_stripTerminal(_previewText));
+            patchChildren(_previewEl, next.content);
+        } catch {}
         scrollBottom(msgs);
     }
 
@@ -1388,6 +1436,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
     function finalize(text: any) {
         // Discard streaming preview — the authoritative render below replaces it.
         if (_previewTimer) { clearTimeout(_previewTimer); _previewTimer = null; }
+        const selected = _selectionIn(_previewEl);
         if (_previewEl) { _previewEl.remove(); _previewEl = null; }
         // Save before clearing — used as fallback for stop/break markers (see below).
         // After the _mainThinkHandle gate fix, _previewText contains only the main
@@ -1426,6 +1475,7 @@ export function createResponsePlaceholder(container: null | undefined = null, op
         bubble.appendChild(responseEl);
         // Action row — always present below the response text (see buildResponseActionRow).
         bubble.appendChild(buildResponseActionRow(responseEl));
+        if (selected) _reselectIn(responseEl, selected);
 
         scrollBottom(msgs);
     }
