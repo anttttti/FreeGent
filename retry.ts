@@ -389,6 +389,16 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
         }
         return best;
     };
+    // Where this request got no answer at all, and the next model in the list it has not tried there: one whose provider has not failed yet first,
+    // since a blocked host or a CORS refusal takes all of a provider's models with it.
+    const _unanswered = new Map<string, string>(); // target → provider
+    const _untriedSpec = (): string | null => {
+        if (typeof getActiveMainModelList !== 'function') return null;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+        const left = getActiveMainModelList().filter((c: string) => _sameFormat(c) && _takesTools(c) && !_unanswered.has(_target(c)) && _unavailableMs(c) === 0);
+        const failed = new Set(_unanswered.values());
+        return left.find((c: string) => !failed.has(c.slice(0, c.indexOf('|')))) ?? left[0] ?? null;
+    };
     let _clientErrors = 0;
     let _noAnswers = 0;
     // Waiting out the same endpoint when there is nothing to rotate to. withRetry is called with no attempt
@@ -530,9 +540,18 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
         }
         // preFlight: thrown by knownLimitWaitMs before any HTTP request — cooldown already set,
         // don't extend it. Just let the existing cooldown expire by sleeping retryAfterMs.
-        // Past NO_ANSWER_ROTATIONS models in a row that never answered, it is the connection and not the models (error reports 2026-10-23, 10-25 and
-        // 11-20: twelve to fourteen models walked in 50 ms, each cooled for two minutes, then a two-minute wait): no more cooling or rotating, back off here.
-        if (!is429 && !isCustom && _isNoAnswer(e.message) && ++_noAnswers > NO_ANSWER_ROTATIONS) {
+        // Past NO_ANSWER_ROTATIONS models in a row that never answered, it may be the connection and not the models (error reports 2026-10-23, 10-25 and
+        // 11-20: twelve to fourteen models walked in 50 ms, each cooled for two minutes, then a two-minute wait): no more cooling. The rest of the list is
+        // still tried, once each and a moment apart (not 0: a long list is no instant-retry loop); with none left, back off here.
+        const noAnswer = !is429 && !isCustom && _isNoAnswer(e.message);
+        if (noAnswer) _unanswered.set(_target(`${ep.provider}|${ep.model}`), ep.provider);
+        if (noAnswer && ++_noAnswers > NO_ANSWER_ROTATIONS) {
+            const next = _untriedSpec();
+            if (next) {
+                setEp(specToEndpoint(next)); setFallback?.(specToEndpoint(next)); onModelChange?.(next);
+                onNote(`[${ep.provider}|${ep.model}][no response: trying ${next}]`);
+                return 300;
+            }
             const wait = _boundedWait(Math.min(d, 60_000), ep, e, false, false);
             if (wait === false) return false;
             onNote(_retryNote(ep, n, e, wait));

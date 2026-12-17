@@ -200,21 +200,47 @@ describe('rotation never goes to the endpoint it is leaving', () => {
     });
 });
 
-// Error reports 2026-10-23, 10-25, 11-20: a request whose fetch never gets an answer ("Load failed") walked twelve to fourteen models in 50 ms, each cooled
-// for two minutes. A few rotations stay (one blocked provider); past NO_ANSWER_ROTATIONS the request backs off on the model it is on.
+// A request whose fetch never gets an answer ("Load failed") can be a dead connection or a few unreachable providers. A few models are cooled and rotated
+// (error reports 2026-10-23, 10-25, 11-20: the whole pool was cooled in 50 ms); the rest of the list is still tried, uncooled, before the request backs off.
+// It used to back off on the fourth model for 20 minutes with working models further down the list.
 describe('requests that never get an answer', () => {
-    it('rotate a few models, then back off on the current one without cooling more of the pool', async () => {
+    const at = (spec: string) => { const [provider, model] = spec.split('|'); return { provider, model, url: `https://${provider}.test/${model}` }; };
+    const useList = (list: string[]) => { (window as any).getActiveMainModelList = () => list; (window as any).specToEndpoint = at; };
+    const keep = (window as any).specToEndpoint;
+    afterEach(() => { (window as any).specToEndpoint = keep; vi.restoreAllMocks(); });
+    const key = (e: any) => `${e.provider}|${e.model}`;
+
+    it('try every model in the list, then back off', async () => {
         const { NO_ANSWER_ROTATIONS } = await import('../model-router.ts');
-        let k = 0;
-        (window as any).getActiveMainModelList = () => [`kilo|net-${k}`, `kilo|net-${k + 1}`];
-        const { h, notes, ep } = handler({ provider: 'kilo', model: 'net-0', url: 'https://api.kilo.ai/api/gateway/chat/completions' });
-        const outs: any[] = [];
-        for (let n = 0; n < NO_ANSWER_ROTATIONS + 3; n++) { outs.push(h(n, err('Load failed'), 3000)); if (outs.at(-1) === 0) k++; }
-        expect(outs.slice(0, NO_ANSWER_ROTATIONS)).toEqual(Array(NO_ANSWER_ROTATIONS).fill(0));
-        expect(outs.slice(NO_ANSWER_ROTATIONS).every(o => o === 3000)).toBe(true);   // the wait is the caller's backoff, not a cooldown
-        expect(ep().model).toBe(`net-${NO_ANSWER_ROTATIONS}`);                        // it stayed on the last model it reached
-        expect(getCooldownRemaining(`kilo|net-${NO_ANSWER_ROTATIONS}`)).toBe(0);
+        const list = Array.from({ length: 8 }, (_, i) => `kilo|walk-${i}`);
+        useList(list);
+        const { h, notes, ep } = handler(at(list[0]));
+        const tried = [key(ep())], waits: any[] = [];
+        for (let n = 0; n < list.length - 1; n++) { waits.push(h(n, err('Load failed'), 3000)); tried.push(key(ep())); }
+        expect(tried.sort()).toEqual([...list].sort());
+        expect(waits.every(w => w !== false && w < 1000)).toBe(true);
+        expect(list.filter(k => getCooldownRemaining(k) > 0).length).toBe(NO_ANSWER_ROTATIONS);
+        const last = key(ep());
+        expect(h(8, err('Load failed'), 3000)).toBe(3000);
+        expect(key(ep())).toBe(last);
         expect(notes.at(-1)).toMatch(/retry \d+: Load failed, waiting 3s/);
+    });
+    it('after the quick rotations, try a provider that has not failed before more models of one that has', () => {
+        const list = [...Array.from({ length: 6 }, (_, i) => `kilo|same-${i}`), 'groq|elsewhere'];
+        useList(list);
+        const { h, ep } = handler(at(list[0]));
+        for (let n = 0; n < 4; n++) h(n, err('Load failed'), 3000);
+        expect(key(ep())).toBe('groq|elsewhere');
+    });
+    it('do not walk the list while the browser says it is offline', () => {
+        const list = Array.from({ length: 8 }, (_, i) => `kilo|off-${i}`);
+        useList(list);
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        const { h, ep } = handler(at(list[0]));
+        for (let n = 0; n < 3; n++) h(n, err('Load failed'), 3000);
+        const fourth = key(ep());
+        expect(h(3, err('Load failed'), 3000)).toBe(3000);
+        expect(key(ep())).toBe(fourth);
     });
     it('an answer with an HTTP status is a server error as before: it keeps rotating', () => {
         let k = 0;

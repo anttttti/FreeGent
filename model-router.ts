@@ -238,7 +238,7 @@ export const NETWORK_ERROR_RE = /failed to fetch|networkerror|load failed|fetch 
 export function isNetworkError(msg: string): boolean { return NETWORK_ERROR_RE.test(msg || '') && !/HTTP \d{3}/.test(msg || ''); }
 /** The request failed before any HTTP answer ("Load failed", "Failed to fetch"): the connection, or one blocked provider, not a model that misbehaved. */
 export function _isNoAnswer(msg: string): boolean { return isNetworkError(msg); }
-/** Models one request may rotate through on such failures before it backs off on the model it is on (a few can be one blocked provider). */
+/** Models one request cools and rotates away from on such failures. Past this it may be the connection, so the rest of the list is tried without cooling anything, and it backs off once every model has been tried. */
 export const NO_ANSWER_ROTATIONS = 3;
 // Consecutive HTTP 403 answers per endpoint; a success clears it.
 export const REFUSAL_LIMIT = 3;
