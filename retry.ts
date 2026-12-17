@@ -339,7 +339,11 @@ export const EMPTY_REPLY_ATTEMPTS = 4;
 // onNote(msg): UI notification.
 // onContextOverflow(maxTokens): called on context-length errors to reduce max_tokens.
 // onContextTruncate(): called for workers when prompt itself exceeds limit; should trim localHistory.
-export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, onNote, onModelChange = null as any, forWorker = false, onContextOverflow = null as any, onContextTruncate = null as any, wait429 = { ms: 0 } }: { getEp: any; setEp: any; setFallback?: any; onNote: any; onModelChange?: any; forWorker?: boolean; onContextOverflow?: any; onContextTruncate?: any; wait429?: { ms: number } }) {
+/** The longest a chat someone is watching waits for a cloud model to come free. Past it the turn ends and says when to come back. */
+export const ATTENDED_MAX_WAIT_MS = 10 * 60_000;
+
+// maxWaitMs: the longest single wait for a cloud model; a longer one ends the retries and the caller reports it. Unattended runs leave it unset.
+export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, onNote, onModelChange = null as any, forWorker = false, onContextOverflow = null as any, onContextTruncate = null as any, wait429 = { ms: 0 }, maxWaitMs = Infinity }: { getEp: any; setEp: any; setFallback?: any; onNote: any; onModelChange?: any; forWorker?: boolean; onContextOverflow?: any; onContextTruncate?: any; wait429?: { ms: number }; maxWaitMs?: number }) {
     // Rotation prefers the session-start model's tool-call format: the history already contains
     // tool messages in that format, and mixing formats produces <tool_response> user messages
     // instead of role:tool entries. It is a preference: with no model of that format free, one of
@@ -411,6 +415,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
     // runs. A cloud 429 is bounded separately (CLOUD_429_WAIT_LIMIT_MS, 2 hours of waiting in a turn).
     let _sameEpWaitedMs = 0;
     const _boundedWait = (ms: number, ep: any, e: any, is429: boolean, isCustom: boolean): number | false => {
+        if (!isCustom && ms > maxWaitMs) return false;
         if (is429 && !isCustom) {
             // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). The experiment `no_retry_budget` turns the cap off.
             if (runtime.experiment('no_retry_budget')) return ms;   // on by default since 2026-12-12 (it was the `retry_budget` experiment); this switch is the way back

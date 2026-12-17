@@ -2,13 +2,13 @@ import { buildWorkerSystemPrompt } from './workers.js';
 import { collectRanAsBash } from './step-shared.js';
 import { runtime } from './runtime.js';
 import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
-import { activeAbortController, softStopPending, activeChatId, mainAgentRole, workflowMode, type AgentSession, defaultSession, _reactiveFired, currentTurnSkills, setLastTurnDoneToken, setLastTurnBlockedToken } from './state.js';
+import { aiJob, activeAbortController, softStopPending, activeChatId, mainAgentRole, workflowMode, type AgentSession, defaultSession, _reactiveFired, currentTurnSkills, setLastTurnDoneToken, setLastTurnBlockedToken } from './state.js';
 import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, beginToolStep, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine } from './detectors.js';
 export { isScratchPath };
 import { _BLOCKED_DECLARATION_RE, _isComplete, _handleTurnState, _stripTerminal } from './turn-protocol.js';
 import { validateOutput, AGENT_TOOL_NAMES, RESULT_MARKERS_RE } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
-import { MIN_USEFUL_OUTPUT, IMAGE_REFUSAL_RE, isThinkingFieldRefusal, isReasoningEchoDemand, isProviderSide400, parseContextOverflow, fmtDelay, sleepInterruptible, withRetry, isModelGone, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, asTransportError, _makeOAIRetryHandler, _httpErrorFromResponse, _parseRetryAfter } from './retry.js';
+import { MIN_USEFUL_OUTPUT, IMAGE_REFUSAL_RE, isThinkingFieldRefusal, isReasoningEchoDemand, isProviderSide400, parseContextOverflow, fmtDelay, sleepInterruptible, withRetry, ATTENDED_MAX_WAIT_MS, isModelGone, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, asTransportError, _makeOAIRetryHandler, _httpErrorFromResponse, _parseRetryAfter } from './retry.js';
 import { _endpointNeedsProbe, knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, _isRateLimit, _isServerError, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining, oaiEndpoint, _defaultEndpoint, specToEndpoint, _anyFreeSpec, _takesTools, _unavailableMs, getRateLimitFallbackEndpoint, _nextRotationSpec, modelFriendlyName, withEndpointSlot } from './model-router.js';
 import { _normPath, _invalidateReadDedup, resetSeenReadFiles, _historyResult, pruneSessionHistory, repairOAIHistory } from './history.js';
 import { stripInjected, parseArgs } from './history-util.js';
@@ -1321,6 +1321,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
     // between setting and sending, leaked a forced tool call into the next turn (review 2026-10-14).
     let _forceToolCall = !!forceToolCall;
+    // A chat turn with someone at it: not Autopilot, not a /goal or other job, not a headless run (the TUI is attended).
+    const _attended = () => !(_s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
     let _stepCount = 0, resultHashes: any[] = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _outerFailStreak = 0 /* rate-limit/server-error escapes from withRetry since the last whole response: withRetry bounds its own waits, this bounds the loop that re-enters it (L2) */, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
     const _repeatCache = new Map();
     const _dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
@@ -1871,6 +1873,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 },
                 _makeOAIRetryHandler({
                     wait429: _wait429,
+                    maxWaitMs: _attended() ? ATTENDED_MAX_WAIT_MS : Infinity,
                     getEp:         () => activeEndpoint ?? oaiEndpoint(),
                     setEp:         (ep: any) => { activeEndpoint = ep; },
                     setFallback:   (fb: any) => { _sessionFallback = fb; },
@@ -2029,6 +2032,11 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     thinkTask.abort(); continue;
                 }
                 const _allPool = getActiveMainModelList();
+                if (_attended() && !isCustomEndpoint(_oEp) && _allPool.length) {
+                    // Someone is watching: a reset hours or days away is something to say, not to sleep through.
+                    const [_soonMs, _soonKey] = _allPool.map(k => [_unavailableMs(k), k] as const).sort((a, b) => a[0] - b[0])[0];
+                    if (_soonMs > ATTENDED_MAX_WAIT_MS) throw new Error(`None of your selected models can answer right now: each one has reached a usage limit or is unavailable. The first one back is ${_soonKey}, in ${fmtDelay(_soonMs)}. Turn on another model in Settings → Models, or try again then.`);
+                }
                 const _minWaitSec = _allPool.length > 0 ? Math.min(..._allPool.map(k => getCooldownRemaining(k)).filter(r => r > 0)) : 0;
                 if (_minWaitSec > 0 && _minWaitSec < Infinity) {
                     const _waitMs = _minWaitSec * 1000 + 500;

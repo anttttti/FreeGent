@@ -369,3 +369,19 @@ describe('the dev server refusing its access token', () => {
         expect(_isServerError('[groq|x] HTTP 401: Invalid API Key')).toBe(true);
     });
 });
+
+// A chat someone is watching does not sleep until a weekly quota resets (it said "waiting 4d 10h"); an unattended run still waits.
+describe('a wait longer than the caller allows', () => {
+    const limited = (retryAfterMs: number) => Object.assign(new Error('HTTP 429: rate limited'), { retryAfterMs });
+    const wait = (model: string, ms: number, extra: any) => {
+        (window as any).getActiveMainModelList = () => [`groq|${model}`];
+        return handler({ provider: 'groq', model, url: 'https://api.groq.com/openai/v1' }, extra).h(0, limited(ms), 3000);
+    };
+    it('ends the retries', () => {
+        expect(wait('cap-long', 45 * 60_000, { maxWaitMs: 10 * 60_000 })).toBe(false);
+    });
+    it('a shorter one is waited out, and without a limit so is the long one', () => {
+        expect(wait('cap-short', 30_000, { maxWaitMs: 10 * 60_000 })).toBeGreaterThanOrEqual(30_000);
+        expect(wait('cap-none', 45 * 60_000, {})).toBeGreaterThanOrEqual(45 * 60_000);
+    });
+});
