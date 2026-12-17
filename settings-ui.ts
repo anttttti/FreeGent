@@ -654,7 +654,7 @@ function _renderCooldownPopup() {
     });
     // Cooldowns now survive a reload, so reloading is no longer a way to retry at once.
     if (list.some((k: any) => getCooldownRemaining(k) > 0))
-        rows.push(`<div class="mcp-row"><button type="button" class="mcp-clear" onmousedown="clearModelCooldowns()" title="Forget which models are rate limited or out of quota and try them again">Clear cooldowns</button></div>`);
+        rows.push(`<div class="mcp-row"><button type="button" class="mcp-clear" data-onmousedown="clearModelCooldowns()" title="Forget which models are rate limited or out of quota and try them again">Clear cooldowns</button></div>`);
     popup.innerHTML = rows.join('');
 }
 function clearModelCooldowns() { clearAllCooldowns(); _renderCooldownPopup(); (window as any).renderMainModelList?.(); }
@@ -1200,7 +1200,7 @@ function _priorityTouchCancel(): _TouchDragState | null {
 
 function _priorityTouchStart(event: TouchEvent, containerId: string, idx: number): void {
     if (event.touches.length !== 1) return;
-    const row = (event.currentTarget as Element).closest('.model-priority-row');
+    const row = (event.target as Element).closest('.model-priority-row');
     if (!row) return;
     _priorityTouchCancel();
     _touchDrag = { containerId, srcIdx: idx, srcEl: row };
@@ -1384,12 +1384,12 @@ function _renderPriorityList(containerId: any, list: any) {
         if (_isTouchDevice) {
             html += `<div class="model-priority-row${rankCls}${pausedCls}${selectedCls}" data-idx="${i}"
             data-onclick="_priorityRowClick(event,${jsArg(key)})"
-            ontouchmove="_priorityTouchMove(event)"
-            ontouchend="_priorityTouchEnd(event)" ontouchcancel="_priorityTouchCancel()">
+            data-ontouchmove="_priorityTouchMove(event)"
+            data-ontouchend="_priorityTouchEnd(event)" data-ontouchcancel="_priorityTouchCancel()">
   <span class="model-priority-drag-handle" title="Drag to reorder"
-        ontouchstart="_priorityTouchStart(event,'${containerId}',${i})"
-        ontouchmove="_priorityTouchMove(event)"
-        ontouchend="_priorityTouchEnd(event)" ontouchcancel="_priorityTouchCancel()">⠿</span>
+        data-ontouchstart="_priorityTouchStart(event,'${containerId}',${i})"
+        data-ontouchmove="_priorityTouchMove(event)"
+        data-ontouchend="_priorityTouchEnd(event)" data-ontouchcancel="_priorityTouchCancel()">⠿</span>
   <span class="model-priority-rank">${_inactive(key) ? '–' : i + 1 - [...list.slice(0, i)].filter(_inactive).length}</span>
   <span class="model-priority-label">${escapeHtml(lbl)}${coolTag}${keyTag}</span>
   <span class="model-priority-actions">
@@ -1403,11 +1403,11 @@ function _renderPriorityList(containerId: any, list: any) {
             html += `<div class="model-priority-row${rankCls}${pausedCls}${selectedCls}" data-idx="${i}"
             draggable="true"
             data-onclick="_priorityRowClick(event,${jsArg(key)})"
-            ondragstart="_handleDragStart(event, '${containerId}', ${i})"
-            ondragover="_handleDragOver(event)"
-            ondragleave="_handleDragLeave(event)"
-            ondragend="_handleDragEnd(event)"
-            ondrop="_handleDrop(event, '${containerId}', ${i})">
+            data-ondragstart="_handleDragStart(event, '${containerId}', ${i})"
+            data-ondragover="_handleDragOver(event)"
+            data-ondragleave="_handleDragLeave(event)"
+            data-ondragend="_handleDragEnd(event)"
+            data-ondrop="_handleDrop(event, '${containerId}', ${i})">
   <span class="model-priority-rank">${_inactive(key) ? '–' : i + 1 - [...list.slice(0, i)].filter(_inactive).length}</span>
   <span class="model-priority-label">${escapeHtml(lbl)}${coolTag}${keyTag}</span>
   <span class="model-priority-actions">
@@ -1430,8 +1430,8 @@ function _renderPriorityList(containerId: any, list: any) {
        data-addmode="true">
     <input type="text" class="settings-input model-combo-input" placeholder="— Search to add models —" autocomplete="off"
       data-oninput="_comboFilter('${containerId}-add-combo')"
-      onfocus="_comboOpen('${containerId}-add-combo')"
-      onblur="_comboBlur('${containerId}-add-combo')"
+      data-onfocus="_comboOpen('${containerId}-add-combo')"
+      data-onblur="_comboBlur('${containerId}-add-combo')"
       data-onkeydown="_comboKey(event,'${containerId}-add-combo')">
     <div class="model-combo-dropdown" hidden></div>
   </div>
@@ -1875,8 +1875,8 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
   <input type="text" class="settings-input model-combo-input" autocomplete="off" aria-label="${comboId.startsWith('utility') ? 'Utility model' : 'Worker model'}"
     value="${escapeHtml(labelOf(effective))}"
     data-oninput="_comboFilter('${comboId}')"
-    onfocus="_comboOpen('${comboId}')"
-    onblur="_comboBlur('${comboId}')"
+    data-onfocus="_comboOpen('${comboId}')"
+    data-onblur="_comboBlur('${comboId}')"
     data-onkeydown="_comboKey(event,'${comboId}')">
   <input type="hidden" class="model-combo-value" value="${escapeHtml(effective)}">
   <div class="model-combo-dropdown" hidden></div>
@@ -2251,10 +2251,10 @@ function _comboRenderDropdown(comboId: string, q: string): void {
                     // onmousedown fires before onblur so the click is captured before
                     // the dropdown closes; preventDefault keeps focus on the input.
                     return `<div class="model-combo-option model-combo-option-add" data-value="${escapeHtml(o.value)}"` +
-                        ` onmousedown="event.preventDefault();_comboAddItem('${comboId}',${jsArg(o.value)})">${hl}</div>`;
+                        ` data-onmousedown="preventDefault();_comboAddItem('${comboId}',${jsArg(o.value)})">${hl}</div>`;
                 }
                 return `<div class="model-combo-option" data-value="${escapeHtml(o.value)}"
-                    onmousedown="_comboSelect('${comboId}',${jsArg(o.value)})">${hl}</div>`;
+                    data-onmousedown="_comboSelect('${comboId}',${jsArg(o.value)})">${hl}</div>`;
             }).join('')
         ).join('');
     }

@@ -87,7 +87,10 @@ export function runActions(text: string, el: Element, ev: Event): void {
     for (const c of calls) { try { resolve(c, el, ev); } catch (e) { console.error('[inline-actions]', e); } }
 }
 
-const EVENTS = ['click', 'change', 'input', 'keydown', 'mouseenter', 'mouseleave'] as const;
+const EVENTS = ['click', 'change', 'input', 'keydown', 'mousedown', 'dragstart', 'dragover', 'dragleave', 'dragend', 'drop', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'mouseenter', 'mouseleave', 'focus', 'blur'] as const;
+// These do not bubble: heard in the capture phase, for the element that is their target.
+const NO_BUBBLE = new Set<string>(['mouseenter', 'mouseleave', 'focus', 'blur']);
 let _installed = false;
 // On <body>, not on the document: a handler that stops the event (a menu's own click, so the click-outside listener on the document or the window does not close it at once) must still
 // stop those, as an onclick attribute on the element did.
@@ -96,16 +99,15 @@ export function installInlineActions(root: HTMLElement = document.body): void {
     _installed = true;
     for (const type of EVENTS) {
         const attr = `data-on${type}`;
-        // mouseenter and mouseleave do not bubble: the capture phase still reaches the document.
         root.addEventListener(type, ev => {
-            if (type === 'mouseenter' || type === 'mouseleave') { const el = ev.target instanceof Element ? ev.target : null; const t = el?.getAttribute(attr); if (t && el) runActions(t, el, ev); return; }
+            if (NO_BUBBLE.has(type)) { const el = ev.target instanceof Element ? ev.target : null; const t = el?.getAttribute(attr); if (t && el) runActions(t, el, ev); return; }
             // As an onclick attribute would: from the element up, each element that has the attribute, until a handler stops the event.
             for (let el = ev.target instanceof Element ? ev.target : null; el; el = el.parentElement) {
                 const t = el.getAttribute(attr);
                 if (t) runActions(t, el, ev);
                 if (ev.cancelBubble) break;
             }
-        }, type === 'mouseenter' || type === 'mouseleave');
+        }, NO_BUBBLE.has(type) ? true : type.startsWith('touch') ? { passive: false } : false);   // browsers make touch listeners on <body> passive unless told otherwise, and the reorder handle calls preventDefault
     }
 }
 if (typeof document !== 'undefined' && document.body) installInlineActions();
