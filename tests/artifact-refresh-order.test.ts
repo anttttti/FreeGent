@@ -27,4 +27,18 @@ describe('artifact preview refresh ordering', () => {
         expect(iframe().srcdoc).toContain('v2');
         expect(iframe().srcdoc).not.toContain('v1');
     });
+
+    it('an SVG opened as a page is rebuilt from the file', async () => {
+        W.getEffectiveProxy = () => 'https://px.test';
+        document.body.innerHTML = '<div id="tab-bar"></div><div id="tab-content"></div>';
+        await W.openArtifactTab('chart.svg', '<svg xmlns="http://www.w3.org/2000/svg"><title>v0</title></svg>');
+        const iframe = () => document.querySelector('iframe.artifact-iframe') as HTMLIFrameElement;
+        W.agentReadFile = vi.fn(async () => '<svg xmlns="http://www.w3.org/2000/svg"><title>v1</title></svg>');
+        vi.useFakeTimers();
+        try {
+            W.scheduleArtifactRefresh('chart.svg');
+            await vi.advanceTimersByTimeAsync(900);
+        } finally { vi.useRealTimers(); }
+        expect(iframe().srcdoc).toContain('v1');
+    });
 });

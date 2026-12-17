@@ -10,7 +10,7 @@ const _fgVersionOnce = fgVersion();
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   loadDotenv, configDir, serverKeys, serverKeyStatus, loadOrCreateToken,
-  createDevApi, buildClientScript, injectClientScript, lanUrls, buildExecSandbox, execIsolation,
+  createDevApi, isLoopbackBind, buildClientScript, injectClientScript, lanUrls, buildExecSandbox, execIsolation,
 } from './dev-api.js';
 
 // Set FG_HTTP=1 to serve plain HTTP even when --host is used (e.g. for
@@ -51,7 +51,7 @@ function _resolveBind(): string {
 }
 const BIND = _resolveBind();
 // This machine only: `--host localhost` and `--host ::1` are as local as 127.0.0.1 (they were taken for LAN mode: a certificate, no access token).
-const LOOPBACK = /^(?:127\.0\.0\.1|localhost|\[?::1\]?)$/.test(BIND);
+const LOOPBACK = isLoopbackBind(BIND);
 
 // When binding to all interfaces, auto-detect LAN IPv4 addresses so the
 // phone's browser can hit /api/* without CORS rejection. Covers both http

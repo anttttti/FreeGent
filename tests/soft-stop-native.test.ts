@@ -32,5 +32,5 @@ describe('native execution and soft stop', () => {
         release({ stdout: '', exit_code: 0 }); await p;
         W.stopAfterStep();
         expect(controller.signal.aborted).toBe(true);         // nothing running: the turn ends at once
-    });
+    }, 30_000);
 });

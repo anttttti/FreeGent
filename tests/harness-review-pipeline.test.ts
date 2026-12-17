@@ -193,7 +193,7 @@ describe('review of bd39fc1: /steer <text>', () => {
             const head = q.getAll()[0];
             expect(head.text).toBe('use postgres'); expect(head.mode).toBe('steering');   // first in line, not the older one promoted
         } finally { setAiJob(''); q.clear?.(); }
-    });
+    }, 30_000);   // the first import of agent-core is cold: under a full-suite run it passed 5 s
 });
 
 describe('review of 1b9363f: execute_code language text in the browser shell without Pyodide', () => {

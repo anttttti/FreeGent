@@ -764,3 +764,11 @@ describe('server keys and their hosts', () => {
         expect(gitArgsRefusal(['p4', 'sync'])).toMatch(/not available/);
     });
 });
+
+import { isLoopbackBind } from '../dev-api';
+describe('isLoopbackBind', () => {
+    it('is this machine only for 127.0.0.1, localhost and ::1; not for ::, 0.0.0.0 or a LAN address', () => {
+        for (const b of ['127.0.0.1', 'localhost', '::1', '[::1]']) expect(isLoopbackBind(b)).toBe(true);
+        for (const b of ['::', '0.0.0.0', '192.168.1.28', 'localhost.']) expect(isLoopbackBind(b)).toBe(false);
+    });
+});

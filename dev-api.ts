@@ -805,10 +805,13 @@ interface DevApiOptions {
     fetchImpl?: typeof fetch;
 }
 
+/** True when the dev server's bind address is this machine only (127.0.0.1, localhost, ::1): one user, so the access token is embedded in the page and git writes are allowed. */
+export const isLoopbackBind = (bind: string): boolean => /^(?:127\.0\.0\.1|localhost|\[?::1\]?)$/.test(bind);
+
 export function createDevApi(opts: DevApiOptions) {
     const { bind, port, allowedOrigins, token, keys } = opts;
     const fetchImpl = opts.fetchImpl ?? pinnedFetch(port);
-    const lan = bind !== '127.0.0.1';
+    const lan = !isLoopbackBind(bind);   // the same decision vite.config.ts makes: --host localhost and ::1 are this machine only
 
     async function apiExecute(req: IncomingMessage, res: ServerResponse): Promise<void> {
         let tmpDir: string | null = null;

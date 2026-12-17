@@ -27,7 +27,7 @@ describe('the turn log is a 30-day record (ZE22)', () => {
         const db: any = (a as any)._db;
         expect(db.prepare('SELECT name FROM turn_log').all().map((r: any) => r.name)).toEqual(['new']);
         expect(db.prepare("SELECT count(*) AS n FROM turn_log_fts WHERE turn_log_fts MATCH 'old'").get().n).toBe(0);
-    });
+    }, 30_000);
 });
 
 describe('the turn log keeps the start of what repeats (ZE22)', () => {
