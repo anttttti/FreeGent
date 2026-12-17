@@ -924,8 +924,9 @@ function _userRequestMsgs(messages: any[], roleName: string | null = null): { ro
 
 let _workerSessionSeq = 0;
 
-export async function runWorkerTurn(task: string, context: any, taskHandle: any, workerModelSpec: string | null = null, role: any = null, forkBase: ForkBase | null = null, rotateEndpoints = false, explicitModel = false): Promise<{ output: string; toolCalls: { name: string; label: string }[] }> {
-    const _workerTurnSignal = activeAbortController?.signal ?? null;   // the turn that started this worker: a later turn's controller must not decide whether the rest of its batch runs (review of c55d7d4)
+export async function runWorkerTurn(task: string, context: any, taskHandle: any, workerModelSpec: string | null = null, role: any = null, forkBase: ForkBase | null = null, rotateEndpoints = false, explicitModel = false, turnSignal?: AbortSignal | null): Promise<{ output: string; toolCalls: { name: string; label: string }[] }> {
+    // The caller's own turn when it has one: this runs after awaits, by when the next message may have replaced activeAbortController.
+    const _workerTurnSignal = turnSignal ?? activeAbortController?.signal ?? null;   // the turn that started this worker: a later turn's controller must not decide whether the rest of its batch runs (review of c55d7d4)
     const wSpec = resolveWorkerModelSpec(workerModelSpec, role);
     let endpoint = wSpec ? specToEndpoint(wSpec) : null;
     taskHandle.setModel(modelFriendlyName(wSpec || `${getProvider()}|${getActiveModel()}`));
@@ -1002,7 +1003,8 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 ...extra,
             }), msg => { console.warn(`[${waitTag}] ${msg}`); taskHandle.append(`\n${msg}\n`, 'thinking'); }),
             100,
-            (e: any) => parseContextOverflow(e) !== null || isCustomEndpoint(endpoint ?? oaiEndpoint()) || (!explicitModel && isModelGone(e, endpoint ?? oaiEndpoint())));
+            (e: any) => parseContextOverflow(e) !== null || isCustomEndpoint(endpoint ?? oaiEndpoint()) || (!explicitModel && isModelGone(e, endpoint ?? oaiEndpoint())),
+            null, _workerTurnSignal);
 
     const maxSteps = _WORKER_MAX_STEPS;
     // Match the main loop: keep a per-worker rotation counter and advance through the
@@ -1054,7 +1056,8 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                         { localHistory: localOH, forWorker: true, endpointOverride: endpoint,
                           roleOverride: localRole, toolFilterOverride: localToolFilter,
                           maxTokens: workerMaxTokens, evtSession: _wEvtSessProxy, evtStep: step,
-                          forkPrefix: isFork ? { system: forkBase!.system, tools: forkBase!.tools } : null }); },
+                          forkPrefix: isFork ? { system: forkBase!.system, tools: forkBase!.tools } : null,
+                          signal: _workerTurnSignal ?? undefined }); },   // this worker's own turn: a stopped worker's request must not run on under the next turn's signal (L8)
                     `worker:${_wRole}:retry`, `worker:${_wRole}:retry`,
                     {
                         onContextOverflow: max => { workerMaxTokens = max; taskHandle.append(`\n[context overflow: reducing max_tokens to ${max}]\n`, 'thinking'); },
@@ -1751,7 +1754,7 @@ export async function executeWorkers(args: any): Promise<any> {
         for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
             try {
                 const role = agent.role ? ((isRoleEnabled(agent.role) ? rolesRegistry.get(agent.role) : null) || null) : null;
-                const { output: _rawOut, toolCalls: _wCalls } = await runWorkerTurn(agent.task, context, handle, agent.model || rotationSpec || null, role, forkBase, getEndpointRotation(), !!agent.model || _fixedWorkerModel());
+                const { output: _rawOut, toolCalls: _wCalls } = await runWorkerTurn(agent.task, context, handle, agent.model || rotationSpec || null, role, forkBase, getEndpointRotation(), !!agent.model || _fixedWorkerModel(), _turnSignal ?? null);
                 let output = _rawOut;
                 let { status, note, footer, index: _footerAt } = parseWorkerStatus(output || '');
                 if (footer) {

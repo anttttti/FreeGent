@@ -2631,7 +2631,7 @@ function _noteEmptyArgSteps(ep: any, exec: Array<{ args: any; result: any }>, sw
 
 const FN_TAG_NOTE_MARKER = '\n\n## Tool-call format (this endpoint)\n';
 const FN_TAG_NOTE = FN_TAG_NOTE_MARKER + 'This endpoint does not execute the tool schema natively — to call a tool, output exactly this tag as literal text: `<function=NAME>{"arg":"value"}</function>` (NAME is the tool name, the body is valid JSON arguments). Output ONLY the tag, nothing else on that line — no narration before it, no fabricated result after it. The real result arrives in the next turn.';
-async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onRequest: (r: any) => void, { localHistory = null as any[] | null, forWorker = false, endpointOverride = null as any, roleOverride = null as any, toolFilterOverride = null as Set<string> | null, maxTokens = null as number | null, inputTokensHint = 0, evtSession = null as AgentSession | null, evtStep = 0, forkPrefix = null as { system: string; tools: any[] | null } | null, forceToolCall = false } = {}): Promise<any> {
+async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onRequest: (r: any) => void, { localHistory = null as any[] | null, forWorker = false, endpointOverride = null as any, roleOverride = null as any, toolFilterOverride = null as Set<string> | null, maxTokens = null as number | null, inputTokensHint = 0, evtSession = null as AgentSession | null, evtStep = 0, forkPrefix = null as { system: string; tools: any[] | null } | null, forceToolCall = false, signal = undefined as AbortSignal | undefined } = {}): Promise<any> {
     // A saved priority list with no usable model (all paused, switched off or keyless) must not quietly fall back to the
     // built-in Gemini default: the request would go to a model the user never listed.
     // An empty list is the person's choice too (cleared, or emptied by the retirement of its only model): there is no default to fall back to.
@@ -2791,19 +2791,19 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
     // A model that wants the earlier replies' reasoning back (Vercel's Beam: 400 "Missing required parameter: 'messages[1].reasoning_content'")
     // is remembered the same way, and this request is resent with it (a stand-in where it was not kept).
     const _send = async (p: any) => {
-        try { return await callLLM(ep, p, _timestampedOnChunk, { onRequest }); }
+        try { return await callLLM(ep, p, _timestampedOnChunk, { onRequest, signal }); }
         catch (e: any) {
             const _mkey = `${provider}|${model}`;
             if (isReasoningEchoDemand(e?.message) && !modelNeedsReasoningEcho(_mkey)) {
                 markModelNeedsReasoningEcho(_mkey);
                 console.warn(`[reasoning] ${_mkey}: wants the earlier replies' reasoning back — sent with it from now on:`, e.message);
-                return await callLLM(ep, { ...p, messages: withReasoningEcho(p.messages) }, _timestampedOnChunk, { onRequest });
+                return await callLLM(ep, { ...p, messages: withReasoningEcho(p.messages) }, _timestampedOnChunk, { onRequest, signal });
             }
             if (!isThinkingFieldRefusal(e?.message) || !hasThinkingFields(p)) throw e;   // already marked but this request still has them: built before the mark (parallel workers), resend
             markModelRejectsThinkingFields(_mkey);
             console.warn(`[thinking] ${_mkey}: thinking controls rejected — sent without them from now on:`, e.message);
             _timestampedOnChunk(`\n[${_mkey}: does not accept the thinking setting, sending without it]\n`, 'error');
-            return await callLLM(ep, stripThinkingFields(p), _timestampedOnChunk, { onRequest });
+            return await callLLM(ep, stripThinkingFields(p), _timestampedOnChunk, { onRequest, signal });
         }
     };
     let result: any;

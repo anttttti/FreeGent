@@ -270,12 +270,12 @@ function _noteFailRun(e: any, userStop = false): void {
 }
 export function clearModelFailureRun(): void { if (_failRun.n) { _failRun = { n: 0, since: 0, message: '' }; _emitFailRun(); } }
 
-export async function withRetry(fn: any, onRetry: any, maxAttempts = 12, isTransientOverride = null as any, onFailure = null as any) {
+export async function withRetry(fn: any, onRetry: any, maxAttempts = 12, isTransientOverride = null as any, onFailure = null as any, turnSignal?: AbortSignal | null) {
     let weakProse = 0;
     // This call's own turn: activeAbortController is replaced when the next turn starts, and softStopPending is cleared by that send,
     // so a request that was stopped and is still unwinding must not look like a network abort by then (it was retried, and its answer
     // landed after the next message: campaign 5 OC7-ABORT-RESEND).
-    const _turnSignal = activeAbortController?.signal;
+    const _turnSignal = turnSignal ?? activeAbortController?.signal;   // the caller's own turn when it has one (a worker started after the next message replaced the controller)
     for (let attempt = 0; ; attempt++) {
         try { const r = await fn(); clearModelFailureRun(); return r; }
         catch (e: any) {
