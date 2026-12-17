@@ -232,6 +232,12 @@ describe('requests that never get an answer', () => {
         for (let n = 0; n < 4; n++) h(n, err('Load failed'), 3000);
         expect(key(ep())).toBe('groq|elsewhere');
     });
+    it('do not move a worker off its model', () => {
+        const list = Array.from({ length: 8 }, (_, i) => `kilo|pinned-${i}`);
+        useList(list);
+        const { h, ep } = handler(at(list[0]), { forWorker: true });
+        for (let n = 0; n < 8; n++) { h(n, err('Load failed'), 3000); expect(key(ep())).toBe(list[0]); }
+    });
     it('do not walk the list while the browser says it is offline', () => {
         const list = Array.from({ length: 8 }, (_, i) => `kilo|off-${i}`);
         useList(list);

@@ -554,7 +554,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
         const noAnswer = !is429 && !isCustom && _isNoAnswer(e.message);
         if (noAnswer) _unanswered.set(_target(`${ep.provider}|${ep.model}`), ep.provider);
         if (noAnswer && ++_noAnswers > NO_ANSWER_ROTATIONS) {
-            const next = _untriedSpec();
+            const next = forWorker ? null : _untriedSpec();   // a worker stays on its model, as with every other rotation here
             if (next) {
                 setEp(specToEndpoint(next)); setFallback?.(specToEndpoint(next)); onModelChange?.(next);
                 onNote(`[${ep.provider}|${ep.model}][no response: trying ${next}]`);
