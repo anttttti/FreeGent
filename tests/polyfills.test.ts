@@ -1,3 +1,5 @@
+import ts from 'typescript';
+import polyfillsSource from '../polyfills.ts?raw';
 // The polyfills must behave like the natives they stand in for. Each is checked by deleting the
 // native, loading the module, and comparing — so the fallback itself is what runs.
 describe('polyfills', () => {
@@ -7,7 +9,8 @@ describe('polyfills', () => {
             saved[`${o === Object ? 'O' : o === Array.prototype ? 'A' : 'S'}.${n}`] = o[n];
             delete o[n];
         }
-        await import('../polyfills.ts');
+        // Evaluated from its source, not imported: with the natives deleted the module runner itself (it calls Array.prototype.at) could not load anything.
+        (0, eval)(ts.transpileModule(polyfillsSource, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText.replace(/^export \{\};?\s*$/m, ""));
     });
     it('Array findLast / findLastIndex / at', () => {
         expect([1, 2, 3, 4].findLast(x => x % 2)).toBe(3);
