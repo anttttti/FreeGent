@@ -380,6 +380,7 @@ async function _relaySession(request, env) {
 }
 
 async function _sync(request, env, url) {
+    // No Origin check here, on purpose: sync works from a FreeGent served on a LAN address or any port, and it is authorised by a header token, which another site's page does not have.
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (!env || !env.FG_SYNC || !(env.FG_DEV_KEY || env.FG_PASS)) return _err(503, 'Project sync is not enabled on this Worker');
     let parts;
@@ -391,7 +392,8 @@ async function _sync(request, env, url) {
         const exp = Date.now() + SYNC_TOKEN_TTL_MS;
         return _json({ token: `${exp}.${await _syncMac(env, exp)}`, expires: exp });
     }
-    if (!(await _syncTokenOk(request, env))) return _err(401, 'Sync token missing or expired');
+    // Only a failed token is counted: a push of hundreds of files with a good one is not limited, and guessing is.
+    if (!(await _syncTokenOk(request, env))) return (await _rateLimited(request, env, 'synctoken')) ? _err(429, 'Rate limit exceeded — try again in a minute') : _err(401, 'Sync token missing or expired');
     const bucket = env.FG_SYNC;
     try {
         if (parts[0] === 'projects' && parts.length === 1 && request.method === 'GET') {

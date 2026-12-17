@@ -61,6 +61,17 @@ describe('/sync on the Worker', () => {
         await expect(setup().client.projects()).resolves.toEqual([]);
         await expect(setup().env && new CloudSyncClient('https://w.test', 'wrong', (async (u: any, i: any) => worker.fetch(new Request(String(u), i), { FG_DEV_KEY: 'pw', FG_SYNC: new FakeR2() })) as typeof fetch).projects()).rejects.toMatchObject({ status: 401 });
     });
+    it('counts failed tokens against the rate limit, and not the calls of a good one', async () => {
+        const limit = vi.fn(async () => ({ success: false }));
+        const env: any = { FG_DEV_KEY: 'pw', FG_SYNC: new FakeR2(), FG_RATE_LIMITER: { limit } };
+        const get = (headers: Record<string, string>) => worker.fetch(new Request('https://w.test/sync/projects', { headers }), env);
+        expect((await get({ 'X-FG-Sync-Token': '1.bad' })).status).toBe(429);
+        expect(limit).toHaveBeenCalledTimes(1);
+        limit.mockClear();
+        const auth: any = await (await worker.fetch(new Request('https://w.test/sync/auth', { method: 'POST', headers: { 'X-FG-Dev-Key': 'pw' } }), { ...env, FG_RATE_LIMITER: undefined })).json();
+        expect((await get({ 'X-FG-Sync-Token': auth.token })).status).toBe(200);
+        expect(limit).not.toHaveBeenCalled();
+    });
     it('parallel calls share one token exchange, and a failed exchange is tried again (X002)', async () => {
         const { client } = setup(), f = (client as any).doFetch;
         let auths = 0;
