@@ -2942,6 +2942,7 @@ async function _handleExecuteCode(args: any, context: any, onProgress?: (message
     // apply → run → collect sequence therefore holds a lock; main-agent runs (no staging) don't.
     const result = context?.staging
         ? await _withWorkspaceRunLock(async () => {
+            context.execScope ??= `worker-${++_execScopeSeq}`;   // this worker's own /tmp in the browser shell (W1)
             // Another worker's staged edits are still in the shared workspace from its last run: put them back before this code runs (W1); that worker's next run writes them again.
             if (context.peers?.length) { const { _revertWorkerDiskEdits } = await import('./workers.js'); for (const peer of context.peers) if (peer !== context && peer.onDisk?.size) await _revertWorkerDiskEdits(peer, context.epoch, true); }
             // The files the code names are copied (or found absent) before it can change them: a failed worker is put back from these.
@@ -2970,6 +2971,7 @@ async function _handleExecuteCode(args: any, context: any, onProgress?: (message
 }
 
 let _workspaceRunLock: Promise<unknown> = Promise.resolve();
+let _execScopeSeq = 0;
 function _withWorkspaceRunLock<T>(fn: () => Promise<T>): Promise<T> {
     const run = _workspaceRunLock.then(fn, fn);
     _workspaceRunLock = run.catch(() => {});
@@ -3236,7 +3238,7 @@ async function _handleExecuteCodeInner(args: any, context: any, onProgress?: (me
             } catch (e: any) { return { error: `Local sandbox: ${e.message} — is the dev server (npm run dev) running?` }; }
         } else if (args.language === 'bash' && provider === 'wasm' && typeof runWithWasm === 'function') {
             // Browser shell and lazy upstream runtimes, inside the opaque-origin frame.
-            try { execResult = await runWithWasm(args.code, onProgress, args.timeout_s != null ? execTimeoutMs(args.timeout_s) : undefined); }
+            try { execResult = await runWithWasm(args.code, onProgress, args.timeout_s != null ? execTimeoutMs(args.timeout_s) : undefined, context?.execScope); }
             catch (e: any) { return { error: `WASM: ${e.message}` }; }
         } else {
             if (args.language === 'bash') return { error: 'Bash requires a sandbox — choose WASM or Local under Bash Sandbox in Settings → Tools.' };

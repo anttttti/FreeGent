@@ -49,12 +49,12 @@ function loadModernJs(): Promise<any> {
     }
     return modernJs;
 }
-async function browserBash(code: string, onProgress: (message: string) => void) {
+async function browserBash(code: string, onProgress: (message: string) => void, scope?: string) {
     if (typeof BigInt !== 'function' || typeof WebAssembly !== 'object' || typeof Worker !== 'function' || typeof DataView.prototype.getBigUint64 !== 'function' || typeof DataView.prototype.setBigUint64 !== 'function')
         throw new Error('Browser bash requires BigInt, WebAssembly and Workers. Use JavaScript or a configured local execution server on this browser.');
     await loadModernJs();
     if (!bashRuntime) bashRuntime = loadTrustedBundle(__BASH_SANDBOX_SRC__, '__fgRunBash').catch(error => { bashRuntime = null; throw error; });
-    return (await bashRuntime)(code, onProgress);
+    return (await bashRuntime)(code, onProgress, scope);
 }
 
 // ── Python (Pyodide worker) ───────────────────────────────────────────────────
@@ -128,7 +128,7 @@ onCall(async (d: any) => {
                 throw e;
             });
         case 'bash':
-            return browserBash(String(d.code ?? ''), message => post({ fg: 'progress', id: d.id, message }));
+            return browserBash(String(d.code ?? ''), message => post({ fg: 'progress', id: d.id, message }), typeof d.scope === 'string' ? d.scope : undefined);
         case 'py-start':
             startPython();
             return true;

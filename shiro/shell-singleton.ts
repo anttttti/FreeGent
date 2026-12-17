@@ -17,6 +17,20 @@ import { FWFileSystem, WORKSPACE_MOUNT } from './fg-filesystem';
 let _shell: Shell | null = null;
 let _initPromise: Promise<Shell> | null = null;
 let _generation = 0;
+/** One filesystem per worker scope: the workspace behind it is the same, its /tmp, home, mkdir folders and listing cache are its own (W1). */
+const _scoped = new Map<string, FWFileSystem>();
+const SCOPED_MAX = 32;
+
+async function _scopedFs(scope: string): Promise<FWFileSystem> {
+    let fs = _scoped.get(scope);
+    if (!fs) {
+        fs = new FWFileSystem();
+        if (_scoped.size >= SCOPED_MAX) _scoped.delete(_scoped.keys().next().value!);
+        _scoped.set(scope, fs);
+        await fs.init();
+    }
+    return fs;
+}
 
 async function createShell(): Promise<Shell> {
     const commands = new CommandRegistry();
@@ -58,10 +72,11 @@ export async function getShell(): Promise<Shell> {
  * that should start fresh, like a new bash process: no variables, functions, aliases, options or
  * traps from earlier runs. Files (the workspace, /tmp, folders made with mkdir) are shared.
  */
-export async function newShell(): Promise<Shell> {
+export async function newShell(scope?: string): Promise<Shell> {
     const base = await getShell();
-    (base.fs as FWFileSystem).resetListing();   // the workspace may have changed since the last run
-    const shell = new Shell(base.fs, base.commands);
+    const fs = scope ? await _scopedFs(scope) : base.fs as FWFileSystem;
+    fs.resetListing();   // the workspace may have changed since the last run
+    const shell = new Shell(fs, base.commands);
     shell.cwd = WORKSPACE_MOUNT;
     shell.env['PWD'] = WORKSPACE_MOUNT;
     return shell;
@@ -73,6 +88,7 @@ export async function newShell(): Promise<Shell> {
  */
 export function resetShell(): void {
     _generation++;
+    _scoped.clear();
     _shell = null;
     _initPromise = null;
 }
