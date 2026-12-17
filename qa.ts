@@ -937,6 +937,7 @@ export const gatesPassedDone = (taskPath: string): boolean => _gatesPassedDone.h
 const _lastBounce = new Map<string, string>();
 const _failChallenged = new Set<string>();
 async function transitionTask(taskPath: any, toStatus: any) {
+    const _callSignal = activeAbortController?.signal;   // this call's own turn, taken before any await: the next message replaces activeAbortController
     if (canonTaskStatus(toStatus) === 'failed' && _lastBounce.has(taskPath) && !_failChallenged.has(taskPath) && getQaEnabled() && !isScratchTask(taskPath)) {
         _failChallenged.add(taskPath);
         return { transitioned: false, reason: `Not marked failed yet: the last check refused done with "${_lastBounce.get(taskPath)!.slice(0, 300)}". Fix that cause and set done again. If it cannot be fixed, set failed again with the reason.` };
@@ -947,7 +948,7 @@ async function transitionTask(taskPath: any, toStatus: any) {
     const _mark = toolCallRunning('update_task_status') || isScratchTask(taskPath) ? 0
         : beginToolCall('update_task_status', `task:${String(taskPath).replace('fg-tasks/', '')} → ${canonTaskStatus(toStatus)}`, (globalThis as any).activeChatId ?? null);
     let r: any;
-    try { r = await _transitionTask(taskPath, toStatus); } finally { if (_mark) endToolCall(_mark); }
+    try { r = await _transitionTask(taskPath, toStatus, _callSignal); } finally { if (_mark) endToolCall(_mark); }
     if (r.transitioned) { _lastBounce.delete(taskPath); _failChallenged.delete(taskPath); }
     else if (canonTaskStatus(toStatus) === 'done' && r.reason) _lastBounce.set(taskPath, r.reason);
     if (r.transitioned && canonTaskStatus(toStatus) === 'done') _gatesPassedDone.add(taskPath);
@@ -982,10 +983,10 @@ function _dropStaleQaCaches(): void {
     _qaCachesEpoch = e;
 }
 
-async function _transitionTask(taskPath: any, toStatus: any) {
+async function _transitionTask(taskPath: any, toStatus: any, callSignal?: AbortSignal) {
     _dropStaleQaCaches();
     _taskGateEpoch.set(taskPath, workspaceEpoch());
-    const _turnSignal = activeAbortController?.signal;
+    const _turnSignal = callSignal ?? activeAbortController?.signal;
     _qaSignal = _turnSignal;   // the gates' model calls end with this turn   // this call's own turn: the next one replaces activeAbortController while a gate is still settling
     // fg-tasks/current.md is a chat's scratch note, not a board task: the review, test and page gates are for tasks someone plans and
     // follows (logs of 2026-11-07: a plain chat's `done` on current.md ran 281 s and took the tab down).
