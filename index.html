@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- Content-Security-Policy: plugin content and <base> hijacking are off. Scripts and
-         connections are not allowlisted on purpose: preview iframes (srcdoc) inherit this
-         policy, and the pages the agent builds load libraries from any CDN. Script injection is
-         handled by DOMPurify, same-origin vendoring of every script the page itself loads (no CDN, so no SRI), and the exec sandbox for agent code. -->
+    <!-- Content-Security-Policy: plugin content and <base> hijacking are off, and script-src has no 'unsafe-inline': the inline scripts
+         below are allowed by hash (tests/csp.test.ts fails when one is edited without its hash) and inline handlers do not run
+         (write data-on<event>, inline-actions.ts). Frames that run scripts load through fg-frame.html (frame-host.ts), because a srcdoc
+         frame would inherit this policy. Connections are not allowlisted. -->
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://challenges.cloudflare.com 'sha256-dFJyEwpdS8kpqzwzSAYtwwqrgsF+mCTiToYvUTQ6ZGY=' 'sha256-TD3hxOH/GE00A4VlnAfNyiIZdgYmkTXvE/8tLXpbhNk=' 'sha256-ExYGJm5SmXaJqY+bkk5juwqiEcFuOEeP77wAE9kG2lU=' 'sha256-U6bv6MQspnwifCBEP5c+YcusdVXjcIpq4APN7EE2Rjw=' 'sha256-2cn66kiknZ+7Ho6uKzRDSla0/7rfZNoKneGJS+yWDtU='; object-src 'none'; base-uri 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FreeGent</title>

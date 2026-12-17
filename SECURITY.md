@@ -99,9 +99,11 @@ FreeGent has four parts, and they have different exposure:
   asking for it on every page load was impractical.) Saved keys are redacted from provider/MCP
   errors and logs (`stored-credentials.ts`, `secrets.ts`).
   Keys in the credentials file never reach the page.
-- The Content-Security-Policy only disables plugin content and `<base>`. Scripts and connections
-  are not allowlisted: preview iframes (`srcdoc`) inherit the page's policy, and the pages the
-  agent builds load libraries from any CDN.
+- The app page's Content-Security-Policy disables plugin content and `<base>`, and its `script-src`
+  has no `'unsafe-inline'` (its own inline scripts are allowed by hash). It still allows
+  `'unsafe-eval'` and `blob:`, and connections are not allowlisted. Previews, `check_page` and the
+  code sandbox load through `fg-frame.html` in frames with an opaque origin and do not inherit the
+  policy: the pages the agent builds run inline scripts and load libraries from any CDN.
 - Without bubblewrap, `/api/execute` is not isolated (see above).
 - The headless runner (benchmarks) runs commands on the host or in a task container without
   bubblewrap; isolate it with the container it runs in.
