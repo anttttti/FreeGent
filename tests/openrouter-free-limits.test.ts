@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { MODEL_CATALOG_DATA } from '../model-catalog.generated.ts';
 
 describe('OpenRouter free models', () => {
     it('all carry the free-tier request limits, so FreeGent throttles them before OpenRouter answers 429 (commit review of 4b4b513)', () => {
-        const rows = readFileSync('config.ts', 'utf8').split('\n').filter(l => /provider:'openrouter', model:'[^']*:free'/.test(l));
+        const rows = MODEL_CATALOG_DATA.filter(e => e.provider === 'openrouter' && e.model.endsWith(':free'));
         expect(rows.length).toBeGreaterThan(5);
-        expect(rows.filter(l => !/rpm:\s*20,\s*rpd:\s*50/.test(l)).map(l => l.match(/model:'([^']*)'/)![1])).toEqual([]);
+        expect(rows.filter(e => e.rpm !== 20 || e.rpd !== 50).map(e => e.model)).toEqual([]);
     });
 });

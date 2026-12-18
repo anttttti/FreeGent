@@ -41,7 +41,8 @@
     "probe:headless": "node --experimental-strip-types --loader ./js-to-ts-loader.mjs scripts/headless-probe.mjs",
     "tui": "NODE_NO_WARNINGS=1 npx tsx fg-tui.tsx",
     "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs"
+    "docs:build": "vitepress build docs",
+    "models:build": "node scripts/gen-model-catalog.mjs"
   },
   "dependencies": {
     "@codemirror/lang-cpp": "6.0.3",

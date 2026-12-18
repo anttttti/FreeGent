@@ -17,7 +17,7 @@ describe('removed providers in the saved priority list', () => {
     });
     it('every Vercel catalog model is in the fallback probe list, so a fallback discovery never proposes its removal unprobed', async () => {
         const src = (await import('node:fs')).readFileSync('model-update.ts', 'utf8');
-        const ids = [...(await import('node:fs')).readFileSync('config.ts', 'utf8').matchAll(/provider:'vercel', model:'([^']+)'/g)].map(m => m[1]);
+        const ids = (await import('../model-catalog.generated.ts')).MODEL_CATALOG_DATA.filter(e => e.provider === 'vercel').map(e => e.model);
         const list = src.slice(src.indexOf('const _VERCEL_FREE_IDS'), src.indexOf(']', src.indexOf('const _VERCEL_FREE_IDS')));
         for (const id of ids) expect(list, id).toContain(`'${id}'`);
     });
