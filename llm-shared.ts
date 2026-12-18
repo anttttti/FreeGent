@@ -177,8 +177,9 @@ function _compactFetchSignal(ep: any = null, promptTokens = 0) {
 // is retried or replaced by a stub, never worth pausing the user's model); no worker mode.
 // Keep the shared behaviour (context-overflow headroom, cooldown marking, delays) in step with
 // _makeOAIRetryHandler — tests/retry-consistency.test.ts pins the classifier contract.
-function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = null as any, onContextTruncate = null as any }: { getEp: any; setEp: any; onNote: any; onContextOverflow?: any; onContextTruncate?: any }) {
+export function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = null as any, onContextTruncate = null as any }: { getEp: any; setEp: any; onNote: any; onContextOverflow?: any; onContextTruncate?: any }) {
     let _noAnswers = 0;
+    const _unanswered = new Set<string>();
     return (n: number, e: any, d: number) => {
         // Context overflow (OAI "maximum context length" error)
         const headroom = parseContextOverflow(e, 256);   // a summary can be short: the answer-sized floor is for the main loop
@@ -199,8 +200,19 @@ function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = nu
             onNote(`[${key}][fetch timeout: server unresponsive, not retrying]`);
             return false;
         }
-        // As in retry.ts: past NO_ANSWER_ROTATIONS models in a row that never answered it is the connection, not the models.
-        if (!is429 && !isCustom && _isNoAnswer(e.message) && ++_noAnswers > NO_ANSWER_ROTATIONS) {
+        // As in retry.ts: past NO_ANSWER_ROTATIONS models in a row that never answered it may be the connection, so no more cooling;
+        // the rest of the list is tried once each, and with none left it backs off here.
+        const noAnswer = !is429 && !isCustom && _isNoAnswer(e.message);
+        if (noAnswer) _unanswered.add(key);
+        if (noAnswer && ++_noAnswers > NO_ANSWER_ROTATIONS) {
+            const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+            const untried = offline || typeof getActiveMainModelList !== 'function' ? undefined
+                : (getActiveMainModelList() as string[]).find(s => !_unanswered.has(s) && _unavailableMs(s) === 0);
+            if (untried) {
+                setEp(specToEndpoint(untried));
+                onNote(`[${key}][no response: trying ${untried}]`);
+                return 300;
+            }
             const wait = Math.min(d, 60_000);
             onNote(`[${key}][retry ${n + 1}: ${e.message}, waiting ${fmtDelay(wait)}]`);
             return wait;
