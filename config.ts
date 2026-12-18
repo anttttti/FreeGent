@@ -1019,6 +1019,18 @@ export function getActiveMainModelList() {
     return getMainModelList().filter(k => !paused.has(k) && specHasKey(k) && !specBlockedByPrivacy(k));
 }
 
+/** Why nothing in the saved priority list is usable right now: the models that are paused, have no key for their provider, or are ruled out by the Privacy level (the active list drops all three). */
+export function whyNoActiveModel(): string {
+    const paused = new Set(getPausedMainModels()), list = getMainModelList();
+    const live = list.filter(k => !paused.has(k)), keyed = live.filter(k => specHasKey(k));
+    const parts = [
+        list.length - live.length && `${list.length - live.length} paused`,
+        live.length - keyed.length && `${live.length - keyed.length} without a key for their provider`,
+        keyed.filter(k => specBlockedByPrivacy(k)).length && `${keyed.filter(k => specBlockedByPrivacy(k)).length} ruled out by the Privacy level`,
+    ].filter(Boolean);
+    return `No model can be used: ${parts.join(', ') || 'none is available'}. In Settings, unpause one, add the provider's key, or change the Privacy level; or add another model.`;
+}
+
 // True when Settings → Privacy rules the model out: every cloud model at the Local level, and at the
 // Provider-only level the providers that a browser cannot call without the Worker (NVIDIA, Kilo) on a static host.
 export function specBlockedByPrivacy(spec: string): boolean {

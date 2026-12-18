@@ -26,7 +26,7 @@ import { buildSystemPrompt, _buildWorkspaceDesc, _buildEnvContext, resolveRoleBo
 import { _skillRequiresUnmet } from './skill-guidance.js';
 import { isCustomEndpoint, buildChatPayload } from './payload-builder.js';
 import { splitLines, diffRegions, tryMerge } from './diff-utils.js';
-import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled, getPreserveThinking } from './config.js';
+import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, whyNoActiveModel, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled, getPreserveThinking } from './config.js';
 import { KEYS, chatKey } from './storage-keys.js';
 import { toolLabel } from './tools.js';
 import { activeTools } from './tool-schemas.js';
@@ -1286,7 +1286,7 @@ async function callLLMComplete(prompt: string, { temperature = getTemperature(),
     if (!endpoint && !getActiveMainModelList().length && (getMainModelList().length || mainModelListIsEmptyByChoice())) {
         if (_own) handle.abort?.();   // the step this call opened would spin for ever (harness review 4.6)
         throw new Error(getMainModelList().length
-            ? 'No model can be used: every model in your priority list is paused. Unpause one in Settings, or add a model.'
+            ? whyNoActiveModel()
             : 'No model is selected: the priority list is empty. Add a model in Settings → Models.');
     }
     let ep = endpoint ?? firstFreeEndpoint() ?? oaiEndpoint();
