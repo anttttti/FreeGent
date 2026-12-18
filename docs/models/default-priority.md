@@ -6,28 +6,30 @@ Each line is `provider|model` in backticks, then the reason for its place. The m
 
 ## Order
 
-1. `vultr|deepseek-v4.1-flash-1214:free` — the newer build (1214) of the model on the routes below; first by choice, long-chat test still running (first conversation OK to 243K, every round solved so far); free limit 30 requests a minute, 4 at once; data terms not found
+1. `vultr|deepseek-v4.1-flash-1214:free` — the newer build (1214) of the model on the routes below; 96.4% (107 of 111), 250K held in all three conversations, 29.5 tok/s, no quota stop; first by choice and, at this score, second only to GLM 5.3 Flash; free limit 30 requests a minute, 4 at once; data terms not found
 2. `nvidia|z-ai/glm-5.3-flash` — 97.1% (102 of 105), 250K held in all three conversations, 36 tok/s; NIM free credits; slow
 3. `vultr|qwen3.8-flash-next:free` — 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
-4. `tokenharbor|deepseek-v4.1-flash:free` — 92.3% (104 tasks), 250K held three times, 99 tok/s; weekly quota
-5. `moonmath|deepseek-v4.1-flash` — same model, about 92%; daily Free-plan allowance (about 2M tokens)
-6. `vercel|reflection/beam-contributor` — 92.2% pooled over two runs (86.0% and 98.0%), 153 tok/s; 501B MoE, 1M ctx; $0 but Reflection may train on prompts, and Vercel needs a credit balance on the account. Level with the DeepSeek routes, which keep prompts private and so go first
-7. `vultr|deepseek-v4.1-flash-1017:free` — same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
-8. `nvidia|stepfun-ai/step-5-preview` — 90.1% (82 of 91), a limit stop at 199K in the third conversation, 22 tok/s; NIM free credits; slow
-9. `numes|deepseek/deepseek-v4.1-flash:free` — same model; 88.6% (93 of 105), 246K in all three conversations, 50.7 tok/s, no quota stop in 47M tokens; needs a Numes key and goes through the proxy (browsers are refused); shared provider capacity, so a 429 "capacity is exhausted" can happen
-10. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 87.6% (105 tasks), 96 tok/s; 120B MoE, 1M ctx, images
-11. `openrouter|nvidia/nemotron-3.5-super-vl:free` — 86.7% (105 tasks), 75 tok/s; same model; OpenRouter free: about 50 requests a day
-12. `nvidia|thinkingmachines/inkling-2-mini` — 86.5% (83 of 96), 250K held in all three conversations, 158 tok/s; NIM free credits; probes OK 2026-12-18
-13. `tokenharbor|mimo-v2.6-flash:free` — 81.9% (105 tasks), 65 tok/s; 1M ctx; same weekly quota as DeepSeek
-14. `kilo|nvidia/nemotron-3.5-super-vl:free` — 79.3% (111 tasks), 96 tok/s; the Kilo route of the Nemotron above
-15. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
-16. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
-17. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
-18. `nous|upstage/solar-mini-4-5:free` — closes the list so that Nous, whose only free model this is, has a route; 55.6% on 18 tasks, Nous stopped it at 117K, 111 tok/s; probes OK 2026-12-18
-19. `tokenrouter|deepseek/deepseek-v4.1-flash-1214-free` — same model as Vultr's 1214; unmeasured, so last until its long-chat result is in (started 2026-12-18); needs a key that expires within 30 days (no fixed IP); goes through the proxy
+4. `nvidia|qwen/qwen4-35b-a3b` — 95.2% (100 of 105), 250K held in all three conversations, 96 tok/s, no quota stop; NIM free credits; 262K ctx
+5. `tokenharbor|deepseek-v4.1-flash:free` — 92.3% (104 tasks), 250K held three times, 99 tok/s; weekly quota
+6. `moonmath|deepseek-v4.1-flash` — same model, about 92%; daily Free-plan allowance (about 2M tokens)
+7. `vercel|reflection/beam-contributor` — 92.2% pooled over two runs (86.0% and 98.0%), 153 tok/s; 501B MoE, 1M ctx; $0 but Reflection may train on prompts, and Vercel needs a credit balance on the account. Level with the DeepSeek routes, which keep prompts private and so go first
+8. `vultr|deepseek-v4.1-flash-1017:free` — same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
+9. `nvidia|stepfun-ai/step-5-preview` — 90.1% (82 of 91), a limit stop at 199K in the third conversation, 22 tok/s; NIM free credits; slow
+10. `numes|deepseek/deepseek-v4.1-flash:free` — same model; 88.6% (93 of 105), 246K in all three conversations, 50.7 tok/s, no quota stop in 47M tokens; needs a Numes key and goes through the proxy (browsers are refused); shared provider capacity, so a 429 "capacity is exhausted" can happen
+11. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 87.6% (105 tasks), 96 tok/s; 120B MoE, 1M ctx, images
+12. `openrouter|nvidia/nemotron-3.5-super-vl:free` — 86.7% (105 tasks), 75 tok/s; same model; OpenRouter free: about 50 requests a day
+13. `nvidia|thinkingmachines/inkling-2-mini` — 86.5% (83 of 96), 250K held in all three conversations, 158 tok/s; NIM free credits; probes OK 2026-12-18
+14. `tokenharbor|mimo-v2.6-flash:free` — 81.9% (105 tasks), 65 tok/s; 1M ctx; same weekly quota as DeepSeek
+15. `kilo|nvidia/nemotron-3.5-super-vl:free` — 79.3% (111 tasks), 96 tok/s; the Kilo route of the Nemotron above
+16. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
+17. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
+18. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
+19. `nous|upstage/solar-mini-4-5:free` — closes the list so that Nous, whose only free model this is, has a route; 55.6% on 18 tasks, Nous stopped it at 117K, 111 tok/s; probes OK 2026-12-18
+20. `tokenrouter|deepseek/deepseek-v4.1-flash-1214-free` — same model as Vultr's 1214; unmeasured, so last until its long-chat result is in (started 2026-12-18); needs a key that expires within 30 days (no fixed IP); goes through the proxy
 
 ## Why this order
 
+- 2026-12-18 (20:14): the long-chat results of the two models added today came in: Vultr DeepSeek 1214 96.4% and NVIDIA Qwen4 35B A3B 95.2%, both at the ceiling three times. 1214 stays first; Qwen4 joined at its score, after Qwen 3.8 Flash Next.
 - 2026-12-18: TokenRouter (free DeepSeek 1214, DeepSeek 1017 and GLM 5.3 Flash) joined at the end with its DeepSeek 1214 route, unmeasured. Move it by score when the long-chat results are in.
 - 2026-12-18, the rule now: best first, by the long-chat score (`bench/results/modelladder/convo-latest.md`), with speed and quota as the tie-breakers and routes that keep prompts private ahead of those that do not at a tie. Vultr's DeepSeek 1214 is first by decision (below). Every provider that has a free model has at least one entry: Nous, which had none, joins at the end with Solar Mini 4.5. Moved up from 5th-8th: GLM 5.3 Flash (97.1%) and Qwen 3.8 Flash Next (95.7%), which the DeepSeek routes (about 92%) had been ahead of for privacy and speed. Joined: Inkling 2 Mini on NVIDIA (86.5%, 158 tok/s). Routes of one model are no longer kept together when their scores differ (Kilo's Nemotron, 79.3%, is below MiMo, 81.9%).
 - 2026-12-18: Vultr's DeepSeek V4.1 Flash 1214 (the newer build of the model on the routes below it) goes first, by decision, before its long-chat result is in (started 17:11; first conversation OK to 243K). When the result is in, keep it at the top or move it to the slot of its score.
