@@ -155,3 +155,27 @@ describe('mergeBranches when every conflict is kept as ours', () => {
         expect(r.commits.get(r.branches.main)!.files['doc.txt']).toBe(doc.replace('b', 'B-main'));
     });
 });
+
+describe('mergeBranches keeps file modes', () => {
+    // The fake GitHub has no modes: this one reports files ending .sh as executable and .lnk as symlinks, and keeps the trees it is asked to create.
+    async function withModes() {
+        const r = await fakeRepo(), trees: any[] = [];
+        const call: typeof r.call = async (m, p, b) => {
+            const res = await r.call(m, p, b);
+            if (m === 'POST' && p.endsWith('/git/trees')) trees.push(b.tree);
+            if (m === 'GET' && p.includes('/git/trees/') && res.json?.tree) for (const e of res.json.tree) e.mode = e.path.endsWith('.sh') ? '100755' : e.path.endsWith('.lnk') ? '120000' : '100644';
+            return res;
+        };
+        return { r, call, trees };
+    }
+    it('an executable or a symlink that only they changed stays one, and a merged executable keeps ours', async () => {
+        const { r, call, trees } = await withModes();
+        await r.commit('base', { 'doc.txt': doc, 'run.sh': L('a', 'b', 'c', 'd', 'e', 'f', 'g'), 'new.sh': 'echo 1', 'link.lnk': 'a' }, null);
+        await r.commit('main1', { 'doc.txt': doc.replace('b', 'B-main'), 'run.sh': L('A', 'b', 'c', 'd', 'e', 'f', 'g'), 'new.sh': 'echo 1', 'link.lnk': 'a' }, 'base');
+        await r.commit('feat1', { 'doc.txt': doc.replace('b', 'B-feat'), 'run.sh': L('a', 'b', 'c', 'd', 'e', 'f', 'G'), 'new.sh': 'echo 2', 'link.lnk': 'b' }, 'base');
+        r.branches.main = 'main1'; r.branches.feat = 'feat1';
+        expect(await mergeBranches(call, 'o/r', 'main', 'feat', { resolutions: { 'doc.txt': 'ours' } })).toMatchObject({ ok: true, how: 'client' });
+        const modes = Object.fromEntries(trees.flat().map((e: any) => [e.path, e.mode]));
+        expect(modes).toEqual({ 'run.sh': '100755', 'new.sh': '100755', 'link.lnk': '120000' });
+    });
+});

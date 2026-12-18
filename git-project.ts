@@ -50,14 +50,17 @@ export function advance(b: GitBinding, sha: string, changes: Record<string, Uint
     return { ...b, base: sha, files };
 }
 
-// path -> blob sha of every tracked file in a commit.
-export async function remoteFiles(call: GhCall, repo: string, commit: string): Promise<Record<string, string>> {
+// path -> blob sha of every tracked file in a commit, and the mode of each one that is not a plain file (an executable, a symlink).
+export async function remoteTree(call: GhCall, repo: string, commit: string): Promise<{ files: Record<string, string>; modes: Record<string, string> }> {
     const c = await need(call, 'GET', `/repos/${repo}/git/commits/${commit}`);
     const t = await need(call, 'GET', `/repos/${repo}/git/trees/${c.tree.sha}?recursive=1`);
     if (t.truncated) throw new Error('This repository is too large to list through the GitHub API (over 100,000 files or 7 MB of tree)');
-    const out: Record<string, string> = {};
-    for (const e of t.tree) if (e.type === 'blob' && tracked(e.path)) out[e.path] = e.sha;
-    return out;
+    const files: Record<string, string> = {}, modes: Record<string, string> = {};
+    for (const e of t.tree) if (e.type === 'blob' && tracked(e.path)) { files[e.path] = e.sha; if (typeof e.mode === 'string' && e.mode !== '100644') modes[e.path] = e.mode; }
+    return { files, modes };
+}
+export async function remoteFiles(call: GhCall, repo: string, commit: string): Promise<Record<string, string>> {
+    return (await remoteTree(call, repo, commit)).files;
 }
 
 export async function branchHead(call: GhCall, repo: string, branch: string): Promise<string | null> {
