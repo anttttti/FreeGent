@@ -6,6 +6,8 @@
 // `this` (the element that has the attribute), `this.value`, `this.checked`, `event`, or a bare name (a function name, for the generic actions below). `name` is an action of this file or a global function.
 // Anything else is refused when it is read, and said once on the console.
 
+import { getPrivacyLevel } from './privacy.js';
+
 export type ActionArg = string | number | boolean | null | Event | Element;
 interface Call { name: string; optional: boolean; args: Array<{ kind: 'lit'; v: string | number | boolean | null } | { kind: 'this' } | { kind: 'value' } | { kind: 'checked' } | { kind: 'event' } | { kind: 'ident'; v: string }> }
 
@@ -64,6 +66,17 @@ const ACTIONS: Record<string, (el: Element, ev: Event, ...a: any[]) => unknown> 
     setValueOf: (_el, _ev, id: string, v: unknown) => { const e = document.getElementById(id) as HTMLInputElement | null; if (e) e.value = String(v ?? ''); },
     setStored: (el, _ev, key: string, v: unknown) => { try { localStorage.setItem(key, String(v ?? '').trim()); } catch { /* storage blocked */ } void el; },
     preventDefault: (_el, ev) => ev.preventDefault(),
+    /** A held remote image (chat-render.ts _remoteImageChips): the click is the user's choice to send that request. Not at Local privacy, whatever the markup says. */
+    loadRemoteImage: (el) => {
+        const url = el.getAttribute('data-remote-src') ?? '';
+        let ok = false; try { ok = /^https?:$/.test(new URL(url).protocol) && getPrivacyLevel() !== 'local'; } catch { /* not a URL */ }
+        if (!ok) return;
+        const img = document.createElement('img');
+        img.referrerPolicy = 'no-referrer';   // the address is the one thing the host is told; not the page it is shown on
+        img.alt = el.getAttribute('data-alt') ?? '';
+        img.src = url;
+        el.replaceWith(img);
+    },
     closeInputModelPicker: () => document.getElementById('input-model-picker')?.classList.remove('picker-open'),
 };
 export const _actionNames = (): string[] => Object.keys(ACTIONS);

@@ -397,11 +397,12 @@ export function renderMarkdown(text: any): any {
             // Sanitize before setting innerHTML — DOMPurify strips injected scripts and
             // event handlers while preserving benign HTML. ADD_ATTR keeps target="_blank"
             // that the replace below adds. Falls back to HTML-escaped text if DOMPurify absent.
-            // At Local privacy a remote image would be fetched by the browser itself, which the fetch guard cannot see: its address and the URL's query go to a public host (codex R912).
-            const local = typeof DOMPurify !== 'undefined' && getPrivacyLevel() === 'local';
-            if (local) DOMPurify.addHook('afterSanitizeAttributes', _dropRemoteMedia);
+            // A remote image would be fetched by the browser itself, which the fetch guard cannot see: its address, and the query of the URL, go to a public host, and a model that has read untrusted text can
+            // write chat content into that URL (codex R912). At every level such an image becomes a chip that says so; a click loads it, except at Local privacy.
+            if (typeof DOMPurify !== 'undefined') DOMPurify.addHook?.('afterSanitizeAttributes', _holdRemoteMedia);
             // Message HTML cannot carry an event handler of ours: a data-on* attribute is run by inline-actions.ts as a call of a global function of the app, and DOMPurify lets data-* through.
-            const _dropActions = (_node: any, data: any) => { if (/^data-on/i.test(String(data?.attrName ?? ''))) data.keepAttr = false; };
+            // Nor the marker of a held image or its chip's fields: only the hook above and _remoteImageChips set them.
+            const _dropActions = (_node: any, data: any) => { if (/^data-(on|fg-remote|remote-src|alt$)/i.test(String(data?.attrName ?? ''))) data.keepAttr = false; };
             if (typeof DOMPurify !== 'undefined') DOMPurify.addHook?.('uponSanitizeAttribute', _dropActions);
             // data-tab-name marks the step panes the saved copy may trim (request-trim.ts): message HTML cannot carry it (Z015).
             let html: string;
@@ -409,7 +410,8 @@ export function renderMarkdown(text: any): any {
                 html = (typeof DOMPurify !== 'undefined')
                     ? DOMPurify.sanitize(raw, { ADD_ATTR: ['target'], FORBID_ATTR: ['data-tab-name'] })
                     : escapeHtml(raw);
-            } finally { if (local) DOMPurify.removeHook('afterSanitizeAttributes'); if (typeof DOMPurify !== 'undefined') DOMPurify.removeHook?.('uponSanitizeAttribute'); }
+            } finally { if (typeof DOMPurify !== 'undefined') { DOMPurify.removeHook?.('afterSanitizeAttributes'); DOMPurify.removeHook?.('uponSanitizeAttribute'); } }
+            if (html.includes('data-fg-remote')) html = _remoteImageChips(html);
             // Every link opens in a new tab without the opener, whatever order DOMPurify left its attributes in (target before href used to miss the rel).
             html = html.replace(/<a(\s(?:"[^"]*"|'[^']*'|[^>"'])*)?>/gi, (_m: string, attrs = '') => `<a${String(attrs).replace(/\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')} target="_blank" rel="noopener noreferrer">`);
             // Restore pre-rendered math (%%FWMATH0%% placeholders survive DOMPurify as text)
@@ -430,13 +432,55 @@ export function renderMarkdown(text: any): any {
         .join('');
 }
 
+/** The public address `u` names as the browser reads it, or '' when it is not one. Tabs and newlines inside the URL and leading control characters or spaces go, and https:host (no slashes) from an http page is still the host.
+ *  The page may be http or https: against an https page `http:host/p.png` is the remote host, against an http page it is a path on this one, so both bases are tried (the page's own first: it is the one that applies). */
+export function _remoteUrl(u: string): string {
+    const t = u.replace(/[\t\n\r]/g, '').replace(/^[\0-\x20]+/, '');
+    let page = 'http:'; try { if (location.protocol === 'https:') page = 'https:'; } catch { /* no page */ }
+    for (const b of [`${page}//x`, 'http://x', 'https://x']) { const p = new URL(t, b); if ((p.protocol === 'http:' || p.protocol === 'https:') && !isLocalAddress(p.hostname)) return p.href; }
+    return '';
+}
+
+/** DOMPurify's afterSanitizeAttributes hook: a remote <img> keeps its address in data-fg-remote (see _remoteImageChips), then everything remote is dropped as in _dropRemoteMedia. */
+export function _holdRemoteMedia(node: any): void {
+    if (node.nodeName === 'IMG') {
+        const first = node.getAttribute('src') || String(node.getAttribute('srcset') ?? '').split(',')[0].trim().split(/\s+/)[0];
+        let url = ''; try { url = first ? _remoteUrl(first) : ''; } catch { /* unparsable: dropped below, no chip */ }
+        if (url) node.setAttribute('data-fg-remote', url);
+    }
+    _dropRemoteMedia(node);
+}
+
+/** The text a held image's chip shows on hover: what the policy does, and the request a click would send. */
+export function _remoteImageTitle(url: string, level: string): string {
+    let host = ''; try { host = new URL(url).host; } catch { /* shown as is */ }
+    const sent = `The request: GET ${url}\nIt goes from your browser to ${host || 'that host'}, which sees your IP address, the time and everything in that address, including any text after the "?".`;
+    return level === 'local'
+        ? `Remote image blocked. Privacy level Local: images from public hosts are never loaded, so nothing is sent.\n${sent.replace('The request:', 'Loading it would send:')}`
+        : `Remote image not loaded. FreeGent does not fetch images from other hosts until you click: a model that has read an untrusted page or file can write your chat into the address of an image.\n${sent}\nClick to load it.`;
+}
+
+/** The sanitized HTML with every held <img data-fg-remote> replaced by a chip: a button that loads it (loadRemoteImage in inline-actions.ts), at Local privacy a label that cannot. */
+function _remoteImageChips(html: string): string {
+    const t = document.createElement('template');
+    t.innerHTML = html;   // inert: nothing is fetched
+    const level = getPrivacyLevel();
+    for (const img of Array.from(t.content.querySelectorAll('img[data-fg-remote]'))) {
+        const url = img.getAttribute('data-fg-remote') ?? '';
+        let host = ''; try { host = new URL(url).host; } catch { img.remove(); continue; }
+        const alt = (img.getAttribute('alt') ?? '').slice(0, 80);
+        const chip = document.createElement(level === 'local' ? 'span' : 'button');
+        chip.className = 'fg-remote-img';
+        chip.title = _remoteImageTitle(url, level);
+        chip.textContent = `${level === 'local' ? 'Image blocked' : 'Load image'} · ${alt ? `${alt} · ` : ''}${host}`;
+        if (level !== 'local') { chip.setAttribute('type', 'button'); chip.setAttribute('data-onclick', 'loadRemoteImage(this)'); chip.setAttribute('data-remote-src', url); chip.setAttribute('data-alt', alt); }
+        img.replaceWith(chip);
+    }
+    return t.innerHTML;
+}
+
 export function _dropRemoteMedia(node: any): void {
-    // As the browser reads it: tabs and newlines inside the URL and leading control characters or spaces go, and https:host (no slashes) from an http page is still the host.
-    // The page may be http or https: against an https page `http:host/p.png` is the remote host, against an http page it is a path on this one, so both bases are tried.
-    const isRemote = (u: string) => { try {
-        const t = u.replace(/[\t\n\r]/g, '').replace(/^[\0-\x20]+/, '');
-        return ['http://x', 'https://x'].some(b => { const p = new URL(t, b); return (p.protocol === 'http:' || p.protocol === 'https:') && !isLocalAddress(p.hostname); });
-    } catch { return true; } };
+    const isRemote = (u: string) => { try { return !!_remoteUrl(u); } catch { return true; } };
     for (const a of ['src', 'srcset', 'poster']) {
         const v = node.getAttribute?.(a);
         if (!v) continue;
@@ -566,7 +610,7 @@ export function patchChildren(from: Node, to: Node): void {
 }
 
 /** The text selected inside `el` and where it starts, for selecting it again in the element that replaces `el`. */
-function _selectionIn(el: Element | null): { text: string; start: number } | null {
+export function _selectionIn(el: Element | null): { text: string; start: number } | null {
     const sel = window.getSelection();
     if (!el || !sel?.rangeCount || sel.isCollapsed) return null;
     const range = sel.getRangeAt(0);
@@ -576,7 +620,7 @@ function _selectionIn(el: Element | null): { text: string; start: number } | nul
     before.setEnd(range.startContainer, range.startOffset);
     return { text: range.toString(), start: before.toString().length };
 }
-function _reselectIn(el: Element, saved: { text: string; start: number }): void {
+export function _reselectIn(el: Element, saved: { text: string; start: number }): void {
     const full = el.textContent ?? '';
     // The occurrence nearest to where it was: the final render can add or drop a little text before it.
     let at = -1;

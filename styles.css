@@ -2031,3 +2031,9 @@ body.preview-mode .help-btn { display: none; }
 .fg-git-diff, .fg-git-hunk pre { font-size: 11px; max-height: 200px; overflow: auto; margin: 2px 0 6px; padding: 6px; background: rgba(127,127,127,.12); white-space: pre-wrap; }
 .fg-git-conflict { border-top: 1px solid var(--border); padding: 6px 0; }
 .fg-git-hunk { margin: 4px 0; }
+
+/* A remote image in a reply that has not been loaded (chat-render.ts _remoteImageChips): a chip, its tooltip says what loading sends. */
+.fg-remote-img { display: inline-block; max-width: 100%; margin: 2px 0; padding: 3px 10px; border: 1px dashed var(--border, #888); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 0.85em; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; opacity: 0.85; }
+button.fg-remote-img { cursor: pointer; }
+button.fg-remote-img:hover, button.fg-remote-img:focus-visible { opacity: 1; border-style: solid; }
+span.fg-remote-img { cursor: help; }
