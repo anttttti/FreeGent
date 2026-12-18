@@ -78,7 +78,7 @@ describe('the callers pass it', () => {
 });
 
 // codex R209: the image-input 404, the gone 401/404 and the configured fallback rotated without the session's tool-format lock.
-describe('every rotation keeps the tool format the session started with', () => {
+describe('every rotation keeps the tool format the session started with while a model of that format is free', () => {
     const FN = 'nvidia|fn-tag-model', NATIVE = 'groq|native-model', FN2 = 'kilo|fn-tag-two';
     let saved: any;
     beforeEach(() => { const W: any = window; saved = W.getModelToolFormat; W.getModelToolFormat = (_p: string, m: string) => /fn-tag/.test(m) ? 'fn-tag' : 'openai'; });

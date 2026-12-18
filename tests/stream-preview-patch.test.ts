@@ -1,6 +1,6 @@
 // The streaming reply is re-rendered several times a second. It is patched in place, so text the reader has selected stays selected.
 import { describe, it, expect } from 'vitest';
-import { patchChildren } from '../chat-render';
+import { patchChildren, _selectionIn, _reselectIn } from '../chat-render';
 
 const patch = (el: HTMLElement, html: string) => { const t = document.createElement('template'); t.innerHTML = html; patchChildren(el, t.content); };
 
@@ -24,5 +24,37 @@ describe('patchChildren', () => {
         expect(el.querySelector('p')!.firstChild).toBe(text);
         expect(String(getSelection())).toBe('first');
         el.remove();
+    });
+});
+
+describe('a selection when the final render replaces the preview', () => {
+    const select = (html: string, pick: (el: HTMLElement) => [Node, number, Node, number]) => {
+        const el = document.body.appendChild(document.createElement('div'));
+        el.innerHTML = html;
+        const [a, i, b, j] = pick(el), range = document.createRange();
+        range.setStart(a, i); range.setEnd(b, j);
+        getSelection()!.removeAllRanges(); getSelection()!.addRange(range);
+        const saved = _selectionIn(el);
+        el.remove();
+        return saved;
+    };
+    const into = (html: string, saved: { text: string; start: number }) => {
+        const el = document.body.appendChild(document.createElement('div'));
+        el.innerHTML = html;
+        getSelection()!.removeAllRanges();
+        _reselectIn(el, saved);
+        const got = String(getSelection());
+        el.remove();
+        return got;
+    };
+    const saved = () => select('<p>one two three</p>', el => { const t = el.querySelector('p')!.firstChild!; return [t, 4, t, 7]; })!;
+    it('is found again when the markup around it changed', () => {
+        expect(into('<p>one <strong>two</strong> three</p>', saved())).toBe('two');
+    });
+    it('takes the occurrence nearest to where it was', () => {
+        expect(into('<p>one two three</p><p>and two again</p>', saved())).toBe('two');
+    });
+    it('selects nothing when the text is gone', () => {
+        expect(into('<p>something else</p>', saved())).toBe('');
     });
 });
