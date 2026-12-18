@@ -57,6 +57,7 @@ export const DEFAULT_MAIN_MODELS_DATA: string[] = [
     "tokenharbor|deepseek-v4.1-flash:free",
     "moonmath|deepseek-v4.1-flash",
     "vultr|deepseek-v4.1-flash-1017:free",
+    "numes|deepseek/deepseek-v4.1-flash:free",
     "vercel|reflection/beam-contributor",
     "nvidia|z-ai/glm-5.3-flash",
     "vultr|qwen3.8-flash-next:free",

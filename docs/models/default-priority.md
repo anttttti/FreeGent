@@ -9,20 +9,22 @@ Each line is `provider|model` in backticks, then the reason for its place. The m
 1. `tokenharbor|deepseek-v4.1-flash:free` — weekly quota
 2. `moonmath|deepseek-v4.1-flash` — daily Free-plan allowance (about 2M tokens)
 3. `vultr|deepseek-v4.1-flash-1017:free` — same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
-4. `vercel|reflection/beam-contributor` — 501B MoE, 1M ctx; $0 but Reflection may train on prompts; Vercel needs a credit balance on the account (92% in two runs, 150 tok/s)
-5. `nvidia|z-ai/glm-5.3-flash` — NIM free credits; slow (36 tok/s)
-6. `vultr|qwen3.8-flash-next:free` — 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
-7. `nvidia|stepfun-ai/step-5-preview` — NIM free credits; slow (22 tok/s)
-8. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 120B MoE, 1M ctx, images
-9. `openrouter|nvidia/nemotron-3.5-super-vl:free` — same model; OpenRouter free: about 50 requests a day
-10. `kilo|nvidia/nemotron-3.5-super-vl:free`
-11. `tokenharbor|mimo-v2.6-flash:free` — 1M ctx; same weekly quota as DeepSeek
-12. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
-13. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
-14. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
+4. `numes|deepseek/deepseek-v4.1-flash:free` — same model; 88.6% (93 of 105), 246K in all three conversations, 50.7 tok/s, no quota stop in 47M tokens; needs a Numes key and goes through the proxy (browsers are refused); shared provider capacity, so a 429 "capacity is exhausted" can happen
+5. `vercel|reflection/beam-contributor` — 501B MoE, 1M ctx; $0 but Reflection may train on prompts; Vercel needs a credit balance on the account (92% in two runs, 150 tok/s)
+6. `nvidia|z-ai/glm-5.3-flash` — NIM free credits; slow (36 tok/s)
+7. `vultr|qwen3.8-flash-next:free` — 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
+8. `nvidia|stepfun-ai/step-5-preview` — NIM free credits; slow (22 tok/s)
+9. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 120B MoE, 1M ctx, images
+10. `openrouter|nvidia/nemotron-3.5-super-vl:free` — same model; OpenRouter free: about 50 requests a day
+11. `kilo|nvidia/nemotron-3.5-super-vl:free`
+12. `tokenharbor|mimo-v2.6-flash:free` — 1M ctx; same weekly quota as DeepSeek
+13. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
+14. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
+15. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
 
 ## Why this order
 
+- 2026-12-18: Numes' DeepSeek V4.1 Flash joined, after Vultr's route of the same model. It had been measured on 2026-12-07 (88.6%, 50.7 tok/s, 246K held three times, no quota stop) and never given a place. The other Numes model, Ergo 1.0 (100% on 58 tasks, 10.5 tok/s, stopped at 164K), stays out for its speed.
 - Default priority list for new users, and for Settings → Model Priority → Defaults. Entries for providers without a key are skipped, so listing them costs nothing. (Kilo's free models needed no key until 2026-10; every one of them now answers only with a valid Kilo key.)
 - Order: quality tiers, best first. Within a tier, one model's providers sit together so a rate limit on one moves to another provider's quota. OpenRouter appears only a few times: its free tier is ~50 requests/day per account.
 - Inkling is not here: inkling:free is 404 on Kilo and 403 "agentic harnesses only" on OpenRouter (rechecked 2026-10-06); inkling-small:free is 403 "agentic harnesses only" too (2026-11-01).
