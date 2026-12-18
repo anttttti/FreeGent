@@ -42,6 +42,7 @@ export default defineConfig({
           { text: 'Default providers', link: '/models/providers' },
           { text: 'Model catalog', link: '/models/catalog' },
           { text: 'Default priority list', link: '/models/default-priority' },
+          { text: 'Ladder results', link: '/models/ladder-results' },
           { text: 'Access without your own key', link: '/models/access' },
           { text: 'Keep your keys safe', link: '/models/key-safety' },
           { text: 'Fallbacks and retries', link: '/models/rotation' },
