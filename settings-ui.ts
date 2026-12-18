@@ -1178,8 +1178,12 @@ let _priorityLastClicked: string | null = null;
 // Fix: on touch devices, omit draggable="" and use touchstart/touchmove/touchend
 // on a dedicated drag handle element for reordering.
 // navigator.maxTouchPoints is undefined on iOS ≤12 (Safari 13+ only); rely on ontouchstart.
-const _isTouchDevice: boolean = typeof window !== 'undefined'
-    && 'ontouchstart' in window;
+// Not 'a browser that reports touch support': a touchscreen laptop does, and its mouse then had no row to drag. Only where the main pointer is a finger (no hover, coarse) the rows
+// give way to the handle; a mouse or trackpad as the main pointer keeps draggable rows, the touch handle is for the rest.
+function _isTouchDevice(): boolean {
+    if (typeof window === 'undefined' || !('ontouchstart' in window)) return false;
+    try { return !window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return true; }
+}
 
 interface _TouchDragState {
     containerId: string;
@@ -1381,7 +1385,7 @@ function _renderPriorityList(containerId: any, list: any) {
         // On touch devices, draggable="true" on the row intercepts all child touch
         // events, making the ↑/↓ buttons unresponsive (iOS Safari bug).
         // Instead: omit draggable and use a touch-drag handle with touchstart/touchmove/touchend.
-        if (_isTouchDevice) {
+        if (_isTouchDevice()) {
             html += `<div class="model-priority-row${rankCls}${pausedCls}${selectedCls}" data-idx="${i}"
             data-onclick="_priorityRowClick(event,${jsArg(key)})"
             data-ontouchmove="_priorityTouchMove(event)"
