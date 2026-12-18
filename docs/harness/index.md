@@ -23,4 +23,4 @@ A behaviour change of the agent loop that has not been measured yet ships off, b
 | `syntax_recheck` | a file the run changed that still does not parse after the first COMPLETED bounce bounces the next COMPLETED too, up to 3 times (default: the second COMPLETED passes) |
 | `workers_deadline` | `run_workers` is stopped after 60 minutes: the turn's Stop is pulled and the call answers with an error naming the limit |
 
-Since 2026-12-12 a turn stops waiting after 2 hours of cloud rate-limit (429) waits without any switch (it was the `retry_budget` experiment); `FG_EXPERIMENTS=no_retry_budget` turns that off.
+A chat someone is watching stops when every selected model is unavailable for more than 10 minutes, and says when the first one is back. Unattended runs (Autopilot, `/goal`, headless) stop after 2 hours of cloud rate-limit (429) waits in a turn. `FG_EXPERIMENTS=no_retry_budget` turns both limits off for rate limits.

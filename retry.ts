@@ -415,7 +415,7 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
     // runs. A cloud 429 is bounded separately (CLOUD_429_WAIT_LIMIT_MS, 2 hours of waiting in a turn).
     let _sameEpWaitedMs = 0;
     const _boundedWait = (ms: number, ep: any, e: any, is429: boolean, isCustom: boolean): number | false => {
-        if (!isCustom && ms > maxWaitMs) return false;
+        if (!isCustom && ms > maxWaitMs && !(is429 && runtime.experiment('no_retry_budget'))) return false;
         if (is429 && !isCustom) {
             // A cloud quota says when to come back, so the wait itself is honoured; but a turn that has waited hours on 429s alone is not going to be served (ZE45). The experiment `no_retry_budget` turns the cap off.
             if (runtime.experiment('no_retry_budget')) return ms;   // on by default since 2026-12-12 (it was the `retry_budget` experiment); this switch is the way back

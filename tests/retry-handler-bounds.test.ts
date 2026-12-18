@@ -386,6 +386,12 @@ describe('a wait longer than the caller allows', () => {
     it('ends the retries', () => {
         expect(wait('cap-long', 45 * 60_000, { maxWaitMs: 10 * 60_000 })).toBe(false);
     });
+    it('the no_retry_budget experiment still waits it out', async () => {
+        const { runtime } = await import('../runtime.ts');
+        const spy = vi.spyOn(runtime, 'experiment').mockImplementation((n: string) => n === 'no_retry_budget');
+        try { expect(wait('cap-experiment', 45 * 60_000, { maxWaitMs: 10 * 60_000 })).toBeGreaterThanOrEqual(45 * 60_000); }
+        finally { spy.mockRestore(); }
+    });
     it('a shorter one is waited out, and without a limit so is the long one', () => {
         expect(wait('cap-short', 30_000, { maxWaitMs: 10 * 60_000 })).toBeGreaterThanOrEqual(30_000);
         expect(wait('cap-none', 45 * 60_000, {})).toBeGreaterThanOrEqual(45 * 60_000);

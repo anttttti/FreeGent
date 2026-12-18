@@ -2032,9 +2032,10 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     thinkTask.abort(); continue;
                 }
                 const _allPool = getActiveMainModelList();
-                if (_attended() && !isCustomEndpoint(_oEp) && _allPool.length) {
+                const _usable = _allPool.filter(_takesTools);   // a free model that takes no tools is no way out
+                if (_attended() && !isCustomEndpoint(_oEp) && _usable.length && !runtime.experiment('no_retry_budget')) {
                     // Someone is watching: a reset hours or days away is something to say, not to sleep through.
-                    const [_soonMs, _soonKey] = _allPool.map(k => [_unavailableMs(k), k] as const).sort((a, b) => a[0] - b[0])[0];
+                    const [_soonMs, _soonKey] = _usable.map(k => [_unavailableMs(k), k] as const).sort((a, b) => a[0] - b[0])[0];
                     if (_soonMs > ATTENDED_MAX_WAIT_MS) throw new Error(`None of your selected models can answer right now: each one has reached a usage limit or is unavailable. The first one back is ${_soonKey}, in ${fmtDelay(_soonMs)}. Turn on another model in Settings → Models, or try again then.`);
                 }
                 const _minWaitSec = _allPool.length > 0 ? Math.min(..._allPool.map(k => getCooldownRemaining(k)).filter(r => r > 0)) : 0;
