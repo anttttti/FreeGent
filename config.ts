@@ -289,6 +289,7 @@ function getVercelKey()      { return ls('fg_vercel_key'); }
 function getMoonmathKey()         { return ls(KEYS.MOONMATH_KEY); }
 function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
 function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
+function getTokenRouterKey() { return ls(KEYS.TOKENROUTER_KEY); }
 function getVultrKey()      { return ls(KEYS.VULTR_KEY); }
 function getNousKey()        { return ls('fg_nous_key'); }
 function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
@@ -888,6 +889,7 @@ const _CF_PROVIDER_ENV: Record<string, string> = {
     moonmath:    'MOONMATH_API_KEY',
     requesty:    'REQUESTY_API_KEY',
     numes:       'NUMES_API_KEY',
+    tokenrouter: 'TOKENROUTER_API_KEY',
     vultr:       'VULTR_API_KEY',
     kilo:        'KILO_API_KEY',
     tavily:      'TAVILY_API_KEY',
@@ -1008,6 +1010,7 @@ export function specHasKey(spec: string): boolean {
     if (provider === 'moonmath')    return _k(getMoonmathKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.moonmath];
     if (provider === 'requesty')    return _k(getRequestyKey)  || !!_cfWorkerKeys[_CF_PROVIDER_ENV.requesty];
     if (provider === 'numes')       return _k(getNumesKey)     || !!_cfWorkerKeys[_CF_PROVIDER_ENV.numes];
+    if (provider === 'tokenrouter') return _k(getTokenRouterKey) || !!_cfWorkerKeys[_CF_PROVIDER_ENV.tokenrouter];
     if (provider === 'vultr')       return _k(getVultrKey)     || !!_cfWorkerKeys[_CF_PROVIDER_ENV.vultr];
     if (provider === 'openai')      return _k(getOAIKey);
     return true; // unknown provider — don't filter
@@ -1476,7 +1479,7 @@ Object.assign(window, {
     getGeminiKey, getGeminiModel,
     getOAIUrl, getOAIKey, getOAIModel, getOAIContextTokens, getEndpointContextTokens,
     getGroqKey,
-    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getVultrKey, getNousKey,
+    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getTokenRouterKey, getVultrKey, getNousKey,
     getSearchProvider, getThinkingLevel, thinkingLevelBudget, getTemperature,
     getTopP, getTopK, getMinP, getPresencePenalty, getRepetitionPenalty, getSamplingParams,
     getTavilyKey, getHFKey, getSearchProxy, getEffectiveProxy, getLocalApiProxy,

@@ -24,9 +24,11 @@ Each line is `provider|model` in backticks, then the reason for its place. The m
 16. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
 17. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
 18. `nous|upstage/solar-mini-4-5:free` — closes the list so that Nous, whose only free model this is, has a route; 55.6% on 18 tasks, Nous stopped it at 117K, 111 tok/s; probes OK 2026-12-18
+19. `tokenrouter|deepseek/deepseek-v4.1-flash-1214-free` — same model as Vultr's 1214; unmeasured, so last until its long-chat result is in (started 2026-12-18); needs a key that expires within 30 days (no fixed IP); goes through the proxy
 
 ## Why this order
 
+- 2026-12-18: TokenRouter (free DeepSeek 1214, DeepSeek 1017 and GLM 5.3 Flash) joined at the end with its DeepSeek 1214 route, unmeasured. Move it by score when the long-chat results are in.
 - 2026-12-18, the rule now: best first, by the long-chat score (`bench/results/modelladder/convo-latest.md`), with speed and quota as the tie-breakers and routes that keep prompts private ahead of those that do not at a tie. Vultr's DeepSeek 1214 is first by decision (below). Every provider that has a free model has at least one entry: Nous, which had none, joins at the end with Solar Mini 4.5. Moved up from 5th-8th: GLM 5.3 Flash (97.1%) and Qwen 3.8 Flash Next (95.7%), which the DeepSeek routes (about 92%) had been ahead of for privacy and speed. Joined: Inkling 2 Mini on NVIDIA (86.5%, 158 tok/s). Routes of one model are no longer kept together when their scores differ (Kilo's Nemotron, 79.3%, is below MiMo, 81.9%).
 - 2026-12-18: Vultr's DeepSeek V4.1 Flash 1214 (the newer build of the model on the routes below it) goes first, by decision, before its long-chat result is in (started 17:11; first conversation OK to 243K). When the result is in, keep it at the top or move it to the slot of its score.
 - 2026-12-18: Numes' DeepSeek V4.1 Flash joined, after Vultr's route of the same model. It had been measured on 2026-12-07 (88.6%, 50.7 tok/s, 246K held three times, no quota stop) and never given a place. The other Numes model, Ergo 1.0 (100% on 58 tasks, 10.5 tok/s, stopped at 164K), stays out for its speed.

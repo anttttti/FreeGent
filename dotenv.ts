@@ -52,6 +52,7 @@ const _PROVIDER_ENV_MAP: Array<[string, string]> = [
     ['REQUESTY_API_KEY',   'requesty'],
     ['NUMES_API_KEY',      'numes'],
     ['NUMES_AI_KEY',       'numes'],   // alias
+    ['TOKENROUTER_API_KEY','tokenrouter'],
     ['VULTR_API_KEY',      'vultr'],
     ['VULTR_INFERENCE_API_KEY', 'vultr'],   // alias (the name in Vultr's docs)
 ];

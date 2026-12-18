@@ -512,6 +512,7 @@ function _hostedEndpoint(provider: string, model: string): any {
         case 'vercel':      return { provider, url: 'https://ai-gateway.vercel.sh/v1/chat/completions',    key: getVercelKey(), model, proxy: viaProxy };
         case 'moonmath':    return { provider, url: 'https://zro.moonmath.ai/v1/chat/completions',          key: getMoonmathKey(), model, proxy: sp };
         case 'requesty':    return { provider, url: 'https://router.requesty.ai/v1/chat/completions',      key: getRequestyKey(), model, proxy: sp };
+        case 'tokenrouter': return { provider, url: 'https://api.tokenrouter.com/v1/chat/completions',     key: getTokenRouterKey(), model, proxy: viaProxy };
         case 'numes':       return { provider, url: 'https://api.numes.ai/api/v1/chat/completions',       key: getNumesKey(), model, proxy: viaProxy };
         case 'vultr':       return { provider, url: 'https://api.vultrinference.com/v1/chat/completions',    key: getVultrKey(), model, proxy: sp };
         case 'nous':        return { provider, url: 'https://inference-api.nousresearch.com/v1/chat/completions', key: getNousKey(), model, proxy: sp };

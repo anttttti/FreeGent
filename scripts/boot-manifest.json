@@ -360,6 +360,7 @@
    "getTemperature",
    "getThinkingLevel",
    "getTokenHarborKey",
+   "getTokenRouterKey",
    "getToolApproval",
    "getTopK",
    "getTopP",

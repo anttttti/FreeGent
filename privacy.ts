@@ -80,7 +80,7 @@ export const PRIVACY_LABELS: Record<PrivacyLevel, string> = { routed: 'Routed', 
 /** One-sentence explanations, shown as tooltips in the sidebar's Privacy menu. */
 export const PRIVACY_HELP: Record<PrivacyLevel, string> = {
     routed: 'Requests go through FreeGent\'s Cloudflare Worker (or your local server\'s proxy), which forwards them and stores nothing. Works with every provider and with web search and fetch.',
-    provider: 'Your browser calls the model providers directly. NVIDIA, Kilo, Numes and sites without CORS headers cannot be reached.',
+    provider: 'Your browser calls the model providers directly. NVIDIA, Kilo, Numes, TokenRouter and sites without CORS headers cannot be reached.',
     local: 'Only localhost and local-network addresses are reachable: local models and MCP servers on your network. Cloud providers, web search and fetch_url are refused.',
 };
 const LEVEL_NAME = PRIVACY_LABELS;
@@ -128,7 +128,7 @@ export function privacyBlockReason(target: string, level: PrivacyLevel, ctx: Pri
 }
 
 /** Providers whose API sends no CORS headers (checked 2026-10-18), so a browser cannot call them without the Worker. */
-const NO_BROWSER_CORS_PROVIDERS: ReadonlySet<string> = new Set(['nvidia', 'kilo', 'numes']);
+const NO_BROWSER_CORS_PROVIDERS: ReadonlySet<string> = new Set(['nvidia', 'kilo', 'numes', 'tokenrouter']);
 
 /** True when a model cannot be used at this level, so it should not enter the rotation. */
 export function providerBlockedByPrivacy(provider: string, level: PrivacyLevel, opts: { staticHost: boolean; url?: string }): boolean {

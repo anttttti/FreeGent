@@ -131,6 +131,16 @@ https://numes.ai/docs/quickstart — OpenAI-compatible gateway (api.numes.ai/api
 |---|---|---|---|---|---|---|---|---|---|
 | `deepseek/deepseek-v4.1-flash:free` | DeepSeek V4.1 Flash (Numes, free) | 2026-09 | 1048 | — | text | yes | yes | — | Free route via Numes; API key required; 1M context; streamed tool call verified 2026-12-06; shared provider capacity, so 429 "capacity is exhausted" happens |
 
+## TokenRouter (`tokenrouter`)
+
+https://tokenrouter.com/ — OpenAI-compatible gateway (api.tokenrouter.com/v1); the `-free` models need a key. Browsers on other origins get a 403 on the preflight, so calls go through the proxy. Plain chat and streamed tool calls checked 2026-12-18 (probe.py). The API sends no `x-ratelimit-*` headers and the free limits and window are not published: unmeasured. A key valid for more than 30 days needs a fixed IP for incoming requests, which the proxy (a Cloudflare Worker) cannot give, so the key must expire within 30 days and be replaced. Replies carry `reasoning_content`; whether it is accepted back is unknown, so it is not sent. Also listed free: `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` (8.7% in the long-chat test on Kilo), left out.
+
+| Model | Name | Released | Context | Params | Input | Tools | Thinking | Limits | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| `deepseek/deepseek-v4.1-flash-1214-free` | DeepSeek V4.1 Flash 1214 (TokenRouter, free) | 2026-12 | 1048 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
+| `deepseek/deepseek-v4.1-flash-1017-free` | DeepSeek V4.1 Flash 1017 (TokenRouter, free) | 2026-10 | 1048 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
+| `z-ai/glm-5.3-flash-free` | GLM 5.3 Flash (TokenRouter, free) | 2026-10 | 200 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
+
 ## Vultr (`vultr`)
 
 https://api.vultrinference.com/docs/models — OpenAI-compatible (api.vultrinference.com/v1); Authorization: Bearer. CORS echoes the page origin, so browsers call it directly. Limits (docs/concepts/limits, 2026-12-08): the two :free chat models allow 30 requests/min and 4 at once each, counted per model and subscription; a 429 carries Retry-After to the minute boundary. No token quota is published. Thinking comes back as message.reasoning / delta.reasoning (not reasoning_content).

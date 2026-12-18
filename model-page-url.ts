@@ -32,6 +32,8 @@ export function modelPageUrl(provider: string, model: string): string {
             return `https://zro.moonmath.ai/docs/models/${encodeURIComponent(model.replace(/^zro\//, ''))}`;
         case 'requesty':
             return `https://www.requesty.ai/models/${_path(model)}`;
+        case 'tokenrouter':
+            return 'https://tokenrouter.com/';
         case 'numes':
             return 'https://numes.ai/models';
         case 'vultr':

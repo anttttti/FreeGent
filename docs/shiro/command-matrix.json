@@ -10191,7 +10191,7 @@
     "exec-sandbox/bash-run.ts": "e0e37d2a22084c5a76f8ca70af14744ecc7a0f256bf71f8f72a026b08ebc9e9e",
     "exec-sandbox/channel.ts": "fd995057ec544b68e1746d301d22e2c7798741c4373676abbae16631c0073638",
     "exec-sandbox/entry.ts": "080469633e9566e00714305f3d8c0753849b62fbc3c6304003fc39dc9c6493f9",
-    "headless-runner.ts": "dfe198c95f0a23e0180047289b2f88c717545795334fd9785ada9268e83e80ac",
+    "headless-runner.ts": "66924f6b484bd41ca6786c9a3810871eb8a11c03aa5eb81cdd46b6bf8cf1e666",
     "pyodide-run.ts": "4f6a4ebbba3a4acd6303203056f037c431cd02558f3dd987ddc7eb1ce7d4e6be",
     "shiro/commands/awk.ts": "8d7d56096bcc1274edbc67d577b2099b06a79624491bab07cf5299f8ad7d23fc",
     "shiro/commands/base32.ts": "23dd6ad17b2840f7f97830e988df278f0e227549de016f5b6a61f07d9967daf4",

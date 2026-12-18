@@ -203,7 +203,7 @@ function _applySandboxProviderUI(val: any) {
 // Settings → Privacy and the sidebar's Privacy button: one of 'routed' | 'provider' | 'local' (privacy.ts). Takes effect at once.
 const _PRIVACY_NOTES: Record<string, string> = {
     routed:   '',
-    provider: 'Models that browsers cannot call directly (NVIDIA, Kilo, Numes) are left out of the rotation on a hosted page. The Worker\'s keys and its guest quota are not available.',
+    provider: 'Models that browsers cannot call directly (NVIDIA, Kilo, Numes, TokenRouter) are left out of the rotation on a hosted page. The Worker\'s keys and its guest quota are not available.',
     local:    'Only local models are usable. Add one under Models → Add custom model (for example http://localhost:11434/v1).',
 };
 function _applyPrivacyLevelUI(level: string) {
@@ -457,6 +457,7 @@ function saveSettings() {
     saveKey('fg_moonmath_key',      'moonmath-key');
     saveKey('fg_requesty_key',      'requesty-key');
     saveKey('fg_numes_key',         'numes-key');
+    saveKey('fg_tokenrouter_key',   'tokenrouter-key');
     saveKey('fg_vultr_key',         'vultr-key');
     saveKey('fg_nous_key',          'nous-key');
     saveSelect('fg_sandbox_provider', 'sandbox-provider', 'wasm');
@@ -544,6 +545,7 @@ function populateSettingsForm() {
     set('moonmath-key',      getMoonmathKey());
     set('requesty-key',      getRequestyKey());
     set('numes-key',         getNumesKey());
+    set('tokenrouter-key',   getTokenRouterKey());
     set('vultr-key',         getVultrKey());
     set('nous-key',          getNousKey());
     const pyAuto = (document.getElementById('pyodide-autoload') as HTMLInputElement);
@@ -732,7 +734,7 @@ function updateReasoningSelect() {
 
 
 function _providerLabel(p: any) {
-    return ({ google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', vultr:'Vultr', custom:'Custom' } as Record<string, string>)[p] || p;
+    return ({ google:'Google', groq:'Groq', nvidia:'NVIDIA', openrouter:'OpenRouter', nous:'Nous Portal', tokenharbor:'TokenHarbor', kilo:'Kilo', vercel:'Vercel AI Gateway', moonmath:'MoonMath', requesty:'Requesty', numes:'Numes', tokenrouter:'TokenRouter', vultr:'Vultr', custom:'Custom' } as Record<string, string>)[p] || p;
 }
 
 let _modelSort: { col: string | null; dir: string } = { col: null, dir: 'asc' };
@@ -830,6 +832,7 @@ function renderModelCatalogTable() {
           <option value="moonmath">MoonMath</option>
           <option value="requesty">Requesty</option>
           <option value="numes">Numes</option>
+          <option value="tokenrouter">TokenRouter</option>
           <option value="vultr">Vultr</option>
           <option value="custom">Custom</option>
         </select></td></tr>
@@ -1488,7 +1491,7 @@ function _noModelReason(): string {
     const list = typeof getMainModelList === 'function' ? getMainModelList() : [];
     if (!list.length) return 'The priority list is empty: add a model in Settings → Models.';
     if (list.some((k: any) => specBlockedByPrivacy(k)))
-        return `Settings → Privacy is ${PRIVACY_LABELS[getPrivacyLevel()]}, which rules out ${getPrivacyLevel() === 'local' ? 'every cloud model' : 'Kilo, NVIDIA and Numes (they cannot be called from a browser without the Worker)'}. Set Privacy to Routed, or add a model from another provider.`;
+        return `Settings → Privacy is ${PRIVACY_LABELS[getPrivacyLevel()]}, which rules out ${getPrivacyLevel() === 'local' ? 'every cloud model' : 'Kilo, NVIDIA, Numes and TokenRouter (they cannot be called from a browser without the Worker)'}. Set Privacy to Routed, or add a model from another provider.`;
     return 'Every model in the priority list is paused or has no API key: resume one or add a key in Settings → Credentials.';
 }
 

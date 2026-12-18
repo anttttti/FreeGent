@@ -128,6 +128,7 @@ const _KEY_MAP = {
     moonmath:     'fg_moonmath_key',
     requesty:     'fg_requesty_key',
     numes:        'fg_numes_key',
+    tokenrouter:  'fg_tokenrouter_key',
     vultr:        'fg_vultr_key',
 };
 
@@ -148,6 +149,7 @@ const _ENV_KEY_MAP: Record<string, string> = {
     REQUESTY_API_KEY:      'fg_requesty_key',
     NUMES_API_KEY:         'fg_numes_key',
     NUMES_AI_KEY:          'fg_numes_key',
+    TOKENROUTER_API_KEY:   'fg_tokenrouter_key',
     VULTR_API_KEY:         'fg_vultr_key',
     VULTR_INFERENCE_API_KEY: 'fg_vultr_key',
     NOUSPORTAL_API_KEY:  'fg_nous_key',
