@@ -178,4 +178,18 @@ describe('mergeBranches keeps file modes', () => {
         const modes = Object.fromEntries(trees.flat().map((e: any) => [e.path, e.mode]));
         expect(modes).toEqual({ 'run.sh': '100755', 'new.sh': '100755', 'link.lnk': '120000' });
     });
+    it('a clean merge of a file that they made a plain file again, and edited on another line, ends up plain', async () => {
+        const { r, call, trees } = await withModes();
+        const one = L('a', 'b', 'c', 'd', 'e', 'f', 'g');
+        await r.commit('base', { 'doc.txt': doc, 'tool.txt': one }, null);
+        await r.commit('main1', { 'doc.txt': doc.replace('b', 'B-main'), 'tool.txt': one.replace('a', 'A') }, 'base');
+        await r.commit('feat1', { 'doc.txt': doc.replace('b', 'B-feat'), 'tool.txt': one.replace('g', 'G') }, 'base');
+        r.branches.main = 'main1'; r.branches.feat = 'feat1';
+        // the fake reports modes by commit: tool.txt is executable in base and ours, and a plain file in theirs (ours did not touch the mode, so theirs decides)
+        const modeOf = (commit: string, path: string) => path === 'tool.txt' && commit !== 'feat1' ? '100755' : '100644';
+        const seen: string[] = [];
+        const asking: typeof call = async (m, p, b) => { const res = await call(m, p, b); if (m === 'GET' && p.includes('/git/commits/')) seen.push(p.split('/').pop()!); if (m === 'GET' && p.includes('/git/trees/') && res.json?.tree) { const c = seen.shift() ?? ''; for (const e of res.json.tree) e.mode = modeOf(c, e.path); } return res; };
+        expect(await mergeBranches(asking, 'o/r', 'main', 'feat', { resolutions: { 'doc.txt': 'ours' } })).toMatchObject({ ok: true, how: 'client' });
+        expect(Object.fromEntries(trees.flat().map((e: any) => [e.path, e.mode]))).toEqual({ 'tool.txt': '100644' });
+    });
 });

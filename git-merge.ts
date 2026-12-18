@@ -85,8 +85,8 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
     const cmp = await need(call, 'GET', `/repos/${repo}/compare/${ours}...${theirs}`);
     const baseCommit: string | undefined = cmp.merge_base_commit?.sha;
     if (!baseCommit) throw new Error(`${from} and ${into} share no history, so GitHub cannot say what changed on each side. Merge them on GitHub, or rebase one onto the other.`);   // the compare answer has no merge base for unrelated histories
-    const [{ files: bf }, { files: of, modes: om }, { files: tf, modes: tm }] = [await remoteTree(call, repo, baseCommit), await remoteTree(call, repo, ours), await remoteTree(call, repo, theirs)];
-    // A file written by the merge keeps its mode: an executable stays one and a symlink stays a link. The side whose file is taken decides; a merged text keeps ours.
+    const [{ files: bf, modes: bm }, { files: of, modes: om }, { files: tf, modes: tm }] = [await remoteTree(call, repo, baseCommit), await remoteTree(call, repo, ours), await remoteTree(call, repo, theirs)];
+    // A file written by the merge keeps its mode: an executable stays one and a symlink stays a link. The side whose file is taken decides; a merged text keeps ours, unless only theirs changed the mode.
     const blob = (sha: string | undefined) => sha ? fetchBlob(call, repo, sha) : Promise.resolve(null);
     const entries: { path: string; mode: string; type: 'blob'; sha: string | null }[] = [], conflicts: ConflictInfo[] = [], pending: { path: string; text: string; mode: string }[] = [];
     for (const p of [...new Set([...Object.keys(of), ...Object.keys(tf)])].sort()) {
@@ -99,7 +99,7 @@ export async function mergeBranches(call: GhCall, repo: string, into: string, fr
         if (same(r.bytes, o)) continue;
         if (r.bytes === null) entries.push({ path: p, mode: '100644', type: 'blob', sha: null });
         else if (same(r.bytes, t) && tf[p]) entries.push({ path: p, mode: tm[p] ?? '100644', type: 'blob', sha: tf[p] });   // their file as it is: binary included
-        else pending.push({ path: p, text: dec(r.bytes), mode: om[p] ?? tm[p] ?? '100644' });                                                        // a merged or hand-resolved text
+        else pending.push({ path: p, text: dec(r.bytes), mode: (om[p] === bm[p] ? tm[p] : om[p]) ?? '100644' });                                                        // a merged or hand-resolved text
     }
     if (conflicts.length) return { ok: false, reason: 'conflicts', conflicts };
     for (const { path, text, mode } of pending) entries.push({ path, mode, type: 'blob', sha: (await need(call, 'POST', `/repos/${repo}/git/blobs`, { content: text, encoding: 'utf-8' })).sha });
