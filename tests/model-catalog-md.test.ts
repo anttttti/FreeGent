@@ -20,6 +20,15 @@ describe('the model files', () => {
     });
 });
 
+describe('the default priority list', () => {
+    const cat = parseCatalog(readFileSync('docs/models/catalog.md', 'utf8'));
+    const list: string[] = parseDefaultList(readFileSync('docs/models/default-priority.md', 'utf8'), cat);
+    it('has at least one model of every provider that has a catalog model, so no provider with a free model is left out', () => {
+        const missing = [...new Set(cat.map((e: any) => e.provider))].filter(p => !list.some(s => s.startsWith(p + '|')));
+        expect(missing).toEqual([]);
+    });
+});
+
 describe('parseCatalog', () => {
     it('reads every column, and unescapes the text cells', () => {
         const [e] = parseCatalog(table(ROW.replace('a note', 'a &lt;b&gt; &#124; c &amp; d')));

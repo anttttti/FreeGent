@@ -6,24 +6,29 @@ Each line is `provider|model` in backticks, then the reason for its place. The m
 
 ## Order
 
-1. `tokenharbor|deepseek-v4.1-flash:free` — weekly quota
-2. `moonmath|deepseek-v4.1-flash` — daily Free-plan allowance (about 2M tokens)
-3. `vultr|deepseek-v4.1-flash-1017:free` — same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
-4. `numes|deepseek/deepseek-v4.1-flash:free` — same model; 88.6% (93 of 105), 246K in all three conversations, 50.7 tok/s, no quota stop in 47M tokens; needs a Numes key and goes through the proxy (browsers are refused); shared provider capacity, so a 429 "capacity is exhausted" can happen
-5. `vercel|reflection/beam-contributor` — 501B MoE, 1M ctx; $0 but Reflection may train on prompts; Vercel needs a credit balance on the account (92% in two runs, 150 tok/s)
-6. `nvidia|z-ai/glm-5.3-flash` — NIM free credits; slow (36 tok/s)
-7. `vultr|qwen3.8-flash-next:free` — 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
-8. `nvidia|stepfun-ai/step-5-preview` — NIM free credits; slow (22 tok/s)
-9. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 120B MoE, 1M ctx, images
-10. `openrouter|nvidia/nemotron-3.5-super-vl:free` — same model; OpenRouter free: about 50 requests a day
-11. `kilo|nvidia/nemotron-3.5-super-vl:free`
-12. `tokenharbor|mimo-v2.6-flash:free` — 1M ctx; same weekly quota as DeepSeek
-13. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
-14. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
-15. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
+1. `vultr|deepseek-v4.1-flash-1214:free` — the newer build (1214) of the model on the routes below; first by choice, long-chat test still running (first conversation OK to 243K, every round solved so far); free limit 30 requests a minute, 4 at once; data terms not found
+2. `nvidia|z-ai/glm-5.3-flash` — 97.1% (102 of 105), 250K held in all three conversations, 36 tok/s; NIM free credits; slow
+3. `vultr|qwen3.8-flash-next:free` — 95.7% (89 of 93), 250K in all three conversations, 106 tok/s, no quota stop in 46M tokens; same limits as the DeepSeek route; data terms not found
+4. `tokenharbor|deepseek-v4.1-flash:free` — 92.3% (104 tasks), 250K held three times, 99 tok/s; weekly quota
+5. `moonmath|deepseek-v4.1-flash` — same model, about 92%; daily Free-plan allowance (about 2M tokens)
+6. `vercel|reflection/beam-contributor` — 92.2% pooled over two runs (86.0% and 98.0%), 153 tok/s; 501B MoE, 1M ctx; $0 but Reflection may train on prompts, and Vercel needs a credit balance on the account. Level with the DeepSeek routes, which keep prompts private and so go first
+7. `vultr|deepseek-v4.1-flash-1017:free` — same model; 90.8% (89 of 98), 250K in all three conversations, 51 tok/s, no quota stop in 57M tokens; free limit 30 requests a minute, 4 at once; data terms not found
+8. `nvidia|stepfun-ai/step-5-preview` — 90.1% (82 of 91), a limit stop at 199K in the third conversation, 22 tok/s; NIM free credits; slow
+9. `numes|deepseek/deepseek-v4.1-flash:free` — same model; 88.6% (93 of 105), 246K in all three conversations, 50.7 tok/s, no quota stop in 47M tokens; needs a Numes key and goes through the proxy (browsers are refused); shared provider capacity, so a 429 "capacity is exhausted" can happen
+10. `nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b` — 87.6% (105 tasks), 96 tok/s; 120B MoE, 1M ctx, images
+11. `openrouter|nvidia/nemotron-3.5-super-vl:free` — 86.7% (105 tasks), 75 tok/s; same model; OpenRouter free: about 50 requests a day
+12. `nvidia|thinkingmachines/inkling-2-mini` — 86.5% (83 of 96), 250K held in all three conversations, 158 tok/s; NIM free credits; probes OK 2026-12-18
+13. `tokenharbor|mimo-v2.6-flash:free` — 81.9% (105 tasks), 65 tok/s; 1M ctx; same weekly quota as DeepSeek
+14. `kilo|nvidia/nemotron-3.5-super-vl:free` — 79.3% (111 tasks), 96 tok/s; the Kilo route of the Nemotron above
+15. `google|gemini-3.5-flash-lite` — one entry per provider closes the list; free tier 30 requests a minute, 1500 a day; not measured at length
+16. `groq|openai/gpt-oss-120b` — free tier 8000 tokens a minute: short chats only; not measured at length
+17. `requesty|nvidia/nemotron-3-ultra-550b-a55b` — $0 balance, about 2 requests in flight; 78.9% on 19 tasks, quota stop at 141K
+18. `nous|upstage/solar-mini-4-5:free` — closes the list so that Nous, whose only free model this is, has a route; 55.6% on 18 tasks, Nous stopped it at 117K, 111 tok/s; probes OK 2026-12-18
 
 ## Why this order
 
+- 2026-12-18, the rule now: best first, by the long-chat score (`bench/results/modelladder/convo-latest.md`), with speed and quota as the tie-breakers and routes that keep prompts private ahead of those that do not at a tie. Vultr's DeepSeek 1214 is first by decision (below). Every provider that has a free model has at least one entry: Nous, which had none, joins at the end with Solar Mini 4.5. Moved up from 5th-8th: GLM 5.3 Flash (97.1%) and Qwen 3.8 Flash Next (95.7%), which the DeepSeek routes (about 92%) had been ahead of for privacy and speed. Joined: Inkling 2 Mini on NVIDIA (86.5%, 158 tok/s). Routes of one model are no longer kept together when their scores differ (Kilo's Nemotron, 79.3%, is below MiMo, 81.9%).
+- 2026-12-18: Vultr's DeepSeek V4.1 Flash 1214 (the newer build of the model on the routes below it) goes first, by decision, before its long-chat result is in (started 17:11; first conversation OK to 243K). When the result is in, keep it at the top or move it to the slot of its score.
 - 2026-12-18: Numes' DeepSeek V4.1 Flash joined, after Vultr's route of the same model. It had been measured on 2026-12-07 (88.6%, 50.7 tok/s, 246K held three times, no quota stop) and never given a place. The other Numes model, Ergo 1.0 (100% on 58 tasks, 10.5 tok/s, stopped at 164K), stays out for its speed.
 - Default priority list for new users, and for Settings → Model Priority → Defaults. Entries for providers without a key are skipped, so listing them costs nothing. (Kilo's free models needed no key until 2026-10; every one of them now answers only with a valid Kilo key.)
 - Order: quality tiers, best first. Within a tier, one model's providers sit together so a rate limit on one moves to another provider's quota. OpenRouter appears only a few times: its free tier is ~50 requests/day per account.

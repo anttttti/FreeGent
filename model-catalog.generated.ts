@@ -54,19 +54,22 @@ export const MODEL_CATALOG_DATA: CatalogEntry[] = [
 ];
 
 export const DEFAULT_MAIN_MODELS_DATA: string[] = [
-    "tokenharbor|deepseek-v4.1-flash:free",
-    "moonmath|deepseek-v4.1-flash",
-    "vultr|deepseek-v4.1-flash-1017:free",
-    "numes|deepseek/deepseek-v4.1-flash:free",
-    "vercel|reflection/beam-contributor",
+    "vultr|deepseek-v4.1-flash-1214:free",
     "nvidia|z-ai/glm-5.3-flash",
     "vultr|qwen3.8-flash-next:free",
+    "tokenharbor|deepseek-v4.1-flash:free",
+    "moonmath|deepseek-v4.1-flash",
+    "vercel|reflection/beam-contributor",
+    "vultr|deepseek-v4.1-flash-1017:free",
     "nvidia|stepfun-ai/step-5-preview",
+    "numes|deepseek/deepseek-v4.1-flash:free",
     "nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b",
     "openrouter|nvidia/nemotron-3.5-super-vl:free",
-    "kilo|nvidia/nemotron-3.5-super-vl:free",
+    "nvidia|thinkingmachines/inkling-2-mini",
     "tokenharbor|mimo-v2.6-flash:free",
+    "kilo|nvidia/nemotron-3.5-super-vl:free",
     "google|gemini-3.5-flash-lite",
     "groq|openai/gpt-oss-120b",
     "requesty|nvidia/nemotron-3-ultra-550b-a55b",
+    "nous|upstage/solar-mini-4-5:free",
 ];
