@@ -714,6 +714,8 @@ export function appendMessage(role: any, html: any, container: HTMLElement | nul
     const bubble = document.createElement('div');
     bubble.className = 'agent-msg-bubble';
     bubble.innerHTML = html;
+    // The user's markdown (a pasted data-URI image) left its placeholders empty: only a model turn resolved them (R23-4).
+    if (role === 'user' && String(html).includes('md-img-slot')) processImgSlots(bubble);
     div.appendChild(bubble);
     // Copy button on user turns — sits inside the bubble, top-right corner.
     // Hidden until the bubble is hovered (CSS: .agent-msg-user:hover .user-msg-copy-btn).
@@ -786,6 +788,43 @@ function _removeStepTimer(entry: { start: number; el: HTMLElement }) {
 
 // ── Sequence graph / response placeholder ─────────────────────────────────
 
+/** What ▶ Run does for one block. Shared by the button's own click and by the delegated one below, which serves a button restored from saved HTML (its onclick did not survive). */
+function _runCodeBlock(btn: HTMLButtonElement, codeEl: HTMLElement, cls: string): void {
+    if (/^language-py(?:thon)?$/i.test(cls)) {
+        void (async () => {
+            btn.disabled = true; btn.textContent = '⏳ Running…';
+            try {
+                const files = await getWorkspaceFilesDict?.() ?? {};
+                const _pyName = codeEl.textContent!.match(/^#\s*(\S+\.py)\b/m)?.[1] ?? 'script.py';
+                const html = buildPyRunnerHtml?.(_pyName, codeEl.textContent, files);
+                if (html) {
+                    openArtifactTab?.(_pyName, html);
+                } else {
+                    openArtifactTab?.('python-output', _buildPyOutput({ stderr: 'Python runner not available', exit_code: 1 }));
+                }
+            } catch (e) {
+                openArtifactTab?.('python-output', _buildPyOutput({ stderr: String(e), exit_code: 1 }));
+            } finally {
+                btn.textContent = '▶ Run'; btn.disabled = false;
+            }
+        })();
+        return;
+    }
+    const isJs = /^language-(?:jsx?|tsx?|javascript|typescript)$/i.test(cls);
+    const src = isJs
+        ? `<!DOCTYPE html><html><body><script>\n${codeEl.textContent}\n<\/script></body></html>`
+        : codeEl.textContent;
+    openArtifactTab?.('artifact.html', src as string, { generated: true });
+}
+// A restored chat is saved HTML: the ▶ Run buttons are there but their onclick is not (R116-1).
+if (typeof document !== 'undefined') document.addEventListener('click', (e: Event) => {
+    const btn = (e.target as Element | null)?.closest?.('.artifact-run-btn') as HTMLButtonElement | null;
+    if (!btn || btn.onclick) return;
+    const codeEl = btn.previousElementSibling?.querySelector?.('code') as HTMLElement | null;
+    const cls = codeEl && [...codeEl.classList].find(c => /^language-(html?|svg|jsx?|tsx?|javascript|typescript|py(?:thon)?)$/i.test(c));
+    if (codeEl && cls) _runCodeBlock(btn, codeEl, cls);
+});
+
 /** Add ▶ Run button to every `pre > code` block inside a rendered response element.
  *  Copy is intentionally omitted here — the single turn-level ❐ at the bottom of
  *  each AI response handles copying; per-block copy buttons were visually noisy. */
@@ -804,33 +843,7 @@ function _addCodeBlockButtons(responseEl: HTMLElement): void {
         const btn = document.createElement('button');
         btn.className = 'artifact-run-btn'; btn.textContent = '▶ Run';
 
-        if (/^language-py(?:thon)?$/i.test(cls)) {
-            btn.onclick = async () => {
-                btn.disabled = true; btn.textContent = '⏳ Running…';
-                try {
-                    const files = await getWorkspaceFilesDict?.() ?? {};
-                    const _pyName = codeEl.textContent.match(/^#\s*(\S+\.py)\b/m)?.[1] ?? 'script.py';
-                    const html = buildPyRunnerHtml?.(_pyName, codeEl.textContent, files);
-                    if (html) {
-                        openArtifactTab?.(_pyName, html);
-                    } else {
-                        openArtifactTab?.('python-output', _buildPyOutput({ stderr: 'Python runner not available', exit_code: 1 }));
-                    }
-                } catch (e) {
-                    openArtifactTab?.('python-output', _buildPyOutput({ stderr: String(e), exit_code: 1 }));
-                } finally {
-                    btn.textContent = '▶ Run'; btn.disabled = false;
-                }
-            };
-        } else {
-            const isJs = /^language-(?:jsx?|tsx?|javascript|typescript)$/i.test(cls);
-            btn.onclick = () => {
-                const src = isJs
-                    ? `<!DOCTYPE html><html><body><script>\n${codeEl.textContent}\n<\/script></body></html>`
-                    : codeEl.textContent;
-                openArtifactTab?.('artifact.html', src, { generated: true });
-            };
-        }
+        btn.onclick = () => _runCodeBlock(btn, codeEl as HTMLElement, cls);
         pre.insertAdjacentElement('afterend', btn);
     });
 }

@@ -245,8 +245,8 @@ async function _rpc(server: { url: string; headers?: Record<string, string> }, m
         if (!msg || (msg.id !== id && String(msg.id) !== String(id)) || !('result' in msg || 'error' in msg)) {   // a numeric id echoed as a string answers it, as in _answerTo
             const detail = redactMcpSecrets(text, _serverSecrets(server)).slice(0, 200).trim();   // redacted before it is cut: a key across the cut would leave a fragment
             if (resp.status === 401 || resp.status === 403)
-                throw new Error(`MCP HTTP ${resp.status}: authentication failed — check the server's key/header${detail ? ` (${detail})` : ''}`);
-            throw new Error(`MCP HTTP ${resp.status}${detail ? `: ${detail}` : ''}`);
+                throw Object.assign(new Error(`MCP HTTP ${resp.status}: authentication failed — check the server's key/header${detail ? ` (${detail})` : ''}`), { fromServer: true });
+            throw Object.assign(new Error(`MCP HTTP ${resp.status}${detail ? `: ${detail}` : ''}`), { fromServer: true });
         }
     }
     if (id === undefined) { await resp.body?.cancel().catch(() => {}); return null; }
@@ -257,7 +257,7 @@ async function _rpc(server: { url: string; headers?: Record<string, string> }, m
     if (msg.error) {
         const m = msg.error.message || JSON.stringify(msg.error);
         if (_isSessionError(msg.error, method)) throw new McpSessionExpired(m);
-        throw new Error(m);
+        throw Object.assign(new Error(m), { fromServer: true });   // the server's own words: they must not start the "server is down" cooldown (R24-1)
     }
     return msg.result;
 }
@@ -388,12 +388,6 @@ function _slug(s: string): string {
     return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'server';
 }
 
-function _hash4(s: string): string {
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return h.toString(36).slice(-4).padStart(4, '0');
-}
-
 // Eight base-36 characters from two independent 32-bit hashes. Four characters of one hash made two long names of one server
 // collide (codex R208: ..._000n and ..._0020 both became ..._fm4y).
 function _hash8(s: string): string {
@@ -420,7 +414,7 @@ function _exposedNames(s: McpServer): Map<string, string> {
         // A name with punctuation is sanitized, which can make it equal another tool's name: it always carries a hash of its own name, whether or not a
         // colliding tool is listed now. Its exposed name then depends on that tool alone, so a refresh that adds or removes a sibling cannot move a
         // name the model was given to another tool (codex R102). A name that is already plain keeps the base name.
-        out.set(t.name, /^[A-Za-z0-9_-]+$/.test(t.name) ? b : `${b.slice(0, _MAX_NAME - 5)}_${_hash4(t.name)}`);
+        out.set(t.name, /^[A-Za-z0-9_-]+$/.test(t.name) ? b : `${b.slice(0, _MAX_NAME - 9)}_${_hash8(t.name)}`);
     }
     // Two tools that still share a name are neither offered nor dispatched: a call by that name could reach either of them.
     const seen = new Map<string, number>();
@@ -916,7 +910,7 @@ export async function executeMcpTool(name: string, args: any): Promise<any> {
         return { content: text || '(empty result)' };
     } catch (e) {
         // Not for a Stop by the person: only a server that did not answer in time or could not be reached.
-        if (!activeAbortController?.signal?.aborted && /timed out|timeout|the connection to .* failed|Failed to fetch|NetworkError|fetch failed|ECONNREFUSED/i.test(String((e as any)?.message ?? e))) _serverDownUntil.set(server.id, Date.now() + _DOWN_MS);
+        if (!activeAbortController?.signal?.aborted && !(e as any)?.fromServer && /timed out|timeout|the connection to .* failed|Failed to fetch|NetworkError|fetch failed|ECONNREFUSED/i.test(String((e as any)?.message ?? e))) _serverDownUntil.set(server.id, Date.now() + _DOWN_MS);
         return { error: `${server.name}/${tool.name}: ${redactMcpSecrets((e as any).message, _serverSecrets(server))}` };
     }
 }

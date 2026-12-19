@@ -23,7 +23,9 @@ catch { console.error('freegent: the "tsx" package is not installed here. Run `n
 // Node's default heap limit is 4 GB at most; a TUI run of many hours can pass it. Default: a quarter of the RAM, 2 to 8 GB (never over what the machine
 // has to spare), unless the caller set a limit in NODE_OPTIONS or on the command line.
 const heapMB = Math.min(8192, Math.max(2048, Math.floor(totalmem() / 1048576 / 4)));
-const heapArg = /--max-old-space-size/.test(process.env.NODE_OPTIONS ?? '') ? [] : [`--max-old-space-size=${heapMB}`];
+// In a container with a memory limit Node already sizes its heap from that limit, and the 2 GB floor above could exceed it (R98-3): leave it alone there.
+const _capped = (process.constrainedMemory?.() ?? 0) > 0 && process.constrainedMemory() < totalmem();
+const heapArg = _capped || /--max-old-space-size/.test(process.env.NODE_OPTIONS ?? '') ? [] : [`--max-old-space-size=${heapMB}`];
 const child = spawn(process.execPath, [...heapArg, '--import', loader, entry, ...r.args], {
     stdio: 'inherit', cwd: process.cwd(), env: { ...process.env, NODE_NO_WARNINGS: process.env.NODE_NO_WARNINGS ?? '1', NODE_ENV: process.env.NODE_ENV ?? 'production' },
 });

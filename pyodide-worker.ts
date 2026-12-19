@@ -5,6 +5,7 @@ import { runInPyodide } from './pyodide-run';
 import { PYODIDE_CDN } from './pyodide-version';
 import { fetchPinnedFiles, serveVerified, scriptBlobUrls, type PinnedFile } from './pyodide-pinned';
 import { installWorkerFetch, handleNetReply } from './exec-sandbox/worker-fetch';
+import { blockOtherNetwork } from './exec-sandbox/net-block';
 
 let pyodide: any = null;
 
@@ -26,6 +27,7 @@ const _serveVerified = () => { self.fetch = serveVerified(_verified, self.fetch.
 // browser refuses is retried through the page (exec-sandbox/worker-fetch.ts).
 installWorkerFetch();
 _serveVerified();
+blockOtherNetwork(self);   // Python reaches the realm's whole API (from js import WebSocket): the same refusals as the JavaScript worker's, around the page's checks (2026-12-17 S1)
 
 async function init() {
     try {

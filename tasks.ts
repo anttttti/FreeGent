@@ -1,5 +1,4 @@
-// tasks.js — FreeGent: task file loading and Kanban board rendering
-// Depends on: config.js, tabs.js
+// tasks.ts — FreeGent: task file loading and Kanban board rendering
 
 import { splitFrontmatter, parseFmLines, setFmLines, buildFrontmatter } from './frontmatter.js';
 import { workspaceEpoch } from './exec-limits.js';
@@ -174,7 +173,7 @@ function makeKanbanCard(task: any) {
 
     const title = document.createElement('div');
     title.className = 'kanban-card-title';
-    const taskName = task.fm.title || task.path.replace(/^(?:fg-|local\/)?tasks\//, '').replace('.md', '');
+    const taskName = task.fm.title || task.path.replace(/^(?:local\/)?(?:fg-)?tasks\//, '').replace('.md', '');
     title.textContent = task.fm.id ? `#${task.fm.id} ${taskName}` : taskName;
     card.appendChild(title);
 

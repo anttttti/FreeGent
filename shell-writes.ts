@@ -26,8 +26,9 @@ function _stripHeredocs(code: string): string {
             if ((dash ? line.replace(/^\t+/, '') : line) === term) term = null;
             continue;
         }
-        out.push(line);
         const m = /(?:^|[^<])<<(-?)\s*(['"]?)([A-Za-z_]\w*)\2/.exec(line);
+        // The marker word is not a word of the command: `cat <<EOF > out.txt` is `cat > out.txt` (the terminator used to be read as a written path, R20-3).
+        out.push(m ? line.slice(0, m.index + (m[0][0] === '<' ? 0 : 1)) + line.slice(m.index + m[0].length) : line);
         if (m) { term = m[3]; dash = m[1] === '-'; }
     }
     return out.join('\n');
@@ -110,9 +111,9 @@ export function shellWrites(code: string): ShellWrites {
             const w = words[i++];
             // options of the wrapper: sudo -u USER, xargs -n N (the value is not the command)
             // env: its options (-i, -u NAME) come before the command; NAME=value words are skipped by the loop itself
-            const valued = w === 'env' ? /^-[uCS]$/ : w === 'sudo' ? /^-[ugCDhpRrTU]$/ : w === 'xargs' ? /^-[nIidEsLP]$/ : w === 'timeout' ? /^-[ks]$/ : w === 'nice' ? /^-n$/ : null;
+            const valued = w === 'env' ? /^-[uCS]$/ : w === 'sudo' ? /^-[ugCDhpRrTU]$/ : w === 'xargs' ? /^-[nIidEsLP]$/ : w === 'timeout' ? /^-[ks]$/ : w === 'nice' ? /^-n$/ : w === 'time' ? /^-[of]$/ : null;
             while (valued && i < words.length && words[i].startsWith('-') && words[i].length > 1) i += valued.test(words[i]) ? 2 : 1;
-            if (w === 'timeout' && i < words.length) i++;   // its duration is not the command
+            if (w === 'timeout' && i < words.length && /^\d/.test(words[i])) i++;   // its duration is not the command; `-k 5 10 cmd` was eaten whole by skipping again after the option's value
         }
         const name = (words[i] ?? '').split('/').pop();
         const args = words.slice(i + 1);
@@ -138,8 +139,9 @@ export function shellWrites(code: string): ShellWrites {
         } else if (name === 'perl' && opts.some(o => /^-[A-Za-z]*i/.test(o))) {
             out.paths.push(...plain.slice(1));
         } else if (name === 'patch' && !opts.includes('--dry-run')) out.patched = true;
-        else if (name === 'git' && _gitSub(args) === 'apply'
+        else if (name === 'git' && (_gitSub(args) === 'apply' || _gitSub(args) === 'am')
             && !args.some(a => a === '--check' || a === '--stat' || a === '--numstat' || a === '--summary')) out.patched = true;
+        else if (name === 'git' && _gitSub(args) === 'restore') out.paths.push(...plain.slice(1).filter(a => a !== '.'));   // its arguments are paths (R20-5); a bare . is the whole tree, which has no one name to report
     };
     let expectTarget = false, skipInput = false;
     for (const t of toks) {

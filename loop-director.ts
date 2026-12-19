@@ -126,7 +126,7 @@ export async function directorLoop(
     if (result.finishSignal === 'running' && !session.softStopPending) {
         result = { ...result, finishSignal: 'blocked',
             stop: { reason: result.stop?.reason ?? 'reached max continuations', edited },
-            text: result.text + '\n\nBLOCKED: reached max continuations without completing the task.' };
+            text: (result.text ?? '') + '\n\nBLOCKED: reached max continuations without completing the task.' };
     }
     else if (result.finishSignal === 'running') result = { ...result, finishSignal: 'stopped' };   // the person asked to stop: that is how the run ended, not 'still running'
 

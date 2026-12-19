@@ -139,7 +139,7 @@ export function installDevLog(): void {
     window.addEventListener('error', (e: Event) => {
         const t = e.target as (HTMLElement & { src?: string; href?: string }) | null;
         const url = t && t !== (window as unknown) ? (t.src || t.href || '') : '';
-        if (url && !/^(?:data|blob):/i.test(url)) devLogEntry('error', 'resource', `${t!.tagName.toLowerCase()} failed to load: ${url}`);
+        if (url && !/^(?:data|blob):/i.test(url)) devLogEntry('error', 'resource', `${t!.tagName.toLowerCase()} failed to load: ${url.replace(/[?#].*$/, '')}`);   // not the query: a keyed URL is a secret the redaction list cannot know (F-R22-1)
     }, true);
     window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
         devLogEntry('error', 'unhandledrejection', _stringify(e.reason));

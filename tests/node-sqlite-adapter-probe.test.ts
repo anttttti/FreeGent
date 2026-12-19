@@ -100,3 +100,19 @@ describe('loadHistory round-trip pins', () => {
         expect(h).toEqual([{ role: 'user', content: null }, { role: 'user', content: 'null' }]);
     });
 });
+
+describe('a damaged row (R120 N1, N2)', () => {
+    it('loadHistory keeps the chat when one row has a damaged tool_calls or content_json column', async () => {
+        const { a } = setup();
+        await a.replaceMessages('c1', [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'ok', tool_calls: [{ id: 'x' }] }]);
+        row(a, "UPDATE messages SET tool_calls = '{broken' WHERE role = 'assistant'");
+        const h = await a.loadHistory('c1');
+        expect(h?.map((m: any) => m.content)).toEqual(['hi', 'ok']);
+        expect(h?.[1].tool_calls).toBeUndefined();
+    });
+    it('logTurn stores an epoch number as ISO text', async () => {
+        const { a } = setup();
+        await a.logTurn({ chatId: 'c1', ts: Date.UTC(2026, 11, 1) });
+        expect(row(a, 'SELECT ts FROM turn_log').ts).toBe('2026-12-01T00:00:00.000Z');
+    });
+});

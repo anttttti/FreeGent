@@ -12,6 +12,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 cases=$(realpath "${1:-scripts/shell-diff/cases.txt}")
 fixtures=$(realpath "${2:-scripts/shell-diff/fixtures}")
+[ -s "$cases" ] || { echo "shell-diff: no cases in ${cases:-<empty path>}" >&2; exit 2; }
 out=$(mktemp -d)
 
 # The node running this script, not /usr/bin/node (often far older than the Node the browser

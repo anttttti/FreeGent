@@ -83,7 +83,7 @@ export class GitController {
     dropStash(id: string) { return stashDrop(this.d.store, this.d.projectId, id); }
 
     async history(n = 20): Promise<{ sha: string; message: string; author: string; date: string }[]> {
-        const b = this.need(), r = await this.d.call('GET', `/repos/${b.repo}/commits?sha=${encodeURIComponent(b.branch)}&per_page=${n}`);
+        const b = this.need(), r = await this.d.call('GET', `/repos/${b.repo}/commits?sha=${encodeURIComponent(b.branch)}&per_page=${Math.max(1, Math.min(100, Math.floor(n) || 20))}`);
         if (r.status < 200 || r.status >= 300) throw new Error(`GitHub could not list commits (${r.status}): ${String(r.json?.message ?? '').slice(0, 200)}`);
         return r.json.map((c: any) => ({ sha: c.sha, message: String(c.commit?.message ?? '').split('\n')[0], author: c.commit?.author?.name ?? c.author?.login ?? '', date: c.commit?.author?.date ?? '' }));
     }
@@ -108,7 +108,8 @@ export class GitController {
         const b = this.need(), local = (await this.local())[path];
         const baseBytes = b.files[path] ? await fetchBlob(this.d.call, b.repo, b.files[path]) : null;
         if ((baseBytes && !isText(baseBytes)) || (local && !isText(local.bytes))) return `Binary file ${path} ${!local ? 'deleted' : !baseBytes ? 'added' : 'changed'}`;
-        return createTwoFilesPatch(`a/${path}`, `b/${path}`, baseBytes ? dec(baseBytes) : '', local ? dec(local.bytes) : '', '', '', { context: 3 });
+        return createTwoFilesPatch(`a/${path.replace(/[\r\n\t]/g, ' ')}`, `b/${path.replace(/[\r\n\t]/g, ' ')}`,   // a name with a line break would write a line of its own into the header (F-R28-6)
+             baseBytes ? dec(baseBytes) : '', local ? dec(local.bytes) : '', '', '', { context: 3 });
     }
 }
 

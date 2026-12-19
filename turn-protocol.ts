@@ -33,7 +33,8 @@ const _ASKS_USER_CHECKS = [{
     llmPrompt: 'The agent below is operating autonomously — no user can reply. Does the output ask the user for information or a decision (directly or indirectly), instead of proceeding with the work?',
 }];
 export async function _asksUser(text: string, ps: any): Promise<boolean> {
-    if (typeof validateOutput === 'function') {
+    // The validator skips a check that has fired its cap and answers null, which read as "no question": past the cap the deterministic test decides (R117-1).
+    if (typeof validateOutput === 'function' && (ps.checkFires?.asks_user ?? 0) < _ASKS_USER_CHECKS[0].max) {
         const vc = await validateOutput(text, _ASKS_USER_CHECKS, {
             counters: (ps.checkFires ??= {}),
             llm: typeof callLLMComplete === 'function' ? callLLMComplete : null });

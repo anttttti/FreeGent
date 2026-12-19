@@ -68,6 +68,6 @@ export function buildFrontmatter(fields: Record<string, unknown>, quote = true):
 export function setFrontmatterFields(content: string, fields: Record<string, unknown>, opts: { missing?: 'top' | 'end'; quote?: boolean } = {}): string {
     const s = splitFrontmatter(content);
     if (!s) return `${buildFrontmatter(fields, opts.quote !== false)}\n${content}`;
-    const eol = /^(?:\uFEFF)?---\r\n/.test(content) ? '\r\n' : '\n';   // a CRLF document keeps its line ends: LF front matter over a CRLF body is diff noise on every edit
+    const eol = /^(?:\uFEFF)?---[ \t]*\r\n/.test(content) ? '\r\n' : '\n';   // a CRLF document keeps its line ends: LF front matter over a CRLF body is diff noise on every edit
     return `${s.bom}---${eol}${setFmLines(s.lines, fields, opts).join(eol)}${eol}---${s.closing ? eol : ''}${s.body}`;
 }

@@ -206,13 +206,10 @@ export function tabDiedInToolCall(): boolean {
 }
 
 /** The signature of a call: its tool and arguments. Two calls with the same one are the same command. */
-// Top-level keys in sorted order: `{language, code}` and `{code, language}` are the same command (a weak model's field order must not reopen a call that took the tab down; exploration D031).
+// Keys in sorted order at every depth: `{language, code}` and `{code, language}` are the same command (a weak model's field order must not reopen a call that took the tab down; exploration D031, R106-F4).
 // Signatures recorded before this change used the sent order and match only a call sent in that order, until they age out.
-export const toolSig = (name: string, args: unknown): string => {
-    const a: any = args;
-    const canon = a && typeof a === 'object' && !Array.isArray(a) ? Object.fromEntries(Object.keys(a).sort().map(k => [k, a[k]])) : (args ?? null);
-    return hashContent(`${name}\u0000${JSON.stringify(canon)}`);
-};
+const _canon = (v: any): any => Array.isArray(v) ? v.map(_canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, _canon(v[k])])) : v;
+export const toolSig = (name: string, args: unknown): string => hashContent(`${name}\u0000${JSON.stringify(_canon(args ?? null))}`);
 
 /** A recorded tab crash in a call with this signature, made when the workspace was in the same state (`ws`: its newest file time), or null.
  *  The same command on files that have changed since is a new attempt; on files that have not, it is the crash again (kanbanflow logs: the same
@@ -240,6 +237,8 @@ function _commandSegments(code: string): string[] {
     const out: string[] = []; let cur = '', q = '';
     for (let i = 0; i < code.length; i++) {
         const c = code[i];
+        // A backslash escapes the next character outside quotes and inside double quotes (not inside single ones): `echo "a\" && node b.mjs` is one echo (R98-2).
+        if (c === '\\' && q !== "'" && i + 1 < code.length) { cur += c + code[i + 1]; i++; continue; }
         if (q) { cur += c; if (c === q) q = ''; continue; }
         if (c === "'" || c === '"') { q = c; cur += c; continue; }
         if (c === ';' || c === '\n' || c === '|') { out.push(cur); cur = ''; if (c === '|' && code[i + 1] === '|') i++; continue; }

@@ -34,10 +34,12 @@ export const factorCmd: Command = {
 
       for (const s of numbers) {
         const n = parseInt(s, 10);
-        if (isNaN(n) || n < 0 || s !== String(n)) {
+        if (!/^\d+$/.test(s)) {
           ctx.stderr += `factor: '${s}' is not a valid positive integer\n`;
           return 1;
         }
+        // Trial division in doubles is exact only to 2^53: a larger number is refused as what it is, not called invalid.
+        if (!Number.isSafeInteger(n)) { ctx.stderr += `factor: '${s}' is too large (the most is ${Number.MAX_SAFE_INTEGER})\n`; return 1; }
         const factors = primeFactors(n);
         ctx.stdout += `${n}:${factors.length ? ' ' + factors.join(' ') : ''}\n`;
       }

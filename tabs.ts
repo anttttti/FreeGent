@@ -981,7 +981,7 @@ async function _relayFetch(d: any, reply: (msg: any, transfer?: Transferable[]) 
         const headers: Record<string, string> = {};
         for (const [k, v] of Object.entries(d.headers || {}))
             if (_RELAY_SAFE_HEADERS.has(k.toLowerCase()) && typeof v === 'string') headers[k] = v;
-        if (Object.keys(headers).length) url += `&h=${btoa(JSON.stringify(headers))}`;
+        if (Object.keys(headers).length) url += `&h=${btoa(JSON.stringify(headers).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))}`;   // btoa throws past U+00FF; the server's JSON.parse reads the escapes back (R104-F3)
         const resp = await fetch(url, { signal: combineSignals(activeAbortController?.signal, 30_000) });
         const read = await readBytesCapped(resp, NET_MAX_BYTES, () => new Error(`response is larger than ${NET_MAX_BYTES >> 20} MB`));
         const body = (read.buffer.byteLength === read.byteLength ? read.buffer : read.slice().buffer) as ArrayBuffer;

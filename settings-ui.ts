@@ -1225,6 +1225,7 @@ function _priorityTouchMove(event: TouchEvent): void {
     if (row && row !== _touchDrag.srcEl) row.classList.add('model-priority-drag-over');
 }
 
+let _touchReorderAt = 0;   // when a touch drag last reordered: the click a browser sends after it must not toggle the row it ended over (R121-M1)
 function _priorityTouchEnd(event: TouchEvent): void {
     const d = _priorityTouchCancel();
     const touch = event.changedTouches[0];
@@ -1240,6 +1241,7 @@ function _priorityTouchEnd(event: TouchEvent): void {
             list.splice(srcIdx, 1);
             list.splice(targetIdx, 0, item);
             saveMainModelList(list);
+            _touchReorderAt = Date.now();
             renderMainModelList();
             updateActiveModelDisplay();
         }
@@ -1247,6 +1249,7 @@ function _priorityTouchEnd(event: TouchEvent): void {
 }
 
 function _priorityRowClick(event: MouseEvent, key: string): void {
+    if (Date.now() - _touchReorderAt < 600) { _touchReorderAt = 0; return; }
     // Ignore clicks on action buttons — let them fall through to their own handlers.
     if ((event.target as Element).closest('button')) return;
     const allKeys = getMainModelList();
@@ -1269,6 +1272,7 @@ function _priorityRowClick(event: MouseEvent, key: string): void {
 
 function _handleDragStart(event: any, containerId: any, idx: any) {
     event.dataTransfer.setData('text/plain', idx);
+    event.dataTransfer.setData('application/x-fg-model', String(idx));   // a dropped file or selected text is not a drag of ours (R121-L5)
     event.target.classList.add('model-priority-dragging');
     event.dataTransfer.effectAllowed = 'move';
 }
@@ -1302,7 +1306,7 @@ function _handleDrop(event: any, containerId: any, targetIdx: any) {
     event.preventDefault();
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
     const list = getMainModelList();
-    const sourceIdx = parseInt(event.dataTransfer.getData('text/plain'), 10);
+    const sourceIdx = parseInt(event.dataTransfer.getData('application/x-fg-model'), 10);
     if (!Number.isInteger(sourceIdx) || sourceIdx < 0 || sourceIdx >= list.length || targetIdx < 0 || targetIdx >= list.length) return;
 
     if (_prioritySelected.size > 1 && _prioritySelected.has(list[sourceIdx])) {
@@ -1663,7 +1667,7 @@ async function autoPopulateModelPriority() {
         try {
             const orResp = await fetch('https://openrouter.ai/api/v1/models', {
                 headers: { Accept: 'application/json' },
-                signal: AbortSignal.timeout(10_000),
+                signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(10_000) : undefined,
             });
             if (orResp.ok) {
                 const orJson = await orResp.json().catch(() => null);
@@ -2027,7 +2031,7 @@ function renderRolesTab() {
         cb.checked = isRoleEnabled(role.name);
         cb.addEventListener('change', () => {
             // Change one role of what is stored now: another tab may have disabled a different one since this form was drawn.
-            try { disabledRoles.clear(); for (const n of JSON.parse(localStorage.getItem('fg_disabled_roles') || '[]')) disabledRoles.add(n); } catch {}
+            try { const names = JSON.parse(localStorage.getItem('fg_disabled_roles') || '[]'); disabledRoles.clear(); for (const n of names) disabledRoles.add(n); } catch (e) { console.warn('[roles] fg_disabled_roles is not readable, the roles stay as they were:', (e as Error)?.message); }   // a damaged value emptied the set and re-enabled every disabled role (R121-L2)
             if (cb.checked) disabledRoles.delete(role.name);
             else disabledRoles.add(role.name);
             setPref('fg_disabled_roles', JSON.stringify([...disabledRoles]));

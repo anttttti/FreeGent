@@ -35,3 +35,12 @@ describe('front-matter title scalars (codex report 8, cases 207-209)', () => {
         expect(fmUnquote('  "x"  ')).toBe('x');
     });
 });
+
+describe('a quoted value followed by a comment (F-R21-1)', () => {
+    it('drops the comment and the quotes', () => {
+        expect(fmUnquote('"My Task" # note')).toBe('My Task');
+        expect(fmUnquote("'It''s' # note")).toBe("It's");
+        expect(fmUnquote('"Fix #12"')).toBe('Fix #12');
+        expect(fmUnquote('"a" b # c')).toBe('"a" b # c');
+    });
+});

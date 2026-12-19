@@ -220,7 +220,14 @@ export const grepCmd: Command = {
           if (!noMessages) ctx.stderr += `grep: ${file}: Is a directory\n`;
           continue;
         }
-        const text = await readText(file, path);
+        // As in the recursive walk: a binary file is judged on its bytes. Decoding a big archive to text first took the heap (F-R28-2); only its first MB is searched for the "matches" line.
+        let bytes: Uint8Array | null = null;
+        try { const r = await ctx.fs.readFile(path); bytes = typeof r === 'string' ? null : r; } catch { bytes = null; }
+        if (bytes && bytes.indexOf(0) >= 0) {
+          if (matches(bytesToText(bytes.subarray(0, 1 << 20))) && !quiet && !countOnly && !listMatching) ctx.stdout += `Binary file ${file} matches\n`;
+          continue;
+        }
+        const text = bytes ? bytesToText(bytes) : await readText(file, path);
         if (text === null) continue;
         if (text.includes('\0')) {
           if (matches(text) && !quiet && !countOnly && !listMatching) ctx.stdout += `Binary file ${file} matches\n`;

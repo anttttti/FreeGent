@@ -136,3 +136,13 @@ describe('priority arrows move to the top or bottom', () => {
         expect(W.getMainModelList()).toEqual([a, b, c]);
     });
 });
+
+describe('parseParamsB: trillion-scale models (R110-6)', () => {
+    it('reads T and trillion as thousands of billions, in descriptions and ids', async () => {
+        const { parseParamsB } = await import('../model-rank-groups.ts');
+        expect(parseParamsB('A 1.2T total parameters model', 'x').total).toBe(1200);
+        expect(parseParamsB('a 1 trillion parameter model', 'x').total).toBe(1000);
+        expect(parseParamsB('', 'kimi-k2-1t').total).toBe(1000);
+        expect(parseParamsB('55B active parameters out of 550B total', 'nemotron-550b-a55b')).toEqual({ total: 550, active: 55 });
+    });
+});

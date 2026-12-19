@@ -57,6 +57,7 @@ export function collectNudges(root = ROOT) {
     const add = (name, kind, file) => { if (!found.has(name)) found.set(name, { name, kind, file }); };
     for (const f of EMITTERS) {
         // Over the whole text, not line by line: a call formatted `_emitNudge(\n  'name', …)` is a nudge too (codex R1095).
+        if (!existsSync(join(root, f))) { console.error(`nudge-index: emitter file missing: ${f}`); process.exit(2); }
         for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\b_?emitNudge\(\s*'([a-z_0-9]+)'/g)) add(m[1], 'nudge', f);
     }
     for (const f of GATE_FILES) {

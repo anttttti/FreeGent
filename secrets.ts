@@ -29,6 +29,8 @@ const SECRET_SHAPES: RegExp[] = [
     /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,                    // SendGrid
     /\bdop_v1_[a-f0-9]{40,}/g,                                           // DigitalOcean
     /\bBSA[A-Za-z0-9_-]{20,}/g,                                           // Brave Search
+    /\bwhsec_[A-Za-z0-9]{16,}/g,                                          // Stripe webhook signing secret
+    /\bhooks\.slack\.com\/services\/[A-Za-z0-9\/]+/g,                     // Slack incoming webhook URL (the URL is the credential)
     /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,   // JWT (Kilo and others)
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,   // a PEM private key block of any type; one cut off before its END line goes to the end of the text
 ];

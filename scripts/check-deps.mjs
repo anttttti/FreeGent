@@ -50,7 +50,8 @@ for (const [k, v] of Object.entries(lock.packages || {}))
 const vendorDir = `${dir}/public/vendor`, vendorLock = `${dir}/scripts/vendor.lock.json`;
 if (existsSync(vendorDir) && existsSync(vendorLock)) {
   const listed = new Map(JSON.parse(readFileSync(vendorLock, 'utf8')).files.map(e => [e.file, e]));
-  const walk = (d, pre = '') => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`, `${pre}${e.name}/`) : [`${pre}${e.name}`]);
+  // A symlink or other non-regular entry is neither walked nor hashed, so it would pass unpinned: it is a problem of its own (R114-12).
+  const walk = (d, pre = '') => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`, `${pre}${e.name}/`) : e.isFile() ? [`${pre}${e.name}`] : (problems.push(`vendor: public/vendor/${pre}${e.name} is not a regular file`), []));
   const found = walk(vendorDir);
   for (const f of found) {
     const e = listed.get(f);
@@ -92,6 +93,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     if (allowed('age', `${n}@${ver}`)) continue;
     try {
       const r = await fetch(`https://registry.npmjs.org/${n.replace('/', '%2f')}`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error(`the registry answered ${r.status}`);   // a 429 or 5xx is not "no publish time" (F-R27-7)
       const t = (await r.json()).time?.[ver];
       if (!t) problems.push(`age: no publish time for ${n}@${ver}`);
       else if (now - Date.parse(t) < MIN_AGE_DAYS * 864e5) problems.push(`age: ${n}@${ver} was published ${t.slice(0, 10)}, under ${MIN_AGE_DAYS} days ago`);

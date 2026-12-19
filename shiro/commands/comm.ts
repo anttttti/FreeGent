@@ -20,8 +20,9 @@ export const comm: Command = {
     if (files.length !== 2) { ctx.stderr += 'comm: missing operand\n'; return 1; }
     const read = async (f: string) => f === '-' ? ctx.stdin : await ctx.fs.readFile(ctx.fs.resolvePath(f, ctx.cwd), 'utf8') as string;
     let a: string[], b: string[];
-    try { a = toLines(await read(files[0])).lines; b = toLines(await read(files[1])).lines; }
-    catch { ctx.stderr += `comm: ${files[0]}: No such file or directory\n`; return 1; }
+    let bad = files[0];   // the operand being read when a read fails is the one named
+    try { a = toLines(await read(files[0])).lines; bad = files[1]; b = toLines(await read(files[1])).lines; }
+    catch { ctx.stderr += `comm: ${bad}: No such file or directory\n`; return 1; }
     const k = (s: string) => ignoreCase ? s.toLowerCase() : s;
     const col = (n: 1 | 2 | 3, s: string) => {
       if (hide.has(String(n))) return;

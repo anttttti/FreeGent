@@ -43,6 +43,13 @@ describe('deletions, worker edits and task containers (codex Review936, 937, 939
             expect((await checkChangedFiles(root, ['old.ts']))[0].problem).toBe('no longer exists');
         } finally { rmSync(root, { recursive: true, force: true }); }
     });
+    it('a recorded file that was replaced by a directory is a problem, not a clean change (R105-F5)', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'fg-fin-'));
+        try {
+            mkdirSync(join(root, 'x.ts'));
+            expect(await checkChangedFiles(root, ['x.ts'])).toEqual([{ path: 'x.ts', problem: 'is now a directory, not a file' }]);
+        } finally { rmSync(root, { recursive: true, force: true }); }
+    });
     it('a broken .mts or .cts file is reported as a syntax error, like .ts (codex R855)', async () => {
         const root = mkdtempSync(join(tmpdir(), 'fg-fin-'));
         try {

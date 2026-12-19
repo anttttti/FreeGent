@@ -20,7 +20,7 @@ export function _setTypescriptForTest(v: any | null | undefined): void { _ts = v
 async function problemWith(abs: string): Promise<string | null> {
     if (!existsSync(abs)) return 'no longer exists';
     let st; try { st = statSync(abs); } catch { return null; }
-    if (!st.isFile()) return null;
+    if (!st.isFile()) return st.isDirectory() ? 'is now a directory, not a file' : null;
     if (st.size === 0) return 'EMPTY (0 bytes)';
     if (st.size > 2_000_000) return null;
     const ext = extname(abs).toLowerCase();

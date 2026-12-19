@@ -65,6 +65,10 @@ describe('S9: only our Workers may answer with session or quota headers', () => 
             expect(isWorkerUrl('https://evil.example/x')).toBe(false);
         } finally { localStorage.removeItem('fg_search_proxy'); }
     });
+    it('a trailing dot on the custom Worker is the same host, as on the request side (R104-F1)', () => {
+        localStorage.setItem('fg_search_proxy', 'https://my.worker.example.:8787');
+        try { expect(workerOrigins()).toContain('https://my.worker.example:8787'); } finally { localStorage.removeItem('fg_search_proxy'); }
+    });
 });
 
 describe('MCP and skill guards', () => {
@@ -128,6 +132,16 @@ describe('S6: the other network APIs of the sandbox frame refuse', () => {
         expect(() => new scope.WebSocket('wss://x')).toThrow(/through fetch/);
         expect(() => new scope.EventSource('https://x')).toThrow(/through fetch/);
         expect(scope.navigator.sendBeacon('https://x', 'd')).toBe(false);
+    });
+    it('the stubs cannot be deleted or replaced by the code, and RTCPeerConnection refuses too (2026-12-17 S2, S4)', async () => {
+        const { blockOtherNetwork } = await import('../exec-sandbox/net-block.js');
+        const scope: any = { XMLHttpRequest: function () {}, RTCPeerConnection: function () {}, navigator: { sendBeacon: () => true } };
+        blockOtherNetwork(scope);
+        expect(() => new scope.RTCPeerConnection()).toThrow(/through fetch/);
+        expect(() => { 'use strict'; delete scope.XMLHttpRequest; }).toThrow();
+        expect(() => { 'use strict'; scope.XMLHttpRequest = function () {}; }).toThrow();
+        expect(() => { 'use strict'; delete scope.navigator.sendBeacon; }).toThrow();
+        expect(() => new scope.XMLHttpRequest()).toThrow(/through fetch/);
     });
 });
 

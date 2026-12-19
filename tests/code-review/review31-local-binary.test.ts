@@ -10,7 +10,7 @@ class OwnFile {
 class OwnDir {
  name='Own fake folder';kind='directory';disk=new Map<string,Uint8Array>();
  async *entries(){for(const name of this.disk.keys())yield [name,new OwnFile(name,this.disk)]}
- async getFileHandle(name:string,opts:any={}){if(!this.disk.has(name)){if(!opts.create)throw Error('OWN_NOT_FOUND');this.disk.set(name,new Uint8Array())}return new OwnFile(name,this.disk)}
+ async getFileHandle(name:string,opts:any={}){if(!this.disk.has(name)){if(!opts.create)throw Object.assign(Error('OWN_NOT_FOUND'),{name:'NotFoundError'});this.disk.set(name,new Uint8Array())}return new OwnFile(name,this.disk)}
 }
 beforeAll(()=>{vi.stubGlobal('isSecureContext',true);W.maybeRunInitAgent=async()=>{};W.generateAndShowSuggestion=async()=>{}});
 afterEach(async()=>{W.closeFsaFolder();vi.restoreAllMocks()});

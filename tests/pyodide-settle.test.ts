@@ -7,7 +7,7 @@ import * as config from '../config.ts';
 const W = globalThis as any;
 
 const calls: string[] = [];
-let runs: { id: number }[] = [];
+let runs: { id: number; files?: Record<string, unknown> }[] = [];
 let toPage: (data: any) => void = () => {};
 let readyOnStart = true;
 let running = false;
@@ -29,7 +29,7 @@ beforeAll(async () => {
                 // As exec-sandbox/entry.ts: py-start while a worker runs does nothing; py-stop ends it.
                 if (msg.kind === 'py-start' && !running) { running = true; if (readyOnStart) setTimeout(() => toPage({ fg: 'event', name: 'py', data: { type: 'ready' } }), 0); }
                 if (msg.kind === 'py-stop') running = false;
-                if (msg.kind === 'py-post' && msg.msg?.type === 'run') runs.push({ id: msg.msg.id });
+                if (msg.kind === 'py-post' && msg.msg?.type === 'run') runs.push({ id: msg.msg.id, files: msg.msg.files });
                 toPage({ fg: 'reply', id: msg.id, value: true });
             };
             setTimeout(() => toPage({ fg: 'ready' }), 0);
@@ -42,6 +42,19 @@ afterAll(() => { observer.disconnect(); resetSandbox(); });
 const until = async (f: () => any) => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 5)); };
 
 describe('Pyodide runs settle', () => {
+    it('does not copy more than the total budget into a run: the files past it are left out and cannot be overwritten (R97-1)', async () => {
+        await W.startPyodide();
+        const big = 'x'.repeat(9_000_000);
+        for (const n of ['b1.txt', 'b2.txt', 'b3.txt', 'b4.txt']) await W.agentWriteFile(n, big);
+        runs = [];
+        const p = W.runWithPyodide('print(1)');
+        await until(() => runs.length);
+        const sent = Object.keys(runs[0].files ?? {}).filter(n => /^b\d\.txt$/.test(n));
+        result(runs[0].id);
+        await p;
+        expect(sent.length).toBeGreaterThan(0);
+        expect(sent.length).toBeLessThan(4);   // 4 x 9M chars is over the 24M budget
+    }, 60_000);
     it('a worker crash after "ready" ends the runs waiting on it (R195)', async () => {
         await W.startPyodide();
         runs = [];

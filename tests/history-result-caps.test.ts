@@ -104,3 +104,14 @@ describe('review of c55d7d4: stderr and error results', () => {
         expect(10000 - stepBudget.remaining).toBeGreaterThan(500);
     });
 });
+
+describe('search_workspace over the cap (R107-F1)', () => {
+    it('keeps whole matches and counts them, even when a match holds the separator text', () => {
+        localStorage.setItem('fg_agent_max_tool_result', '500');
+        const matches = Array.from({ length: 10 }, (_, i) => `file${i}.ts:1: ` + 'x'.repeat(100) + (i === 0 ? '\n---\n' : ''));
+        const r = truncateResultForHistory('search_workspace', { matches });
+        expect(r.matches.length).toBeLessThan(10);
+        for (const m of r.matches) expect(matches).toContain(m);   // none cut in half
+        expect(r.note).toBe(`Truncated to ${r.matches.length} of 10 matches.`);
+    });
+});

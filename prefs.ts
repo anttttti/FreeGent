@@ -13,7 +13,7 @@ const _subs: Array<{ match: Match; fn: PrefListener }> = [];
 const _known = new Set<string>();
 
 const _matches = (m: Match, k: string): boolean =>
-    typeof m === 'string' ? (m.endsWith('*') ? k.startsWith(m.slice(0, -1)) : k === m) : m instanceof RegExp ? m.test(k) : m(k);
+    typeof m === 'string' ? (m.endsWith('*') ? k.startsWith(m.slice(0, -1)) : k === m) : m instanceof RegExp ? ((m.lastIndex = 0), m.test(k)) : m(k);   // a /g or /y pattern remembers where it stopped: every other key went unmatched
 
 function _notify(keys: string[], origin: PrefOrigin): void {
     if (!keys.length) return;

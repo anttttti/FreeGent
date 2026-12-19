@@ -112,9 +112,6 @@ const _resumeAudio=()=>{
 };
 document.addEventListener('click',_resumeAudio,{once:true});
 document.addEventListener('keydown',_resumeAudio,{once:true});
-// Remove the overlay immediately so the game starts straight away
-const _ov=document.getElementById('_ov');
-if(_ov)_ov.remove();
 }
 ss('Running '+_FN+'…');
 let ec=0;

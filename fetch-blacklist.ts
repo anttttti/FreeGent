@@ -1,6 +1,6 @@
 // fetch-blacklist.ts — FreeGent: timed per-domain blacklist for sites that block fetch_url
 //
-// When fetch_url returns a bot-blocking HTTP error (403/429/503) or a network-level
+// When fetch_url returns an HTTP error status (bot blocking is 403/429/503, but any error status counts) or a network-level
 // refusal for a plain GET request, the site's hostname is added here with a 1-week
 // expiry.  Any subsequent failure resets the timer to another full week.  A successful
 // fetch removes the entry.  Search tools (Tavily, Brave, Wikipedia, …) annotate result

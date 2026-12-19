@@ -2,6 +2,7 @@
 // A project is a manifest (path → {h: SHA-256 hex, s: size, e?: 'base64', m?: mtime}) plus content-addressed blobs. Pure protocol and hashing here;
 // workspace.ts decides what to copy.
 
+import { combineSignals } from './abort.js';
 import { readBytesCapped } from './read-capped.js';
 const SYNC_BLOB_MAX = 100 * 1024 * 1024;   // the Worker takes 95 MB a blob (SYNC_BLOB_MAX there)
 
@@ -87,7 +88,8 @@ export class CloudSyncClient {
         if (path !== '/auth') await this.ensureToken();
         const headers: Record<string, string> = { ...(init.headers || {}) };
         if (path === '/auth') headers['X-FG-Dev-Key'] = this.devKey; else headers['X-FG-Sync-Token'] = this.token;
-        const r = await this.doFetch(`${this.base}/sync${path}`, { method, headers, body: init.body });
+        // A stalled request ended nothing and held the whole sync (F-R8.1); a big upload gets two minutes.
+        const r = await this.doFetch(`${this.base}/sync${path}`, { method, headers, body: init.body, signal: combineSignals(null, 120_000) });
         if (r.status === 401 && path !== '/auth' && !retried) { this.tokenExp = 0; return this.call(method, path, init, true); }
         if (!r.ok) {
             let msg = `${r.status}`;
@@ -139,13 +141,13 @@ export class CloudSyncClient {
 
 /** Run `fn` over `items` with at most `limit` in flight; stops at the first failure. */
 export async function pool<T>(items: T[], limit: number, fn: (item: T, i: number) => Promise<void>): Promise<void> {
-    let next = 0, failed: unknown = null;
+    let next = 0, failed: unknown = null, hasFailed = false;
     const worker = async () => {
-        while (!failed && next < items.length) {
+        while (!hasFailed && next < items.length) {
             const i = next++;
-            try { await fn(items[i], i); } catch (e) { failed = e; }
+            try { await fn(items[i], i); } catch (e) { if (!hasFailed) { hasFailed = true; failed = e; } }   // the first failure is the one thrown, not the last to settle
         }
     };
     await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));   // a limit of 0 would start no worker and report the empty run as done
-    if (failed) throw failed;
+    if (hasFailed) throw failed;
 }

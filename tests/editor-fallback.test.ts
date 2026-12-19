@@ -27,6 +27,8 @@ describe('plain text editor fallback', () => {
         key({ key: 'Escape' });
         expect(key({ key: 'Tab' })).toBe(false);
         expect(key({ key: 'Tab' })).toBe(true);
+        key({ key: 'Escape' }); key({ key: 'a' });          // typing after Escape cancels it: Tab indents again
+        expect(key({ key: 'Tab' })).toBe(true);
         ed.destroy();
         expect(box.querySelector('textarea')).toBeNull();
     });

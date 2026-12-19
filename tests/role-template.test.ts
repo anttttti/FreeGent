@@ -49,3 +49,11 @@ describe('disabled roles follow another tab', () => {
         expect(isRoleEnabled('cross-tab-role')).toBe(true);
     });
 });
+
+describe('a block without a tool name (R114-2)', () => {
+    it('is echoed with its own else and close, and does not disturb the enclosing block', () => {
+        const on = (n: string) => n === 'a';
+        expect(renderRoleTemplate('A{{#if tool:a}}x{{#if}}y{{else}}z{{/if}}w{{/if}}B', on)).toBe('Ax{{#if}}y{{else}}z{{/if}}wB');
+        expect(renderRoleTemplate('{{#if tool:b}}hidden {{#if}} mid{{/if}} tail{{/if}}end', on)).toBe('end');
+    });
+});

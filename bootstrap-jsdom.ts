@@ -4,7 +4,7 @@
 // Never imported by browser code.
 // @ts-ignore: jsdom ships no declaration file here
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 
 // Forward error/warn from classic scripts to Node stderr.
 // log/info go nowhere to avoid polluting stdout (fg-run.js uses stdout for patch output).
@@ -59,6 +59,7 @@ const { window } = dom;
 // fetch: Node 18+ native; fall back gracefully.
 window.fetch     = globalThis.fetch;
 window.indexedDB = new IDBFactory();
+window.IDBKeyRange = IDBKeyRange;   // workspace.ts and idb-session-adapter.ts use the bare global: without it every headless checkpoint snapshot threw (R95-1)
 window.alert     = () => {};
 window.confirm   = () => true;
 // marked is used by chat-render.js for markdown rendering.
@@ -113,6 +114,7 @@ const windowProxy = new Proxy(window, {
 globalThis.window       = windowProxy;
 globalThis.document     = window.document;
 globalThis.indexedDB    = window.indexedDB;
+globalThis.IDBKeyRange  = window.IDBKeyRange;
 globalThis.localStorage = window.localStorage;
 globalThis.sessionStorage = window.sessionStorage;
 globalThis.alert        = window.alert;

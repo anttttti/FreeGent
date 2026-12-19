@@ -43,7 +43,7 @@ export function parseWorkerStatus(text: string): { status: string; note: string 
     const fenced: Array<[number, number]> = [...text.matchAll(/```[\s\S]*?(?:```|$)/g)].map(m => [m.index!, m.index! + m[0].length]);
     const inFence = (i: number) => fenced.some(([from, to]) => i >= from && i < to);
     let last: RegExpMatchArray | null = null;
-    for (const m of text.matchAll(/STATUS:\s*(complete|blocked|partial)\s*(?:—\s*(.*))?$/gim)) if (!inFence(m.index!)) last = m;
+    for (const m of text.matchAll(/STATUS:\s*(complete|blocked|partial)\b[.!]?[ \t]*(?:[—–:-]+[ \t]*(.*))?$/gim)) if (!inFence(m.index!)) last = m;
     if (!last) return { status: 'complete', note: null, footer: null, index: -1 };
     const [footer, status, note] = last;
     return { status: status.toLowerCase(), note: note?.trim() || null, footer, index: last.index! };

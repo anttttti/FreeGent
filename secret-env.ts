@@ -10,13 +10,13 @@
 
 // Matches whole underscore-separated segments, case-insensitively: GEMINI_API_KEY, GITHUB_TOKEN,
 // CLOUDFLARE_API_TOKEN, AWS_ACCESS_KEY_ID, DB_PASSWORD — but not TOKENIZERS_PARALLELISM.
-const _SECRET_NAME_RE = /(^|_)(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|SERVICE_ACCOUNT(?:_JSON|_KEY|_FILE|_CREDENTIALS?)?|CONNECTION_STRING|CONN_STR)(_|$)/i;
+const _SECRET_NAME_RE = /(^|_)(API_?KEY|KEY|TOKEN|SECRET|WEBHOOKS?|HOOK_URL|PASSWORD|PASSWD|CREDENTIALS?|SERVICE_ACCOUNT(?:_JSON|_KEY|_FILE|_CREDENTIALS?)?|CONNECTION_STRING|CONN_STR)(_|$)/i;
 
 // Names with no separator, or a segment of their own: the standard database password variables (PGPASSWORD, MYSQL_PWD; set so a password stays off
 // the command line), the cloud SDKs' secrets, and *_PWD / *_PASS / *_PASSPHRASE. A bare PWD is the working directory every shell exports, not a secret
 // (hermes C4). A name that ends in PASSWORD / PASSWD / SECRET / TOKEN without a separator (DBPASSWORD, GITHUBTOKEN, SLACKSECRET) is one too (exploration X09);
 // KEY is not in that list: HOTKEY and MONKEY are not credentials.
-const _SECRET_EXTRA_RE = /^(PGPASSWORD|PGPASSFILE|PGSSLKEY|MYSQL_PWD|REDISCLI_AUTH|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CLIENT_SECRET|GOOGLE_APPLICATION_CREDENTIALS|NPM_CONFIG__AUTH|SSH_AUTH_SOCK|GPG_AGENT_INFO|HTTP_AUTHORIZATION|PROXY_AUTHORIZATION|AUTHORIZATION|COOKIE|HTTP_COOKIE|JWT|BEARER)$|(^|_)(PWD|PASS|PASSPHRASE|PRIVATE_?KEY|AUTH_?TOKEN|AUTH|AUTH_CONFIG|PAT)$|(PASSWORD|PASSWD|SECRET|TOKEN)$/i;
+const _SECRET_EXTRA_RE = /^(PGPASSWORD|PGPASSFILE|PGSSLKEY|MYSQL_PWD|REDISCLI_AUTH|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CLIENT_SECRET|GOOGLE_APPLICATION_CREDENTIALS|NPM_CONFIG__AUTH|SSH_AUTH_SOCK|GPG_AGENT_INFO|HTTP_AUTHORIZATION|PROXY_AUTHORIZATION|AUTHORIZATION|COOKIE|HTTP_COOKIE|JWT|BEARER)$|(^|_)(PWD|PASS|PASSPHRASE|PRIVATE_?KEY|AUTH_?TOKEN|AUTH|AUTH_CONFIG|PAT)$|(PASSWORD|PASSWD|SECRET|TOKEN|COOKIE)$/i;
 function isSecretEnvName(name: string): boolean {
     if (name.toUpperCase() === 'PWD' || name.toUpperCase() === 'OLDPWD') return false;
     return _SECRET_NAME_RE.test(name) || _SECRET_EXTRA_RE.test(name);
@@ -38,7 +38,7 @@ function isBundlerCredential(name: string, value: string): boolean {
 // user:password@host, and a long token alone in the user slot (a Sentry DSN, redis://<token>@host); a short user name (git@github.com) is not one.
 const _URL_CREDENTIAL_RE = /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/:@]*:[^\s/@]+|[A-Za-z0-9_.~%-]{20,})@/i;
 // A value that holds a secret whatever its name: a PEM private key (a service-account JSON), or an Azure-style connection string with its key.
-const _INLINE_SECRET_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AccountKey|SharedAccessKey|SharedAccessSignature)=[^;\s]{8,}/i;
+const _INLINE_SECRET_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AccountKey|SharedAccessKey|SharedAccessSignature)=[^;\s]{8,}|hooks\.slack\.com\/services\/\w+\/\w+\/\w+|discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+|\bhttps?:\/\/[^\s?]*\?(?:[^\s&]*&)*(?:api_?key|access_?token|client_secret|token|secret|sig|signature)=[^&\s]{8,}/i;   // a webhook URL is a bearer credential; so is a secret in a URL's query string (R111-1)
 export function hasUrlCredential(value: string): boolean {
     return _URL_CREDENTIAL_RE.test(value) || _INLINE_SECRET_RE.test(value);
 }

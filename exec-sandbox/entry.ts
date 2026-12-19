@@ -45,7 +45,8 @@ function loadModernJs(): Promise<any> {
     if (!modernJs) {
         let supported = typeof BigInt === 'function';
         try { new RegExp('(?<=a)b'); } catch { supported = false; }
-        modernJs = supported ? loadTrustedBundle(__MODERN_JS_SRC__, '__fgRunJsModern').catch(() => null) : Promise.resolve(null);
+        // A failed load is tried again on the next run, not kept for the session (R97-3).
+        modernJs = supported ? loadTrustedBundle(__MODERN_JS_SRC__, '__fgRunJsModern').catch(() => { modernJs = null; return null; }) : Promise.resolve(null);
     }
     return modernJs;
 }

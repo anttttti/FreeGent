@@ -77,3 +77,17 @@ describe('PowerPoint index markup variants (EV024, EV025)', () => {
             rels.replace('</Relationships>', '<!-- <Relationship Id="rId2" Target="slides/slide1.xml"/> --></Relationships>'))).toEqual(['Slide 2']);
     });
 });
+
+describe('unterminated markup stays fast (R120 OT-1, OT-2)', () => {
+    it('a part of many unclosed paragraphs and unclosed tags is read in well under a second', async () => {
+        const body = '<w:p>x'.repeat(30000) + '<abc '.repeat(30000);
+        const zip = await zipFiles([{ name: 'word/document.xml', data: enc(`<w:document xmlns:w="${W}"><w:body>${body}`) }]);
+        const t0 = Date.now();
+        docxText(zip);
+        expect(Date.now() - t0).toBeLessThan(2000);
+        const zip2 = await zipFiles([{ name: 'word/document.xml', data: enc(`<q:document xmlns:q="${W}"><q:body>${'<q:p>x'.repeat(5000)}${'<abc '.repeat(30000)}`) }]);
+        const t1 = Date.now();
+        docxText(zip2);
+        expect(Date.now() - t1).toBeLessThan(2000);
+    });
+});

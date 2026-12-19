@@ -1417,6 +1417,9 @@ export async function _mergeLostContent(content: string, maxLen: number, llm: an
     return !!(await validateOutput(content, _MERGE_CHECKS, { llm, maxTokens: 200, ctx: { maxLen } }));
 }
 
+// A fence longer than any run of backticks inside the text, so a file that holds ``` does not close it early (R24-5).
+function _fenceFor(text: string): string { return '`'.repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map(m => m[0].length + 1))); }
+
 export async function resolveFileConflicts(conflicts: Record<string, Record<string, string | null>>, snapshot: LazySnapshot | Map<string, string>, handle: any = null, llm: any = callLLMComplete): Promise<{resolved: Record<string, string | null>; stats: {auto: number; llm: number; picked: number}; picked: Record<string, string>; unresolved: string[]; deletionDropped: string[]}> {
     // Keyed by file path, so without a prototype: a file named __proto__ is an own key here, not the prototype (codex R625).
     const autoMerged: Record<string, any> = Object.create(null), needsLLM: Record<string, any> = Object.create(null);
@@ -1451,9 +1454,9 @@ export async function resolveFileConflicts(conflicts: Record<string, Record<stri
 
     const fileDescs = Object.entries(needsLLM).map(([path, { merged, versions }]) => {
         if (merged !== null)
-            return `### ${path}\n(conflict markers: <<<<<<< A / ======= / >>>>>>> B)\n\`\`\`\n${merged}\n\`\`\``;
+            { const f = _fenceFor(merged); return `### ${path}\n(conflict markers: <<<<<<< A / ======= / >>>>>>> B)\n${f}\n${merged}\n${f}`; }
         return `### ${path}\n${Object.entries(versions).map(([id, c]) =>
-            `**Worker ${id}:**\n\`\`\`\n${c}\n\`\`\``).join('\n\n')}`;
+            { const f = _fenceFor(c as string); return `**Worker ${id}:**\n${f}\n${c}\n${f}`; }).join('\n\n')}`;
     }).join('\n\n---\n\n');
 
     const prompt = `Multiple workers wrote conflicting file versions. Resolve all conflicts and produce the best merged content for each file.\n\n${fileDescs}\n\nReply with a JSON object mapping each filename to its resolved content. Example: {"file.txt": "resolved content"}`;

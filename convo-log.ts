@@ -178,7 +178,7 @@ async function getChatStats(chatId: string): Promise<{ turns: number; models: { 
 // failed attempt repeated many times over instead of just the current one.
 function pruneConvoLogFrom(chatId: string, sinceMs: number): void {
     const before = conversationLog.length;
-    conversationLog = conversationLog.filter(e => !(e.chatId === chatId && new Date(e.ts).getTime() >= sinceMs));
+    conversationLog = conversationLog.filter(e => { const t = new Date(e.ts).getTime(); return !(e.chatId === chatId && (t >= sinceMs || !Number.isFinite(t))); });   // a row with no usable time goes from both copies, as it does from the stored one (R113-3)
     if (conversationLog.length !== before) {
         window.conversationLog = conversationLog; // Object.assign below only copied the reference once
         try { sessionStorage.setItem(SESSION_KEYS.CONVO_LOG, JSON.stringify(conversationLog)); } catch {}
@@ -277,7 +277,7 @@ async function _buildChatPayload(id: any) {
         createdAt:  meta?.createdAt ? new Date(meta.createdAt).toISOString() : null,
         lastAt:     meta?.lastAt    ? new Date(meta.lastAt).toISOString()    : null,
         geminiHistory: null,
-        openaiHistory: oai,
+        openaiHistory: oai ?? [],   // a chat never opened in this session has none: an empty history imports, null was refused as "not a FreeGent export" (F-R29-3)
         sessionLogTurns: turns,
         // What the export holds, so a capped log does not read as a complete session.
         sessionLogInfo: { retained: turns.length, cap: _LOG_CAP, firstTs: turns[0]?.ts ?? null, lastTs: turns.at(-1)?.ts ?? null,

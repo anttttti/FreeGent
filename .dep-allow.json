@@ -1,10 +1,5 @@
 {
-  "audit": {
-    "GHSA-37g9-w4hg-h9qr": {
-      "reason": "ws inside wrangler/miniflare local dev server only; the fix is wrangler 4.173.0, published 2026-12-10, still under the 7-day age limit; bump wrangler once it is old enough",
-      "expires": "2027-01-15"
-    }
-  },
+  "audit": {},
   "age": {},
   "vendor": {}
 }

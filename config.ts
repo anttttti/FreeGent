@@ -7,7 +7,7 @@ import { getChatHistory } from './chat-history.js';
 import { noteCredentialInputs } from './secret-egress.js';
 import { KEYS, roleBodyKey, roleBodyFnKey, roleBodyTplKey } from './storage-keys.js';
 import { createSandboxedPyodideWorker, sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
-import { omittedFileWriteMessage, snapshotEpoch, snapshotWorkspace, staleGuard, addLiveFolderInput, withLiveFiles, EXEC_TIMEOUT_MS } from './exec-limits.js';
+import { omittedFileWriteMessage, EXEC_COPY_MAX_CHARS, planWorkspaceCopy, namesFile, snapshotEpoch, snapshotWorkspace, staleGuard, addLiveFolderInput, withLiveFiles, EXEC_TIMEOUT_MS } from './exec-limits.js';
 import { decodeOutputFile, encodeInputFile } from './pyodide-run.js';
 import { resolveProxy, getDevKey } from './proxy.js';
 import { getPrivacyLevel, providerBlockedByPrivacy } from './privacy.js';
@@ -436,10 +436,11 @@ function getAgentToolTruncation()   { return ls('fg_agent_tool_result_truncation
 // "80k", "") gives the default, never NaN: with NaN every `> limit` test is false, so results
 // were never truncated and compaction never started.
 export function intSetting(key: string, def: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
-    const n = parseInt(ls(key, String(def)), 10);
+    const raw = ls(key, String(def)), whole = Number(raw);
+    const n = String(raw).trim() !== '' && Number.isFinite(whole) ? Math.trunc(whole) : parseInt(raw, 10);   // "1e5" is 100000, not the 1 that parseInt reads (R25-11)
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 }
-function getAgentMaxToolResult()    { return intSetting('fg_agent_max_tool_result', 100000, 1); }
+function getAgentMaxToolResult()    { return intSetting('fg_agent_max_tool_result', 100000, 1, 500000); }
 function getDirectorMaxToolResult() { return intSetting('fg_director_max_tool_result', 100000); } // 0 = disabled
 export function getAgentProactiveCompact() { return ls('fg_agent_proactive_compact', 'true') !== 'false'; }
 export function getAgentCompactAt()        { const v = parseFloat(ls('fg_agent_compact_at', '0.75')); return Number.isFinite(v) && v > 0 && v <= 1 ? v : 0.75; }
@@ -1354,17 +1355,20 @@ async function runWithPyodide(code: any, { filepath, signal, timeoutMs = PYODIDE
     const wsFiles = await listWorkspaceFiles();
     const sentSnap = snapshotWorkspace(wsFiles);
     // Too large to copy into the run: the run cannot see them, so it may not replace them.
-    const omitted = new Set<string>(wsFiles.filter((f: any) => typeof f.content === 'string' && f.content.length > EXEC_FILE_MAX_CHARS).map((f: any) => f.name));
+    // The copy has a total budget, as the JavaScript run's has: every file was sent, and a project of tens of megabytes took the tab down (R97-1).
+    const _code = typeof code === 'string' ? code : '';
+    const plan = planWorkspaceCopy(wsFiles, _code, EXEC_FILE_MAX_CHARS);
+    const omitted = new Set<string>(plan.omitted.keys());
     const files   = Object.fromEntries(
-        wsFiles
-            .filter((f: any) => typeof f.content === 'string' && f.content.length <= EXEC_FILE_MAX_CHARS)
+        plan.send
             // Binary IDB files (encoding='base64') are tagged so the worker writes binary bytes,
             // not the raw base64 string, into Pyodide's IDBFS.
             .map((f: any) => [f.name, encodeInputFile(f)])
     );
+    const _spent = plan.send.reduce((n, r) => n + String(r.content ?? '').length, 0);
     // Include FSA local-folder files so Python can read and write them at local/ paths, and so the stale-write guard knows what the run saw.
     // Skip large dirs (logs) to keep startup time reasonable.
-    try { await addLiveFolderInput({ list: agentListFiles, read: agentReadFile, maxChars: EXEC_FILE_MAX_CHARS, put: (n, c) => { files[n] = c; }, snap: sentSnap, omitted, skip: /^local\/logs\// }); } catch {}
+    try { await addLiveFolderInput({ list: agentListFiles, read: agentReadFile, maxChars: EXEC_FILE_MAX_CHARS, put: (n, c) => { files[n] = c; }, snap: sentSnap, omitted, skip: /^local\/logs\//, budget: { chars: Math.max(0, EXEC_COPY_MAX_CHARS - _spent), named: n => namesFile(_code, n) } }); } catch {}
     noteCredentialInputs(files);   // what the run reads from a credential file it cannot send out unnamed (review of 0c7051f)
     const id = ++pyodideMsgId;
     return new Promise(resolve => {

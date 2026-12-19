@@ -2,7 +2,7 @@
 // workspace directory (or `docker exec` in a task container). headless-runner.ts installs it as
 // globalThis.nativeExec; tests/headless-tools.test.ts runs the tool tests on it.
 import { EXEC_TIMEOUT_MS, EXEC_TIMEOUT_MAX_MS, shrinkNote } from './exec-limits.js';
-import { readdirSync, unlinkSync, statSync } from 'node:fs';
+import { readdirSync, unlinkSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
@@ -29,7 +29,7 @@ export function killChildGroup(child: { pid?: number; kill(signal?: any): any },
 }
 export function signalExitCode(signal: string | null | undefined): number {
     const n = signal ? (osConstants.signals as Record<string, number>)[signal] : undefined;
-    return 128 + (n ?? 0) || 1;
+    return n ? 128 + n : 128;   // an unknown signal: the bare 128 "ended by a signal" (tests/audit-v070-fixes.test.js pins it)
 }
 
 export function createNativeExec({ workspaceRoot, targetContainer }: { workspaceRoot?: string | null; targetContainer?: string | null }) {
@@ -55,7 +55,8 @@ export function createNativeExec({ workspaceRoot, targetContainer }: { workspace
         const hooksDir = (!targetContainer && workspaceRoot) ? join(workspaceRoot, '.git', 'hooks') : null;
         const preHooks: Set<string> | null = hooksDir ? (() => {
             try { return new Set(readdirSync(hooksDir).filter(f => !f.endsWith('.sample'))); }
-            catch { return null; }
+            // No hooks folder yet in a repository: nothing is a hook of the project's, so anything the run puts there is planted (R115-5). Unreadable for another reason: unknown.
+            catch (e: any) { return e?.code === 'ENOENT' && existsSync(join(workspaceRoot as string, '.git')) ? new Set<string>() : null; }
         })() : null;
         // An existing hook or .git/config can be edited as well (core.hooksPath, core.fsmonitor and core.sshCommand run programs): their size and time are noted to say so after the run.
         const _gitStamp = (f: string) => { try { const st = statSync(f); return `${st.size}:${st.mtimeMs}`; } catch { return null; } };

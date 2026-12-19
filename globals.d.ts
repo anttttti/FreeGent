@@ -25,7 +25,7 @@ declare global {
     var renderKeyLock: () => void;
     // ── bridged by help.ts ──
     var toggleHelp: () => void;
-    var startTour: () => void;
+    var startTour: (view?: string) => void;
     // ── bridged by openrouter-oauth.ts ──
     var connectOpenRouter: () => Promise<void>;
     var handleOpenRouterCallback: () => Promise<boolean | null>;
@@ -385,7 +385,7 @@ declare global {
     var toggleVoiceInput: any;
     var updateActiveModelDisplay: any;
     var _resetModelWarmup: () => void;
-    // ── bridged by turn-protocol.ts ──
+    // ── bridged by turn-protocol.ts (some are defined in turn-terminal.ts, which it re-exports) ──
     var _BLOCKED_DECLARATION_RE: any;
     var _handleTurnState: any;
     var _isComplete: any;

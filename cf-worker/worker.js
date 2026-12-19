@@ -19,6 +19,7 @@
  *   npx wrangler secret put NOUS_API_KEY
  *   npx wrangler secret put TAVILY_API_KEY
  *   npx wrangler secret put BRAVE_API_KEY
+ *   ... and one per other provider in the HOST map below (wrangler.toml and README.md list them all)
  *
  * Secrets are stored encrypted in Cloudflare — never in the repo code.
  * They are injected into requests as Authorization headers when the
@@ -430,6 +431,8 @@ async function _sync(request, env, url) {
                 for (const [path, f] of Object.entries(m.files)) {
                     if (!_safeSyncPath(path)) return _err(400, 'Manifest path not allowed: ' + JSON.stringify(path).slice(0, 80));
                     if (!f || !/^[0-9a-f]{64}$/.test(f.h)) return _err(400, 'Manifest entry without a SHA-256');
+                    // The client refuses a manifest whose sizes are not counts (cloud-sync.ts getManifest), so one stored here would make the project unusable for every client (R96-1).
+                    if (typeof f.s !== 'number' || !Number.isFinite(f.s) || f.s < 0) return _err(400, 'Manifest entry with an invalid size: ' + JSON.stringify(path).slice(0, 80));
                 }
                 const base = request.headers.get('X-FG-Sync-Base') || '';
                 if (!base) return _err(400, 'X-FG-Sync-Base required (the etag you started from, or "none")');
@@ -669,7 +672,7 @@ export default {
                         if (j && typeof j === 'object' && !Array.isArray(j)) {
                             // `model` is checked above; OpenRouter's fallback list, routing and plugins could still reach a paid model or a billed plugin with the operator's key.
                             delete j.models; delete j.plugins; delete j.route; delete j.provider; delete j.web_search_options;   // web search is billed on top of the model
-                            j.user = 'fg-guest-' + (request.headers.get('X-FG-Session') || '').split('.')[1].slice(0, 16);
+                            j.user = 'fg-guest-' + ((request.headers.get('X-FG-Session') || '').split('.')[1] || 'anon').slice(0, 16);   // a token without a dot must not throw here: the catch below would send the body unscrubbed
                             outBody = JSON.stringify(j);
                         }
                     } catch {}

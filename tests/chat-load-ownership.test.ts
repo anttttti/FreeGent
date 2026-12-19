@@ -143,4 +143,15 @@ describe('message search lifecycle (codex 269-272, 275) — source-level, the co
         expect(open.indexOf("modal.style.display === 'flex'")).toBeLessThan(open.indexOf('_msgSearchOpener ='));
         expect(s).toMatch(/e\.key\.toLowerCase\(\) === 'f' && !e\.defaultPrevented/);
     });
+    it('a picture the pending budget refuses on return stays parked instead of being lost (R118-1)', () => {
+        const big = 'A'.repeat(25_000_000);
+        W.addImageAttachment('image/png', big);
+        W.parkPendingAttachments('B'); W.clearImageAttachments();
+        W.addImageAttachment('image/png', big);        // attached while the history was loading
+        W.restoreParkedAttachments('B');               // 50M chars in all: the parked one does not fit
+        expect(W.getPendingAttachments().images).toHaveLength(1);
+        W.clearImageAttachments();
+        W.restoreParkedAttachments('B');               // back in the chat once more, with room
+        expect(W.getPendingAttachments().images).toHaveLength(1);
+    });
 });

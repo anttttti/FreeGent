@@ -23,7 +23,7 @@ export const SETTINGS: Record<string, SettingDef> = {
     fg_search_provider: { label: 'Search provider', section: 'Search' },
     fg_sandbox_provider: { label: 'Sandbox provider', section: 'Code' },
     fg_agent_tool_result_truncation: { label: 'Tool result truncation', section: 'Agent' },
-    fg_agent_max_tool_result: { label: 'Max result size — workers (chars)', section: 'Agent', min: 1, step: 1, int: true },
+    fg_agent_max_tool_result: { label: 'Max result size — workers (chars)', section: 'Agent', min: 1, max: 500000, step: 1, int: true },
     fg_agent_proactive_compact: { label: 'Proactive compaction', section: 'Agent' },
     fg_agent_compact_at: { label: 'Compact at (%)', section: 'Agent' },
     fg_agent_compact_tokens: { label: 'Compact at (tokens)', section: 'Agent' },

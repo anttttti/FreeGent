@@ -43,6 +43,21 @@ describe('parseLoopCommand', () => {
     });
 });
 
+describe('a loop that could run without end by a slip of the pen', () => {
+    it('refuses a zero duration and a bare "until" instead of taking them for the prompt', () => {
+        expect(parseLoopCommand('0m go', NOW)).toMatchObject({ op: 'error' });
+        expect(parseLoopCommand('until', NOW)).toMatchObject({ op: 'error' });
+    });
+    it('a listener that throws does not stop the others', () => {
+        const seen: string[] = [];
+        const bad = onLoopChange(() => { throw new Error('boom'); });
+        const good = onLoopChange((l, w) => { seen.push(w); });
+        startLoop(start('2x go'), 'c2'); stopLoop('c2');
+        bad(); good();
+        expect(seen.length).toBeGreaterThan(0);
+    });
+});
+
 describe('the running loop', () => {
     it('repeats the prompt and ends at the run limit, saying why', () => {
         const why: string[] = [];

@@ -43,6 +43,6 @@ export function deleteBackward(s: string, cursor: number): { text: string; curso
 /** Delete: remove the character at the cursor. */
 export function deleteForward(s: string, cursor: number): { text: string; cursor: number } {
     if (cursor >= s.length) return { text: s, cursor };
-    const to = nextBoundary(s, cursor);
-    return { text: s.slice(0, cursor) + s.slice(to), cursor };
+    const from = prevBoundary(s, cursor + 1), to = nextBoundary(s, cursor);   // a cursor inside a character (between surrogates) deletes the whole character, not half of it
+    return { text: s.slice(0, from) + s.slice(to), cursor: from };
 }

@@ -8,7 +8,7 @@
 // A gate is "once": the nudge is delivered, the counter set, and a second COMPLETED passes (the agent
 // may have a reason). BLOCKED declarations are not bounced, with one exception: blocked_untried_fix (a fix
 // task, BLOCKED, nothing tried).
-import { _BLOCKED_DECLARATION_RE, _TERMINAL_RE, _isComplete } from './turn-protocol.js';
+import { _BLOCKED_DECLARATION_RE, _isComplete } from './turn-protocol.js';
 import { runtime } from './runtime.js';
 import { suppliedFiles, overwrittenSupplied, isQuestionOnlyTask, inventedDataPaths, taskChangesData, testFixtures } from './detectors.js';
 

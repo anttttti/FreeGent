@@ -19,6 +19,13 @@ describe('Pages', () => {
         void n;
     });
 
+    it('a site an Actions workflow builds is left alone, with a message (R20-6)', async () => {
+        const call: any = async (m: string, path: string) => path.endsWith('/pages') && m === 'GET'
+            ? { status: 200, json: { html_url: 'https://o.github.io/r/', build_type: 'workflow', source: null } }
+            : { status: 200, json: { status: 'built' } };
+        await expect(enablePages(call, 'o/r', 'main')).rejects.toThrow(/GitHub Actions workflow/);
+    });
+
     it('re-pointing the branch of a site served from /docs keeps /docs', async () => {
         const r = await fakeRepo();
         await enablePages(r.call, 'o/r', 'main', '/docs');

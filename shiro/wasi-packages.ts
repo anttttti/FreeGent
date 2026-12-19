@@ -347,7 +347,13 @@ export function setPackageCacheTransport(transport:typeof cacheTransport): void 
 export async function handlePackageCacheRequest(request:PackageCacheRequest): Promise<unknown> {
   if (!request || !['get','put','delete','keys','load'].includes(request.op) || !['packages','metadata'].includes(request.store)) throw new Error('Package cache operation not allowed');
   const allowedKeys = new Map(PACKAGE_MANIFEST.flatMap(pkg => [[pkg.name,pkg],[artifactKey(pkg),pkg]] as const));
-  if (request.op === 'keys') return (await idbGetAllKeys(request.store)).filter(key=>allowedKeys.has(key));
+  if (request.op === 'keys') {
+    const all = await idbGetAllKeys(request.store);
+    // A row whose key is not in the current manifest (a package renamed, or a repin that changed its artifact key) can never be read, written or deleted
+    // through this boundary: it is removed here, or the old bytes stay for good (R102-N1).
+    for (const key of all) if (!allowedKeys.has(key)) await idbDelete(request.store,key).catch(()=>{});
+    return all.filter(key=>allowedKeys.has(key));
+  }
   if (typeof request.key !== 'string' || !allowedKeys.has(request.key)) throw new Error('Package cache key not allowed');
   const pkg = allowedKeys.get(request.key)!;
   if (request.store === 'metadata' && request.key !== pkg.name) throw new Error('Package metadata key not allowed');
@@ -553,9 +559,15 @@ async function downloadArtifact(pkg: WasmPackage, onProgress?: (msg:string) => v
   let raw:ArrayBuffer;
   if (pkg.url.startsWith('/shiro/wasm/')) raw = await loadLocalArtifact(pkg);
   else {
-    const resp = await fetch(pkg.url);
-    if (!resp.ok) throw new Error(`Failed to download ${pkg.name}: ${resp.status} ${resp.statusText}`);
-    raw = await resp.arrayBuffer();
+    // The pinned length is known: a longer answer is refused before it is read into memory, and a stalled one ends (F-R29-2).
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5 * 60_000);
+    try {
+      const resp = await fetch(pkg.url, { signal: ctl.signal });
+      if (!resp.ok) throw new Error(`Failed to download ${pkg.name}: ${resp.status} ${resp.statusText}`);
+      const declared = Number(resp.headers?.get?.('content-length'));
+      if (Number.isFinite(declared) && declared > size) throw new Error(`Failed to download ${pkg.name}: the server sent ${declared} bytes, the pinned file has ${size}`);
+      raw = await resp.arrayBuffer();
+    } finally { clearTimeout(timer); }
   }
 
   await verifyArtifact(raw, ARTIFACT_PINS[pkg.name]);

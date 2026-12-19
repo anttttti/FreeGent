@@ -10,7 +10,7 @@
 // against sites that allow cross-origin requests.
 
 import { pageFetch, netCheck, type PageFetchResult } from './channel';
-import { summarizeRequest, needsVetting } from './net-vet';
+import { summarizeRequest, needsVetting, pinInput } from './net-vet';
 
 // Response headers a proxied response gets; lets callers (curl -v) say how it was fetched.
 export const VIA_PROXY_HEADER = 'X-FG-Via-Proxy';
@@ -31,6 +31,7 @@ function proxyable(url: string, method: string, hasBody: boolean): boolean {
 }
 
 export async function sandboxFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+    input = pinInput(input);
     // The page checks every request before it leaves, as it does the proxied ones (a credential value in the URL, headers or body; --fetch-allow). A refusal reads as a failed fetch.
     const req = await summarizeRequest(input, init);
     if (needsVetting(req.url)) await netCheck(req).catch(e => { throw Object.assign(new TypeError(`Failed to fetch: ${e?.message ?? e}`), { vetted: true }); });   // `vetted`: the page refused it, and curl says why

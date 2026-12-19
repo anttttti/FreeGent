@@ -60,7 +60,10 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
         return h + `<div style="margin-top:8px"><button type="button" class="fg-modal-btn fg-modal-btn-ok" data-act="apply-resolutions">Apply</button> <button type="button" class="fg-modal-btn" data-act="cancel-conflicts">Cancel</button></div>`;
     };
 
+    let typedMsg = '';   // the commit message survives a redraw (a failed commit or a pull kept the files but erased the words, R116-2)
     const draw = () => {
+        const typed = ov.querySelector('#fg-git-msg') as HTMLTextAreaElement | null;
+        if (typed) typedMsg = typed.value;
         const b = sum?.binding;
         let body = '';
         if (conflicts) body = conflictView(conflicts);
@@ -74,7 +77,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
             body = `<p><b>${escapeHtml(b.repo)}</b> @ <code>${escapeHtml(b.branch)}</code> <small>(${sum.auth === 'own' ? 'your account' : 'shared identity'}, based on ${escapeHtml(b.base.slice(0, 7))})</small><br><small>${remoteLine(sum)}</small></p>`;
             if (view === 'main') {
                 body += n ? `<div class="fg-git-files">${st.added.map(p => row('A', p)).join('')}${st.modified.map(p => row('M', p)).join('')}${st.deleted.map(p => row('D', p)).join('')}</div>` +
-                    `<textarea id="fg-git-msg" rows="2" placeholder="Commit message" style="width:100%;margin-top:6px"></textarea>` +
+                    `<textarea id="fg-git-msg" rows="2" placeholder="Commit message" style="width:100%;margin-top:6px">${escapeHtml(typedMsg)}</textarea>` +
                     `<button type="button" class="fg-modal-btn fg-modal-btn-ok" data-act="commit">Commit &amp; push</button> ` : '<p>No changes.</p>';
                 body += `<div style="margin-top:8px"><button type="button" class="fg-modal-btn" data-act="pull">Pull</button> <button type="button" class="fg-modal-btn" data-act="show-branches">Branches</button> <button type="button" class="fg-modal-btn" data-act="show-stash">Stash</button> <button type="button" class="fg-modal-btn" data-act="show-history">History</button> <button type="button" class="fg-modal-btn" data-act="show-publish">Publish</button> <button type="button" class="fg-modal-btn" data-act="unlink">Unlink</button></div>`;
             } else body += `<p><button type="button" class="fg-modal-btn" data-act="back">← Back</button></p>${extra}`;
@@ -136,7 +139,7 @@ export async function openGitPanel(opts: { controller?: GitController } = {}): P
                 await run('Committing…', async () => {
                     const r = await ctl.commit(msg, only);
                     if (r.ok === false) throw new Error(r.reason === 'moved' ? 'The branch changed on GitHub since this project last synced. Pull first (your edits are merged in), then commit again.' : r.reason === 'nothing' ? 'Nothing to commit' : r.reason === 'empty-workspace' ? 'This workspace has none of the repository\'s files, so committing would delete them all. Use Discard on its files to bring them back from the last sync.' : `Cannot commit: ${r.reason}`);
-                    selection = null; note = ''; error = '';
+                    selection = null; note = ''; error = ''; typedMsg = '';
                 });
                 return;
             }

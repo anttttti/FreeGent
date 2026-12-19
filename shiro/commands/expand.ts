@@ -5,6 +5,8 @@ import { readOperands } from './flags';
 export function tabStops(spec: string | null): (col: number) => number {
   if (!spec) return col => col + 8 - (col % 8);
   const list = spec.split(/[, ]+/).filter(Boolean).map(Number);
+  // A stop of 0 made every column NaN and threw out of the command (fold has the same guard).
+  if (!list.length || list.some(s => !Number.isInteger(s) || s < 1)) throw new Error(`invalid tab size: '${spec}'`);
   if (list.length === 1) return col => col + list[0] - (col % list[0]);
   return col => list.find(s => s > col) ?? col + 1;
 }
@@ -25,7 +27,8 @@ export const expand: Command = {
       else if (a === '-i' || a === '--initial') initial = true;
       else files.push(a);
     }
-    const next = tabStops(spec);
+    let next: (col: number) => number;
+    try { next = tabStops(spec); } catch (e: any) { ctx.stderr += `expand: ${e.message}\n`; return 1; }
     const inputs = await readOperands(ctx, 'expand', files);
     for (const { text } of inputs) {
       let out = '', col = 0, leading = true;

@@ -26,6 +26,7 @@ const _sameRow = (a: _Row, b: _Row): boolean => a.every((v, i) => v === b[i]);
 // rows (messages) hold the whole text.
 const TURN_LOG_SNIPPET_CHARS = 2_000;
 const TURN_LOG_USER_CHARS = 4_000;
+const TURN_LOG_BODY_CHARS = 20_000;   // the prompt and the reply of a turn: the one pair of columns that was not cut, and the log grows by them (F-R28-4)
 const _clip = (v: unknown, max: number): string | null => v == null ? null : String(v).length > max ? `${String(v).slice(0, max)}… [${String(v).length - max} more characters, see the chat]` : String(v);
 const TURN_LOG_KEEP_DAYS = 30;   // as the event logs (session-persistence.ts)
 
@@ -157,7 +158,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             INSERT INTO chats(id, name, created_at, last_at) VALUES (?, 'New Chat', ?, ?)
             ON CONFLICT(id) DO NOTHING
         `).run(chatId, Date.now(), Date.now());
-        db.exec('BEGIN');
+        db.exec('BEGIN IMMEDIATE');   // the write lock at once, so busy_timeout applies: a deferred BEGIN failed with SQLITE_BUSY_SNAPSHOT when another process wrote between its read and its first write (F-R28-3)
         try {
             const gen = this._currentGeneration(db, chatId);
             const rows: _Row[] = (history ?? []).map((m: any) => this._toRow(m));
@@ -190,7 +191,7 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             INSERT INTO chats(id, name, created_at, last_at) VALUES (?, 'New Chat', ?, ?)
             ON CONFLICT(id) DO NOTHING
         `).run(chatId, Date.now(), Date.now());
-        db.exec('BEGIN');
+        db.exec('BEGIN IMMEDIATE');   // the write lock at once, so busy_timeout applies: a deferred BEGIN failed with SQLITE_BUSY_SNAPSHOT when another process wrote between its read and its first write (F-R28-3)
         try {
             const gen = this._currentGeneration(db, chatId);
             db.prepare('DELETE FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0').run(chatId, gen);
@@ -230,7 +231,8 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
                 prompt_tokens, response_tokens, response, tool_calls, system_prompt_snippet, last_user_message, loop_detected, meta)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-            record?.ts ?? new Date().toISOString(),
+            // ISO text only: an epoch number sorts before every string, so pruning by an ISO cutoff would delete it at once (R120 N2).
+            typeof record?.ts === 'number' && Number.isFinite(record.ts) ? new Date(record.ts).toISOString() : record?.ts ?? new Date().toISOString(),
             record?.chatId ?? null,
             record?.chatName ?? null,
             record?.type ?? null,
@@ -238,10 +240,10 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             record?.round ?? null,
             record?.model ?? null,
             record?.provider ?? null,
-            record?.prompt ?? null,
+            _clip(record?.prompt, TURN_LOG_BODY_CHARS),
             record?.promptTokens ?? null,
             record?.responseTokens ?? null,
-            record?.response ?? null,
+            _clip(record?.response, TURN_LOG_BODY_CHARS),
             record?.toolCalls ? JSON.stringify(record.toolCalls) : null,
             _clip(record?.systemPrompt, TURN_LOG_SNIPPET_CHARS),
             _clip(record?.lastUserMessage, TURN_LOG_USER_CHARS),
@@ -312,10 +314,12 @@ export class NodeSqliteAdapter implements SessionStoreAdapter {
             'SELECT role, content, content_json, tool_calls, tool_call_id, name, reasoning_content FROM messages WHERE chat_id = ? AND generation = ? AND raw = 0 ORDER BY seq',
         ).all(chatId, gen);
         if (!rows.length) return null;
+        // One damaged column must not make the whole chat unopenable: the row keeps its plain content, or loses its tool calls (R120 N1).
+        const parse = (s: string, fallback: any) => { try { return JSON.parse(s); } catch { return fallback; } };
         return rows.map((r: any) => ({
             role: r.role,
-            content: r.content_json ? JSON.parse(r.content_json) : r.content,
-            ...(r.tool_calls   ? { tool_calls:   JSON.parse(r.tool_calls) } : {}),
+            content: r.content_json ? parse(r.content_json, r.content ?? '') : r.content,
+            ...(r.tool_calls && (r._tc = parse(r.tool_calls, null)) ? { tool_calls: r._tc } : {}),
             ...(r.tool_call_id ? { tool_call_id: r.tool_call_id }          : {}),
             ...(r.name         ? { name:          r.name }                  : {}),
             ...(r.reasoning_content ? { reasoning_content: r.reasoning_content } : {}),

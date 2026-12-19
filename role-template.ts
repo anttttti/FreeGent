@@ -11,9 +11,9 @@ const TOKEN = /\{\{\s*(#if|#unless|else|\/if|\/unless)\s*(?:tool:([\w-]+))?\s*\}
 
 export function renderRoleTemplate(src: string, toolOn: (name: string) => boolean): string {
     const text = String(src ?? '');
-    type Frame = { cond: boolean; negate: boolean; inElse: boolean };
+    type Frame = { cond: boolean; negate: boolean; inElse: boolean; literal?: boolean };   // literal: a block with no tool name, echoed as it is with its own else and close
     const stack: Frame[] = [];
-    const shows = () => stack.every(f => f.inElse ? !(f.cond !== f.negate) : (f.cond !== f.negate));
+    const shows = () => stack.every(f => f.literal || (f.inElse ? !(f.cond !== f.negate) : (f.cond !== f.negate)));
     let out = '', last = 0, m: RegExpExecArray | null;
     TOKEN.lastIndex = 0;
     while ((m = TOKEN.exec(text))) {
@@ -22,12 +22,13 @@ export function renderRoleTemplate(src: string, toolOn: (name: string) => boolea
         last = m.index + m[0].length;
         const [, kind, tool] = m;
         if (kind === '#if' || kind === '#unless') {
-            if (!tool) { if (shows()) out += m[0]; continue; }   // no tool named: plain text
+            if (!tool) { if (shows()) out += m[0]; stack.push({ cond: true, negate: false, inElse: false, literal: true }); continue; }   // no tool named: plain text, and its own else and close are too (they used to pop the enclosing block, R114-2)
             stack.push({ cond: !!toolOn(tool), negate: kind === '#unless', inElse: false });
         } else if (kind === 'else') {
-            if (stack.length) stack[stack.length - 1].inElse = true; else out += m[0];
+            const top = stack[stack.length - 1];
+            if (top?.literal) { if (shows()) out += m[0]; } else if (top) top.inElse = true; else out += m[0];
         } else {
-            if (stack.length) stack.pop(); else out += m[0];   // a close with nothing open is text
+            if (stack.length) { const f = stack.pop()!; if (f.literal && shows()) out += m[0]; } else out += m[0];   // a close with nothing open is text
         }
     }
     const rest = text.slice(last);

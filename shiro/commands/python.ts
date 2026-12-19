@@ -41,7 +41,8 @@ async function ensurePyodide(ctx: CommandContext): Promise<any> {
     let mod: any;
     try {
       const src = patchLoaderModule(new TextDecoder().decode(files.get(`${PYODIDE_CDN}/pyodide.mjs`)!.bytes));
-      mod = await import(/* @vite-ignore */ URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      const loaderUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      try { mod = await import(/* @vite-ignore */ loaderUrl); } finally { URL.revokeObjectURL(loaderUrl); }   // one per attempt, so a retry loop does not pile them up (F-R14-2)
     } catch (e) { globalThis.fetch = outerFetch; throw e; }
     const loadPyodide = mod.loadPyodide || mod.default?.loadPyodide;
     if (!loadPyodide) throw new Error('Failed to load Pyodide loader');

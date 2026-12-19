@@ -70,3 +70,10 @@ describe('round trip', () => {
         titles.forEach((t, i) => expect(String(got[i]), JSON.stringify(t)).toBe(t));
     });
 });
+
+describe('a CRLF document whose opening line has trailing spaces keeps its line ends', () => {
+    it('writes CRLF when the fence is "---  \\r\\n"', () => {
+        const out = setFrontmatterFields('---  \r\nid: 1\r\n---\r\nbody\r\n', { status: 'done' });
+        expect(out.includes('\n') && !/[^\r]\n/.test(out)).toBe(true);
+    });
+});

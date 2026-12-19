@@ -37,7 +37,6 @@ function settle(f: FileMerge, ours: Bytes, theirs: Bytes, r: Resolution | undefi
     if (r && typeof r === 'object' && typeof r.text === 'string') return { bytes: enc(r.text) };
     return { conflict: f.info };
 }
-export { resolveSegments };
 
 export type MergePullResult =
     | { ok: true; binding: GitBinding; upToDate: boolean; changed: string[] }

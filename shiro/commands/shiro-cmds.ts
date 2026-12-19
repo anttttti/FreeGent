@@ -244,7 +244,7 @@ const openCmd: Command = {
     for (const target of targets) {
       // URL?
       if (/^https?:\/\//.test(target)) {
-        if (typeof window !== 'undefined') window.open(target, '_blank');
+        if (typeof window !== 'undefined') window.open(target, '_blank', 'noopener');   // the opened page gets no window.opener to steer this tab (F-R14-1)
         continue;
       }
       // File or directory

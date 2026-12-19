@@ -66,6 +66,14 @@ describe('session-log review task', () => {
         await post.runPostTurnAgents();
         expect(files['fg-tasks/ledger.md']).toBe(before);
     });
+    it('redacts before it cuts: a key straddling the cut is not written as its first half', async () => {
+        const FAKE_KEY = ['sk', 'abcdefghijklmnopqrstuvwxyz123456'].join('-');
+        W.conversationLog[0].toolCalls = [{ name: 'execute_code', args: 'x'.repeat(1989) + ' ' + FAKE_KEY }];
+        await post.runPostTurnAgents();
+        const log = Object.entries(files).find(([k]) => k.startsWith('logs/'))?.[1] ?? '';
+        expect(log).toContain('execute_code');
+        expect(log).not.toContain('sk-abcde');
+    });
     it('puts the row above the archive section', async () => {
         files = { 'fg-tasks/ledger.md': '| ID | Status |\n| 001 | done |\n\n## Archive\n| 000 | old |\n', 'fg-tasks/001-a.md': '---\n---\n' };
         await post.runPostTurnAgents();

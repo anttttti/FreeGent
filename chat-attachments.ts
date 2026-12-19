@@ -270,7 +270,9 @@ function restoreParkedAttachments(chatId: string | null | undefined): void {
     const parked = chatId ? _parkedAttachments.get(chatId) : null;
     if (!parked) return;
     _parkedAttachments.delete(chatId!);
-    for (const img of parked.images) addImageAttachment(img.mimeType, img.base64, { name: img.name, workspacePath: img.workspacePath });
+    // A picture the pending budget refuses stays parked for the next return to this chat instead of being lost (R118-1).
+    const refused = parked.images.filter(img => !addImageAttachment(img.mimeType, img.base64, { name: img.name, workspacePath: img.workspacePath }));
+    if (refused.length) _parkFor(chatId!).images.push(...refused);
     for (const f of parked.files) restoreFileAttachment(f);
     for (const w of parked.warnings) _showAttachmentWarning(w);
 }

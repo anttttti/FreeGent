@@ -766,7 +766,7 @@ const _taskStartDataEpoch = new Map<string, number>();   // the project the snap
 async function _projectData(): Promise<Map<string, string>> {
     const out = new Map<string, string>();
     for (const f of (await agentListFiles()) || []) {
-        if (!f?.name || !_DATA_RE.test(f.name) || _CONFIG_RE.test(f.name) || Number(f.size) > 200_000) continue;
+        if (!f?.name || !_DATA_RE.test(f.name) || _CONFIG_RE.test(f.name) || isCredentialPath(f.name) || Number(f.size) > 200_000) continue;   // a credential file's text is quoted to the model when the task changes it (E11-1)
         try { const t = await agentReadFile(f.name); if (typeof t === 'string') out.set(f.name, t); } catch {}
         if (out.size >= 40) break;
     }

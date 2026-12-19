@@ -124,10 +124,24 @@ function canonicalPrefixes(xml: string): string {
     // Only inside tags, and outside their quoted values: a literal "q:item" in the text (or an attribute value) is the document's own words.
     for (const [alias] of renames) {
         const name = new RegExp(`("[^"]*"|'[^']*')|(<\\/?|\\s)${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:(?=[\\w.-])`, 'g');
-        xml = xml.replace(/<[^!?](?:[^>"']|"[^"]*"|'[^']*')*>/g, tag => tag.replace(name, (m, quoted, pre) => quoted ?? `${pre}\u0001${alias}\u0001:`));
+        xml = xml.replace(/<[^!?](?:[^<>"']|"[^"<]*"|'[^'<]*')*>/g, tag => tag.replace(name, (m, quoted, pre) => quoted ?? `${pre}\u0001${alias}\u0001:`));
     }
     for (const [alias, canon] of renames) xml = xml.split(`\u0001${alias}\u0001:`).join(`${canon}:`);
     return xml;
+}
+
+/** Each `<tag …>…</tag>` up to the first closing tag, as the lazy pattern /<tag[ >][\s\S]*?<\/tag>/g found them, without its cost: with no closing tag left, that
+ *  pattern read to the end of the text from every opening one (132 s on an unclosed part, R120 OT-2). Here the search stops at the first missing close. */
+function paragraphsOf(xml: string, tag: string): string[] {
+    const out: string[] = [], open = new RegExp(`<${tag}[ >]`, 'g'), close = `</${tag}>`;
+    let m: RegExpExecArray | null;
+    while ((m = open.exec(xml))) {
+        const end = xml.indexOf(close, m.index);
+        if (end < 0) break;
+        out.push(xml.slice(m.index, end + close.length));
+        open.lastIndex = end + close.length;
+    }
+    return out;
 }
 
 /** Text of each slide of a .pptx, one string per slide (paragraphs separated by newlines), in the order the
@@ -138,7 +152,7 @@ export function pptxSlides(bytes: Uint8Array): string[] {
         .sort((a, b) => parseInt(a.match(/\d+/)![0], 10) - parseInt(b.match(/\d+/)![0], 10));
     return slides.map(k => {
         const xml = canonicalPrefixes(plainXml(utf8(zip.get(k)!())));
-        const paras = xml.match(/<a:p[ >][\s\S]*?<\/a:p>/g) || [];
+        const paras = paragraphsOf(xml, 'a:p');
         // A soft line break (<a:br/>, Shift+Enter) ends a line inside the paragraph.
         return paras.map(p => decodeXml([...p.replace(/<a:br\b[^>]*?(?:\/>|>[\s\S]*?<\/a:br>)/g, '<a:t>\n</a:t>').matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map(m => m[1]).join('')))
             .filter(t => t.trim()).join('\n');
@@ -151,7 +165,7 @@ export function docxText(bytes: Uint8Array): string {
     const entry = readZip(bytes).get('word/document.xml');
     if (!entry) throw new Error('No word/document.xml in this Word file');
     const xml = canonicalPrefixes(plainXml(utf8(entry())));
-    const paras = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [];
+    const paras = paragraphsOf(xml, 'w:p');
     return paras.map(p => {
         let out = '';
         for (const m of p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:br\b([^>]*)\/?>|<w:cr\s*\/?>|<w:tab\s*\/>/g)) {

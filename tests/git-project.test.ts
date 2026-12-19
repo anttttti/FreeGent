@@ -8,6 +8,17 @@ describe('gitBlobSha', () => {
         expect(await gitBlobSha(new Uint8Array())).toBe('e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
         expect(await gitBlobSha(enc('hello\n'))).toBe('ce013625030ba8dba906f756967f9e9ca394464a');
     });
+    it('still hashes when crypto.subtle is missing, as on a page served over plain HTTP (R95b-2)', async () => {
+        const real = Object.getOwnPropertyDescriptor(globalThis, 'crypto')!;
+        Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+        try {
+            for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 1000]) {
+                const d = Uint8Array.from({ length: n }, (_, i) => (i * 7 + 3) & 255);
+                const head = new TextEncoder().encode(`blob ${n}\0`);
+                expect(await gitBlobSha(d)).toBe((await import('node:crypto')).createHash('sha1').update(head).update(d).digest('hex'));
+            }
+        } finally { Object.defineProperty(globalThis, 'crypto', real); }
+    });
 });
 
 describe('status and advancing the base', () => {
@@ -95,5 +106,13 @@ describe('projectKey', () => {
     it('an unnamed project keeps the key `project`', () => {
         localStorage.removeItem('fg_project_name');
         expect(projectKey()).toBe('project');
+    });
+});
+
+describe('refPath (R97-2)', () => {
+    it('encodes each segment and refuses dot segments that would climb out of the repository path', async () => {
+        const { refPath } = await import('../git-remote.ts');
+        expect(refPath('feature/a b#1')).toBe('feature/a%20b%231');
+        for (const b of ['a/../../../victim/secret', '..', 'a/./b']) expect(() => refPath(b)).toThrow(/Not a branch name/);
     });
 });

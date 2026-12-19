@@ -21,6 +21,18 @@ describe('TUI checkpoints', () => {
         expect(r.failed).toEqual(['a.txt']);
         expect(readFileSync(join(root, 'z.txt'), 'utf8')).toBe('ORIGINAL-Z');
     });
+    it('does not copy dot-directories the agent cannot see into the store, and a rewind leaves them alone (R110-1)', async () => {
+        const root = tmp('fg-ws-'), store = tmp('fg-ck-');
+        mkdirSync(join(root, '.ssh')); writeFileSync(join(root, '.ssh', 'id_rsa'), 'PRIVATE'); writeFileSync(join(root, 'a.txt'), 'A');
+        const snap = await takeSnapshot(root, store, '1'); await turnStarts();
+        expect(snap.files.map((f: any) => f.rel ?? f.path ?? f.name ?? JSON.stringify(f)).join(' ')).not.toMatch(/id_rsa/);
+        const all = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(join(d, e.name)) : [join(d, e.name)]);
+        expect(all(store).some(f => readFileSync(f).includes('PRIVATE'))).toBe(false);
+        writeFileSync(join(root, '.ssh', 'new_key'), 'MADE-LATER'); writeFileSync(join(root, 'a.txt'), 'CHANGED');
+        await restoreSnapshot(root, snap);
+        expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('A');
+        expect(existsSync(join(root, '.ssh', 'new_key'))).toBe(true);   // not in the snapshot's scope, so not removed
+    });
     it('restores changed files, removes created ones and brings back deleted ones (case 022)', async () => {
         const root = tmp('fg-ws-'), store = tmp('fg-ck-');
         writeFileSync(join(root, 'note.txt'), 'ORIGINAL');

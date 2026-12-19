@@ -18,7 +18,7 @@ Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF
 | [highlight.js](https://highlightjs.org/) | 10.7.3 and 11.9.0 (styles) | BSD-3-Clause |
 | [KaTeX](https://katex.org/) | 0.16.47 | MIT |
 | DejaVu Sans (symbols subset, `public/vendor/symbols.woff2`) | 2.37 | Bitstream Vera licence |
-| [mammoth](https://github.com/mwilliamson/mammoth.js) | 1.12.3 | BSD-2-Clause |
+| [mammoth](https://github.com/mwilliamson/mammoth.js) | 1.13.1 | BSD-2-Clause |
 | [PDF.js](https://mozilla.github.io/pdf.js/) (`pdfjs-dist`) | 2.16.105 | Apache-2.0 |
 | [Turndown](https://github.com/mixmark-io/turndown) | 7.2.4 | MIT |
 | [SheetJS Community Edition](https://sheetjs.com/) (`xlsx`) | 0.20.3 (the page's own copy; the code sandbox's pinned tool copy from jsDelivr stays 0.18.5, the last version on npm, and parses only what agent code gives it, in an opaque-origin frame) | Apache-2.0 |

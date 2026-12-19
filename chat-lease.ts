@@ -49,6 +49,12 @@ function beat(chatId: string): void {
         return;
     }
     stamp(chatId);
+    // As acquire does: two tabs waking across the TTL together both stamp; the read-back tells the one whose stamp did not stand (F-R18-1).
+    const after = read(chatId);
+    if (after && !(after.tab === TAB_ID && after.token === tokens.get(chatId)) && Date.now() - after.at < LEASE_TTL_MS) {
+        lost.add(chatId);
+        try { window.dispatchEvent(new CustomEvent('fg-lease-lost', { detail: { chatId } })); } catch {}
+    }
 }
 
 /** False once another tab took over a lease this tab held (the turn here is no longer protected). */

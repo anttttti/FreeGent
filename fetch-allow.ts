@@ -13,7 +13,7 @@
 
 let _allowed: Set<string> | null = null;
 // `https://example.com.` is the same host as `https://example.com`: both sides are compared without the root dot, or an entry or a request written with one never matched.
-const _bare = (origin: string): string => origin.replace(/\.(?=(?::\d+)?$)/, '');
+const _bare = (origin: string): string => origin.replace(/\.+(?=(?::\d+)?$)/, '');
 
 // Parse a comma-separated list of origins. Throws on any malformed entry.
 export function parseFetchAllow(spec: string): string[] {

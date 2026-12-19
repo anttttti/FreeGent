@@ -17,14 +17,13 @@
 import { setFrameDoc } from './frame-host.js';
 import { normalizeWorkspacePath } from './path-norm.js';
 import { checkFetchAllowed } from './fetch-allow.js';
-import { secretEgressReason, noteSecrets } from './secret-egress.js';
+import { secretEgressReason, noteSecrets, isCredentialPath } from './secret-egress.js';
 import { combineSignals } from './abort.js';
 import { activeAbortController } from './state.js';
 import { execSandboxCspMeta } from './privacy.js';
 import { readBytesCapped } from './read-capped.js';
 import { workspaceEpoch, EXEC_TIMEOUT_MAX_MS } from './exec-limits.js';
 import { bytesToText, base64ToBytes } from './shiro/utils/bytes.js';
-import { isCredentialPath } from './secret-egress.js';
 
 const LOAD_TIMEOUT_MS = 30_000;
 

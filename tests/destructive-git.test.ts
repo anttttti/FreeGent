@@ -79,6 +79,10 @@ describe('destructiveGitReason: forms and operations the first version missed (h
         'git push origin +main',
         'git push origin :old-branch',
         'git push --delete origin old',
+        'git push -fu origin main',      // merged short flags (R112-1)
+        'git push -uf origin main',
+        'git branch -df old',
+        'git branch -fd old',
     ])('blocks %j when the request did not ask for it', (code) => {
         expect(destructiveGitReason(code, asked)).toMatch(/cannot restore|may not keep/);
     });

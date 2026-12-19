@@ -1,8 +1,9 @@
 // A page that crashed the tab under check_page (page-check-guard.ts): recorded at the next start-up, and that same content is refused
 // instead of crashing the tab again; a normal unload is not a crash.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { beginPageCheck, endPageCheck, notePageCheck, takePageCheckCrash, crashedBefore, takeCrashNote, beginToolCall, endToolCall, takeToolCrash, recordIsolatedPageCrash } from '../page-check-guard.ts';
+import { beginPageCheck, endPageCheck, notePageCheck, takePageCheckCrash, crashedBefore, takeCrashNote, beginToolCall, endToolCall, takeToolCrash, recordIsolatedPageCrash, commandScripts } from '../page-check-guard.ts';
 import '../tabs.ts';
+import { toolSig } from '../page-check-guard.ts';
 
 const W = window as any;
 
@@ -151,5 +152,21 @@ describe('check_page crash guard', () => {
         const kept = localStorage.getItem('fg_check_page_crashed')!;
         expect(kept).not.toContain('plainsecretvalue123');
         expect(kept).toContain('error: Boom at line 4');
+    });
+});
+
+describe('toolSig', () => {
+    it('is the same for the same arguments with their keys in another order, at any depth (R106-F4)', () => {
+        expect(toolSig('execute_code', { language: 'python', code: { a: 1, b: [{ y: 1, x: 2 }] } }))
+            .toBe(toolSig('execute_code', { code: { b: [{ x: 2, y: 1 }], a: 1 }, language: 'python' }));
+        expect(toolSig('execute_code', { a: [1, 2] })).not.toBe(toolSig('execute_code', { a: [2, 1] }));
+    });
+});
+
+describe('commandScripts segmentation follows bash at an escaped quote (R98-2)', () => {
+    it('does not report a script that is only text inside a double-quoted string', () => {
+        expect(commandScripts('echo "a\\" && node b.mjs"')).toEqual([]);
+        expect(commandScripts("echo 'a\\' && node b.mjs")).toEqual(['b.mjs']);   // in single quotes a backslash is a plain character, so the quote closes
+        expect(commandScripts('node a.mjs && node b.mjs')).toEqual(['a.mjs', 'b.mjs']);
     });
 });

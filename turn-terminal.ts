@@ -10,7 +10,7 @@ export const _TERMINAL_RE   = /(?:^|\n)[^\S\n]*\*{0,2}(?:DONE|COMPLETED|TASK COM
 // Strips terminal tokens and leaked reasoning tags from text shown to the user /
 // captured as the benchmark answer. Handles unclosed think-tags too — AgentBench OS
 // task 25's entire final answer was a bare "</thinking".
-export function _stripTerminal(text: string): string {
+function _stripOnce(text: string): string {
     return (text || '')
         .replace(_TERMINAL_RE, '')
         .replace(/\s+\*{0,2}(?:DONE|COMPLETED|TASK COMPLETE|TERMINATE)[.!]?\*{0,2}\s*$/, '')
@@ -33,7 +33,7 @@ export function _stripTerminal(text: string): string {
         // when it appears in conversation context (via history injection or tool results).
         // _isComplete() recognises it as a valid exit signal but _stripTerminal must also
         // remove it so the marker never leaks into the user-visible message text.
-        .replace(/\n?^STATUS:\s*(?:complete|blocked|partial)(?:\s*—[^\n]*)?\s*$/im, '')
+        .replace(/\n?^STATUS:\s*(?:complete|blocked|partial)[^\n]*$/im, '')   // the whole line, as _isComplete accepts it by its prefix: "STATUS: completed everything" ended the turn and stayed in the text (R114-3)
         // Strip complete <thought>...</thought> blocks (Gemma4 inline reasoning).
         // Then strip any unclosed <thought>… block that reaches end-of-text — Pi can
         // truncate the response before the closing tag is emitted, and the unclosed
@@ -44,6 +44,13 @@ export function _stripTerminal(text: string): string {
         .replace(/<\/?(?:think|thinking|thought)>?/gi, '')
         .replace(/<\/?(?:handover_context|original_request)>/gi, '')
         .trimEnd();
+}
+
+// One pass strips the footer after the terminal-token rules have run, so a token that the footer was hiding stayed ("COMPLETED\n\nSTATUS: complete" left COMPLETED): repeat until the text is stable (R110-2).
+export function _stripTerminal(text: string): string {
+    let t = _stripOnce(text);
+    for (let i = 0; i < 3; i++) { const next = _stripOnce(t); if (next === t) break; t = next; }
+    return t;
 }
 
 // Matches a genuine BLOCKED state declaration at the start of a line (optionally bolded),

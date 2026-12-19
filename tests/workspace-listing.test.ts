@@ -37,6 +37,11 @@ describe('formatWorkspaceListing', () => {
         expect(out).not.toContain('docs/p1.txt');
     });
 
+    it('drops a directory entry even when a same-prefix file sorts between it and its children (R119-2)', () => {
+        const out = formatWorkspaceListing(['src', 'src.zip', 'src/a.ts']);
+        expect(out).toContain('src.zip'); expect(out).toContain('src/a.ts');
+        expect(out.split('\n')).not.toContain('src');
+    });
     it('drops directory entries emitted by container find, and flags a truncated listing', () => {
         const out = formatWorkspaceListing([
             '/app', '/app/src', '/app/src/main.c', '/app/src/util.c', '/app/Makefile',

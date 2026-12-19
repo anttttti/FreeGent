@@ -2,7 +2,7 @@
 // settings are credentials, unknown roles, and reloading skills / roles / AGENTS.md after the agent writes them through a workspace adapter.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import * as Store from '../tui-store.ts';
-import { numberFieldError, SETTINGS_DEF, keyedFields } from '../panel-defs.ts';
+import { numberFieldError, expandCount, SETTINGS_DEF, keyedFields } from '../panel-defs.ts';
 import { isCredentialKey } from '../profile-keys.ts';
 
 const W = window as any;
@@ -138,3 +138,13 @@ describe('deleting an instruction file in the browser workspace reloads what the
     });
 });
 
+describe('expandCount (k and m suffixes for counts)', () => {
+    it('expands k and m, leaves everything else as typed, and does not print a number too large to be exact as 1e+24', () => {
+        expect(expandCount('230k')).toBe('230000');
+        expect(expandCount('0.5m')).toBe('500000');
+        expect(expandCount(' 1.5K ')).toBe('1500');
+        for (const v of ['230kk', '-5k', '1e2', '0x10', '', 'k']) expect(expandCount(v)).toBe(v);
+        expect(expandCount('999999999999999999999k')).toBe('999999999999999999999k');
+        expect(numberFieldError({ min: 1, label: 'x' }, '999999999999999999999k')).toMatch(/not a number/);
+    });
+});

@@ -13,7 +13,12 @@ export interface PushArgs {
 export type PushResult = { ok: true; sha: string; previous: string | null } | { ok: false; reason: 'moved' | 'missing-branch'; head?: string };
 
 // A branch name as URL path segments: encodeURI leaves # and ? alone, which cut the path short.
-export const refPath = (branch: string) => branch.split('/').map(encodeURIComponent).join('/');
+// A "." or ".." segment survives encoding and URL normalization would climb out of the repository's path with the token attached (R97-2); git refuses them in a ref name too.
+export const refPath = (branch: string) => {
+    const parts = branch.split('/');
+    if (parts.some(s => s === '.' || s === '..')) throw new Error(`Not a branch name: ${JSON.stringify(branch).slice(0, 80)}`);
+    return parts.map(encodeURIComponent).join('/');
+};
 const ok = (r: { status: number }) => r.status >= 200 && r.status < 300;
 export async function need(call: GhCall, method: string, path: string, body?: unknown) {
     const r = await call(method, path, body);

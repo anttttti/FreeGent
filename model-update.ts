@@ -118,7 +118,7 @@ function _createdReader(all: any[]): (m: any) => number | undefined {
     for (const m of all) if (typeof m?.created === 'number') counts.set(m.created, (counts.get(m.created) ?? 0) + 1);
     return (m: any) => {
         const c = m?.created;
-        if (typeof c !== 'number' || c < _MIN_REAL_CREATED) return undefined;
+        if (typeof c !== 'number' || !Number.isFinite(c) || c < _MIN_REAL_CREATED) return undefined;
         return counts.get(c)! >= 3 ? undefined : c;   // 3+ models on one timestamp = placeholder, not a release date
     };
 }
@@ -262,6 +262,22 @@ async function _fetchMoonmathModels(): Promise<FetchResult> {
                 contextK: _contextK(m.max_input_tokens), media: ['text', 'image'], tools: true, thinking: true });
         }
         return { live: [...live.values()], rejected: [] };
+    } catch { return { live: [], rejected: [] }; }
+}
+
+// TokenRouter: /models needs a key and carries no price or tool fields; the free models have "-free" or ":free" at the end of the id (2026-12-18: 4 of 173).
+// Two of the first three were gone a day later, so the list is worth checking. No key: nothing is fetched and nothing is removed. Tool support is not
+// in the list: a proposed model is probed before it is added (updatemodels step 4).
+async function _fetchTokenRouterModels(): Promise<FetchResult> {
+    try {
+        const key = typeof getTokenRouterKey === 'function' ? getTokenRouterKey() : '';
+        if (!key) return { live: [], rejected: [] };
+        const json = await _proxyFetch('https://api.tokenrouter.com/v1/models', key);
+        const all: any[] = Array.isArray(json?.data) ? json.data : [];
+        const created = _createdReader(all);
+        const live: LiveModel[] = all.filter(m => typeof m.id === 'string' && /(?:-free|:free)$/.test(m.id))
+            .map(m => ({ id: m.id, created: created(m), media: ['text'], tools: true, thinking: true }));
+        return { live, rejected: [] };
     } catch { return { live: [], rejected: [] }; }
 }
 
@@ -506,7 +522,7 @@ function _isTooOld(created: number | undefined): boolean {
 }
 
 // Providers whose fetcher keeps only the free models: a catalog entry missing from their result may still be listed, but priced.
-const _FREE_ONLY_FETCH = new Set(['kilo', 'vercel', 'nous', 'tokenharbor', 'moonmath', 'requesty']);
+const _FREE_ONLY_FETCH = new Set(['kilo', 'vercel', 'nous', 'tokenharbor', 'moonmath', 'requesty', 'tokenrouter']);
 
 // Generic helper: compare a provider's live model list against the catalog.
 // Produces add proposals (for new models) and remove proposals (for missing catalog models).
@@ -583,7 +599,7 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
     const catalogKeys = new Set(catalog.map((m: ModelEntry) => `${m.provider}|${m.model}`));
 
     // Fetch all providers in parallel
-    const [orModels, googleResult, groqResult, nvidiaResult, thResult, kiloResult, vercelResult, nousResult, moonmathResult, requestyResult] =
+    const [orModels, googleResult, groqResult, nvidiaResult, thResult, kiloResult, vercelResult, nousResult, moonmathResult, requestyResult, tokenrouterResult] =
         await Promise.all([
             _fetchOpenRouterModels(),
             _fetchGoogleModels(),
@@ -595,6 +611,7 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
             _fetchNousModels(),
             _fetchMoonmathModels(),
             _fetchRequestyModels(),
+            _fetchTokenRouterModels(),
         ]);
 
     // Remember real provider release dates so custom models can show them in the catalog table.
@@ -604,7 +621,7 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
         for (const m of orModels) { const c = orCreatedAll(m); if (c) seen[`openrouter|${m.id}`] = c; }
         for (const [prov, r] of [['google', googleResult], ['groq', groqResult], ['nvidia', nvidiaResult], ['tokenharbor', thResult],
                                  ['kilo', kiloResult], ['vercel', vercelResult], ['nous', nousResult], ['moonmath', moonmathResult],
-                                 ['requesty', requestyResult]] as [string, FetchResult][]) {
+                                 ['requesty', requestyResult], ['tokenrouter', tokenrouterResult]] as [string, FetchResult][]) {
             for (const m of [...r.live, ...r.rejected.map(x => x.model)]) if (m.created) seen[`${prov}|${m.id}`] = m.created;
         }
         rememberModelCreated(seen);
@@ -739,6 +756,12 @@ async function _computeProposals(): Promise<{ proposals: Proposal[]; errors: str
         'Free ($0/token) via Requesty; API key required; about 2 requests in flight at a $0 balance',
     ));
     else errors.push('Requesty: could not fetch model list (network error or timeout)');
+
+    // TokenRouter: without a key or on a failed fetch nothing is proposed, so nothing is removed.
+    if (tokenrouterResult.live.length) proposals.push(..._diffProvider(
+        'tokenrouter', tokenrouterResult, catalog, catalogKeys,
+        'Free via TokenRouter; API key required (a key valid for more than 30 days needs a fixed IP); free limits unmeasured',
+    ));
 
     // MoonMath: a failed or unauthenticated discovery must not remove catalog models.
     if (moonmathResult.live.length) proposals.push(..._diffProvider(

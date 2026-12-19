@@ -1890,7 +1890,8 @@ async function _handleWriteFile(args: any, context: any) {
     try {
         let previous = '';
         let existed = true;
-        try { previous = await agentReadFile(args.path); } catch { existed = false; }
+        // Only "not found" means the file is new: a read that failed for another reason (a folder handle that lost permission) must not make undo_write delete a file that exists (R23-1).
+        try { previous = await agentReadFile(args.path); } catch (e: any) { if (_readRefused(e)) throw e; existed = false; }
         if (!isScratchTask(args.path) && previous.length >= _SHRINK_MIN_OLD && args.content.length < previous.length * _SHRINK_THRESHOLD
                 && _shrinkNeedsConfirm(args.path, previous, args.content, null)) {
             return { error: _shrinkError(args.path, previous.length, args.content.length, _callerHasTool(context)) };
@@ -2241,7 +2242,7 @@ async function _handleReplaceInFile(args: any, context: any) {
     }
     try {
         let existed = true;
-        const before = await agentReadFile(args.path).catch(() => { existed = false; return ''; });
+        const before = await agentReadFile(args.path).catch((e: any) => { if (_readRefused(e)) throw e; existed = false; return ''; });   // as write_file (R23-1)
         const _ep = workspaceEpoch();
         const rif = await doReplace(
             () => Promise.resolve(before),
@@ -2422,6 +2423,8 @@ async function _handleWebSearch(args: any) {
 
 // Serialized size above which a fetch_url JSON response is shrunk by _fitJson.
 const _FETCH_JSON_MAX = 50_000;
+// A read that failed because the file could not be read (permission lost, a directory, too large), not because there is none: the adapters word these "Could not read", "Permission denied", "is a directory" (R23-1).
+const _readRefused = (e: any) => /could not read|permission denied|is a directory|too large to read/i.test(String(e?.message ?? e));
 // Text/HTML bodies after tag stripping. Pages beyond this are cut; `extract` pulls the relevant
 // passages out of the whole page instead. The shared tool-result limit (history.ts) applies after.
 const _FETCH_TEXT_MAX = 50_000;
@@ -2615,10 +2618,10 @@ async function _handleFetchUrlInner(args: any, meta: { noStore: boolean }) {
                 const why = await resp.json().then(j => j?.error, () => '').catch(() => '');
                 return { error: `fetch_url: the proxy refused this URL${why ? ` — ${why}` : ''}. Only public web addresses can be fetched.` };
             }
-            // Blacklist plain-GET pages that block bots (403/429/503/other 4xx-5xx).
-            // API/JSON/POST requests are excluded — a 401 on an auth'd call is a config
-            // issue, not a site-wide block.
-            if (isPlain) blacklistAdd(args.url);
+            // Blacklist plain-GET pages that block bots (403/429/451/503): a 404 or 500 says this page is missing or broken, not that the site refuses us,
+            // and one wrong github.com or google.com URL put the whole host on the list for a week (user logs, 2026-12-15 and 12-19).
+            // API/JSON/POST requests are excluded — a 401 on an auth'd call is a config issue, not a site-wide block.
+            if (isPlain && (status === 403 || status === 429 || status === 451 || status === 503)) blacklistAdd(args.url);
             const errText = ct.includes('application/json')
                 ? JSON.stringify(await resp.json().catch(() => ({})))
                 : (await resp.text().catch(() => '')).slice(0, 500);
@@ -2644,7 +2647,10 @@ async function _handleFetchUrlInner(args: any, meta: { noStore: boolean }) {
         if (isPlain) blacklistRemove(args.url);
 
         if (ct.includes('application/json')) {
-            const json = JSON.parse(await _readBody());
+            const raw = await _readBody();
+            let json: any;
+            // A body that claims JSON and is not is shown as text, with a note: a bad body is a fact about the page, not a failed fetch that blacklists a healthy host (F-R15-1).
+            try { json = JSON.parse(raw); } catch { return { status, content: raw.slice(0, _FETCH_JSON_MAX), note: 'The response said it was JSON, but the body is not valid JSON.' }; }
             const str  = JSON.stringify(json);
             const ex   = await _maybeExtract(str, `${method} ${args.url}`);
             if (ex) return ex;
@@ -2676,7 +2682,8 @@ async function _handleFetchUrlInner(args: any, meta: { noStore: boolean }) {
         const hasAuth = Object.keys(args.headers || {}).some(k => k.toLowerCase() === 'authorization' || k.toLowerCase() === 'x-api-key');
         const _isPlainCatch = !_gotHeaders && method === 'GET' && !hasAuth && args.body === undefined
             && !/\.json(\?|$)/.test(args.url) && !/\/api\//.test(args.url);
-        if (_isPlainCatch && typeof blacklistAdd === 'function') blacklistAdd(args.url);
+        // A refusal by Settings → Privacy says nothing about the site, which was never contacted (R104-F2).
+        if (_isPlainCatch && e?.name !== 'PrivacyBlockedError' && typeof blacklistAdd === 'function') blacklistAdd(args.url);
         return { error: `fetch_url: ${e.message}` };
     }
 }

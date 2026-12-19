@@ -98,7 +98,7 @@ export async function handleOpenRouterCallback(): Promise<boolean | null> {
         });
         const j: any = await r.json().catch(() => ({}));
         if (!r.ok || typeof j.key !== 'string' || !j.key) {
-            const why = j?.error?.message || j?.message || `HTTP ${r.status}`;
+            const why = j?.error?.message || j?.message || (r.ok ? 'the key service answered without a key' : `HTTP ${r.status}`);
             throw new Error(r.status === 403 ? `the sign-in code was refused or expired (${why})` : why);
         }
         // The page is usable while the exchange runs: a key the user pasted, replaced or cleared meanwhile (here or in another tab) is their later choice (X010).

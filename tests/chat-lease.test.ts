@@ -135,3 +135,25 @@ describe('a lease lost to another tab', () => {
         } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
     });
 });
+
+describe('the heartbeat reads its stamp back (F-R18-1)', () => {
+    it('a tab whose stamp another tab overwrote in the same instant says the lease was lost', () => {
+        vi.useFakeTimers();
+        try {
+            const events: string[] = [];
+            const on = (e: any) => events.push(e.detail.chatId);
+            window.addEventListener('fg-lease-lost', on);
+            expect(acquireChatLease('c11')).toBe(true);
+            const real = Storage.prototype.setItem;
+            const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+                real.call(this, k, v);
+                if (k === 'fg_lease_c11') real.call(this, k, JSON.stringify({ tab: 'other-tab', token: 'theirs', at: Date.now() }));   // the other tab's write lands right after ours
+            });
+            vi.advanceTimersByTime(6_000);   // one beat
+            spy.mockRestore();
+            expect(chatLeaseHeld('c11')).toBe(false);
+            expect(events).toEqual(['c11']);
+            window.removeEventListener('fg-lease-lost', on);
+        } finally { vi.useRealTimers(); }
+    });
+});

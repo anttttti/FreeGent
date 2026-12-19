@@ -25,6 +25,14 @@ describe('makeGhCall', () => {
         expect(init.body).toBe('{"content":"a"}');
     });
 
+    it('a 304 with no cached copy (the entry was evicted while the request was out) asks again without the validator (R116-3)', async () => {
+        const f = vi.fn().mockResolvedValueOnce(res(304, null)).mockResolvedValueOnce(res(200, { ok: 1 }));
+        const r = await makeGhCall({ mode: 'own', token: 'ghp_x' }, { fetch: f as any })('GET', '/repos/o/r');
+        expect(r).toEqual({ status: 200, json: { ok: 1 } });
+        expect(f).toHaveBeenCalledTimes(2);
+        expect(f.mock.calls[1][1].headers['If-None-Match']).toBeUndefined();
+    });
+
     it('shared: the request goes in the proxy envelope with no token of its own, and a Worker refusal keeps its words', async () => {
         const f = vi.fn().mockResolvedValue(res(403, { error: 'GitHub: this path or repo is not allowed with the shared token.' }));
         const r = await makeGhCall({ mode: 'shared', proxy: 'https://proxy.example' }, { fetch: f as any })('PATCH', '/repos/o/r/git/refs/heads/main', { sha: 'x', force: false });

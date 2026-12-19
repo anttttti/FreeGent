@@ -11,13 +11,16 @@ import { bestLadder, formatLadder } from './ladder-info.js';
 export function parseParamsB(desc: string, id: string): { total: number | null; active: number | null } {
     const d = String(desc ?? '');
     const num = (re: RegExp) => { const m = d.match(re); return m ? parseFloat(m[1]) : null; };
+    const tera = (re: RegExp) => { const t = num(re); return t === null ? null : t * 1000; };   // 1.2T total parameters is 1200B (R110-6)
     let total = num(/out of (\d+(?:\.\d+)?)\s*B\b/i)
         ?? num(/(\d+(?:\.\d+)?)\s*B\s+total/i)
         ?? num(/(\d+(?:\.\d+)?)\s*B[- ]param/i)
-        ?? num(/(\d+(?:\.\d+)?)\s*billion[- ]param/i);
+        ?? num(/(\d+(?:\.\d+)?)\s*billion[- ]param/i)
+        ?? tera(/(\d+(?:\.\d+)?)\s*(?:T|trillion)\b[- ]*(?:total\s+)?param/i);
     let active = num(/(\d+(?:\.\d+)?)\s*B\s+active/i);
     const idm = String(id ?? '').toLowerCase().match(/(?:^|[-_.])(\d+(?:\.\d+)?)b(?:-a(\d+(?:\.\d+)?)b)?(?=$|[-_.:])/);
     if (idm) { total ??= parseFloat(idm[1]); if (idm[2]) active ??= parseFloat(idm[2]); }
+    else { const t = String(id ?? '').toLowerCase().match(/(?:^|[-_.])(\d+(?:\.\d+)?)t(?:-a(\d+(?:\.\d+)?)b)?(?=$|[-_.:])/); if (t) { total ??= parseFloat(t[1]) * 1000; if (t[2]) active ??= parseFloat(t[2]); } }
     return { total, active };
 }
 

@@ -88,7 +88,7 @@ onmessage=async({data})=>{const {id,op}=data;try{let out,tr=[];
   let n = 0;
   const pending = new Map<number, { res: (v: any) => void; rej: (e: Error) => void }>();
   worker.onmessage = ({ data }) => { const p = pending.get(data.id); pending.delete(data.id); if (p) data.error ? p.rej(new Error(data.error)) : p.res(data.out); };
-  worker.onerror = ev => { for (const p of pending.values()) p.rej(new Error(String(ev.message || 'duckdb worker error'))); pending.clear(); };
+  worker.onerror = ev => { for (const p of pending.values()) p.rej(new Error(String(ev.message || 'duckdb worker error'))); pending.clear(); closed = true; try { worker.terminate(); } catch {} };   // a crashed worker answers nothing again: later calls fail at once, not hang (R106-F2)
   const loaded = new Map<string, Promise<void>>();
   let closed = false;
   const rpc = (msg: Record<string, any>, transfer: Transferable[] = []): Promise<any> =>

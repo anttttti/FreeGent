@@ -1,6 +1,6 @@
 // Boot the full headless import chain (no agent run) and verify the module-visibility
 // fix: the helpers workers.js needs must now be reachable via globalThis.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.WORKSPACE_ROOT = mkdtempSync(join(tmpdir(), 'fg-probe-ws-'));   // its own workspace: two probes at once must not share one
@@ -13,5 +13,5 @@ import(new URL('../headless-runner.ts', import.meta.url).href).then(mod => {
     const gt = need.filter(n => typeof globalThis[n] === 'function');
     console.log(`directly on globalThis: ${gt.length}/${need.length}`);
     // exit once stdout is written: process.exit right after console.log drops what a pipe has not taken yet
-    process.stdout.write('', () => process.exit(missing.length ? 1 : 0));
-}).catch(e => { process.stderr.write(`BOOT FAILED: ${e.stack}\n`, () => process.exit(2)); });
+    process.stdout.write('', () => { try { rmSync(process.env.WORKSPACE_ROOT, { recursive: true, force: true }); } catch {} process.exit(missing.length ? 1 : 0); });
+}).catch(e => { process.stderr.write(`BOOT FAILED: ${e.stack}\n`, () => { try { rmSync(process.env.WORKSPACE_ROOT, { recursive: true, force: true }); } catch {} process.exit(2); }); });

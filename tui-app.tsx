@@ -1389,7 +1389,7 @@ function PromptInput({ value, onChange, onSubmit, onSteer, placeholder = '', mod
             else if (part) {
                 killing.current = false;
                 // Pasted text arrives as one chunk, line breaks included: they become spaces, and a paste never sends by itself.
-                const add = part.replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
+                const add = stripControls(part.replace(/\s*[\r\n]+\s*/g, ' '));   // whole escape sequences go, not just their ESC byte: a terminal's reply (\x1b[?62;c) was typed as "[?62;c" (R105-F4)
                 if (add) { tv = tv.slice(0, tc) + add + tv.slice(tc); tc += add.length; }
             }
         }

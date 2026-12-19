@@ -71,9 +71,11 @@ export const base32Cmd: Command = {
         const cleaned = ignoreGarbage
           ? content.replace(/[^A-Za-z2-7=]/g, '')
           : content.replace(/\s/g, '');
+        // Without -i a character outside the alphabet is invalid input, as in base64 (it was skipped, and the wrong bytes came out with exit 0).
+        if (!ignoreGarbage && /[^A-Za-z2-7=]/.test(cleaned)) { ctx.stderr += 'base32: invalid input\n'; return 1; }
         result = base32Decode(cleaned);
       } else {
-        const encoded = base32Encode(content.endsWith('\n') ? content : content);
+        const encoded = base32Encode(content);
         if (wrap > 0) {
           const lines: string[] = [];
           for (let i = 0; i < encoded.length; i += wrap) {

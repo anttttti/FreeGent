@@ -394,8 +394,9 @@ export function truncateResultForHistory(name: string, result: any, { isDirector
         const joined = result.matches.join('\n---\n');
         charge(Math.min(joined.length, limit));
         if (joined.length > limit) {
-            const truncated = joined.slice(0, limit);
-            const matches = truncated.split('\n---\n');
+            // Whole matches only, counted as they are kept: a slice of the joined text cut one in half and counted its pieces (R107-F1).
+            const matches: any[] = []; let used = 0;
+            for (const m of result.matches) { const add = String(m).length + (matches.length ? 5 : 0); if (used + add > limit) break; matches.push(m); used += add; }
             return { ...result, matches, note: `Truncated to ${matches.length} of ${result.matches.length} matches.` };
         }
     }

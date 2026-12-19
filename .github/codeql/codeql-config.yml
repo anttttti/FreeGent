@@ -4,3 +4,4 @@ name: FreeGent CodeQL config
 paths-ignore:
   - scripts/exec-diff/cases
   - scripts/shell-diff/fixtures
+  - public/vendor   # vendored minified libraries, never edited by hand (scripts/check-deps.mjs pins their hashes)

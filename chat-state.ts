@@ -345,7 +345,11 @@ function saveHistory() {
             _written = evictOldChatCaches(() => _lsSet(chatKey.oh(activeChatId), oh));
             // Last resort: save an even smaller snapshot (last 10 messages only)
             if (!_written && !localStorage.getItem(chatKey.oh(activeChatId))) {
-                try { localStorage.setItem(chatKey.oh(activeChatId), JSON.stringify(_hist.slice(-10))); _written = true; _trimmed = true; } catch {}
+                try {
+                    let _last = _hist.slice(-10);
+                    while (_last.length && _last[0].role !== 'user') _last = _last.slice(1);   // as the trimmed snapshot above: a tool message with no call before it is a 400 at the next turn (R107-F3)
+                    localStorage.setItem(chatKey.oh(activeChatId), JSON.stringify(_last)); _written = true; _trimmed = true;
+                } catch {}
             }
         }
         // Stamp what the cache now holds. When no copy could be written, drop the stamp so a

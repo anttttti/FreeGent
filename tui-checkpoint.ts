@@ -12,6 +12,7 @@ import { SKIP_DIRS } from './skip-dirs.js';
 import { mkdir, lstat, copyFile, rm, readFile, rmdir, stat, realpath } from 'node:fs/promises';
 import { join, dirname, sep } from 'node:path';
 import { listFiles } from './workspace-scan.js';
+import { _skipEntry } from './node-fs-adapter.js';
 
 export const MAX_FILES = 2000;
 const BORN_AFTER_MARGIN_MS = 10;   // file times come from a coarse kernel clock (about 4 ms steps)
@@ -46,7 +47,7 @@ async function ignoreRulesOf(root: string): Promise<string> {
 export async function takeSnapshot(root: string, store: string, id: string): Promise<Snapshot> {
     const dir = join(store, id);
     const snap: Snapshot = { id, dir, files: [], skippedLarge: [], tooBig: false, takenAt: Date.now(), ignoreRules: await ignoreRulesOf(root) };
-    const listing = await listFiles(root, { maxEntries: LIST_LIMIT, skipDirs: SKIP_DIRS });
+    const listing = await listFiles(root, { maxEntries: LIST_LIMIT, skipDirs: SKIP_DIRS, skipEntry: _skipEntry });   // the agent's own view: dot-directories (.ssh, .aws, .config) are not copied into the store (R110-1)
     if (!listing.complete) snap.tooBig = true;
     let total = 0;
     if (!snap.tooBig) for (const rel of listing.files) {
@@ -112,7 +113,7 @@ export async function restoreSnapshot(root: string, snap: Snapshot): Promise<Res
         }
     };
     const rulesChanged = snap.ignoreRules !== undefined && await ignoreRulesOf(root) !== snap.ignoreRules;
-    const now = await listFiles(root, { maxEntries: RESTORE_LIST_LIMIT, deadlineMs: 15_000, skipDirs: SKIP_DIRS, includeIgnored: rulesChanged });
+    const now = await listFiles(root, { maxEntries: RESTORE_LIST_LIMIT, deadlineMs: 15_000, skipDirs: SKIP_DIRS, skipEntry: _skipEntry, includeIgnored: rulesChanged });   // the same scope as the snapshot: what it did not take is not removed
     if (rulesChanged) result.ignoreRulesChanged = true;
     if (!now.complete) result.createdNotRemoved = true;
     else for (const rel of now.files) {
@@ -120,7 +121,8 @@ export async function restoreSnapshot(root: string, snap: Snapshot): Promise<Res
         if (await behindLink(join(root, rel))) { (result.skippedOutside ??= []).push(rel); continue; }
         try {
             const st = await lstat(join(root, rel));
-            if (!st.isFile() || st.size > MAX_FILE_BYTES) continue;
+            if (!st.isFile()) continue;
+            if (st.size > MAX_FILE_BYTES) { if (st.birthtimeMs > snap.takenAt + BORN_AFTER_MARGIN_MS) result.kept = (result.kept ?? 0) + 1; continue; }   // too big to take part in a rewind, and said so (F-R26-1)
             // Only a file born after the copy was made is one the turn created. One that is simply not in the copy can have existed all along under
             // ignore rules that have since changed (rewind deleted such a file: codex R13-001); with no usable birth time, it is left too.
             // (A small margin: a file made in the same instant as the copy is not claimed as the turn's. Keeping a file is the safe mistake.)

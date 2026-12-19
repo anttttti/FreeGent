@@ -29,7 +29,10 @@ export function fmQuoteText(value: string): string {
 /** The value of a front-matter line. Quotes are removed only as a matching pair around the whole value; inside double
  *  quotes `\\` and `\"` are decoded and every other backslash stays literal (older files wrote paths like "C:\reports"). */
 export function fmUnquote(raw: string): string {
-    const v = String(raw ?? '').trim();
+    let v = String(raw ?? '').trim();
+    // A quoted value may be followed by a comment (`"My Task" # note`): the comment is dropped, the quotes still go (F-R21-1).
+    const quoted = /^"((?:[^"\\]|\\.)*)"\s+#.*$|^'((?:[^']|'')*)'\s+#.*$/.exec(v);
+    if (quoted) v = quoted[1] !== undefined ? `"${quoted[1]}"` : `'${quoted[2]}'`;
     if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') return v.slice(1, -1).replace(/\\(["\\])/g, '$1');
     if (v.length >= 2 && v[0] === "'" && v[v.length - 1] === "'") return v.slice(1, -1).replace(/''/g, "'");
     return v;

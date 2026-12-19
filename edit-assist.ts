@@ -213,7 +213,7 @@ export function alreadyAt(lines: string[], newString: string): number {
     if (!(solid.length >= 2 || (solid.length === 1 && solid[0].trim().length >= 25))) return -1;
     let at = -1;
     for (let i = 0; i + want.length <= lines.length; i++)
-        if (want.every((l, k) => lines[i + k].replace(/\r$/, '') === l)) { if (at >= 0) return -1; at = i + 1; }
+        if (want.every((l, k) => lines[i + k].replace(/\r$/, '') === l.replace(/\r$/, ''))) { if (at >= 0) return -1; at = i + 1; }
     return at;
 }
 

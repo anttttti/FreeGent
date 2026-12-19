@@ -94,6 +94,7 @@ export function runActions(text: string, el: Element, ev: Event): void {
     let calls = _parsed.get(text);
     if (calls === undefined) {
         try { calls = parseActions(text); } catch (e: any) { console.warn(`[inline-actions] refused "${text.slice(0, 80)}": ${e?.message}`); calls = null; }
+        if (_parsed.size >= 2000) _parsed.clear();   // action texts built from data (a name in a rail row) would otherwise stay for the whole session
         _parsed.set(text, calls);
     }
     if (!calls) return;

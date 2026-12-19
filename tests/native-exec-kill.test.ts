@@ -1,6 +1,6 @@
 // killChildGroup (native-exec.ts): a command that never started has no pid, and `-(pid ?? 0)` made the Stop or the deadline signal process group 0, the caller's own (explorations W014).
 import { describe, it, expect, vi } from 'vitest';
-import { killChildGroup } from '../native-exec.ts';
+import { killChildGroup, signalExitCode } from '../native-exec.ts';
 
 describe('killChildGroup', () => {
     it('signals the command\'s group by its negative pid, then the child', () => {

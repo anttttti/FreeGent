@@ -19,11 +19,11 @@ describe('headless JSDOM', () => {
                 const img = d.createElement('img'); img.setAttribute('onerror', 'window.__ranHandler = 1'); img.src = 'x:'; d.body.appendChild(img);
                 await new Promise(r => setTimeout(r, 50));
                 const w = globalThis.window;
-                writeFileSync(${JSON.stringify(out)}, JSON.stringify({ script: dom.window.__ranScript ?? null, handler: dom.window.__ranHandler ?? null, eval: typeof dom.window.eval, sameFn: w.setTimeout === w.setTimeout && w.addEventListener === w.addEventListener }));
+                writeFileSync(${JSON.stringify(out)}, JSON.stringify({ idbRange: typeof globalThis.IDBKeyRange?.bound + ',' + typeof dom.window.IDBKeyRange?.only, script: dom.window.__ranScript ?? null, handler: dom.window.__ranHandler ?? null, eval: typeof dom.window.eval, sameFn: w.setTimeout === w.setTimeout && w.addEventListener === w.addEventListener }));
                 process.exit(0);
             `);
             spawnSync(process.execPath, ['--import', 'tsx', fixture], { cwd: resolve('.'), encoding: 'utf8', timeout: 60_000 });
-            expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ script: null, handler: null, eval: 'function', sameFn: true })   // sameFn: window.fn is one function, so a listener added through the window can be removed;
+            expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ idbRange: 'function,function', script: null, handler: null, eval: 'function', sameFn: true })   // sameFn: window.fn is one function, so a listener added through the window can be removed;
         } finally { rmSync(root, { recursive: true, force: true }); }
     }, 90_000);
 });

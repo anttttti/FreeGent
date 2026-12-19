@@ -6,7 +6,7 @@
 // the sandbox's opaque origin) is retried as a plain GET relayed to the page ({ type: 'net' }),
 // which answers with { type: 'net-reply' }; pass those to handleNetReply from onmessage.
 
-import { summarizeRequest, needsVetting } from './net-vet';
+import { summarizeRequest, needsVetting, pinInput } from './net-vet';
 
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 const netWaiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
@@ -21,6 +21,7 @@ const relay = (msg: any): Promise<any> => new Promise((resolve, reject) => {
 export function installWorkerFetch(): void {
     const directFetch = self.fetch.bind(self);
     self.fetch = async (input: any, init: any = {}) => {
+        input = pinInput(input);
         // The page checks the request before it leaves (net-vet.ts, exec-sandbox-host.ts _vetNet); a refusal is a failed fetch carrying the reason.
         const req = await summarizeRequest(input, init);
         if (needsVetting(req.url)) await relay({ type: 'net-check', ...req });

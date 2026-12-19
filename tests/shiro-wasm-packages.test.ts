@@ -89,6 +89,18 @@ describe('reviewed local artifacts', () => {
             expect({...result,stdout:result.stdout.replace(/\r\n/g,'\n')}).toEqual({stdout:'enilwen-onrev from util-linux 2.37.2\n',stderr:'',exitCode:0});
         } finally { setWasiWorkerFactory(null); }
     });
+    it('removes cache rows that no manifest entry owns when the keys are listed (R102-N1)', async () => {
+        const db: IDBDatabase = await new Promise((res, rej) => { const r = indexedDB.open('shiro-pkg-cache'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        await handlePackageCacheRequest({op:'keys',store:'packages'});   // opens and creates the stores
+        db.close();
+        const db2: IDBDatabase = await new Promise((res, rej) => { const r = indexedDB.open('shiro-pkg-cache'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        await new Promise<void>((res, rej) => { const tx = db2.transaction('packages', 'readwrite'); tx.objectStore('packages').put(new ArrayBuffer(4), 'wasm:retired@1:abc'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+        const keysOf = () => new Promise<string[]>((res) => { const r = db2.transaction('packages').objectStore('packages').getAllKeys(); r.onsuccess = () => res(r.result as string[]); });
+        expect(await keysOf()).toContain('wasm:retired@1:abc');
+        await handlePackageCacheRequest({op:'keys',store:'packages'});
+        expect(await keysOf()).not.toContain('wasm:retired@1:abc');
+        db2.close();
+    });
     it('restricts asset RPC to reviewed local package identities', async () => {
         await expect(handlePackageCacheRequest({op:'load',store:'packages',key:'arbitrary-path'})).rejects.toThrow('key not allowed');
         const coreKey = `wasm:coreutils@${ARTIFACT_PINS.coreutils.upstream.version}:${ARTIFACT_PINS.coreutils.sha256}`;

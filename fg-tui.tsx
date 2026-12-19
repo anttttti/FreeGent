@@ -83,6 +83,8 @@ process.stdin.pipe(stdinFilter);
 
 // Parse CLI flags
 const args  = process.argv.slice(2);
+// `--prompt` with no message ends here with a reason, as the pipeline form does (bin/route.mjs): it booted an empty chat with no hint.
+{ const i = args.indexOf('--prompt'); if (i >= 0 && (i + 1 >= args.length || args[i + 1].startsWith('--'))) { process.stderr.write('freegent: --prompt needs a message\n'); process.exit(2); } }
 const _flag = (name: string, fallback = '') => {
     const idx = args.indexOf(name);
     // The next word is the value unless it is another option (`--model --yolo` used to set the model to "--yolo" and turn YOLO on). It then falls back to the environment, where fg-run.ts's _arg refuses with an error.

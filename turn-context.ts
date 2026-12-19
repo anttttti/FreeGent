@@ -173,11 +173,9 @@ export function applyTurnTriggers({
 export async function buildTurnPrelude({
     text,
     isFirstTurn,
-    fileNames = [] as string[],
 }: {
     text: string;
     isFirstTurn: boolean;
-    fileNames?: string[];
 }): Promise<string> {
     const guidance = buildTriggeredGuidance();
 
@@ -227,7 +225,9 @@ export function formatWorkspaceListing(rawPaths: string[], { inContainer = false
     const sorted = [...new Set(raw.filter(p => !p.startsWith('[')).map(p => p.replace(/\/+$/, '')))].sort();
     // `find` (container adapter) also emits each directory as an entry: drop entries that
     // are a parent of the next one, so only files remain.
-    const paths = sorted.filter((p, i) => !(sorted[i + 1]?.startsWith(p + '/')));
+    const parents = new Set<string>();   // every ancestor of a path: 'src.zip' sorts between 'src' and 'src/a.ts', so the next entry alone does not tell (R119-2)
+    for (const p of sorted) for (let k = p.indexOf('/', 1); k > 0; k = p.indexOf('/', k + 1)) parents.add(p.slice(0, k));
+    const paths = sorted.filter(p => !parents.has(p));
     const wrap = (body: string) => `<workspace_files>\n${body}\n</workspace_files>`;
     const count = `${paths.length}${truncated ? '+' : ''} file${paths.length === 1 && !truncated ? '' : 's'}${truncated ? ' (listing truncated)' : ''}`;
     if (!paths.length) {

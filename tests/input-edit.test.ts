@@ -29,6 +29,8 @@ describe('whole-character editing', () => {
         expect(deleteForward('abc', 3)).toEqual({ text: 'abc', cursor: 3 });
         const r = deleteForward('A🙂B', 1);
         expect(r.text).toBe('AB'); expect(lone(r.text)).toBe(false);
+        const mid = deleteForward('A🙂', 2);   // the cursor between the two halves of the pair
+        expect(mid).toEqual({ text: 'A', cursor: 1 }); expect(lone(mid.text)).toBe(false);
     });
     it('arrow movement never lands inside a pair', () => {
         const s = 'A🙂B';

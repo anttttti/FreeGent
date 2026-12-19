@@ -1,6 +1,6 @@
 import { workflowMode, activeChatId, activeAbortController, setPendingAgentsContextInject, type AgentSession, defaultSession } from './state.js';
 import { type RenderAdapter } from './render-adapter.js';
-import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse } from './retry.js';
+import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse, _CLIENT_ERROR_RE, CUSTOM_CLIENT_ERROR_ATTEMPTS } from './retry.js';
 import { knownLimitWaitMs, _unavailableMs, recordRequest, getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
          firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
@@ -178,7 +178,7 @@ function _compactFetchSignal(ep: any = null, promptTokens = 0) {
 // Keep the shared behaviour (context-overflow headroom, cooldown marking, delays) in step with
 // _makeOAIRetryHandler — tests/retry-consistency.test.ts pins the classifier contract.
 export function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverflow = null as any, onContextTruncate = null as any }: { getEp: any; setEp: any; onNote: any; onContextOverflow?: any; onContextTruncate?: any }) {
-    let _noAnswers = 0;
+    let _noAnswers = 0, _clientErrors = 0;
     const _unanswered = new Set<string>();
     return (n: number, e: any, d: number) => {
         // Context overflow (OAI "maximum context length" error)
@@ -198,6 +198,11 @@ export function _makeCompactRetryHandler({ getEp, setEp, onNote, onContextOverfl
         const isCustom = ep.provider === 'custom' || ep.provider === 'vllm';
         if (_isTimeoutError(e) && isCustom) {
             onNote(`[${key}][fetch timeout: server unresponsive, not retrying]`);
+            return false;
+        }
+        // As retry.ts does: a custom server that refuses the request as such (bad request, auth, unknown model) gives the same answer again; a persistent HTTP 400 was re-sent 20 times.
+        if (isCustom && _CLIENT_ERROR_RE.test(e.message || '') && ++_clientErrors >= CUSTOM_CLIENT_ERROR_ATTEMPTS) {
+            onNote(`[${key}][not retrying: the server rejected the request ${_clientErrors} times: ${String(e.message || '').slice(0, 120)}]`);
             return false;
         }
         // As in retry.ts: past NO_ANSWER_ROTATIONS models in a row that never answered it may be the connection, so no more cooling;
@@ -359,12 +364,12 @@ export async function compactHistory(placeholder: RenderAdapter, activeEndpoint:
                 sampling: isCustomEndpoint(ep) ? (() => { const sp = getSamplingParams(); delete sp.temperature; return sp; })() : null,
             });
             if ('tool_choice' in payload) payload.tool_choice = 'none';
-            const body = JSON.stringify(payload);
+            const body = JSON.stringify(payload);   // the allowance below counts the whole prompt (system and instruction too), not the history alone (R23-5)
             const proxyUrl = ep.proxy ? getLocalApiProxy() : '';
             recordRequest(ep);
             const resp = await (proxyUrl
-                ? fetch(proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: _compactFetchSignal(ep, estimateTokens(msgs)), body: JSON.stringify({ url: ep.url, method: 'POST', headers, body }) })
-                : fetch(ep.url!, { method: 'POST', headers, signal: _compactFetchSignal(ep, estimateTokens(msgs)), body })
+                ? fetch(proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: _compactFetchSignal(ep, estimateTokens(payload.messages ?? msgs)), body: JSON.stringify({ url: ep.url, method: 'POST', headers, body }) })
+                : fetch(ep.url!, { method: 'POST', headers, signal: _compactFetchSignal(ep, estimateTokens(payload.messages ?? msgs)), body })
             ).catch(e => { throw asTransportError(e); });
             if (!resp.ok) throw await _httpErrorFromResponse(resp, 'Compaction');
             // A summary the endpoint served is a success like a chat reply: without it, the next 429 there got the one-hour penalty for an

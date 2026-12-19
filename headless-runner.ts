@@ -936,7 +936,8 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
             _hardTimer = setTimeout(() => {
                 try { process.stderr.write(`[fg-run] the run did not stop ${_HARD_GRACE_MS / 1000} s after its time limit; ending it\n`); } catch {}
                 try { runtime.killNative(); } catch {}
-                process.exit(1);
+                try { _flushFinalHistory(); } catch {}   // the timer firing shows the event loop is alive: keep the history and event log of the run that got stuck (R119-4)
+                Promise.race([registry.flush().catch(() => {}), new Promise(r => setTimeout(r, 2000))]).then(() => process.exit(1));
             }, _HARD_GRACE_MS);
             _hardTimer.unref?.();
             // The Director continuation loop reads the isolated session's stop flag.
@@ -1020,8 +1021,7 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
                 : { maxContinuations: 0 },  // non-director: single turn only
         );
 
-        output = typeof _stripTerminal === 'function'
-            ? _stripTerminal(_dirResult.text) : _dirResult.text;
+        output = _stripTerminal(_dirResult.text);
         _finishSignal = _dirResult.finishSignal ?? null;
         _stopReason   = _dirResult.stop?.reason ?? null;
     } catch (e: any) {
@@ -1048,8 +1048,7 @@ export async function run(task: any, opts: Record<string, any> = {}): Promise<{ 
     // so callers get a real answer rather than a sentinel string.
 
     if (output === '*(break)*') {
-        const _strip: (t: string) => string =
-            typeof _stripTerminal === 'function' ? _stripTerminal : (t: string) => t;
+        const _strip: (t: string) => string = _stripTerminal;
         const _evtSess = session._session ?? null;
         const _hist: any[] = _evtSess ? _evtSess.deriveMessages() : [];
         for (let _i = _hist.length - 1; _i >= 0; _i--) {

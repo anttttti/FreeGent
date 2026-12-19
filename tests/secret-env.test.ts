@@ -21,6 +21,15 @@ describe('scrubEnv', () => {
         const env = scrubEnv({ ...base, PWDX: 'x', SPASS: 'y', KEYBOARD: 'us', MONKEY_PATCH: '1', HOTKEY: 'f5', SECRETARY: 'a' });
         expect(Object.keys(env)).toEqual(expect.arrayContaining(['PWD', 'OLDPWD', 'PWDX', 'SPASS', 'KEYBOARD', 'MONKEY_PATCH', 'HOTKEY', 'SECRETARY']));
     });
+    it('removes a session cookie under any name (R106-F3)', () => {
+        const env = scrubEnv({ ...base, SESSION_COOKIE: 'c', APP_COOKIE: 'c', MYCOOKIE: 'c' });
+        expect(Object.keys(env).sort()).toEqual(['HOME', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);
+    });
+    it('removes webhook URLs and secrets in a query string, and keeps an ordinary URL (R111-1)', () => {
+        const env = scrubEnv({ ...base, SLACK_WEBHOOK_URL: 'x', HOOK_URL: 'x', NOTIFY: 'https://hooks.slack.com/services/T000/B000/XXXX', CALLBACK: 'https://example.com/cb?a=1&api_key=sk-live-12345678',
+            DISCORD: 'https://discord.com/api/webhooks/123456/abc-DEF', DOCS_URL: 'https://example.com/docs?page=2&token_count=5', HOOKSHOT: 'y' });
+        expect(Object.keys(env).sort()).toEqual(['DOCS_URL', 'HOME', 'HOOKSHOT', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);
+    });
     it('removes a secret name written as one word (exploration X09)', () => {
         const env = scrubEnv({ ...base, DBPASSWORD: 'p', GITHUBTOKEN: 't', SLACKSECRET: 's', CSRFTOKEN: 'c' });
         expect(Object.keys(env).sort()).toEqual(['HOME', 'LANG', 'OLDPWD', 'PATH', 'PWD', 'TOKENIZERS_PARALLELISM']);

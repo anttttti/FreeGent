@@ -491,7 +491,7 @@ describe('argv dispatch and capability failures', () => {
         try {
             expect(await run('open https://example.test/path')).toEqual({out:'',err:'',code:0});
             expect(await run('xdg-open https://example.test/other')).toEqual({out:'',err:'',code:0});
-            expect(open.mock.calls).toEqual([['https://example.test/path','_blank'],['https://example.test/other','_blank']]);
+            expect(open.mock.calls).toEqual([['https://example.test/path','_blank','noopener'],['https://example.test/other','_blank','noopener']]);
         } finally { open.mockRestore(); }
         expect(await run('open a.txt')).toEqual({out:'',err:"open: no browser handler for 'a.txt'; select native execution\n",code:2});
     });

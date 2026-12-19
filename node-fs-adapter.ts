@@ -100,7 +100,7 @@ async function _walkFiles(root: string, { skipNoise = true, maxDepth = Infinity,
 }
 
 // What the listing leaves out, by entry: the noise directories, and dot-entries other than the project's own.
-const _skipEntry = (name: string, isDir: boolean): boolean => _SKIP.has(name) || (name.startsWith('.') && !isListedDotEntry(name, isDir));
+export const _skipEntry = (name: string, isDir: boolean): boolean => (isDir && _SKIP.has(name)) || (name.startsWith('.') && !isListedDotEntry(name, isDir));   // a FILE named dist or build is a file (R110-4)
 // A listing is bounded: in a git repository it is the project's files (tracked, and untracked but not ignored — `git ls-files`), whatever
 // the size of the folders .gitignore leaves out; elsewhere a walk with a budget. A TUI run in a repo with 160k files in ignored folders spent
 // most of its time in the unbounded stat-walk that every worker command, every turn end and every list_files made of the whole tree.
@@ -171,7 +171,7 @@ export class NodeFsAdapter implements WorkspaceAdapter {
      *  a delete, which removes the link itself and so looks at the directory holding it. Reads are not held to this: a project may link to its data. */
     async _resolveForChange(path: any, unlinking = false): Promise<string> {
         const abs = this._resolve(path);
-        const root = (this._sidecarRoot && abs.startsWith(this._sidecarRoot + '/')) ? this._sidecarRoot : this._root;
+        const root = (this._sidecarRoot && (abs === this._sidecarRoot || abs.startsWith(this._sidecarRoot + '/'))) ? this._sidecarRoot : this._root;
         const real = async (p: string): Promise<string> => {   // the nearest existing ancestor, resolved, with the not-yet-existing rest put back
             let cur = p, rest = '';
             for (;;) {
@@ -228,14 +228,12 @@ export class NodeFsAdapter implements WorkspaceAdapter {
         return this._mergeSidecar(await _walkFiles(this._root, { maxDepth }), side);
     }
 
-    /** Scan a single subdirectory without stat() calls — used by loadSkills() to
-     *  avoid a full workspace walk (64K files × per-tick JSDOM overhead = ~5 s). */
-    /** Top-level directories present but left out of every workspace listing (build output, caches,
-     *  dependencies). list_files names them so "no build/ directory" is never concluded from a listing. */
     async agentDirExists(path: string): Promise<boolean> {
         try { return (await stat(this._resolve(path))).isDirectory(); } catch { return false; }
     }
 
+    /** Top-level directories present but left out of every workspace listing (build output, caches,
+     *  dependencies). list_files names them so "no build/ directory" is never concluded from a listing. */
     async agentHiddenDirs(): Promise<string[]> {
         try {
             const dirs = (await readdir(this._root, { withFileTypes: true })).filter(e => e.isDirectory() && !e.name.startsWith('.'));
@@ -281,7 +279,8 @@ export class NodeFsAdapter implements WorkspaceAdapter {
             const text = await new Promise<string>((res) => {
                 // Reading a document must not run the workspace's code or hand it the credentials: -I ignores the working directory and PYTHON* variables
                 // (a workspace zipfile.py was imported and ran with the keys), a scrubbed environment keeps the keys out, a neutral cwd is the second guard (E036).
-                execFile('python3', ['-I', '-c', _officeExtractPy('sys.argv[1]'), abs], { maxBuffer: 10_000_000, env: scrubEnv(process.env) as any, cwd: tmpdir() },
+                execFile('python3', ['-I', '-c', _officeExtractPy('sys.argv[1]'), abs], { maxBuffer: 10_000_000, env: scrubEnv(process.env) as any, cwd: tmpdir(), timeout: 60_000 },   // as the Docker paths: a document that hangs the extractor reads as empty, not as a read that never ends (R121-M6)
+               
                     (err, stdout) => res(err ? '' : stdout));
             });
             if (_usableOfficeText(text)) return text;

@@ -20,7 +20,8 @@ export const unexpand: Command = {
       else if (a.startsWith('-t')) { spec = a.slice(2); all = true; }
       else files.push(a);
     }
-    const next = tabStops(spec);
+    let next: (col: number) => number;
+    try { next = tabStops(spec); } catch (e: any) { ctx.stderr += `unexpand: ${e.message}\n`; return 1; }
     const inputs = await readOperands(ctx, 'unexpand', files);
     for (const { text } of inputs) {
       ctx.stdout += text.split('\n').map(line => {

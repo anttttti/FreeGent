@@ -1,5 +1,4 @@
-// post-turn.js — FreeGent: post-turn background agent system
-// Depends on: config.js, workers.js, state.js (aiBusy, activeChatId).
+// post-turn.ts — FreeGent: post-turn background agent system (the review task written after a turn)
 import { executeWorkers } from './workers.js';
 import { activeChatId, aiBusy } from './state.js';
 import { claimJob } from './job.js';
@@ -15,7 +14,14 @@ export async function runPostTurnAgents(): Promise<void> {
 
 const LEDGER_HEADER = '| ID  | Status       | Priority | Title |\n|-----|--------------|----------|-------|\n';
 
-async function _saveLogAndCreateReviewTask() {
+// One at a time: two chats ending together listed the same task ids and wrote one file over the other (R117-2).
+let _reviewChain: Promise<unknown> = Promise.resolve();
+function _saveLogAndCreateReviewTask(): Promise<void> {
+    const run = _reviewChain.then(_saveLogAndCreateReviewTaskNow);
+    _reviewChain = run.catch(() => {});
+    return run;
+}
+async function _saveLogAndCreateReviewTaskNow() {
     if (typeof conversationLog === 'undefined' || !conversationLog.length) return;
 
     const allTurns = conversationLog.filter((e: any) => e.chatId === activeChatId);
@@ -45,11 +51,12 @@ async function _saveLogAndCreateReviewTask() {
         if (t.toolCalls?.length) {
             lines.push('**Tool calls:**');
             for (const tc of t.toolCalls) {
-                const args = typeof tc.args === 'string' ? tc.args.slice(0, 2000) : JSON.stringify(tc.args || {}).slice(0, 2000);
+                // Redacted before the cut: a stored secret that straddles the cut no longer matches whole and its first half was written out (R119-1).
+                const args = redactSecrets(typeof tc.args === 'string' ? tc.args : JSON.stringify(tc.args || {}), storedSecretValues()).slice(0, 2000);
                 lines.push(`- ${tc.name}(${args})`);
             }
         }
-        if (t.response) lines.push('', '**Response:**', t.response.slice(0, 800));
+        if (t.response) lines.push('', '**Response:**', redactSecrets(t.response, storedSecretValues()).slice(0, 800));
         lines.push('');
     }
 
@@ -69,7 +76,7 @@ async function _saveLogAndCreateReviewTask() {
     if (filesResult.status !== 'fulfilled') { console.warn('[post-turn] review task not created: the task files could not be listed'); return; }
     {
         const ids = (filesResult.value || [])
-            .map((f: any) => (f.name || f).match(/^(?:local\/)?(?:fg-)?tasks\/(\d+)-/))
+            .map((f: any) => (f.name || f).match(/^fg-tasks\/(\d+)-/))
             .filter(Boolean)
             .map((m: any) => parseInt(m[1], 10));
         if (ids.length) nextId = String(Math.max(...ids) + 1).padStart(3, '0');

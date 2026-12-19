@@ -28,12 +28,33 @@ async function bodyText(body: any): Promise<string> {
     throw new TypeError('this request body cannot be checked before it is sent');
 }
 
+/** What fetch is given, read once: a string, or a Request. Anything else is coerced here, because the check and fetch would each coerce it
+ *  and an object whose toString() answers differently each time could show the page one URL and send another (R95b-1). */
+export function pinInput(input: any): any {
+    return typeof input === 'string' || (typeof Request === 'function' && input instanceof Request) ? input : String(input ?? '');
+}
+
+// A Request body is read in pieces and refused past the cap while it is read: clone().blob() held the whole body before the size was looked at (R95b-5).
+async function requestBodyText(req: Request): Promise<string> {
+    const reader = req.clone().body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if ((size += value.byteLength) > BODY_CHECK_MAX_BYTES) { reader.cancel().catch(() => {}); throw _tooBig(); }
+        chunks.push(value);
+    }
+    const dec = new TextDecoder();
+    return chunks.map((c, i) => dec.decode(c, { stream: i < chunks.length - 1 })).join('');
+}
+
 export async function summarizeRequest(input: any, init: any = {}): Promise<RequestSummary> {
     const isReq = typeof Request === 'function' && input instanceof Request;
     const url = isReq ? input.url : String(input ?? '');   // fetch coerces anything else with String() too, so the check sees what is sent
     const method = String(init.method ?? (isReq ? input.method : 'GET')).toUpperCase();
     const headers: Record<string, string> = {};
     new Headers(init.headers ?? (isReq ? input.headers : undefined)).forEach((v, k) => { headers[k] = v; });
-    const body = init.body != null ? await bodyText(init.body) : isReq && input.body ? await bodyText(await input.clone().blob()) : '';   // as a Blob: the size cap holds here too
+    const body = init.body != null ? await bodyText(init.body) : isReq && input.body ? await requestBodyText(input) : '';
     return { url, method, headers, body };
 }

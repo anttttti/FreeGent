@@ -56,7 +56,8 @@ function _loadCM() {
 }
 
 function _pickLanguage(filename: any, mods: any) {
-    const ext = (filename.split('.').pop() || '').toLowerCase();
+    const dot = filename.lastIndexOf('.');
+    const ext = (dot >= 0 ? filename.slice(dot + 1) : '').toLowerCase();   // a file called `md` has no extension (F-R22-5)
     if (['js','mjs','cjs'].includes(ext))       return mods.langJS();
     if (ext === 'tsx')                          return mods.langJS({ typescript: true, jsx: true });
     if (ext === 'ts')                           return mods.langJS({ typescript: true });
@@ -125,6 +126,7 @@ export function _plainEditor(container: any, content: any, { onSave, onChange }:
     ta.addEventListener('keydown', e => {
         if (e.key === 'Escape') { release = true; return; }
         if (e.key === 'Tab' && release) { release = false; return; }
+        if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) release = false;   // typing after Escape cancels it: the next Tab indents (R119-3)
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); onSave?.(ta.value); }
         else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {   // a tab character, as in the editor, not a jump to the next control
             e.preventDefault();
@@ -158,7 +160,7 @@ async function createEditor(container: any, filename: any, content: any, { onSav
     }
 
     const { EditorView, EditorState, basicSetup } = mods;
-    if (!EditorView) throw new Error('EditorView not loaded — check CDN/network');
+    if (!EditorView) throw new Error('EditorView not loaded — check the editor bundle');
     let lang = _pickLanguage(filename, mods);
     if (!lang) { const spec = _lazyLanguageOf(filename); if (spec) lang = await _loadLazyLanguage(spec); }
 

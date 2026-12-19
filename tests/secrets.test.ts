@@ -29,6 +29,8 @@ const SHAPES: Record<string, string> = {
     googleOauth: p('ya', '29.', 'abcdefghijklmnopqrstuvwxyz'),
     slackApp:   p('xa', 'pp-', '1-A0123456789-abcdefghij'),
     sendgrid:   p('S', 'G.', 'abcdefghijklmnopqrstu', '.', 'abcdefghijklmnopqrstu'),
+    stripeWebhook: p('wh', 'sec_', 'abcdefghijklmnopqrstuvwx'),
+    slackWebhook: p('hooks.slack.', 'com/services/T0123/B0456/abcdefghijklmnop'),
     jwt:        p('ey', 'JhbGciOiJIUzI1NiJ9.', 'ey', 'JzdWIiOiIxMjM0NTY3ODkwIn0.', 'abcdefghijklmnopqrstu'),
 };
 

@@ -9,7 +9,7 @@
  * role.tools with enabledTools, so the model only sees what it can actually call.
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -163,6 +163,7 @@ for (const role of roles) {
     const outFile = FILE_MAP[role.name];
     if (!outFile) {
         console.log(`  skip: no FILE_MAP entry for '${role.name}'`);
+        if (check) stale.push(`'${role.name}' (no FILE_MAP entry: its doc is never written or checked)`);   // a new builtin role must not pass the gate unnoticed (R114-7)
         continue;
     }
 
@@ -192,7 +193,7 @@ for (const role of roles) {
 
     const outPath = resolve(root, 'docs/prompts', outFile);
     if (check) { if (!existsSync(outPath) || readFileSync(outPath, 'utf8') !== content) stale.push(outFile); continue; }
-    writeFileSync(outPath, content, 'utf8');
+    writeFileSync(`${outPath}.tmp`, content, 'utf8'); renameSync(`${outPath}.tmp`, outPath);   // a crash mid-write leaves the old file, not a truncated one
     console.log(`  wrote ${outFile} (${role.tools.length} tools)`);
 }
 

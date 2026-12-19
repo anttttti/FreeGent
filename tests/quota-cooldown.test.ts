@@ -40,6 +40,13 @@ describe('MoonMath quota policies', () => {
         expect(getCooldownRemaining('moonmath|deepseek-v4.1-flash')).toBe(0);
     });
 
+    it('a MoonMath parallel-request refusal does not shorten a longer wait already set (R105-F3)', () => {
+        const err = new Error('HTTP 429: The Free plan runs a limited number of requests at once. Wait for one to finish, or add a usage pack or plan.');
+        _endpointCooldown.set('moonmath|glm-5.3', Date.now() + 3_600_000);
+        _markCooldown({ provider: 'moonmath', model: 'glm-5.3' }, 60_000, err);
+        expect(getCooldownRemaining('moonmath|glm-5.3')).toBeGreaterThan(3_000);
+    });
+
     it('reads Unix-seconds x-ratelimit-reset headers and preserves the original error message and Retry-After precedence', async () => {
         vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
         const headers = { 'x-ratelimit-reset': String(Date.now() / 1000 + 25) };

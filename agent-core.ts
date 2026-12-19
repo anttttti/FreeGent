@@ -1655,7 +1655,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // which drops the notes of this chat: taken after it they were always empty (commit review of 674ef5a, issue 1).
     const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
     clearImageAttachments(); // clears both _pendingImages and _pendingFiles
-    const _thumbsHtml = sendImages.map((img: any) =>
+    const _thumbsHtml = sendImages.filter((img: any) => /^image\/[\w.+-]+$/.test(String(img.mimeType)) && /^[A-Za-z0-9+/=]+$/.test(String(img.base64))).map((img: any) =>   // the same shape chat-state checks on restore (R107-F4)
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');
     const _fileChipsHtml = sendFiles.map((f: any) =>
@@ -1727,7 +1727,6 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     const _prelude = await buildTurnPrelude({
         text,
         isFirstTurn: _isFirstTurn,
-        fileNames:   sendFiles.map((f: any) => f.name),
     });
 
     const _failedNote = _failedReadNotes.length ? `[Attachments that could not be read and are not included: ${_failedReadNotes.join('; ')}]` : '';

@@ -296,6 +296,8 @@ const _clip = (v: unknown, max: number): string | null | undefined => v == null 
 export async function openIDBSession(idb: IDBFactory = indexedDB, dbName = _DB_NAME): Promise<IDBSessionAdapter> {
     const open = () => new Promise<IDBDatabase>((resolve, reject) => {
         const req = idb.open(dbName, _DB_VERSION);
+        // Another tab (an old page left open across an upgrade) keeps the old version open: without this the open waits for ever and boot never goes on (F-R17-1). Rejecting degrades to the localStorage chat list.
+        req.onblocked = () => reject(new Error('The chat database is held open by another tab at an older version: close the other FreeGent tabs and reload'));
         req.onupgradeneeded = () => {
             const d = req.result;
             const tx = req.transaction!;

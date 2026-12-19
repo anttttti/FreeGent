@@ -19,8 +19,12 @@ export function rmStripComments(content: string, lang: string | null): string {
     if (lang === 'javascript' || lang === 'typescript') {
         content = content.replace(/\/\*[\s\S]*?\*\//g, ' ');
         content = content.replace(/\/\/[^\n]*/g, '');
-    } else if (lang === 'python' || lang === 'ruby') {
-        content = content.replace(/#[^\n]*/g, '');
+    } else if (lang === 'python' || lang === 'ruby' || lang === 'bash') {
+        content = content.replace(/#[^\n]*/g, '');   // (a "#" inside a string is rare in the declarations read here)
+    } else if (lang === 'c' || lang === 'cpp' || lang === 'php') {
+        content = content.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, '');
+    } else if (lang === 'sql') {
+        content = content.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '');
     }
     return content;
 }
@@ -77,7 +81,7 @@ export function rmSymbols(content: string, lang: string | null): Array<{ label: 
         while ((m = cls.exec(content)) !== null) add(m[1], 'class');
     } else if (lang === 'swift') {
         let m;
-        const fn = /(?:func|init)\s+(\w+)\s*[<(]/g;
+        const fn = /\bfunc\s+(\w+)\s*[<(]/g;
         while ((m = fn.exec(content)) !== null) add(m[1], 'function');
         const cls = /(?:class|struct|enum|protocol)\s+(\w+)/g;
         while ((m = cls.exec(content)) !== null) add(m[1], 'class');
@@ -87,6 +91,27 @@ export function rmSymbols(content: string, lang: string | null): Array<{ label: 
         while ((m = fn.exec(content)) !== null) add(m[1], 'function');
         const cls = /(?:class|object|interface|data class|sealed class)\s+(\w+)/g;
         while ((m = cls.exec(content)) !== null) add(m[1], 'class');
+    } else if (lang === 'c' || lang === 'cpp') {
+        // Definitions start in column 0 and open their body on the same or the next line; a call or a prototype ends in `;`, so it does not match (R110-3).
+        let m;
+        const fn = /^[A-Za-z_][\w\s:<>,*&~]*?[\s*&:](\w+)\s*\([^;(){}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{/gm;
+        while ((m = fn.exec(content)) !== null) { if (!['if','while','for','switch','sizeof','return'].includes(m[1])) add(m[1], 'function'); }
+        const st = /^\s*(?:typedef\s+)?(?:struct|class|enum|union)\s+(\w+)\s*(?::[^{;]*)?\{/gm;
+        while ((m = st.exec(content)) !== null) add(m[1], 'class');
+    } else if (lang === 'php') {
+        let m;
+        const fn = /\bfunction\s+&?(\w+)\s*\(/g;
+        while ((m = fn.exec(content)) !== null) add(m[1], 'function');
+        const cls = /\b(?:abstract\s+|final\s+)?(?:class|interface|trait)\s+(\w+)/g;
+        while ((m = cls.exec(content)) !== null) add(m[1], 'class');
+    } else if (lang === 'bash') {
+        let m;
+        const fn = /^[ \t]*(?:function\s+(\w[\w-]*)|(\w[\w-]*)\s*\(\s*\))\s*\{?/gm;
+        while ((m = fn.exec(content)) !== null) add(m[1] ?? m[2], 'function');
+    } else if (lang === 'sql') {
+        let m;
+        const obj = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|VIEW|FUNCTION|PROCEDURE|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)/gi;
+        while ((m = obj.exec(content)) !== null) add(m[2].replace(/"/g, ''), /^(?:TABLE|VIEW)$/i.test(m[1]) ? 'class' : 'function');
     }
     return nodes;
 }

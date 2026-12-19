@@ -35,7 +35,7 @@ import { resetSecrets } from './secret-egress.js';
 import { beginToolCall, endToolCall, toolSig, sameCallCrashed, commandScripts } from './page-check-guard.js';
 import { compactSurface, type Session } from './session.js';
 import { type SurfaceIntent } from './session-event.js';
-import { connectSignal } from './abort.js';
+import { connectSignal, combineSignals } from './abort.js';
 
 // Typed alias for Session.append called with a known surface event type.
 // The conditional `surfaceIntent?` parameter defeats inference at call sites
@@ -2867,7 +2867,7 @@ async function _probeOAIEndpoint(ep: any): Promise<boolean> {
     const probeUrl = ep.url.replace(/\/chat\/completions.*$/, '/models');
     const headers: Record<string, string> = {};
     if (ep.key) headers['Authorization'] = `Bearer ${ep.key}`;
-    const signal   = AbortSignal.timeout(5_000);
+    const signal   = combineSignals(null, 5_000);   // not AbortSignal.timeout: Safari before 16 has none
     try {
         const proxyUrl = ep.proxy ? getLocalApiProxy() : '';
         const resp = proxyUrl

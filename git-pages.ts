@@ -2,13 +2,13 @@
 // address on the Worker's sites domain (cf-worker/worker.js "Published sites"). The commit that makes the site is an ordinary push.
 import { need, type GhCall } from './git-remote.js';
 
-export interface PagesInfo { enabled: boolean; githubUrl?: string; branch?: string; path?: string; build?: 'built' | 'building' | 'errored' | null; buildError?: string }
+export interface PagesInfo { enabled: boolean; buildType?: string; githubUrl?: string; branch?: string; path?: string; build?: 'built' | 'building' | 'errored' | null; buildError?: string }
 
 export async function pagesInfo(call: GhCall, repo: string): Promise<PagesInfo> {
     const r = await call('GET', `/repos/${repo}/pages`);
     if (r.status === 404) return { enabled: false };
     if (r.status < 200 || r.status >= 300) throw new Error(`GitHub Pages: could not read the settings (${r.status}): ${String(r.json?.message ?? '').slice(0, 200)}`);
-    const info: PagesInfo = { enabled: true, githubUrl: r.json.html_url, branch: r.json.source?.branch, path: r.json.source?.path, build: null };
+    const info: PagesInfo = { enabled: true, buildType: r.json.build_type, githubUrl: r.json.html_url, branch: r.json.source?.branch, path: r.json.source?.path, build: null };
     const b = await call('GET', `/repos/${repo}/pages/builds/latest`).catch(() => null);   // best effort: a new site has no build yet
     if (b && b.status === 200) { info.build = b.json.status ?? null; if (b.json.error?.message) info.buildError = String(b.json.error.message).slice(0, 300); }
     return info;
@@ -17,6 +17,8 @@ export async function pagesInfo(call: GhCall, repo: string): Promise<PagesInfo> 
 // Turn Pages on for `branch` (or point it there), then report the state. A private repository on a plan without Pages answers 422/403: shown as is.
 export async function enablePages(call: GhCall, repo: string, branch: string, wantPath?: string): Promise<PagesInfo> {
     const cur = await pagesInfo(call, repo);
+    // A site an Actions workflow builds has no source branch to set: a PUT would fail or fight the workflow (R20-6).
+    if (cur.enabled && cur.buildType === 'workflow') throw new Error('This GitHub Pages site is published by a GitHub Actions workflow: change the workflow, not the branch setting.');
     // A site already served from a folder (/docs) keeps it unless the caller names another: publishing must not move it to the root.
     const path = wantPath ?? (cur.enabled && cur.path ? cur.path : '/');
     if (!cur.enabled) await need(call, 'POST', `/repos/${repo}/pages`, { source: { branch, path } });

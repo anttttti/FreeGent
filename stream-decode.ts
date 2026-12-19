@@ -29,6 +29,8 @@ import { pythonDictToJson } from './tool-call-repair.js';
 // every few seconds at most). Short enough that a browser-killed connection (tab hidden,
 // OS sleep, phone lock) is detected and retried by withRetry within ~90 s rather than 5 min.
 const SSE_IDLE_TIMEOUT_MS = 90_000;
+// A reply that is not streamed arrives whole, after the server has generated all of it: 90 s cut off a compaction on a local model (30 tokens/s, 8K tokens). The wait still ends, and Stop ends it at once (F-R19-1).
+const NONSTREAM_BODY_TIMEOUT_MS = 300_000;
 // Once the stream has delivered data the server is known alive, and some providers (NVIDIA
 // NIM) send a tool call's arguments in one piece only when generation ends — writing a large
 // file is minutes of silence after the opening narration. At 90 s those streams were cut
@@ -482,7 +484,7 @@ export async function nonStreamOAICompat(resp: any, onChunk: any, turnSignal?: A
     const sig: AbortSignal | undefined = turnSignal ?? activeAbortController?.signal;
     let onAbort: (() => void) | undefined;
     const j = await Promise.race([resp.json().catch((e: any) => { throw e instanceof SyntaxError ? e : asTransportError(e); }),   // a body that died is a transport fault (retried); a body that is not JSON is not
-        new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, SSE_IDLE_TIMEOUT_MS); }),
+        new Promise<never>((_, reject) => { stall = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); reject(new Error('Stream idle timeout')); }, NONSTREAM_BODY_TIMEOUT_MS); }),
         new Promise<never>((_, reject) => {
             if (!sig) return;
             const fail = () => { resp.body?.cancel?.().catch?.(() => {}); reject(new DOMException('The operation was aborted.', 'AbortError')); };

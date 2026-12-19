@@ -19,3 +19,14 @@ describe('compaction requests that never get an answer', () => {
         expect(h(8, new Error('Load failed'), 3000)).toBe(3000);
     });
 });
+
+describe('compaction requests a custom server refuses as such', () => {
+    it('stop after a few HTTP 400 answers instead of 20 (R105 carryover)', () => {
+        models.list = [];
+        const ep: any = { provider: 'custom', model: 'm', url: 'http://127.0.0.1:1/v1' };
+        const h = _makeCompactRetryHandler({ getEp: () => ep, setEp: () => {}, onNote: () => {} });
+        const answers = Array.from({ length: 5 }, (_, n) => h(n, new Error('HTTP 400: bad request'), 3000));
+        expect(answers.indexOf(false)).toBeGreaterThanOrEqual(0);
+        expect(answers.indexOf(false)).toBeLessThanOrEqual(2);
+    });
+});

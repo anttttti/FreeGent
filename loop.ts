@@ -59,6 +59,8 @@ export function parseLoopCommand(arg: string, now: Date = new Date()): LoopComma
         if (/^\d+$/.test(lw) && (next === 'times' || next === 'time')) { if (+lw < 1) return { op: 'error', message: 'A loop needs at least one run.' }; setRuns(+lw); i++; continue; }
         const d = parseDuration(lw);
         if (d !== null) { setTime(now.getTime() + d); continue; }
+        if (/^(?:\d+(?:\.\d+)?[smhd])+$/i.test(lw)) return { op: 'error', message: `"${w}" is no time to loop for: use a duration above zero, like 30m.` };   // a zero duration was taken as the prompt, and the loop ran without end
+        if (lw === 'until' && !words[i + 1]) return { op: 'error', message: '"until" needs a time of day (17:30, 5pm or 5:30pm).' };
         if (lw === 'until' && words[i + 1]) {
             const t = parseTimeOfDay(words[i + 1], now);
             if (t === null) return { op: 'error', message: `"${words[i + 1]}" is not a time of day (use 17:30, 5pm or 5:30pm).` };
@@ -84,7 +86,7 @@ export function describeLimits(s: LoopSpec): string {
 
 let _loop: LoopState | null = null;
 const _listeners = new Set<(s: LoopState | null, why: string) => void>();
-const _notify = (why: string) => { for (const f of _listeners) f(_loop, why); };
+const _notify = (why: string) => { for (const f of _listeners) { try { f(_loop, why); } catch (e: any) { console.warn('[loop] a listener threw:', e?.message); } } };   // one listener's error must not stop the others or the loop
 
 export function onLoopChange(fn: (s: LoopState | null, why: string) => void): () => void { _listeners.add(fn); return () => { _listeners.delete(fn); }; }
 export function activeLoop(): LoopState | null { return _loop; }

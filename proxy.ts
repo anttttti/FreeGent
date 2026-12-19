@@ -31,7 +31,8 @@ export function resolveProxy(kind: ProxyKind, manual = ''): string {
 /** The origins of the Workers this app talks to: the default one and the one set in Settings → Privacy (a bare host is read as https://, codex R764). */
 export function workerOrigins(): string[] {
     let manual = '';
-    try { const v = (localStorage.getItem('fg_search_proxy') || '').trim(); if (v) manual = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin; } catch { /* unusable setting */ }
+    // A trailing dot is the same host (privacyBlockReason drops it from the request side), so it is dropped here too (R104-F1).
+    try { const v = (localStorage.getItem('fg_search_proxy') || '').trim(); if (v) manual = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin.replace(/\.(?=(?::\d+)?$)/, ''); } catch { /* unusable setting */ }
     return [new URL(DEFAULT_CF_WORKER).origin, manual].filter(Boolean);
 }
 /** True when `url` is on one of our Workers' origins: only those may answer with X-FG-Session-Required or X-FG-Guest (S9). */

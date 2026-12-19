@@ -18,7 +18,7 @@ The chat toolbar shows context token usage as `4.2k / 128k`, yellow at 70% and r
 Tool results are truncated before they enter the history (Settings → Agent → Context Management):
 
 - **Workers:** a maximum result size in characters (default 100,000).
-- **Main agent:** a maximum in characters for `read_file` (default 100,000, 0 turns it off). A larger file is replaced by an outline of its definitions with line numbers plus as many full function bodies as fit, and the agent can read ranges for the rest.
+- **Main agent:** a maximum in characters for one tool result in its history ("Max result size — main agent", default 100,000, 0 turns it off; the workers' setting does not apply to it). A `read_file` result over it is replaced by an outline of its definitions with line numbers plus as many full function bodies as fit, and the agent can read ranges for the rest.
 
 ## Custom endpoints
 

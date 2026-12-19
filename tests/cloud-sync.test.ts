@@ -107,11 +107,21 @@ describe('/sync on the Worker', () => {
         await client.putManifest('lp', { files: { 'local/src/config.json': { h, s: 1 } } }, null);
         await expect(client.getManifest('lp')).rejects.toMatchObject({ status: 422 });
     });
-    it('refuses a manifest entry whose size is negative or not a number (codex R818)', async () => {
+    it('the worker refuses to store a manifest entry whose size is not a count (R96-1)', async () => {
         const { client } = setup();
         const data = bytes('x'), h = await sha256Hex(data);
+        await client.putBlob('sz2', h, data);
+        for (const s of [-5, '12', null, undefined]) await expect(client.putManifest('sz2', { files: { 'a.txt': { h, s } } } as any, null)).rejects.toMatchObject({ status: 400 });
+        await client.putManifest('sz2', { files: { 'a.txt': { h, s: 1 } } }, null);
+    });
+    it('refuses a manifest entry whose size is negative or not a number (codex R818)', async () => {
+        const { client, env } = setup();
+        const data = bytes('x'), h = await sha256Hex(data);
         await client.putBlob('sz', h, data);
-        await client.putManifest('sz', { files: { 'a.txt': { h, s: -5 } } }, null);
+        await client.putManifest('sz', { files: { 'a.txt': { h, s: 1 } } }, null);
+        // Stored by an older worker, which did not check sizes: the client still refuses it.
+        const stored = (env.FG_SYNC as any).objs; const key = [...stored.keys()].find((k: string) => k.endsWith('/manifest.json'))!;
+        stored.set(key, { ...stored.get(key), data: bytes(JSON.stringify({ files: { 'a.txt': { h, s: -5 } } })) });
         await expect(client.getManifest('sz')).rejects.toMatchObject({ status: 422 });
     });
     it('does not accept a download that is damaged or larger than its limit (night exploration D027, D030)', async () => {
@@ -165,6 +175,8 @@ describe('pool', () => {
         await pool([1, 2, 3, 4, 5, 6], 2, async () => { live++; max = Math.max(max, live); await new Promise(r => setTimeout(r, 5)); live--; });
         expect(max).toBe(2);
         await expect(pool([1, 2, 3], 1, async (x) => { if (x === 2) throw new Error('boom'); })).rejects.toThrow('boom');
+        // Two in flight that both fail: the one that failed first is thrown (R96-4).
+        await expect(pool([1, 2], 2, async (x) => { await new Promise(r => setTimeout(r, x === 1 ? 5 : 30)); throw new Error('fail' + x); })).rejects.toThrow('fail1');
     });
 });
 

@@ -50,16 +50,17 @@ interface ToggleField {
 interface HeadingField { kind: 'heading'; text: string }
 interface HintField    { kind: 'hint';    text: string }
 
-/** Why `value` is not acceptable for a number field (not a number, below min, above max), or null. The panels and /set share it
- *  so a value the panel would refuse cannot be set from the command line (TUI report case 036: /set fg_temperature 3.5 was sent as is). */
 /** A count with an optional k/K (thousands) or m/M (millions) suffix, decimal: "230k" is 230000. Anything else passes through unchanged. */
 /** Keys outside the Settings panel that hold a token count, so `/set` reads 256k as 256000 for them. */
 export const RAW_COUNT_KEYS: ReadonlySet<string> = new Set(['fg_openai_context']);
 export function expandCount(value: string): string {
     const m = /^\s*(\d+(?:\.\d+)?)\s*([kKmM])\s*$/.exec(value);
-    return m ? String(Math.round(parseFloat(m[1]) * (m[2].toLowerCase() === 'k' ? 1e3 : 1e6))) : value;
+    const n = m ? Math.round(parseFloat(m[1]) * (m[2].toLowerCase() === 'k' ? 1e3 : 1e6)) : NaN;
+    return Number.isSafeInteger(n) ? String(n) : value;   // a number too large to be exact would print as "1e+24" and be read as 1
 }
 
+/** Why `value` is not acceptable for a number field (not a number, below min, above max), or null. The panels and /set share it
+ *  so a value the panel would refuse cannot be set from the command line (TUI report case 036: /set fg_temperature 3.5 was sent as is). */
 export function numberFieldError(field: { min?: number; max?: number; step?: number; label?: string }, value: string): string | null {
     value = expandCount(value);
     const n = Number(value);

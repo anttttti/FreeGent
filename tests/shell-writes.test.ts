@@ -99,3 +99,19 @@ describe('shellWrites: wrappers, dd, install and input redirects', () => {
         expect(shellWrites(cmd).paths).toEqual(paths);
     });
 });
+
+describe('shellWrites: sweep R20 cases', () => {
+    it('a heredoc terminator is not a written path (R20-3)', () => {
+        expect(paths('cat <<EOF > out.txt\nhello\nEOF')).toEqual(['out.txt']);
+        expect(paths('cat <<EOF\nhello\nEOF')).toEqual([]);
+    });
+    it('time and timeout wrappers do not hide the command (R20-4)', () => {
+        expect(paths('time -p tee out.txt')).toEqual(['out.txt']);
+        expect(paths('timeout -k 5 10 tee out.txt')).toEqual(['out.txt']);
+        expect(paths('timeout 10 tee out.txt')).toEqual(['out.txt']);
+    });
+    it('git am patches and git restore names the files it overwrites (R20-5)', () => {
+        expect(shellWrites('git am fix.patch').patched).toBe(true);
+        expect(paths('git restore a.txt b.txt')).toEqual(['a.txt', 'b.txt']);
+    });
+});

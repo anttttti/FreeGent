@@ -60,7 +60,7 @@ Terminal UI:
 With -p:
   --llm <provider|model> provider and model in one          --timeout <ms>       abort after this long (default 30 min)
   --temperature <0-2>    sampling temperature               --max-rounds <n>     step limit of the turn, 1-500
-  --context-window <n>   total token budget per request     --compaction-limit <n>  compact the history above this many tokens
+  --context-window <n>   total token budget per request     --compaction-limit <n>  compact the history above this many tokens (k = thousands)
   --disable-tools <list> | --enable-tools <list>            tool names, comma-separated
   --fetch-allow <origins> | --write-allow <paths>           restrict fetch_url / the file-writing tools (a policy, not containment)
   --main-role <name>     role of the main agent             --mcp-config <file>  MCP servers for this run

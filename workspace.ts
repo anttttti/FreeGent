@@ -343,7 +343,7 @@ async function applyWorkspaceBatch(writes: Array<{ name: string; content: string
             if (opts.checkpoints) {
                 // A chat's snapshots are a chain of deltas from its first one: the imported chain replaces the chat's own, it is never mixed into it.
                 const ck = tx.objectStore(CKPT_STORE);
-                for (const id of new Set(opts.checkpoints.map(r => r.chatId))) ck.delete(IDBKeyRange.bound(`${id}/`, `${id}/￿`));
+                for (const id of new Set(opts.checkpoints.map(r => r.chatId))) ck.delete(IDBKeyRange.bound(`${id}/`, `${id}/\uffff`));
                 for (const r of opts.checkpoints) ck.put(r);
             }
         } catch (e: any) {

@@ -501,8 +501,8 @@ function _gitOp(argv: string[]): _GitOp | null {
         case 'stash': return words[0] === 'drop' || words[0] === 'clear' ? 'stash' : null;
         case 'rm': return !dry && !has(/^--cached$/) && has(/^--force$|^-[a-zA-Z]*f/) ? 'rm' : null;
         case 'tag': return has(/^-d$|^--delete$/) ? 'tag' : null;
-        case 'branch': return has(/^-D$/) || (has(/^-d$|^--delete$/) && has(/^-f$|^--force$/)) ? 'branch' : null;
-        case 'push': return has(/^--force(?:-with-lease)?(?:=|$)|^-f$|^--delete$|^-d$|^--mirror$/) || words.slice(1).some(w => /^[+:]/.test(w)) ? 'push' : null;
+        case 'branch': return has(/^-[a-zA-Z]*D/) || (has(/^-[a-zA-Z]*d|^--delete$/) && has(/^-[a-zA-Z]*f|^--force$/)) ? 'branch' : null;   // merged short flags: -df, -fd (R112-1)
+        case 'push': return has(/^--force(?:-with-lease)?(?:=|$)|^-[a-zA-Z]*f|^--delete$|^-d$|^--mirror$/) || words.slice(1).some(w => /^[+:]/.test(w)) ? 'push' : null;
         case 'update-ref': return has(/^-d$/) ? 'ref' : null;
         case 'reflog': return words[0] === 'expire' || words[0] === 'delete' ? 'ref' : null;
         default: return null;

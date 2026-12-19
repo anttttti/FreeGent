@@ -341,7 +341,7 @@ export function _markCooldown(endpoint: any, exactMs: number | null = null, err:
     // MoonMath's Free plan runs two requests at once per key (x-ratelimit-api_key-limit-max_parallel_requests: 2) and refuses a third
     // with 429 + Retry-After: 60, although a slot frees as soon as one finishes (checked 2026-11-01). Retry this model shortly; no quota is spent.
     if (endpoint.provider === 'moonmath' && /HTTP 429\b/.test(_msg) && /requests at once|parallel/i.test(_msg)) {
-        _endpointCooldown.set(key, Date.now() + 5_000);
+        if ((_endpointCooldown.get(key) ?? 0) < Date.now() + 5_000) _endpointCooldown.set(key, Date.now() + 5_000);   // never shortens a longer wait (R105-F3)
         return;
     }
     // Requesty (docs.requesty.ai/features/error-codes, checked 2026-11-01): no per-minute limit, but an organization can have only

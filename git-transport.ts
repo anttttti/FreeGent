@@ -35,10 +35,10 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
         finally { clearTimeout(timer); }
     };
     const etags = new Map<string, { etag: string; json: any }>();   // per call function, so per identity
-    return async (method, path, body) => {
+    const call = async (method: Parameters<GhCall>[0], path: string, body?: any, fresh = false): Promise<{ status: number; json: any }> => {
         if (auth.mode === 'none') throw new Error('GitHub needs a token: add your own in Settings → Credentials, or set a Developer key to use the shared one');
         const url = API + path;
-        const cached = method === 'GET' ? etags.get(path) : undefined;
+        const cached = method === 'GET' && !fresh ? etags.get(path) : undefined;
         const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
         if (cached) headers['If-None-Match'] = cached.etag;
         const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -59,7 +59,10 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
         const remaining = num(resp.headers.get('x-ratelimit-remaining')), reset = num(resp.headers.get('x-ratelimit-reset'));
         if (remaining !== null || reset !== null) opts.onRate?.({ remaining, reset });
         if (resp.status === 304 && cached) return { status: 200, json: cached.json };
-        const text = await resp.text();
+        if (resp.status === 304 && method === 'GET' && !fresh) return call(method, path, body, true);   // the entry was evicted while this request was out: ask again without the validator (R116-3)
+        // The 60 s above end with the answer's start: a server that sends headers and stalls the body held the operation for good (F-R22-3).
+        let _bodyTimer: ReturnType<typeof setTimeout>;
+        const text = await Promise.race([resp.text(), new Promise<never>((_, rej) => { _bodyTimer = setTimeout(() => { resp.body?.cancel?.().catch?.(() => {}); rej(new Error(`GitHub did not finish its answer within ${Math.round((opts.timeoutMs ?? 60_000) / 1000)} s`)); }, opts.timeoutMs ?? 60_000); })]).finally(() => clearTimeout(_bodyTimer));
         let json: any = null;
         try { json = text ? JSON.parse(text) : null; } catch { json = { message: text.slice(0, 200) }; }
         // GitHub says "rate limit" in a 403 or 429; the reset time tells the user when to retry.
@@ -76,6 +79,7 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
         }
         return { status: resp.status, json };
     };
+    return (method, path, body) => call(method, path, body);
 }
 
 // The page's call: settings → auth → call. Lazy imports keep config.ts out of tests of the pure parts above.

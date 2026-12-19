@@ -12,6 +12,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 const norm = f => f.replace(/^\.\//, '').replace(/^\.\.\//, '').replace(/\.js$/, '.ts');
 
+// Words that can appear in the value of a bridged entry (an inline function) and are not names.
+const KEYWORDS = new Set('async await const let var for while if else return function new typeof void delete in of try catch finally throw switch case break continue default do class extends this null true false undefined yield'.split(' '));
+
 export function currentLists() {
   const browser = [...read('index.html').matchAll(/<script type="module" src="([^"]+)"/g)].map(m => norm(m[1]));
   const headless = [...read('headless-runner.ts').matchAll(/^import ['"]\.\/([^'"]+)['"];/gm)].map(m => norm(m[1]));
@@ -21,7 +24,7 @@ export function currentLists() {
   for (const f of readdirSync(ROOT).filter(f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts'))) {
     const names = new Set();
     for (const m of read(f).matchAll(/^Object\.assign\(window,\s*\{([\s\S]*?)\}\s*\)/gm))
-      for (const n of m[1].replace(/\/\/[^\n]*/g, '').matchAll(/(?:^|[,\s])([A-Za-z_$][\w$]*)\s*(?::|,|\s|$)/g)) names.add(n[1]);
+      for (const n of m[1].replace(/\/\/[^\n]*/g, '').matchAll(/(?:^|[,\s])([A-Za-z_$][\w$]*)\s*(?::|,|\s|$)/g)) if (!KEYWORDS.has(n[1])) names.add(n[1]);
     if (names.size) bridge[f] = [...names].sort();
   }
   return { browser, headless, tests, bridge };
@@ -39,6 +42,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!problems.length && now[k].join() !== was[k].join()) problems.push(`${k}: the load order changed`);
     }
     for (const [f, names] of Object.entries(now.bridge)) for (const n of names) if (!(was.bridge[f] ?? []).includes(n)) problems.push(`bridge: ${f} puts a new name on window: ${n} (import it where it is used instead; regenerate the manifest only if a global is really needed)`);
+    // The other direction: a name or a whole module that the manifest records and the code no longer puts on window breaks the classic-script consumers silently.
+    for (const [f, names] of Object.entries(was.bridge)) for (const n of names) if (!(now.bridge[f] ?? []).includes(n)) problems.push(`bridge: ${f} no longer puts ${n} on window (run --write if that is on purpose)`);
     if (problems.length) { console.error(problems.map(p => '  ✗ ' + p).join('\n')); process.exit(1); }
     console.log('boot-manifest: lists and bridge match');
   }

@@ -6,6 +6,13 @@ const W: any = window;
 beforeEach(() => localStorage.clear());
 
 describe('prefs', () => {
+    it('a global regular expression matches every key it is given, not every other one (X07)', () => {
+        const seen: string[] = [];
+        const off = onPrefChange(/^fg_g/g, (k) => seen.push(...k));
+        patchPrefs({ fg_g1: '1', fg_g2: '2', fg_g3: '3' });
+        off();
+        expect(seen.sort()).toEqual(['fg_g1', 'fg_g2', 'fg_g3']);
+    });
     it('notifies matching listeners once per patch, with only the keys that changed', () => {
         const seen: any[] = [];
         const off = onPrefChange(/^fg_a/, (k, o) => seen.push([k, o]));
