@@ -133,13 +133,11 @@ https://numes.ai/docs/quickstart — OpenAI-compatible gateway (api.numes.ai/api
 
 ## TokenRouter (`tokenrouter`)
 
-https://tokenrouter.com/ — OpenAI-compatible gateway (api.tokenrouter.com/v1); the `-free` models need a key. Browsers on other origins get a 403 on the preflight, so calls go through the proxy. Plain chat and streamed tool calls checked 2026-12-18 (probe.py). The API sends no `x-ratelimit-*` headers and the free limits and window are not published: unmeasured. A key valid for more than 30 days needs a fixed IP for incoming requests, which the proxy (a Cloudflare Worker) cannot give, so the key must expire within 30 days and be replaced. Replies carry `reasoning_content`; whether it is accepted back is unknown, so it is not sent. Also listed free: `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` (8.7% in the long-chat test on Kilo), left out.
+https://tokenrouter.com/ — OpenAI-compatible gateway (api.tokenrouter.com/v1); the `-free` models need a key. Browsers on other origins get a 403 on the preflight, so calls go through the proxy. Plain chat and streamed tool calls checked 2026-12-18 (probe.py). The API sends no `x-ratelimit-*` headers and the free limits and window are not published: unmeasured. A key valid for more than 30 days needs a fixed IP for incoming requests, which the proxy (a Cloudflare Worker) cannot give, so the key must expire within 30 days and be replaced. Replies carry `reasoning_content`; whether it is accepted back is unknown, so it is not sent. Also listed free: `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` (8.7% in the long-chat test on Kilo), left out. The `-free` DeepSeek 1017 (90.6% in the long-chat test) and GLM 5.3 Flash (a run ended on an upstream 504) were listed on 2026-12-18 and had gone from /models, with 404, by 2026-12-19: blacklisted.
 
 | Model | Name | Released | Context | Params | Input | Tools | Thinking | Limits | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | `deepseek/deepseek-v4.1-flash-1214-free` | DeepSeek V4.1 Flash 1214 (TokenRouter, free) | 2026-12 | 1048 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
-| `deepseek/deepseek-v4.1-flash-1017-free` | DeepSeek V4.1 Flash 1017 (TokenRouter, free) | 2026-10 | 1048 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
-| `z-ai/glm-5.3-flash-free` | GLM 5.3 Flash (TokenRouter, free) | 2026-10 | 200 | — | text | yes | yes | — | Free route via TokenRouter; API key required; streamed tool call verified 2026-12-18; free limits unmeasured |
 
 ## Vultr (`vultr`)
 

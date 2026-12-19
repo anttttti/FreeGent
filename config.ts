@@ -717,6 +717,8 @@ export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
     'openrouter|meta/muse-ember-1.1:free',       // HTTP 404 "This model is unavailable for free. The paid version is available now" (2026-12-18)
     'tokenharbor|muse-ember-1.1:free',           // HTTP 404 "The free offer Muse Ember 1.1 — Limited Time has ended" (2026-12-18)
     'nvidia|mistralai/mistral-large-4-1t-a52b',  // HTTP 410 "has reached its end of life on 2026-12-15" (2026-12-18)
+    'tokenrouter|deepseek/deepseek-v4.1-flash-1017-free', // HTTP 404 "does not exist or is not available to this API key", gone from /models a day after it was added (2026-12-19)
+    'tokenrouter|z-ai/glm-5.3-flash-free',       // same 404 and gone from /models (2026-12-19); an earlier long-chat run had ended on an HTTP 504 upstream timeout
     'nvidia|nvidia/nemotron-3.5-decision-8b',    // HTTP 404, though NVIDIA's /models lists it (2026-12-18)
     'openrouter|scaledown/toolcall-fast:free',   // not a chat model: HTTP 400 "requires a non-empty tools array; it can only respond with a tool call" (2026-12-18)
     'kilo|scaledown/toolcall-fast:free',         // not a chat model, as on OpenRouter (2026-12-18)
