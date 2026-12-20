@@ -132,13 +132,14 @@ function saveCheckpoint(userText: string): string {
             _commit({ ...base, attachments: true });
             // If the store write fails, keep them inline after all (best-effort).
             sessionSaveCheckpointAttachments(id, { images, files }).then((ok: boolean) => {
-                if (!ok) try { localStorage.setItem(ckptKey(id), JSON.stringify({ ...base, images, files })); } catch {}
+                if (!ok) try { localStorage.setItem(ckptKey(id), JSON.stringify({ ...base, images, files })); } catch (e: any) { console.warn('[checkpoint] the attachments of a checkpoint could not be kept:', e?.message ?? e); }
             });
         } else {
             _commit({ ...base, images, files });
         }
-    } catch {
-        try { _commit(base); } catch {}  // fallback: save without attachments if quota exceeded
+    } catch (e: any) {
+        console.warn('[checkpoint] saved without its attachments (storage full?):', e?.message ?? e);
+        try { _commit(base); } catch (e: any) { console.warn('[checkpoint] the checkpoint could not be saved:', e?.message ?? e); }  // fallback: save without attachments if quota exceeded
     }
     return id;
 }
@@ -926,7 +927,7 @@ async function _startEditUserMsg(msgEl: HTMLElement): Promise<void> {
             const { images = [], files = [], unavailable } = await _checkpointAttachments(ckptId, JSON.parse(raw));
             editImgs.push(...images); editFiles.push(...files);
             if (unavailable) attNote.textContent = 'The files attached to this message could not be loaded; re-running sends it without them.';
-        } catch {}
+        } catch (e: any) { console.warn('[checkpoint] the attachments of the message could not be read:', e?.message ?? e); }
         if (bubble.isConnected) renderAtt();
     })();
     bubble.appendChild(attBox);
@@ -952,7 +953,7 @@ async function _startEditUserMsg(msgEl: HTMLElement): Promise<void> {
             const d = JSON.parse(localStorage.getItem(ckptKey(ckptId)) || '{}');
             d.userText = newText;
             localStorage.setItem(ckptKey(ckptId), JSON.stringify(d));
-        } catch {}
+        } catch (e: any) { console.warn('[checkpoint] the edited text could not be saved to the checkpoint:', e?.message ?? e); }
         if (!await applyCheckpoint(ckptId)) return;
         _pruneFromUserMsg(msgEl);
         saveHistory();
@@ -963,7 +964,7 @@ async function _startEditUserMsg(msgEl: HTMLElement): Promise<void> {
             clearImageAttachments();
             for (const img of editImgs) addImageAttachment(img.mimeType, img.base64, { name: img.name, workspacePath: img.workspacePath });
             await _restoreCheckpointFiles(editFiles);
-        } catch {}
+        } catch (e: any) { console.warn('[checkpoint] the attachments could not be put back:', e?.message ?? e); }
         const inp = document.getElementById('agent-input') as HTMLTextAreaElement | null;
         if (inp) { _setInputText(inp, newText); autoResizeTextarea(inp); }
         agentSend();
