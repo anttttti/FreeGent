@@ -212,7 +212,7 @@ window._lastStreamChunkAt = _lastStreamChunkAt;
 // When a turn switches to a fallback model due to persistent 429s, this is
 // stored so subsequent turns (agentSend calls) in the same episode don't
 // reset back to the original model. Cleared when a new chat is created.
-let _sessionFallback = null; // null | { provider, url?, key?, model }
+let _sessionFallback: any = null; // null | { provider, url?, key?, model }
 
 // System prompt, tool list and messages of the most recent main-agent request, exactly as sent.
 // Forked workers (run_workers role "director") resend them verbatim plus their subtask, so
@@ -1323,6 +1323,7 @@ interface TurnCtx {
     _shellCmds: string[];
     _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
     _stepCount: number;
+    _outerFailStreak: number; _cutOffStreak: number; _emptyStreak: number; _stallStreak: number; _compactStreak: number; _rejectedStreak: number; _last400Key: string;
 }
 
 // ── Compaction inner function ───────────────────────────────────────────
@@ -1700,6 +1701,165 @@ function _throwIfTruncated(msg: any): void {
     }
 }
 
+// The model call failed after the retry layer gave up (or was aborted): choose what the step does next.
+// Returns 'continue' (try the step again), { text } (end the turn with it), or throws.
+async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; stopped: () => boolean; abortSignal: AbortSignal | undefined; nudge: (text: any) => any; attended: () => boolean; epKey: string }): Promise<'continue' | { text: string }> {
+    const { thinkTask, abortSignal, epKey: _epKey } = h;
+    const _stopped = h.stopped, _nudge = h.nudge, _attended = h.attended;
+        if (e.name === 'AbortError') {
+            thinkTask.abort();
+            // Exit cleanly when: the user pressed Stop (softStopPending), OR our own
+            // AbortController was fired externally (signal.aborted — e.g. suspension
+            // recovery calling stopNow(), which sets softStopPending=false before abort).
+            // Without the signal.aborted check, a dead controller causes a ghost thinking
+            // step: addThinkingTask() is called, then sleepInterruptible() immediately
+            // throws (signal aborted), propagating the AbortError out of the catch block
+            // instead of continuing the loop — cosmetically wrong and semantically confusing.
+            if (_stopped()) return { text: '*(break)*' };
+            // Genuine browser/network abort with a live signal — mobile radio sleep, iOS
+            // backgrounding, network interface change. withRetry already retries these but
+            // if one escapes the race, re-enter the turn loop without surfacing *(stopped)*.
+            // No new thinking step here: the loop's next iteration makes its own, and one made here was never closed (it spun for ever).
+            await sleepInterruptible(2_000, abortSignal);
+            return 'continue';
+        }
+        // isTruncated escaped withRetry — the whole model pool is exhausted.
+        // Close the step as truncated (it was kept 'running' across inner retries)
+        // then continue the outer loop so the next iteration re-enters with a fresh step.
+        if (e.isTruncated) {
+            thinkTask.markTruncated?.(e.truncReason ?? 'pool_exhausted');
+            // Output cut off at the token cap: the response was discarded (not executed, not in
+            // history). Tell the model why before retrying, or it tends to repeat the runaway.
+            if (e.outputCapHit) {
+                const { tokens, toolCall, maxTokens, head, tail, degenerate } = e.outputCapHit;
+                try { convoLogTurn({ type: 'cut_off', name: toolCall ? 'tool_call' : 'text', responseTokens: tokens, response: tail ? `${head}\n[…]\n${tail}` : head, ...(degenerate ? { degenerate } : {}) }); } catch {}
+                // Below the step cap, the limit came from the context clamp: the context is
+                // nearly full, so an unchanged retry is cut off again (v0.55: 46 in a row).
+                if (!degenerate && maxTokens > 0 && maxTokens < _STEP_OUTPUT_CAP) ctx._forceCompact = true;
+                // The same runaway repeated: each retry costs a full generation and the nudge is
+                // not changing it (v0.66 InterCode Python apps_43: 13 cut-offs of 8,192 tokens used
+                // the whole 600 s task timeout). Stop the turn instead.
+                if (++ctx._cutOffStreak >= _MAX_CUT_OFF_STREAK) return { text: await _gracefulSynthesis(`the response was cut off at the output limit ${_MAX_CUT_OFF_STREAK} times in a row`, '') };
+                ctx._emitNudge('output_cut_off', _nudge(degenerate
+                    ? `Your last response was stopped after about ${tokens} tokens because it had fallen into a loop (${degenerate}${toolCall ? ', in tool-call arguments' : ''}) and was discarded — nothing was executed. Write the next call short and specific: one command or request, no repeated terms, and your reasoning in the reply text, not in code comments.`
+                    : `Your last response was cut off at ${tokens} tokens${toolCall ? ' while writing tool-call arguments' : ''} and was discarded — nothing was executed. ${toolCall
+                        ? 'Keep code short and put your reasoning in the reply text, not in code comments. Split large outputs across several calls.'
+                        // A plain-text answer has no calls to split across (a code-only task has no tools at all).
+                        : 'Write the answer again as one complete, much shorter reply: only what was asked for, with no step-by-step reasoning and no comments inside code.'}`));
+            }
+            // withRetry already backed off (retry.ts EMPTY_REPLY_ATTEMPTS, same delays as any transient
+            // failure). A whole round that still ends empty twice means the endpoint is not answering.
+            // A stream that went silent three rounds in a row (a stall leaves withRetry at once, so a round is one try per model of the pool) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
+            if (e.streamStalled && ++ctx._stallStreak >= 3)
+                return { text: await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '') };
+            if (!e.outputCapHit && !e.streamStalled && ++ctx._emptyStreak >= _MAX_EMPTY_STREAK)
+                return { text: await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '') };
+            return 'continue';
+        }
+        const _is429 = _isRateLimit(e.message, ctx.activeEndpoint ?? _defaultEndpoint());
+        const _isErr = _isServerError(e.message);
+        // Permanent configuration errors (model not found, no access) must not re-enter
+        // the retry cycle — fall through to throw so the task fails fast with a clear message.
+        // A custom/local endpoint that has answered 401/403/404 (retry.ts already gave it
+        // CUSTOM_CLIENT_ERROR_ATTEMPTS tries) is refusing the key, the route or the model: another
+        // step gets the same answer. Say so, instead of a stack of "Working" steps with no text.
+        // A custom endpoint that keeps answering 400 to the same request (each escape here is already three tries): the same
+        // request gets the same answer, so end the turn with the server's words, not an endless "all endpoints cooling" loop
+        // (real-model run: a server refusing images was re-asked every 5 s for minutes). Overflow and image refusals have their own paths.
+        // Only the SAME answer twice counts (digits ignored): vLLM also answers 400 under load for reasons that pass (speculative
+        // decoding, grammar state), and those messages differ or stop; an identical refusal after six tries will not change.
+        let _is400Again = false;
+        if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP 400\b/.test(e.message || '')
+                && parseContextOverflow(e) === null && !IMAGE_REFUSAL_RE.test(e.message || '')) {
+            const _key = String(e.message || '').replace(/\d+/g, '#').slice(0, 160);
+            ctx._rejectedStreak = _key === ctx._last400Key ? ctx._rejectedStreak + 1 : 1;
+            ctx._last400Key = _key;
+            _is400Again = ctx._rejectedStreak >= 2;
+        }
+        const _isPermanent = _is400Again || /does not exist|you do not have access|model not found|no such model/i.test(e.message || '')
+            || (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP (?:401|403|404|410)\b/.test(e.message || ''));
+        // A model that takes no images (vLLM --language-model-only answers 400 "At most 0 image(s)"): the same request was re-sent
+        // every few seconds with no end (real-model run). Remember it, say so, and resend with the image as a text note.
+        if (/\bHTTP 400\b/.test(e.message || '') && IMAGE_REFUSAL_RE.test(e.message || '')) {
+            const _key = `${(ctx.activeEndpoint ?? _defaultEndpoint()).provider}|${(ctx.activeEndpoint ?? _defaultEndpoint()).model}`;
+            if (!modelRefusesImages(_key)) {
+                markModelRefusesImages(_key);
+                thinkTask.append(`\n[${_key}: this model does not accept images, sending the message without the image]\n`, 'error');
+                thinkTask.abort(); return 'continue';
+            }
+        }
+        if (ctx._forceCompact && parseContextOverflow(e) !== null) { thinkTask.abort(); return 'continue'; }
+        const _oEp = ctx.activeEndpoint ?? _defaultEndpoint();
+        if (_isPermanent) throw e;
+        if ((_is429 || _isErr) && ++ctx._outerFailStreak > _MAX_OUTER_FAILS) throw e;   // the retry layer gave up this many times in a row: report it instead of starting its budget over
+        // withRetry has marked this endpoint already when it gave up; a second mark would lengthen the cooldown it just set.
+        const _alreadyCooling = getCooldownRemaining(`${_oEp.provider}|${_oEp.model}`) > 0;
+        if (_is429) { if (!_alreadyCooling && !e.preFlight) _markCooldown(_oEp, e.retryAfterMs ?? null, e); }   // a proactive refusal set no cooldown on purpose (retry.ts)
+        else if (_isErr) {
+            // 4xx without a Retry-After header on custom/vLLM endpoints = transient
+            // per-request state (e.g. vLLM spec-decode returning 400 under load,
+            // xgrammar FSM rejection). Keep it short (3s) — a long cooldown would
+            // serialize parallel tasks against a healthy server.
+            // Cloud providers (mistral, groq, etc.) getting a 4xx means the API
+            // rejected the request (wrong model ID, unsupported param, etc.) — use
+            // the standard flat cooldown so they don't get hammered every 3 seconds.
+            const _is4xx = (e as any).status >= 400 && (e as any).status < 500;
+            if (_is4xx && !e.retryAfterMs && isCustomEndpoint(_oEp)) _markExactCooldown(_oEp, 3_000);
+            else if (!_alreadyCooling) _markFlatCooldown(_oEp, e.retryAfterMs ?? null);
+            // HTTP 400 from a cloud provider = permanent availability failure (free-tier
+            // restriction, deprecated endpoint, etc.) — pause the model so it is skipped
+            // in future turns but remains visible in the model table for the user to manage.
+            if ((e as any).status === 400 && !isCustomEndpoint(_oEp) && !isProviderSide400(e.message)) {
+                const _pauseKey = `${_oEp.provider}|${_oEp.model}`;
+                if (typeof savePausedMainModels === 'function' && typeof getPausedMainModels === 'function') {
+                    const _paused = getPausedMainModels();
+                    if (!_paused.includes(_pauseKey)) {
+                        savePausedMainModels([..._paused, _pauseKey]);
+                        thinkTask.append(`\n[${_pauseKey}][paused: HTTP 400]\n`, 'error');
+                    }
+                }
+            }
+        }
+        if (_is429 || _isErr) {
+            // Recovery prefers the turn's tool format, as the inner retry handler does (fa91204#8), and takes a free model of the other format before it waits.
+            const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
+            const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
+            const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
+            if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
+                ctx.activeEndpoint = fb; _sessionFallback = fb;
+                thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
+                thinkTask.append(`\n[${_epKey}][switching to ${fb.provider}|${fb.model}]\n`, 'error');
+                thinkTask.abort(); return 'continue';
+            }
+            const curKey = `${_oEp.provider ?? getProvider()}|${_oEp.model}`;
+            const _free = getActiveMainModelList().filter((k: string) => k !== curKey && _takesTools(k) && _unavailableMs(k) === 0);
+            const next = _free.find(_sameFmt) ?? _free.find((k: string) => { const b = k.indexOf('|'); return _fmtOf(k.slice(0, b), k.slice(b + 1)) !== 'none'; });
+            if (next) {
+                ctx.activeEndpoint = specToEndpoint(next); _sessionFallback = ctx.activeEndpoint;
+                thinkTask.setModel(modelFriendlyName(next));
+                thinkTask.append(`\n[${curKey}][${_is429 ? 'rate limited' : 'server error'}: rotating to ${next}]\n`, 'error');
+                thinkTask.abort(); return 'continue';
+            }
+            const _allPool = getActiveMainModelList();
+            const _usable = _allPool.filter(_takesTools), _soonPool = _usable.length ? _usable : _allPool;   // a free model that takes no tools is no way out; with none that does, the list as it is
+            if (_attended() && !isCustomEndpoint(_oEp) && _soonPool.length && !runtime.experiment('no_retry_budget')) {
+                // Someone is watching: a reset hours or days away is something to say, not to sleep through.
+                const [_soonMs, _soonKey] = _soonPool.map(k => [_unavailableMs(k), k] as const).sort((a, b) => a[0] - b[0])[0];
+                if (_soonMs > ATTENDED_MAX_WAIT_MS) throw new Error(`None of your selected models can answer right now: each one has reached a usage limit or is unavailable. The first one back is ${_soonKey}, in ${fmtDelay(_soonMs)}. Turn on another model in Settings → Models, or try again then.`);
+            }
+            const _minWaitSec = _allPool.length > 0 ? Math.min(..._allPool.map(k => getCooldownRemaining(k)).filter(r => r > 0)) : 0;
+            if (_minWaitSec > 0 && _minWaitSec < Infinity) {
+                const _waitMs = _minWaitSec * 1000 + 500;
+                thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
+                await sleepInterruptible(_waitMs, abortSignal);
+                const recovered = _anyFreeSpec(curKey);
+                if (recovered) { ctx.activeEndpoint = specToEndpoint(recovered); _sessionFallback = ctx.activeEndpoint; }
+                thinkTask.abort(); return 'continue';
+            }
+        }
+        throw e;
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -1774,7 +1934,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._forceToolCall = !!forceToolCall;
     // A chat turn with someone at it: not Autopilot, not a /goal or other job, not a headless run (the TUI is attended).
     const _attended = () => !(ctx._s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
-    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; let _overflowStreak = 0; let _droppedCalls = 0; let _outerFailStreak = 0; let _cutOffStreak = 0; let _emptyStreak = 0; let _stallStreak = 0; let _compactStreak = 0; let _rejectedStreak = 0; let _last400Key = '';
+    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; let _overflowStreak = 0; let _droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
     ctx._repeatCache = new Map();
     ctx._dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
@@ -1930,7 +2090,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             // Compaction after compaction with no response in between: the context is not getting
             // smaller, and each round spends a step (v0.66 sanitize-git-repo: 119 rounds, then the
             // step limit). Stop with what there is.
-            if (++_compactStreak > _MAX_COMPACT_STREAK) {
+            if (++ctx._compactStreak > _MAX_COMPACT_STREAK) {
                 // The only thing in the conversation is one message that fills the window: nothing can be compacted, the
                 // message can never be sent. Say so plainly and let the turn roll back (the message leaves the history,
                 // so the next message works) instead of a model-written "force-stopped" essay.
@@ -2030,160 +2190,11 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
             );
         } catch (e: any) {
-            if (e.name === 'AbortError') {
-                thinkTask.abort();
-                // Exit cleanly when: the user pressed Stop (softStopPending), OR our own
-                // AbortController was fired externally (signal.aborted — e.g. suspension
-                // recovery calling stopNow(), which sets softStopPending=false before abort).
-                // Without the signal.aborted check, a dead controller causes a ghost thinking
-                // step: addThinkingTask() is called, then sleepInterruptible() immediately
-                // throws (signal aborted), propagating the AbortError out of the catch block
-                // instead of continuing the loop — cosmetically wrong and semantically confusing.
-                if (_stopped()) return '*(break)*';
-                // Genuine browser/network abort with a live signal — mobile radio sleep, iOS
-                // backgrounding, network interface change. withRetry already retries these but
-                // if one escapes the race, re-enter the turn loop without surfacing *(stopped)*.
-                // No new thinking step here: the loop's next iteration makes its own, and one made here was never closed (it spun for ever).
-                await sleepInterruptible(2_000, _myAbort?.signal);
-                continue;
-            }
-            // isTruncated escaped withRetry — the whole model pool is exhausted.
-            // Close the step as truncated (it was kept 'running' across inner retries)
-            // then continue the outer loop so the next iteration re-enters with a fresh step.
-            if (e.isTruncated) {
-                thinkTask.markTruncated?.(e.truncReason ?? 'pool_exhausted');
-                // Output cut off at the token cap: the response was discarded (not executed, not in
-                // history). Tell the model why before retrying, or it tends to repeat the runaway.
-                if (e.outputCapHit) {
-                    const { tokens, toolCall, maxTokens, head, tail, degenerate } = e.outputCapHit;
-                    try { convoLogTurn({ type: 'cut_off', name: toolCall ? 'tool_call' : 'text', responseTokens: tokens, response: tail ? `${head}\n[…]\n${tail}` : head, ...(degenerate ? { degenerate } : {}) }); } catch {}
-                    // Below the step cap, the limit came from the context clamp: the context is
-                    // nearly full, so an unchanged retry is cut off again (v0.55: 46 in a row).
-                    if (!degenerate && maxTokens > 0 && maxTokens < _STEP_OUTPUT_CAP) ctx._forceCompact = true;
-                    // The same runaway repeated: each retry costs a full generation and the nudge is
-                    // not changing it (v0.66 InterCode Python apps_43: 13 cut-offs of 8,192 tokens used
-                    // the whole 600 s task timeout). Stop the turn instead.
-                    if (++_cutOffStreak >= _MAX_CUT_OFF_STREAK) return await _gracefulSynthesis(`the response was cut off at the output limit ${_MAX_CUT_OFF_STREAK} times in a row`, '');
-                    ctx._emitNudge('output_cut_off', _nudge(degenerate
-                        ? `Your last response was stopped after about ${tokens} tokens because it had fallen into a loop (${degenerate}${toolCall ? ', in tool-call arguments' : ''}) and was discarded — nothing was executed. Write the next call short and specific: one command or request, no repeated terms, and your reasoning in the reply text, not in code comments.`
-                        : `Your last response was cut off at ${tokens} tokens${toolCall ? ' while writing tool-call arguments' : ''} and was discarded — nothing was executed. ${toolCall
-                            ? 'Keep code short and put your reasoning in the reply text, not in code comments. Split large outputs across several calls.'
-                            // A plain-text answer has no calls to split across (a code-only task has no tools at all).
-                            : 'Write the answer again as one complete, much shorter reply: only what was asked for, with no step-by-step reasoning and no comments inside code.'}`));
-                }
-                // withRetry already backed off (retry.ts EMPTY_REPLY_ATTEMPTS, same delays as any transient
-                // failure). A whole round that still ends empty twice means the endpoint is not answering.
-                // A stream that went silent three rounds in a row (a stall leaves withRetry at once, so a round is one try per model of the pool) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
-                if (e.streamStalled && ++_stallStreak >= 3)
-                    return await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '');
-                if (!e.outputCapHit && !e.streamStalled && ++_emptyStreak >= _MAX_EMPTY_STREAK)
-                    return await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '');
-                continue;
-            }
-            const _is429 = _isRateLimit(e.message, ctx.activeEndpoint ?? _defaultEndpoint());
-            const _isErr = _isServerError(e.message);
-            // Permanent configuration errors (model not found, no access) must not re-enter
-            // the retry cycle — fall through to throw so the task fails fast with a clear message.
-            // A custom/local endpoint that has answered 401/403/404 (retry.ts already gave it
-            // CUSTOM_CLIENT_ERROR_ATTEMPTS tries) is refusing the key, the route or the model: another
-            // step gets the same answer. Say so, instead of a stack of "Working" steps with no text.
-            // A custom endpoint that keeps answering 400 to the same request (each escape here is already three tries): the same
-            // request gets the same answer, so end the turn with the server's words, not an endless "all endpoints cooling" loop
-            // (real-model run: a server refusing images was re-asked every 5 s for minutes). Overflow and image refusals have their own paths.
-            // Only the SAME answer twice counts (digits ignored): vLLM also answers 400 under load for reasons that pass (speculative
-            // decoding, grammar state), and those messages differ or stop; an identical refusal after six tries will not change.
-            let _is400Again = false;
-            if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP 400\b/.test(e.message || '')
-                    && parseContextOverflow(e) === null && !IMAGE_REFUSAL_RE.test(e.message || '')) {
-                const _key = String(e.message || '').replace(/\d+/g, '#').slice(0, 160);
-                _rejectedStreak = _key === _last400Key ? _rejectedStreak + 1 : 1;
-                _last400Key = _key;
-                _is400Again = _rejectedStreak >= 2;
-            }
-            const _isPermanent = _is400Again || /does not exist|you do not have access|model not found|no such model/i.test(e.message || '')
-                || (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP (?:401|403|404|410)\b/.test(e.message || ''));
-            // A model that takes no images (vLLM --language-model-only answers 400 "At most 0 image(s)"): the same request was re-sent
-            // every few seconds with no end (real-model run). Remember it, say so, and resend with the image as a text note.
-            if (/\bHTTP 400\b/.test(e.message || '') && IMAGE_REFUSAL_RE.test(e.message || '')) {
-                const _key = `${(ctx.activeEndpoint ?? _defaultEndpoint()).provider}|${(ctx.activeEndpoint ?? _defaultEndpoint()).model}`;
-                if (!modelRefusesImages(_key)) {
-                    markModelRefusesImages(_key);
-                    thinkTask.append(`\n[${_key}: this model does not accept images, sending the message without the image]\n`, 'error');
-                    thinkTask.abort(); continue;
-                }
-            }
-            if (ctx._forceCompact && parseContextOverflow(e) !== null) { thinkTask.abort(); continue; }
-            const _oEp = ctx.activeEndpoint ?? _defaultEndpoint();
-            if (_isPermanent) throw e;
-            if ((_is429 || _isErr) && ++_outerFailStreak > _MAX_OUTER_FAILS) throw e;   // the retry layer gave up this many times in a row: report it instead of starting its budget over
-            // withRetry has marked this endpoint already when it gave up; a second mark would lengthen the cooldown it just set.
-            const _alreadyCooling = getCooldownRemaining(`${_oEp.provider}|${_oEp.model}`) > 0;
-            if (_is429) { if (!_alreadyCooling && !e.preFlight) _markCooldown(_oEp, e.retryAfterMs ?? null, e); }   // a proactive refusal set no cooldown on purpose (retry.ts)
-            else if (_isErr) {
-                // 4xx without a Retry-After header on custom/vLLM endpoints = transient
-                // per-request state (e.g. vLLM spec-decode returning 400 under load,
-                // xgrammar FSM rejection). Keep it short (3s) — a long cooldown would
-                // serialize parallel tasks against a healthy server.
-                // Cloud providers (mistral, groq, etc.) getting a 4xx means the API
-                // rejected the request (wrong model ID, unsupported param, etc.) — use
-                // the standard flat cooldown so they don't get hammered every 3 seconds.
-                const _is4xx = (e as any).status >= 400 && (e as any).status < 500;
-                if (_is4xx && !e.retryAfterMs && isCustomEndpoint(_oEp)) _markExactCooldown(_oEp, 3_000);
-                else if (!_alreadyCooling) _markFlatCooldown(_oEp, e.retryAfterMs ?? null);
-                // HTTP 400 from a cloud provider = permanent availability failure (free-tier
-                // restriction, deprecated endpoint, etc.) — pause the model so it is skipped
-                // in future turns but remains visible in the model table for the user to manage.
-                if ((e as any).status === 400 && !isCustomEndpoint(_oEp) && !isProviderSide400(e.message)) {
-                    const _pauseKey = `${_oEp.provider}|${_oEp.model}`;
-                    if (typeof savePausedMainModels === 'function' && typeof getPausedMainModels === 'function') {
-                        const _paused = getPausedMainModels();
-                        if (!_paused.includes(_pauseKey)) {
-                            savePausedMainModels([..._paused, _pauseKey]);
-                            thinkTask.append(`\n[${_pauseKey}][paused: HTTP 400]\n`, 'error');
-                        }
-                    }
-                }
-            }
-            if (_is429 || _isErr) {
-                // Recovery prefers the turn's tool format, as the inner retry handler does (fa91204#8), and takes a free model of the other format before it waits.
-                const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
-                const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
-                const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
-                if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
-                    ctx.activeEndpoint = fb; _sessionFallback = fb;
-                    thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
-                    thinkTask.append(`\n[${_epKey}][switching to ${fb.provider}|${fb.model}]\n`, 'error');
-                    thinkTask.abort(); continue;
-                }
-                const curKey = `${_oEp.provider ?? getProvider()}|${_oEp.model}`;
-                const _free = getActiveMainModelList().filter((k: string) => k !== curKey && _takesTools(k) && _unavailableMs(k) === 0);
-                const next = _free.find(_sameFmt) ?? _free.find((k: string) => { const b = k.indexOf('|'); return _fmtOf(k.slice(0, b), k.slice(b + 1)) !== 'none'; });
-                if (next) {
-                    ctx.activeEndpoint = specToEndpoint(next); _sessionFallback = ctx.activeEndpoint;
-                    thinkTask.setModel(modelFriendlyName(next));
-                    thinkTask.append(`\n[${curKey}][${_is429 ? 'rate limited' : 'server error'}: rotating to ${next}]\n`, 'error');
-                    thinkTask.abort(); continue;
-                }
-                const _allPool = getActiveMainModelList();
-                const _usable = _allPool.filter(_takesTools), _soonPool = _usable.length ? _usable : _allPool;   // a free model that takes no tools is no way out; with none that does, the list as it is
-                if (_attended() && !isCustomEndpoint(_oEp) && _soonPool.length && !runtime.experiment('no_retry_budget')) {
-                    // Someone is watching: a reset hours or days away is something to say, not to sleep through.
-                    const [_soonMs, _soonKey] = _soonPool.map(k => [_unavailableMs(k), k] as const).sort((a, b) => a[0] - b[0])[0];
-                    if (_soonMs > ATTENDED_MAX_WAIT_MS) throw new Error(`None of your selected models can answer right now: each one has reached a usage limit or is unavailable. The first one back is ${_soonKey}, in ${fmtDelay(_soonMs)}. Turn on another model in Settings → Models, or try again then.`);
-                }
-                const _minWaitSec = _allPool.length > 0 ? Math.min(..._allPool.map(k => getCooldownRemaining(k)).filter(r => r > 0)) : 0;
-                if (_minWaitSec > 0 && _minWaitSec < Infinity) {
-                    const _waitMs = _minWaitSec * 1000 + 500;
-                    thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
-                    await sleepInterruptible(_waitMs, _myAbort?.signal);
-                    const recovered = _anyFreeSpec(curKey);
-                    if (recovered) { ctx.activeEndpoint = specToEndpoint(recovered); _sessionFallback = ctx.activeEndpoint; }
-                    thinkTask.abort(); continue;
-                }
-            }
-            throw e;
+            const _rec = await _recoverFromCallError(ctx, e, { thinkTask, stopped: _stopped, abortSignal: _myAbort?.signal, nudge: _nudge, attended: _attended, epKey: _epKey });
+            if (_rec === 'continue') continue;
+            return _rec.text;
         }
-        _outerFailStreak = 0; _cutOffStreak = 0; _emptyStreak = 0; _stallStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
+        ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = ''; _promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
         // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
         ep = ctx.activeEndpoint ?? ep;
