@@ -1249,13 +1249,295 @@ function applyKeywordToolFilter(taskText: string, session?: AgentSession): void 
 type StepAction =
     | { do: 'return'; value: string }   // return value from runTurn
     | { do: 'continue' }                // continue the step loop
-    | { do: 'retry' };                  // step-- then continue (token-cutoff discard)
+    | { do: 'retry' };
+// State of one runTurn call that the functions lifted out of it read or write; runTurn keeps everything else local.
+interface TurnCtx {
+    _forceCompact: boolean;
+    _dupSeen: Map<string, number[]>;
+    _repeatCache: Map<any, any>;
+    _s: AgentSession;
+    placeholder: RenderAdapter;
+    activeEndpoint: any;
+    ps: { finalCheck: number; cont: number; saved: any; substCheck: number; checkFires: Record<string, number>; scratchOnlyCheck?: number; inventedDataCheck?: number; noEditCheck?: number; verifCheck?: number; savedByStateLine?: boolean; lastWasNarration?: boolean; emptyBodyCount?: number; _lastCompactionStep?: number; _postCompactionTurns?: number; brokenCallRetries?: number; textCutoffRetries?: number; envConfigCheck?: number; envConfigAt?: number; };
+    oaiMaxTokens: any;
+    _lastInputTokens: number;
+    _lastInputHistLen: number;
+    _lastHistoryLen: number;
+    _lastEstTokens: number;
+    _lastMaxTokensSent: number;
+    _loopMax: number;
+    _emitNudge: (name: string, entry: any, opts?: any) => void;
+    _forceToolCall: boolean;
+    _execsThisRun: boolean;
+    _editedPaths: Set<string>;
+    _shellWrites: Set<string>;
+    _editsThisRun: boolean;
+    _editEvents: number;
+    _stateChanged: boolean;
+    _verif: ReturnType<typeof newVerification>;
+    _shellCmds: string[];
+    _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
+    _stepCount: number;
+}
+
+// ── Compaction inner function ───────────────────────────────────────────
+// Called when the token budget is full.  Compacts history and re-injects any pending nudge.
+async function _doCompact(ctx: TurnCtx, step: number): Promise<void> {
+    ctx._forceCompact = false;
+    ctx._dupSeen.clear();   // stubs point at earlier copies; after compaction those are gone
+    // The same holds for "Already read" notes, refusals of repeated reads and replayed identical calls: the read they point to was
+    // summarised away, so the model re-asked for a file it no longer had and was told it had it (fg-chat 2026-10-23: three times).
+    resetSeenReadFiles(); ctx._repeatCache.clear(); _readLedgers.delete(ctx._repeatCache);
+    // Capture any pending nudge so it can be re-injected if compaction drops it.
+    const _lastPre = _histR(ctx._s).at(-1);  // read from session
+    const _pendingNudge = (_lastPre?.role === 'user' && typeof _lastPre.content === 'string' && _lastPre.content.startsWith('<nudge>'))
+        || (_lastPre?.role === 'system' && typeof _lastPre.content === 'string')
+        ? _lastPre : null;
+    convoLogTurn({ type: 'history_snapshot', history: _histR(ctx._s).slice() });
+    // Snapshot the session surface BEFORE compaction, so the compacted history can shadow it.
+    const _evtSessC = _getEvtSession(ctx._s);
+    const _preSurfC = _evtSessC ? [..._evtSessC.surface] : null;
+    const _effectiveForCompact = _evtSessC ? _evtSessC.deriveMessages() : undefined;
+    // Main loop's last request (system prompt + tools as sent) → compaction request shares its prefix.
+    const _compacted = await compactHistory(ctx.placeholder, ctx.activeEndpoint, ctx._s, _effectiveForCompact, _lastMainRequest);
+    // A compaction that was stopped returns the history it was given: nothing was compacted, so nothing is mirrored (mirroring it again re-compacted a surface that already held
+    // a summary) and the counters of what the model has seen stay as they are (L7).
+    if (_compacted === _effectiveForCompact || activeAbortController?.signal?.aborted) return;
+    // Shadow the old surface events with the summary + tail items.
+    if (_evtSessC && _preSurfC && _preSurfC.length > 1) {
+        _mirrorCompactionToSession(_evtSessC, _preSurfC, _compacted);
+    }
+    ctx.ps._lastCompactionStep = step;
+    ctx.ps._postCompactionTurns = 2;
+    // Re-inject the nudge if compaction dropped it from the tail (rare safety net —
+    // pending nudge is always the last message and thus always in the tail, so the
+    // mirror already handles it in the common case; this fires only on unusual tail gaps).
+    // deriveMessages() returns new objects on every call, so compare by content.
+    if (_pendingNudge) {
+        const _lastAfter = _histR(ctx._s).at(-1);
+        const _nudgeStillPresent = typeof _lastAfter?.content === 'string' &&
+            typeof _pendingNudge.content === 'string' &&
+            _lastAfter.content === _pendingNudge.content;
+        if (!_nudgeStillPresent && typeof _pendingNudge.content === 'string') {
+            // System-role nudges (NVIDIA) must be wrapped in <nudge> before storing
+            // as user/message — matches the _emitNudge pattern.
+            const _reInjectContent = _pendingNudge.role === 'user'
+                ? _pendingNudge.content
+                : `<nudge>${_pendingNudge.content}</nudge>`;
+            _addUserMessage(ctx._s, _reInjectContent);
+        }
+    }
+    ctx.oaiMaxTokens = null;
+    ctx._lastInputTokens = 0;
+    ctx._lastInputHistLen = 0;
+    ctx._lastHistoryLen  = 0;
+    ctx._lastEstTokens   = 0;
+    // After compaction the model has lost context — re-reading files it previously
+    // read is legitimate, not a repeat. Clear the cache so tool_repeat doesn't fire
+    // for calls the model genuinely needs to redo.
+    // (The block that re-injected the last-read file contents here iterated _repeatCache after it was cleared at the top of this function, so it never ran after 05a4b1a (deep review F03); removed.)
+    ctx._repeatCache.clear();
+    // The overlapping-read ledger is keyed by this same Map object, so clear() alone kept it:
+    // v0.56 refused 19 reads (6 SWE tasks) of lines whose only copy had been compacted away.
+    _readLedgers.delete(ctx._repeatCache);
+    // After compaction the context window is fresh — the prelude guidance that was
+    // injected on earlier turns is gone.  Re-enable those skills by removing them
+    // from _reactiveFired so buildTriggeredGuidance re-injects them on the next turn.
+    // currentTurnSkills holds the skills triggered at the start of this turn and
+    // accurately tracks what was prelude-injected.  Reactive/event-driven skills
+    // (triggered mid-turn by tool failures etc.) stay deduplicated — they'll re-fire
+    // if their trigger condition occurs again in the fresh context.
+    for (const skill of currentTurnSkills) _reactiveFired.delete(skill);
+}
+
+// ── Text-only step inner function ─────────────────────────────────────────
+// Called when the model returns text with no tool calls.
+// All control-flow exits (return / continue / step--+continue) are returned
+// as StepAction sentinels so the caller can drive the outer for-loop.
+async function _handleTextOnlyStep(ctx: TurnCtx, 
+    textContent: string, usage: any, step: number,
+    thinkTask: any,
+    nudge: (text: string) => any,
+): Promise<StepAction> {
+    // Output at the max_tokens callOAI actually sent (set on every response) → truncated.
+    if (ctx._lastMaxTokensSent > 0 && (usage?.completion_tokens ?? 0) >= ctx._lastMaxTokensSent * _TOKEN_FILL_RATIO && step < ctx._loopMax - 1 && (ctx.ps.textCutoffRetries ?? 0) < 2) {
+        ctx.ps.textCutoffRetries = (ctx.ps.textCutoffRetries ?? 0) + 1;   // a reply that fills the limit and still ends normally is discarded twice a turn, not for ever: no step is counted while it repeats (harness review 1.3)
+        thinkTask.append('\n[output cut off at token limit — discarding response, compacting before retry]\n', 'error');
+        // tombstone the last assistant event so deriveMessages() excludes it.
+        _replaceLastAssistantSurface(ctx._s, step, _m => ({ role: 'assistant', content: null }), 'pop-tombstone');
+        ctx._forceCompact = true;
+        return { do: 'retry' };  // caller: step--; continue
+    }
+    // Native tool-call markup that no parser could turn into a call (Gemma's
+    // `thought<tool_call|>`, or a call cut off mid-arguments): nothing ran, and it is not an
+    // answer. Ending the turn on it cost v0.58 requests-1142 (a 2-step first turn, then a blind
+    // 54-step continuation). Drop the reply and ask for the call again, up to 3 times a turn.
+    if (_BROKEN_CALL_RE.test(textContent) && (ctx.ps.brokenCallRetries ?? 0) < 3 && step < ctx._loopMax - 1 && !softStopPending) {
+        ctx.ps.brokenCallRetries = (ctx.ps.brokenCallRetries ?? 0) + 1;
+        thinkTask.append('\n[tool call arrived as unparseable text — asking again]\n', 'warn');
+        _replaceLastAssistantSurface(ctx._s, step, _m => ({ role: 'assistant', content: null }), 'pop-tombstone');
+        ctx._emitNudge('broken_tool_call', nudge('Your last reply was a tool call written as text (tool-call markup in the message), so nothing ran. Send it again as a proper tool call.'));
+        ctx._forceToolCall = true;
+        return { do: 'continue' };
+    }
+    // Generic step-output validation, pre-state phase: deterministic gates first,
+    // minimal LLM yes/no for what regexes can't decide (see _STEP_CHECKS).
+    const _task = _originalTask(_histR(ctx._s));
+    const _taskGoal = _task.slice(0, 4000);
+    // Run validation even on COMPLETED responses so pseudo-calls embedded
+    // alongside COMPLETED are caught before the session terminates.
+    // re_pass in pseudo_tool_call fast-exits for clean COMPLETED (no LLM call).
+    if (step < ctx._loopMax - 1 && !softStopPending && !(ctx.ps._postCompactionTurns ?? 0)) {
+        const vc = await _validateStepOutput(textContent, ctx.ps, 'pre-state', _taskGoal);
+        if (vc) {
+            thinkTask.append(`\n[validation: ${vc.name} — nudging]\n`, 'warn');
+            ctx._emitNudge('step_validation', nudge(vc.nudge));
+            // Block (force rework) only on the first fire AND when no prior
+            // execute_code has yet succeeded this turn. After a correct state
+            // exists, blocking causes models to rework right answers into wrong
+            // ones (T3.3/T3.7: step_validation block→warn when prior result passed).
+            // A response that is nothing but the pseudo-call has no answer to rework: falling
+            // through returned `read_file("game.js")` as the turn's final text (glm5.3-flash,
+            // 2026-09-29). Always retry those; the check's max caps the loop.
+            const _svFirstFire = ((ctx.ps.checkFires?.[vc.name] ?? 0) <= 1);
+            if ((_svFirstFire && !ctx._execsThisRun) || (vc.name === 'pseudo_tool_call' && _isBarePseudoCall(textContent))) {
+                ctx._forceToolCall = true;
+                return { do: 'continue' };
+            }
+            // Advisory mode: nudge in history, model not forced to loop.
+        }
+    }
+    // One-shot checks at COMPLETED (scratch-only edits, failed check, invented data, test-environment
+    // edits, no edit on an edit task, no change on a fix task) and at a BLOCKED on a fix task with nothing
+    // tried: completion-gates.ts, tried in a fixed order. Each gate checks for itself whether it applies to
+    // a BLOCKED reply (all but blocked_untried_fix do not).
+    const _gateContext = () => {
+        const _firstUser = _histR(ctx._s).find((m: any) => m.role === 'user' && typeof m.content === 'string');
+        return {
+            text: textContent, step, loopMax: ctx._loopMax, softStopPending, ps: ctx.ps,
+            editedPaths: ctx._editedPaths, shellWrites: ctx._shellWrites, editsThisRun: !!ctx._editsThisRun, editEvents: ctx._editEvents,
+            stateChanged: ctx._stateChanged, verification: () => verificationVerdict(ctx._verif),
+            reactiveFired: _reactiveFired,
+            firstUserText: _firstUser?.content ?? '', task: _originalTask(_histR(ctx._s)),
+            editRequired: taskPolicy.editRequired(), changeRequired: taskPolicy.changeRequired(), gradedTestIds: () => taskPolicy.gradedTestIds(_task),
+            isScratchPath, brokenFiles: brokenFileReport, hasTool: _callerHasTool(null), shellCommands: ctx._shellCmds,
+            planning: typeof getMode === 'function' && getMode() === 'cowork' && (() => { const calls = _histR(ctx._s).flatMap((m: any) => m.tool_calls || []); return calls.some(writesTaskFile); })(),
+            noCriteria: async () => { const out: string[] = []; for (const f of await agentListFiles().catch(() => [])) { const p = f.name; if (/^(?:local\/)?fg-tasks\/\d+-/.test(p)) { try { if (lacksCriteria(await agentReadFile(p))) out.push(p); } catch {} } } return out; },
+            taskText: async () => { try { let t = ''; for (const f of await agentListFiles()) if (/^(?:local\/)?fg-tasks\/\d+-/.test(f.name)) t += (await agentReadFile(f.name)).toLowerCase() + '\n'; return t; } catch { return ''; } },
+            taskIds: async () => typeof getMode !== 'function' || getMode() !== 'cowork' ? null : new Set((typeof agentListFiles === 'function' ? await agentListFiles().catch(() => []) : []).map((f: any) => /^(?:local\/)?fg-tasks\/0*(\d+)-/.exec(f.name)?.[1]).filter(Boolean) as string[]),
+        };
+    };
+    // The last step cannot act on a nudge, so the gates run report-only there: a COMPLETED that would have been bounced is on record (console and metrics) instead of silently passing (ZE16).
+    const _lastStep = step >= ctx._loopMax - 1;
+    if (_isComplete(textContent) && _lastStep && !softStopPending) {
+        try {
+            const _late = await runCompletionGates({ ..._gateContext(), reportOnly: true });
+            if (_late) { console.warn(`[completion-gates] ${_late.name}: the last step declared COMPLETED, reported not bounced`); try { if (typeof metricsNote === 'function') metricsNote({ type: 'late_completion_gate', name: _late.name }); } catch {} }
+        } catch { /* a report must not end the turn */ }
+    }
+    if (_isComplete(textContent)) {
+        const _gate = await runCompletionGates(_gateContext());
+        if (_gate) {
+            if (!_BLOCKED_DECLARATION_RE.test(textContent)) _saveAnswer(ctx.ps, textContent);   // a bounced BLOCKED is not an answer
+            ctx._emitNudge(_gate.name, nudge(_gate.text));
+            if (_gate.force) ctx._forceToolCall = true;
+            return { do: 'continue' };
+        }
+    }
+    // Completion gate: context-dependent rules (trigger_on_completion in skills.js)
+    // fire once when the model first declares completion. _reactiveFired dedup in
+    // completionGateGuidance makes this a single bounce per turn.
+    // _editsThisRun guard: skip gate entirely for data-query tasks (no file writes) —
+    // gate re-checks cause models to second-guess correct answers (v0.33 db/10).
+    if (_isComplete(textContent) && step < ctx._loopMax - 1 && !softStopPending
+        && ctx._editsThisRun && ctx.ps.finalCheck < 1) {
+        const _blocked = _BLOCKED_DECLARATION_RE.test(textContent);
+        let _gate = completionGateGuidance(ctx._editsThisRun, _blocked);
+        // Benchmark runs only (task-policy.ts): when the task text lists graded tests, require them to pass before
+        // COMPLETED. Fires once per session (_reactiveFired dedup); skipped when blocked.
+        let _hasGradedTest = false;
+        if (!_blocked && ctx._editsThisRun) {
+            const _ftpMsg = taskPolicy.completionDirective(_task, _reactiveFired);   // _task: guidance examples (e.g. `pytest tests/test_foo.py`) excluded
+            if (_ftpMsg) {
+                _hasGradedTest = true;
+                _gate = _gate ? `${_gate}\n\n${_ftpMsg}` : `~~~guidance\n${_ftpMsg}\n~~~`;
+            }
+        }
+        if (_gate) {
+            _saveAnswer(ctx.ps, textContent); ctx.ps.finalCheck++;
+            ctx._emitNudge('completion_gate', nudge(_gate));
+            if (_hasGradedTest) ctx._forceToolCall = true;  // checklist path: advisory only
+            return { do: 'continue' };
+        }
+    }
+    // graded_test re-fire: gate already fired once; model declares COMPLETED again.
+    // Check the most recent pytest tool result — if tests still failing (or never ran),
+    // inject another bounce. Cap at ps.finalCheck < 3 (two re-fires after the first).
+    if (_isComplete(textContent) && step < ctx._loopMax - 1 && !softStopPending
+        && ctx._editsThisRun && ctx.ps.finalCheck >= 1 && ctx.ps.finalCheck < 3 && _reactiveFired.has('graded_test')) {
+        const _retryMsg = taskPolicy.retryDirective(_histR(ctx._s), _task);
+        if (_retryMsg) {
+            _saveAnswer(ctx.ps, textContent); ctx.ps.finalCheck++;
+            ctx._emitNudge('completion_gate', nudge(`~~~guidance\n${_retryMsg}\n~~~`)); ctx._forceToolCall = true;
+            return { do: 'continue' };
+        }
+    }
+
+    // Declared turn state (COMPLETED / BLOCKED)
+    const _ts = await _handleTurnState(textContent, step, ctx.ps, ctx._oaiAdapter, ctx._loopMax);
+    if (_ts.kind === 'return')   return { do: 'return', value: _ts.text as string };
+    if (_ts.kind === 'continue') return { do: 'continue' };
+
+    // (A "premature BLOCKED" bounce used to sit here. It could not run: _handleTurnState accepts a
+    // "BLOCKED: <reason>" line as a terminal reply and returns above. It was removed rather than
+    // moved ahead of that call: no v0.70 run ended on a declared BLOCKED without a tool call.)
+    // Post-state validation: in workflowMode (no user to ask), any non-terminal text
+    // reply is a stall — nudge the model to declare COMPLETED/BLOCKED.
+    // Also fires in agentic mode (_stepCount > 0: at least one tool call has already
+    // run this turn). After any tool call the model is mid-task — text-only without a
+    // terminal state is "Thought without Action" and must be nudged even in interactive chat.
+    // Also covers empty reasoning-only responses (completion_tokens > 0 but no visible
+    // text): always retry regardless of workflowMode, and pop the null assistant message
+    // so it doesn't pollute later turns as a "(no text response)" placeholder.
+    const _isEmptyReasoning = !textContent.trim() && (usage?.completion_tokens ?? 0) > 0;
+    // Agentic mode: at least one tool ran this turn, so we are mid-task even in interactive chat.
+    // A text-only response at this point is "Thought without Action" and must be nudged.
+    const _isAgenticMode = ctx._stepCount > 0;
+    if ((_isEmptyReasoning || ctx._s.workflowMode || _isAgenticMode) && step < ctx._loopMax - 1 && !ctx._s.softStopPending
+        && !(ctx.ps._postCompactionTurns ?? 0)) {
+        const vcPost = await _validateStepOutput(textContent, ctx.ps, 'post-state', _taskGoal);
+        if (vcPost) {
+            thinkTask.append(`\n[validation: ${vcPost.name} — nudging]\n`, 'warn');
+            // An empty-reasoning reply (null content) needs no removal: deriveMessages() already
+            // excludes content:null assistant entries (session.ts), so callOAI never sees it.
+            ctx._emitNudge('step_validation', nudge(vcPost.nudge));
+            // Narration announcing its next action ("Let me write the game.js file now.")
+            // means the model intends a tool call but keeps emitting text — the reminder
+            // alone looped five times in a Cowork run. Force the call it announced.
+            // ps.lastWasNarration: the narration_only verdict set by missing_state_line's onFire.
+            if (vcPost.name === 'missing_state_line' && ctx.ps.lastWasNarration)
+                ctx._forceToolCall = true;
+            return { do: 'continue' };
+        }
+    }
+    // Empty final text — recover the last substantive response instead of
+    // returning nothing (an empty return scores as an empty answer downstream).
+    if (!textContent.trim() && ctx.ps.saved?.trim()) return { do: 'return', value: _stripTerminal(ctx.ps.saved) };
+    // Set blocked token BEFORE stripping: _stripTerminal removes "BLOCKED:" so
+    // the caller (agent-core.ts) cannot detect a genuine BLOCKED declaration from
+    // the stripped finalText alone. Mirror the _lastTurnDoneToken pattern for COMPLETED.
+    if (_BLOCKED_DECLARATION_RE.test(textContent)) setLastTurnBlockedToken(true);
+    return { do: 'return', value: _stripTerminal(textContent) };
+}
+                  // step-- then continue (token-cutoff discard)
 
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
 async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOverride = null as Set<string> | null, session, forceToolCall = false, maxSteps, excludeTools }: { toolFilterOverride?: Set<string> | null; session?: AgentSession; forceToolCall?: boolean; maxSteps?: number; excludeTools?: string[] } = {}): Promise<string> {
-    const _s = session ?? defaultSession;
+    const ctx = {} as TurnCtx;
+    ctx.placeholder = placeholder;
+    ctx._s = session ?? defaultSession;
     // This turn's own abort signal. activeAbortController is replaced when the NEXT turn starts, so a turn that was stopped
     // while a tool ran, and resumed when the tool returned, saw the new turn's live controller, carried on, and wrote its
     // tool call, result and nudges into the history after the new user message (real-model run, Stop at 20 s of a `sleep 25`).
@@ -1275,7 +1557,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // 8028033 until emitNudge was bound here). The log is the only sink: emitNudge is told to
     // leave history alone and the nudge is appended below.
     let _reminderSeq: number | undefined;   // the event of the last completion reminder pushed (identity, not position; see spliceReminder)
-    const _emitNudge = (name: string, entry: any, opts: any = {}) => {
+    ctx._emitNudge = (name: string, entry: any, opts: any = {}) => {
         emitNudge(name, entry, { suppressHistory: true, ...opts });
         // append all nudges to the event log as user/message so
         // deriveMessages() includes them in the effective history for the next callOAI.
@@ -1287,14 +1569,14 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             const _nudgeContent = entry.role === 'user'
                 ? entry.content  // already wrapped in <nudge>...</nudge> by _nudge()
                 : `<nudge>${entry.content}</nudge>`;
-            _evtAppend(_s, 'user/message',
+            _evtAppend(ctx._s, 'user/message',
                 { role: 'user', content: _nudgeContent },
                 { surfaceOp: 'append' });
-            if (name === 'completion_gate' || name === 'turn_state') { const _ps = _getEvtSession(_s); _reminderSeq = _ps ? _ps.surface[_ps.surface.length - 1] : undefined; }
+            if (name === 'completion_gate' || name === 'turn_state') { const _ps = _getEvtSession(ctx._s); _reminderSeq = _ps ? _ps.surface[_ps.surface.length - 1] : undefined; }
         }
     };
-    if (!_getEvtSession(_s)) _s._session = registry.create({ chatId: activeChatId ?? 'anon' });
-    if (_s === defaultSession) repairOAIHistory();
+    if (!_getEvtSession(ctx._s)) ctx._s._session = registry.create({ chatId: activeChatId ?? 'anon' });
+    if (ctx._s === defaultSession) repairOAIHistory();
     resetSeenReadFiles();
     _lastMainRequest = null;   // set by this turn's first request; never another chat's
     setLastTurnDoneToken(false);
@@ -1313,44 +1595,44 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         _toolPauses.set(t, at + n);
         return n;
     };
-    _stopTask = (() => { try { return _stopSummaryTask(_histR(_s)) || ''; } catch { return ''; } })();
+    _stopTask = (() => { try { return _stopSummaryTask(_histR(ctx._s)) || ''; } catch { return ''; } })();
     _stopRecent = [];
     _stopAttempts = [];
     // Director kicks pass forceToolCall:true to prevent step-0 planning-text exits. Set by enforcement
     // nudges (completion_gate, step_validation, ...) and consumed before the next request. Local to the
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
     // between setting and sending, leaked a forced tool call into the next turn (review 2026-10-14).
-    let _forceToolCall = !!forceToolCall;
+    ctx._forceToolCall = !!forceToolCall;
     // A chat turn with someone at it: not Autopilot, not a /goal or other job, not a headless run (the TUI is attended).
-    const _attended = () => !(_s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
-    let _stepCount = 0, resultHashes: any[] = [], consecutiveToolFails = 0, _envFailSig = '', _envFailCount = 0, _envFailTotal = 0, _overflowStreak = 0, _droppedCalls = 0, _outerFailStreak = 0 /* rate-limit/server-error escapes from withRetry since the last whole response: withRetry bounds its own waits, this bounds the loop that re-enters it (L2) */, _cutOffStreak = 0, _emptyStreak = 0, _stallStreak = 0, _compactStreak = 0, _rejectedStreak = 0, _last400Key = '';
-    const _repeatCache = new Map();
-    const _dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
+    const _attended = () => !(ctx._s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
+    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; let _overflowStreak = 0; let _droppedCalls = 0; let _outerFailStreak = 0; let _cutOffStreak = 0; let _emptyStreak = 0; let _stallStreak = 0; let _compactStreak = 0; let _rejectedStreak = 0; let _last400Key = '';
+    ctx._repeatCache = new Map();
+    ctx._dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
     let _repeatGuard = newRepeatGuard();   // same call + same result streak (detectors.ts)
     let _stuckCallSigs: string[] = [];     // calls of the last 3 steps, for the stuck nudge's wording
-    const ps: { finalCheck: number; cont: number; saved: any; substCheck: number; checkFires: Record<string, number>; scratchOnlyCheck?: number; inventedDataCheck?: number; noEditCheck?: number; verifCheck?: number; savedByStateLine?: boolean; lastWasNarration?: boolean; emptyBodyCount?: number; _lastCompactionStep?: number; _postCompactionTurns?: number; brokenCallRetries?: number; textCutoffRetries?: number; envConfigCheck?: number; envConfigAt?: number } = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
-    let _editsThisRun = false;      // any successful write_file/replace_in_file/apply_patch — feeds the completion gate
-    const _editedPaths = new Set<string>();   // files changed this run (scratch-only completion check)
+    ctx.ps = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
+    ctx._editsThisRun = false;      // any successful write_file/replace_in_file/apply_patch — feeds the completion gate
+    ctx._editedPaths = new Set<string>();   // files changed this run (scratch-only completion check)
     const _rewrites = newRewriteState();      // full rewrites per file since a check passed (rewrite_loop nudge)
-    const _verif = newVerification();         // state of the change, for the failed-check bounce at COMPLETED
+    ctx._verif = newVerification();         // state of the change, for the failed-check bounce at COMPLETED
     // Experiment syntax_watch: when each file that does not parse was first seen broken, and how often the model was reminded.
     const _syntaxSeen = new Map<string, { since: number; reminded: number }>();
-    const _shellCmds: string[] = [];          // bash commands that ran successfully, for the completion gates (copied-not-moved, test fixtures)
-    const _shellWrites = new Set<string>();   // paths a shell command redirected into (container runs report no files_written)
-    let _stateChanged = false;                // a successful command changed the system without a reported file (install, chmod, ...)
-    let _editEvents = 0;            // steps that edited files or ran workers — re-arms the env-config check
-    let _execsThisRun = false;      // any successful execute_code (exit 0) — feeds step_validation advisory mode (T3.3/T3.7)
+    ctx._shellCmds = [];          // bash commands that ran successfully, for the completion gates (copied-not-moved, test fixtures)
+    ctx._shellWrites = new Set<string>();   // paths a shell command redirected into (container runs report no files_written)
+    ctx._stateChanged = false;                // a successful command changed the system without a reported file (install, chmod, ...)
+    ctx._editEvents = 0;            // steps that edited files or ran workers — re-arms the env-config check
+    ctx._execsThisRun = false;      // any successful execute_code (exit 0) — feeds step_validation advisory mode (T3.3/T3.7)
     let _emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
     const _emptyListTargets = new Map(); // path → count of consecutive empty list_files results
     let _nudgeFn: any;
-    const _oaiAdapter = {
-        pushNudge: (text: any) => _emitNudge('turn_state', _nudgeFn(text)),
+    ctx._oaiAdapter = {
+        pushNudge: (text: any) => ctx._emitNudge('turn_state', _nudgeFn(text)),
         // The reply to the reminder was COMPLETED (or an acknowledgement): the reminder goes, and with it the reply when it carried no answer. The reminder is found by
         // its event: a model that did work in answer to it (a check run, a file read) has tool results between the two, and removing "the second-last message" took
         // the check's result instead and left its call unanswered (codex R79).
         spliceReminder: (alsoReply: boolean): boolean => {
-            const _rs = _getEvtSession(_s);
+            const _rs = _getEvtSession(ctx._s);
             if (!_rs || _reminderSeq === undefined || !_rs.surface.includes(_reminderSeq)) return false;
             const _replySeq = _rs.surface[_rs.surface.length - 1];
             if (_replySeq === _reminderSeq) return false;
@@ -1373,7 +1655,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             // Guard: require surface.length >= count + 2 (not +1) so the splice range can never
             // include surf[0] — the first user message (anchor) which must always remain on-surface
             // to satisfy the "at least one user message" invariant required by vLLM templates.
-            const _splSess = _getEvtSession(_s);
+            const _splSess = _getEvtSession(ctx._s);
             if (_splSess && _splSess.surface.length >= count + 2) {
                 const _sp = _splSess.surface;
                 const _spStart = _sp[_sp.length - 2];
@@ -1390,7 +1672,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
             }
         },
-        histLen: () => _histR(_s).length,
+        histLen: () => _histR(ctx._s).length,
     };
     _sessionFallback = null;
     _rotState.step = 0;
@@ -1399,283 +1681,33 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const fb = getRateLimitFallbackEndpoint();
         if (fb) _sessionFallback = fb;
     }
-    let activeEndpoint    = endpoint ?? _sessionFallback ?? null;
-    let oaiMaxTokens: any = null;
-    let _forceCompact     = false;
+    ctx.activeEndpoint = endpoint ?? _sessionFallback ?? null;
+    ctx.oaiMaxTokens = null;
+    ctx._forceCompact = false;
     let _promptRejected   = false;   // the server said the prompt itself leaves no room for an answer (not just a too-large max_tokens)
-    let _lastInputTokens  = 0;
-    let _lastInputHistLen = 0;    // history length when _lastInputTokens was reported: what came after it (tool results, nudges) is not in that count
-    let _lastHistoryLen   = 0;    // last history.length seen by the estimator (for cache hit check)
-    let _lastEstTokens    = 0;    // cached result of estimateTokens for that length
-    let _lastMaxTokensSent = 0;   // max_tokens of the last request (callOAI's clamp), for truncation checks
+    ctx._lastInputTokens = 0;
+    ctx._lastInputHistLen = 0;    // history length when _lastInputTokens was reported: what came after it (tool results, nudges) is not in that count
+    ctx._lastHistoryLen = 0;    // last history.length seen by the estimator (for cache hit check)
+    ctx._lastEstTokens = 0;    // cached result of estimateTokens for that length
+    ctx._lastMaxTokensSent = 0;   // max_tokens of the last request (callOAI's clamp), for truncation checks
 
     // A caller-set budget (directorLoop's closing turn) overrides the per-turn setting.
-    const _loopMax = maxSteps && maxSteps > 0 ? Math.min(maxSteps, getAgentMaxSteps()) : getAgentMaxSteps();
+    ctx._loopMax = maxSteps && maxSteps > 0 ? Math.min(maxSteps, getAgentMaxSteps()) : getAgentMaxSteps();
     // One "N steps left" note before the step limit. Autonomous runs: so a run that has its fix can
     // apply and check it inside the turn (v0.58: 18 of 36 Lite first turns ran to the limit).
     // Interactive chat: so the pause lands at a clean point, not mid-edit.
-    const _stepsLeftWarnAt = _loopMax - Math.max(3, Math.min(10, Math.round(_loopMax * 0.1)));
+    const _stepsLeftWarnAt = ctx._loopMax - Math.max(3, Math.min(10, Math.round(ctx._loopMax * 0.1)));
 
     // On the first user turn: apply keyword matching on top of the LLM-classified set.
     // Classification itself is the caller's responsibility (agentSend / runAgentTurn /
     // headless-runner) and must be awaited before runTurn is called.
-    if (_histR(_s).filter((m: any) => m.role === 'user').length === 1) {
-        const _firstUser = _histR(_s).find((m: any) => m.role === 'user');
-        applyKeywordToolFilter(typeof _firstUser?.content === 'string' ? _firstUser.content : '', _s);
-    }
-
-    // ── Compaction inner function ───────────────────────────────────────────
-    // Called when the token budget is full.  Compacts history and re-injects any pending nudge.
-    async function _doCompact(step: number): Promise<void> {
-        _forceCompact = false;
-        _dupSeen.clear();   // stubs point at earlier copies; after compaction those are gone
-        // The same holds for "Already read" notes, refusals of repeated reads and replayed identical calls: the read they point to was
-        // summarised away, so the model re-asked for a file it no longer had and was told it had it (fg-chat 2026-10-23: three times).
-        resetSeenReadFiles(); _repeatCache.clear(); _readLedgers.delete(_repeatCache);
-        // Capture any pending nudge so it can be re-injected if compaction drops it.
-        const _lastPre = _histR(_s).at(-1);  // read from session
-        const _pendingNudge = (_lastPre?.role === 'user' && typeof _lastPre.content === 'string' && _lastPre.content.startsWith('<nudge>'))
-            || (_lastPre?.role === 'system' && typeof _lastPre.content === 'string')
-            ? _lastPre : null;
-        convoLogTurn({ type: 'history_snapshot', history: _histR(_s).slice() });
-        // Snapshot the session surface BEFORE compaction, so the compacted history can shadow it.
-        const _evtSessC = _getEvtSession(_s);
-        const _preSurfC = _evtSessC ? [..._evtSessC.surface] : null;
-        const _effectiveForCompact = _evtSessC ? _evtSessC.deriveMessages() : undefined;
-        // Main loop's last request (system prompt + tools as sent) → compaction request shares its prefix.
-        const _compacted = await compactHistory(placeholder, activeEndpoint, _s, _effectiveForCompact, _lastMainRequest);
-        // A compaction that was stopped returns the history it was given: nothing was compacted, so nothing is mirrored (mirroring it again re-compacted a surface that already held
-        // a summary) and the counters of what the model has seen stay as they are (L7).
-        if (_compacted === _effectiveForCompact || activeAbortController?.signal?.aborted) return;
-        // Shadow the old surface events with the summary + tail items.
-        if (_evtSessC && _preSurfC && _preSurfC.length > 1) {
-            _mirrorCompactionToSession(_evtSessC, _preSurfC, _compacted);
-        }
-        ps._lastCompactionStep = step;
-        ps._postCompactionTurns = 2;
-        // Re-inject the nudge if compaction dropped it from the tail (rare safety net —
-        // pending nudge is always the last message and thus always in the tail, so the
-        // mirror already handles it in the common case; this fires only on unusual tail gaps).
-        // deriveMessages() returns new objects on every call, so compare by content.
-        if (_pendingNudge) {
-            const _lastAfter = _histR(_s).at(-1);
-            const _nudgeStillPresent = typeof _lastAfter?.content === 'string' &&
-                typeof _pendingNudge.content === 'string' &&
-                _lastAfter.content === _pendingNudge.content;
-            if (!_nudgeStillPresent && typeof _pendingNudge.content === 'string') {
-                // System-role nudges (NVIDIA) must be wrapped in <nudge> before storing
-                // as user/message — matches the _emitNudge pattern.
-                const _reInjectContent = _pendingNudge.role === 'user'
-                    ? _pendingNudge.content
-                    : `<nudge>${_pendingNudge.content}</nudge>`;
-                _addUserMessage(_s, _reInjectContent);
-            }
-        }
-        oaiMaxTokens = null;
-        _lastInputTokens = 0;
-        _lastInputHistLen = 0;
-        _lastHistoryLen  = 0;
-        _lastEstTokens   = 0;
-        // After compaction the model has lost context — re-reading files it previously
-        // read is legitimate, not a repeat. Clear the cache so tool_repeat doesn't fire
-        // for calls the model genuinely needs to redo.
-        // (The block that re-injected the last-read file contents here iterated _repeatCache after it was cleared at the top of this function, so it never ran after 05a4b1a (deep review F03); removed.)
-        _repeatCache.clear();
-        // The overlapping-read ledger is keyed by this same Map object, so clear() alone kept it:
-        // v0.56 refused 19 reads (6 SWE tasks) of lines whose only copy had been compacted away.
-        _readLedgers.delete(_repeatCache);
-        // After compaction the context window is fresh — the prelude guidance that was
-        // injected on earlier turns is gone.  Re-enable those skills by removing them
-        // from _reactiveFired so buildTriggeredGuidance re-injects them on the next turn.
-        // currentTurnSkills holds the skills triggered at the start of this turn and
-        // accurately tracks what was prelude-injected.  Reactive/event-driven skills
-        // (triggered mid-turn by tool failures etc.) stay deduplicated — they'll re-fire
-        // if their trigger condition occurs again in the fresh context.
-        for (const skill of currentTurnSkills) _reactiveFired.delete(skill);
-    }
-
-    // ── Text-only step inner function ─────────────────────────────────────────
-    // Called when the model returns text with no tool calls.
-    // All control-flow exits (return / continue / step--+continue) are returned
-    // as StepAction sentinels so the caller can drive the outer for-loop.
-    async function _handleTextOnlyStep(
-        textContent: string, usage: any, step: number,
-        thinkTask: any,
-        nudge: (text: string) => any,
-    ): Promise<StepAction> {
-        // Output at the max_tokens callOAI actually sent (set on every response) → truncated.
-        if (_lastMaxTokensSent > 0 && (usage?.completion_tokens ?? 0) >= _lastMaxTokensSent * _TOKEN_FILL_RATIO && step < _loopMax - 1 && (ps.textCutoffRetries ?? 0) < 2) {
-            ps.textCutoffRetries = (ps.textCutoffRetries ?? 0) + 1;   // a reply that fills the limit and still ends normally is discarded twice a turn, not for ever: no step is counted while it repeats (harness review 1.3)
-            thinkTask.append('\n[output cut off at token limit — discarding response, compacting before retry]\n', 'error');
-            // tombstone the last assistant event so deriveMessages() excludes it.
-            _replaceLastAssistantSurface(_s, step, _m => ({ role: 'assistant', content: null }), 'pop-tombstone');
-            _forceCompact = true;
-            return { do: 'retry' };  // caller: step--; continue
-        }
-        // Native tool-call markup that no parser could turn into a call (Gemma's
-        // `thought<tool_call|>`, or a call cut off mid-arguments): nothing ran, and it is not an
-        // answer. Ending the turn on it cost v0.58 requests-1142 (a 2-step first turn, then a blind
-        // 54-step continuation). Drop the reply and ask for the call again, up to 3 times a turn.
-        if (_BROKEN_CALL_RE.test(textContent) && (ps.brokenCallRetries ?? 0) < 3 && step < _loopMax - 1 && !softStopPending) {
-            ps.brokenCallRetries = (ps.brokenCallRetries ?? 0) + 1;
-            thinkTask.append('\n[tool call arrived as unparseable text — asking again]\n', 'warn');
-            _replaceLastAssistantSurface(_s, step, _m => ({ role: 'assistant', content: null }), 'pop-tombstone');
-            _emitNudge('broken_tool_call', nudge('Your last reply was a tool call written as text (tool-call markup in the message), so nothing ran. Send it again as a proper tool call.'));
-            _forceToolCall = true;
-            return { do: 'continue' };
-        }
-        // Generic step-output validation, pre-state phase: deterministic gates first,
-        // minimal LLM yes/no for what regexes can't decide (see _STEP_CHECKS).
-        const _task = _originalTask(_histR(_s));
-        const _taskGoal = _task.slice(0, 4000);
-        // Run validation even on COMPLETED responses so pseudo-calls embedded
-        // alongside COMPLETED are caught before the session terminates.
-        // re_pass in pseudo_tool_call fast-exits for clean COMPLETED (no LLM call).
-        if (step < _loopMax - 1 && !softStopPending && !(ps._postCompactionTurns ?? 0)) {
-            const vc = await _validateStepOutput(textContent, ps, 'pre-state', _taskGoal);
-            if (vc) {
-                thinkTask.append(`\n[validation: ${vc.name} — nudging]\n`, 'warn');
-                _emitNudge('step_validation', nudge(vc.nudge));
-                // Block (force rework) only on the first fire AND when no prior
-                // execute_code has yet succeeded this turn. After a correct state
-                // exists, blocking causes models to rework right answers into wrong
-                // ones (T3.3/T3.7: step_validation block→warn when prior result passed).
-                // A response that is nothing but the pseudo-call has no answer to rework: falling
-                // through returned `read_file("game.js")` as the turn's final text (glm5.3-flash,
-                // 2026-09-29). Always retry those; the check's max caps the loop.
-                const _svFirstFire = ((ps.checkFires?.[vc.name] ?? 0) <= 1);
-                if ((_svFirstFire && !_execsThisRun) || (vc.name === 'pseudo_tool_call' && _isBarePseudoCall(textContent))) {
-                    _forceToolCall = true;
-                    return { do: 'continue' };
-                }
-                // Advisory mode: nudge in history, model not forced to loop.
-            }
-        }
-        // One-shot checks at COMPLETED (scratch-only edits, failed check, invented data, test-environment
-        // edits, no edit on an edit task, no change on a fix task) and at a BLOCKED on a fix task with nothing
-        // tried: completion-gates.ts, tried in a fixed order. Each gate checks for itself whether it applies to
-        // a BLOCKED reply (all but blocked_untried_fix do not).
-        const _gateContext = () => {
-            const _firstUser = _histR(_s).find((m: any) => m.role === 'user' && typeof m.content === 'string');
-            return {
-                text: textContent, step, loopMax: _loopMax, softStopPending, ps,
-                editedPaths: _editedPaths, shellWrites: _shellWrites, editsThisRun: !!_editsThisRun, editEvents: _editEvents,
-                stateChanged: _stateChanged, verification: () => verificationVerdict(_verif),
-                reactiveFired: _reactiveFired,
-                firstUserText: _firstUser?.content ?? '', task: _originalTask(_histR(_s)),
-                editRequired: taskPolicy.editRequired(), changeRequired: taskPolicy.changeRequired(), gradedTestIds: () => taskPolicy.gradedTestIds(_task),
-                isScratchPath, brokenFiles: brokenFileReport, hasTool: _callerHasTool(null), shellCommands: _shellCmds,
-                planning: typeof getMode === 'function' && getMode() === 'cowork' && (() => { const calls = _histR(_s).flatMap((m: any) => m.tool_calls || []); return calls.some(writesTaskFile); })(),
-                noCriteria: async () => { const out: string[] = []; for (const f of await agentListFiles().catch(() => [])) { const p = f.name; if (/^(?:local\/)?fg-tasks\/\d+-/.test(p)) { try { if (lacksCriteria(await agentReadFile(p))) out.push(p); } catch {} } } return out; },
-                taskText: async () => { try { let t = ''; for (const f of await agentListFiles()) if (/^(?:local\/)?fg-tasks\/\d+-/.test(f.name)) t += (await agentReadFile(f.name)).toLowerCase() + '\n'; return t; } catch { return ''; } },
-                taskIds: async () => typeof getMode !== 'function' || getMode() !== 'cowork' ? null : new Set((typeof agentListFiles === 'function' ? await agentListFiles().catch(() => []) : []).map((f: any) => /^(?:local\/)?fg-tasks\/0*(\d+)-/.exec(f.name)?.[1]).filter(Boolean) as string[]),
-            };
-        };
-        // The last step cannot act on a nudge, so the gates run report-only there: a COMPLETED that would have been bounced is on record (console and metrics) instead of silently passing (ZE16).
-        const _lastStep = step >= _loopMax - 1;
-        if (_isComplete(textContent) && _lastStep && !softStopPending) {
-            try {
-                const _late = await runCompletionGates({ ..._gateContext(), reportOnly: true });
-                if (_late) { console.warn(`[completion-gates] ${_late.name}: the last step declared COMPLETED, reported not bounced`); try { if (typeof metricsNote === 'function') metricsNote({ type: 'late_completion_gate', name: _late.name }); } catch {} }
-            } catch { /* a report must not end the turn */ }
-        }
-        if (_isComplete(textContent)) {
-            const _gate = await runCompletionGates(_gateContext());
-            if (_gate) {
-                if (!_BLOCKED_DECLARATION_RE.test(textContent)) _saveAnswer(ps, textContent);   // a bounced BLOCKED is not an answer
-                _emitNudge(_gate.name, nudge(_gate.text));
-                if (_gate.force) _forceToolCall = true;
-                return { do: 'continue' };
-            }
-        }
-        // Completion gate: context-dependent rules (trigger_on_completion in skills.js)
-        // fire once when the model first declares completion. _reactiveFired dedup in
-        // completionGateGuidance makes this a single bounce per turn.
-        // _editsThisRun guard: skip gate entirely for data-query tasks (no file writes) —
-        // gate re-checks cause models to second-guess correct answers (v0.33 db/10).
-        if (_isComplete(textContent) && step < _loopMax - 1 && !softStopPending
-            && _editsThisRun && ps.finalCheck < 1) {
-            const _blocked = _BLOCKED_DECLARATION_RE.test(textContent);
-            let _gate = completionGateGuidance(_editsThisRun, _blocked);
-            // Benchmark runs only (task-policy.ts): when the task text lists graded tests, require them to pass before
-            // COMPLETED. Fires once per session (_reactiveFired dedup); skipped when blocked.
-            let _hasGradedTest = false;
-            if (!_blocked && _editsThisRun) {
-                const _ftpMsg = taskPolicy.completionDirective(_task, _reactiveFired);   // _task: guidance examples (e.g. `pytest tests/test_foo.py`) excluded
-                if (_ftpMsg) {
-                    _hasGradedTest = true;
-                    _gate = _gate ? `${_gate}\n\n${_ftpMsg}` : `~~~guidance\n${_ftpMsg}\n~~~`;
-                }
-            }
-            if (_gate) {
-                _saveAnswer(ps, textContent); ps.finalCheck++;
-                _emitNudge('completion_gate', nudge(_gate));
-                if (_hasGradedTest) _forceToolCall = true;  // checklist path: advisory only
-                return { do: 'continue' };
-            }
-        }
-        // graded_test re-fire: gate already fired once; model declares COMPLETED again.
-        // Check the most recent pytest tool result — if tests still failing (or never ran),
-        // inject another bounce. Cap at ps.finalCheck < 3 (two re-fires after the first).
-        if (_isComplete(textContent) && step < _loopMax - 1 && !softStopPending
-            && _editsThisRun && ps.finalCheck >= 1 && ps.finalCheck < 3 && _reactiveFired.has('graded_test')) {
-            const _retryMsg = taskPolicy.retryDirective(_histR(_s), _task);
-            if (_retryMsg) {
-                _saveAnswer(ps, textContent); ps.finalCheck++;
-                _emitNudge('completion_gate', nudge(`~~~guidance\n${_retryMsg}\n~~~`)); _forceToolCall = true;
-                return { do: 'continue' };
-            }
-        }
-
-        // Declared turn state (COMPLETED / BLOCKED)
-        const _ts = await _handleTurnState(textContent, step, ps, _oaiAdapter, _loopMax);
-        if (_ts.kind === 'return')   return { do: 'return', value: _ts.text as string };
-        if (_ts.kind === 'continue') return { do: 'continue' };
-
-        // (A "premature BLOCKED" bounce used to sit here. It could not run: _handleTurnState accepts a
-        // "BLOCKED: <reason>" line as a terminal reply and returns above. It was removed rather than
-        // moved ahead of that call: no v0.70 run ended on a declared BLOCKED without a tool call.)
-        // Post-state validation: in workflowMode (no user to ask), any non-terminal text
-        // reply is a stall — nudge the model to declare COMPLETED/BLOCKED.
-        // Also fires in agentic mode (_stepCount > 0: at least one tool call has already
-        // run this turn). After any tool call the model is mid-task — text-only without a
-        // terminal state is "Thought without Action" and must be nudged even in interactive chat.
-        // Also covers empty reasoning-only responses (completion_tokens > 0 but no visible
-        // text): always retry regardless of workflowMode, and pop the null assistant message
-        // so it doesn't pollute later turns as a "(no text response)" placeholder.
-        const _isEmptyReasoning = !textContent.trim() && (usage?.completion_tokens ?? 0) > 0;
-        // Agentic mode: at least one tool ran this turn, so we are mid-task even in interactive chat.
-        // A text-only response at this point is "Thought without Action" and must be nudged.
-        const _isAgenticMode = _stepCount > 0;
-        if ((_isEmptyReasoning || _s.workflowMode || _isAgenticMode) && step < _loopMax - 1 && !_s.softStopPending
-            && !(ps._postCompactionTurns ?? 0)) {
-            const vcPost = await _validateStepOutput(textContent, ps, 'post-state', _taskGoal);
-            if (vcPost) {
-                thinkTask.append(`\n[validation: ${vcPost.name} — nudging]\n`, 'warn');
-                // An empty-reasoning reply (null content) needs no removal: deriveMessages() already
-                // excludes content:null assistant entries (session.ts), so callOAI never sees it.
-                _emitNudge('step_validation', nudge(vcPost.nudge));
-                // Narration announcing its next action ("Let me write the game.js file now.")
-                // means the model intends a tool call but keeps emitting text — the reminder
-                // alone looped five times in a Cowork run. Force the call it announced.
-                // ps.lastWasNarration: the narration_only verdict set by missing_state_line's onFire.
-                if (vcPost.name === 'missing_state_line' && ps.lastWasNarration)
-                    _forceToolCall = true;
-                return { do: 'continue' };
-            }
-        }
-        // Empty final text — recover the last substantive response instead of
-        // returning nothing (an empty return scores as an empty answer downstream).
-        if (!textContent.trim() && ps.saved?.trim()) return { do: 'return', value: _stripTerminal(ps.saved) };
-        // Set blocked token BEFORE stripping: _stripTerminal removes "BLOCKED:" so
-        // the caller (agent-core.ts) cannot detect a genuine BLOCKED declaration from
-        // the stripped finalText alone. Mirror the _lastTurnDoneToken pattern for COMPLETED.
-        if (_BLOCKED_DECLARATION_RE.test(textContent)) setLastTurnBlockedToken(true);
-        return { do: 'return', value: _stripTerminal(textContent) };
+    if (_histR(ctx._s).filter((m: any) => m.role === 'user').length === 1) {
+        const _firstUser = _histR(ctx._s).find((m: any) => m.role === 'user');
+        applyKeywordToolFilter(typeof _firstUser?.content === 'string' ? _firstUser.content : '', ctx._s);
     }
 
     const _wait429 = { ms: 0 };   // the 2-hour cloud-429 budget is the turn's, shared by every step's retry handler
-    for (let step = 0; step < _loopMax; step++) {
+    for (let step = 0; step < ctx._loopMax; step++) {
         _droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
         if (_stopped()) return '*(break)*';
         const _paused = [..._toolPauses].filter(([, until]) => step <= until).map(([t]) => t);
@@ -1683,36 +1715,36 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
         // ── history pruning ────────────────────────────────────────────────────
         // Prune directly on the event-log surface.
-        const _pruSess = _getEvtSession(_s);
+        const _pruSess = _getEvtSession(ctx._s);
         if (_pruSess) pruneSessionHistory(_pruSess);
 
         // ── Token estimation and compaction ─────────────────────────────────────────────
         // The server's count is the prompt of the LAST call. What the model's step added since (a 1000-line read_file, a listing, a search, nudges) is not in it, and that
         // is often 5-20k tokens: counting only the old figure sent a request that overflowed the window ("calls failing near the compaction limit", then a clamp of
         // max_tokens, a "write it shorter" nudge and the compaction a step too late). The messages after that call are estimated and added.
-        const _tokEst = _lastInputTokens > 0
-            ? _lastInputTokens + (_lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(_s).slice(_lastInputHistLen)) * 1.1) : 0)
+        const _tokEst = ctx._lastInputTokens > 0
+            ? ctx._lastInputTokens + (ctx._lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(ctx._s).slice(ctx._lastInputHistLen)) * 1.1) : 0)
             : (() => {          // fallback: estimate from history (step 0 only, before first server response)
-                const h = _histR(_s);
-                if (h.length !== _lastHistoryLen || _lastEstTokens === 0) {
-                    _lastHistoryLen = h.length;
-                    _lastEstTokens  = Math.ceil(estimateTokens(h) * 1.1);
+                const h = _histR(ctx._s);
+                if (h.length !== ctx._lastHistoryLen || ctx._lastEstTokens === 0) {
+                    ctx._lastHistoryLen = h.length;
+                    ctx._lastEstTokens  = Math.ceil(estimateTokens(h) * 1.1);
                 }
-                return _lastEstTokens;
+                return ctx._lastEstTokens;
             })();
         // A conversation that is one message too big for the window cannot be sent or compacted (the compaction keeps the
         // task text, so it overflows too): every attempt costs a full prefill, 45 s each on a local 27B, and four
         // compactions plus the retries took minutes to end (real-model run: a pasted 25k-token text, 30k window).
         // Refuse at once; the turn rolls back, so the next message works. About 7.5k of the window is the system prompt and tools.
-        if (isCustomEndpoint(activeEndpoint ?? _defaultEndpoint())) {
-            const _h0 = _histR(_s);
+        if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint())) {
+            const _h0 = _histR(ctx._s);
             if (_h0.length <= 2) {
                 // The estimate is chars/4 and runs about a third under real tokens for numbers and code, so the server's own
                 // "no room" answer counts as proof (_promptRejected; _forceCompact is also set by a recovered overflow or a cut-off
                 // reply, which say nothing about the prompt). The estimate alone is only used interactively: autonomous and
                 // benchmark runs have compressed system prompts and would be refused on a guess.
                 const _est = estimateTokens(_h0), _win = getOAIContextTokens();
-                if (_est > _win * 0.5 && (_promptRejected || (!(_s.workflowMode ?? workflowMode) && _est + 7500 + MIN_USEFUL_OUTPUT > _win))) {
+                if (_est > _win * 0.5 && (_promptRejected || (!(ctx._s.workflowMode ?? workflowMode) && _est + 7500 + MIN_USEFUL_OUTPUT > _win))) {
                     const _chars = _h0.reduce((n: number, m: any) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length), 0);
                     const e: any = new Error(`That message (${Math.round(_chars / 1000)}k characters) does not fit the model's ${Math.round(_win / 1000)}k-token context window, which also holds about 7k of system prompt and tools, so it cannot be sent. Shorten it, or save the text as a file in the workspace and ask about the file.`);
                     e.contextTooLarge = true;
@@ -1724,8 +1756,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // threshold test above and grew until the server refused it (real-model run: three 3k-token messages, threshold 7k,
         // no compaction, then a 400 and a stalled 28k-token prefill). Use the estimate, which runs about a fifth under real
         // tokens for numbers and code, with a margin.
-        const _openingStepOverThreshold = step === 0 && _lastInputTokens === 0 && _histR(_s).length > 3 && _tokEst * 1.2 > _compactThreshold();
-        if (_forceCompact || _openingStepOverThreshold || (_tokEst > _compactThreshold() && _lastInputTokens > _compactThreshold() * 0.3)) {
+        const _openingStepOverThreshold = step === 0 && ctx._lastInputTokens === 0 && _histR(ctx._s).length > 3 && _tokEst * 1.2 > _compactThreshold();
+        if (ctx._forceCompact || _openingStepOverThreshold || (_tokEst > _compactThreshold() && ctx._lastInputTokens > _compactThreshold() * 0.3)) {
             // Compaction after compaction with no response in between: the context is not getting
             // smaller, and each round spends a step (v0.66 sanitize-git-repo: 119 rounds, then the
             // step limit). Stop with what there is.
@@ -1733,7 +1765,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 // The only thing in the conversation is one message that fills the window: nothing can be compacted, the
                 // message can never be sent. Say so plainly and let the turn roll back (the message leaves the history,
                 // so the next message works) instead of a model-written "force-stopped" essay.
-                const _h1 = _histR(_s);
+                const _h1 = _histR(ctx._s);
                 if (_h1.length <= 2) {
                     const _est = estimateTokens(_h1), _win = getOAIContextTokens();
                     if (_est + 3000 > _win) {
@@ -1744,29 +1776,29 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 }
                 return await _gracefulSynthesis(`the conversation no longer fits the model's context after ${_MAX_COMPACT_STREAK} compactions in a row`, '');
             }
-            await _doCompact(step);
+            await _doCompact(ctx, step);
         }
 
-        if ((ps._postCompactionTurns ?? 0) > 0) ps._postCompactionTurns!--;
+        if ((ctx.ps._postCompactionTurns ?? 0) > 0) ctx.ps._postCompactionTurns!--;
 
-        let thinkTask = placeholder.addThinkingTask({ histLen: _histR(_s).length });
+        let thinkTask = ctx.placeholder.addThinkingTask({ histLen: _histR(ctx._s).length });
 
         // Revert fallback when primary recovered
-        if (!endpoint && activeEndpoint && _sessionFallback && !getEndpointRotation()) {
+        if (!endpoint && ctx.activeEndpoint && _sessionFallback && !getEndpointRotation()) {
             const ep0 = _defaultEndpoint();
-            if (!_isCoolingDown(ep0) && activeEndpoint.model !== ep0.model) {
-                activeEndpoint = null; _sessionFallback = null;
+            if (!_isCoolingDown(ep0) && ctx.activeEndpoint.model !== ep0.model) {
+                ctx.activeEndpoint = null; _sessionFallback = null;
             }
         }
         // Endpoint rotation
         if (!endpoint) {
-            const ep = activeEndpoint ?? _defaultEndpoint();
+            const ep = ctx.activeEndpoint ?? _defaultEndpoint();
             const currentKey = `${ep.provider ?? getProvider()}|${ep.model}`;
             const nextSpec = _nextRotationSpec(currentKey, _rotState);
-            if (nextSpec) { activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = activeEndpoint; }
+            if (nextSpec) { ctx.activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = ctx.activeEndpoint; }
         }
 
-        let ep    = activeEndpoint ?? _defaultEndpoint();   // let: a rotation inside withRetry changes the endpoint that answers (L4)
+        let ep    = ctx.activeEndpoint ?? _defaultEndpoint();   // let: a rotation inside withRetry changes the endpoint that answers (L4)
         const _fallbackAtStart = _sessionFallback;   // a fallback the retry layer sets during this call is the endpoint that answered (the strike must not go to the one that was refused)
         let _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
 
@@ -1779,7 +1811,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _markFlatCooldown(ep);
                 thinkTask.append(`\n[${_epKey}][probe: unreachable — skipping]\n`, 'thinking');
                 const fb = getRateLimitFallbackEndpoint();
-                if (fb) { activeEndpoint = fb; _sessionFallback = fb; thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`)); thinkTask.abort(); continue; }
+                if (fb) { ctx.activeEndpoint = fb; _sessionFallback = fb; thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`)); thinkTask.abort(); continue; }
             }
         }
 
@@ -1789,17 +1821,17 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         };
         _nudgeFn = _nudge;
         thinkTask.setModel(modelFriendlyName(_epKey));
-        const last = _histR(_s).at(-1);  // read from session
+        const last = _histR(ctx._s).at(-1);  // read from session
         thinkTask.setPrompt(typeof last?.content === 'string' ? stripInjected(last.content) || last.content : JSON.stringify(last, null, 2));
 
         let message;
-        const _forceThisRequest = _forceToolCall; _forceToolCall = false;   // consumed here; a retry re-sends it
+        const _forceThisRequest = ctx._forceToolCall; ctx._forceToolCall = false;   // consumed here; a retry re-sends it
         try {
             message = await withRetry(
                 async () => {
                     const msg = await callOAI((c, t) => thinkTask.append(c, t),
                         p => thinkTask.setRequest(JSON.stringify(p, null, 2)),
-                        { endpointOverride: activeEndpoint, forceToolCall: _forceThisRequest, maxTokens: oaiMaxTokens, inputTokensHint: _lastInputTokens, toolFilterOverride: _s._toolFilter ?? toolFilterOverride, evtSession: _s, evtStep: step });
+                        { endpointOverride: ctx.activeEndpoint, forceToolCall: _forceThisRequest, maxTokens: ctx.oaiMaxTokens, inputTokensHint: ctx._lastInputTokens, toolFilterOverride: ctx._s._toolFilter ?? toolFilterOverride, evtSession: ctx._s, evtStep: step });
                     // Detect responses that need a retry — four triggers, all throw isTruncated
                     // so _makeOAIRetryHandler cycles the model pool (same path as 429s/server errors).
                     const _text = (typeof msg.content === 'string' ? msg.content : '').trim();
@@ -1874,22 +1906,22 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _makeOAIRetryHandler({
                     wait429: _wait429,
                     maxWaitMs: _attended() ? ATTENDED_MAX_WAIT_MS : Infinity,
-                    getEp:         () => activeEndpoint ?? oaiEndpoint(),
-                    setEp:         (ep: any) => { activeEndpoint = ep; },
+                    getEp:         () => ctx.activeEndpoint ?? oaiEndpoint(),
+                    setEp:         (ep: any) => { ctx.activeEndpoint = ep; },
                     setFallback:   (fb: any) => { _sessionFallback = fb; },
                     onNote:        (msg: any) => thinkTask.append(`\n${msg}\n`, 'error'),
                     onModelChange: (key: any) => thinkTask.setModel(modelFriendlyName(key)),
                     onContextOverflow: (max: any) => {
-                        oaiMaxTokens = max;
-                        _forceCompact = true;
+                        ctx.oaiMaxTokens = max;
+                        ctx._forceCompact = true;
                         if (max < MIN_USEFUL_OUTPUT) _promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
                         thinkTask.append(`\n[context: reducing max_tokens to ${max}, will compact]\n`, 'thinking');
                     }
                 }),
                 Infinity,
-                (e: any) => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(activeEndpoint ?? oaiEndpoint()) || isModelGone(e, activeEndpoint ?? oaiEndpoint()),
+                (e: any) => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(ctx.activeEndpoint ?? oaiEndpoint()) || isModelGone(e, ctx.activeEndpoint ?? oaiEndpoint()),
                 (e: any) => {
-                    const ep = activeEndpoint ?? oaiEndpoint();
+                    const ep = ctx.activeEndpoint ?? oaiEndpoint();
                     sessionSaveRawMessage?.(activeChatId, {
                         role: 'assistant', kind: 'request_failed',
                         name: `${ep.provider}|${ep.model}`, content: e?.message ?? String(e),
@@ -1926,12 +1958,12 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     try { convoLogTurn({ type: 'cut_off', name: toolCall ? 'tool_call' : 'text', responseTokens: tokens, response: tail ? `${head}\n[…]\n${tail}` : head, ...(degenerate ? { degenerate } : {}) }); } catch {}
                     // Below the step cap, the limit came from the context clamp: the context is
                     // nearly full, so an unchanged retry is cut off again (v0.55: 46 in a row).
-                    if (!degenerate && maxTokens > 0 && maxTokens < _STEP_OUTPUT_CAP) _forceCompact = true;
+                    if (!degenerate && maxTokens > 0 && maxTokens < _STEP_OUTPUT_CAP) ctx._forceCompact = true;
                     // The same runaway repeated: each retry costs a full generation and the nudge is
                     // not changing it (v0.66 InterCode Python apps_43: 13 cut-offs of 8,192 tokens used
                     // the whole 600 s task timeout). Stop the turn instead.
                     if (++_cutOffStreak >= _MAX_CUT_OFF_STREAK) return await _gracefulSynthesis(`the response was cut off at the output limit ${_MAX_CUT_OFF_STREAK} times in a row`, '');
-                    _emitNudge('output_cut_off', _nudge(degenerate
+                    ctx._emitNudge('output_cut_off', _nudge(degenerate
                         ? `Your last response was stopped after about ${tokens} tokens because it had fallen into a loop (${degenerate}${toolCall ? ', in tool-call arguments' : ''}) and was discarded — nothing was executed. Write the next call short and specific: one command or request, no repeated terms, and your reasoning in the reply text, not in code comments.`
                         : `Your last response was cut off at ${tokens} tokens${toolCall ? ' while writing tool-call arguments' : ''} and was discarded — nothing was executed. ${toolCall
                             ? 'Keep code short and put your reasoning in the reply text, not in code comments. Split large outputs across several calls.'
@@ -1947,7 +1979,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     return await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '');
                 continue;
             }
-            const _is429 = _isRateLimit(e.message, activeEndpoint ?? _defaultEndpoint());
+            const _is429 = _isRateLimit(e.message, ctx.activeEndpoint ?? _defaultEndpoint());
             const _isErr = _isServerError(e.message);
             // Permanent configuration errors (model not found, no access) must not re-enter
             // the retry cycle — fall through to throw so the task fails fast with a clear message.
@@ -1960,7 +1992,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             // Only the SAME answer twice counts (digits ignored): vLLM also answers 400 under load for reasons that pass (speculative
             // decoding, grammar state), and those messages differ or stop; an identical refusal after six tries will not change.
             let _is400Again = false;
-            if (isCustomEndpoint(activeEndpoint ?? _defaultEndpoint()) && /\bHTTP 400\b/.test(e.message || '')
+            if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP 400\b/.test(e.message || '')
                     && parseContextOverflow(e) === null && !IMAGE_REFUSAL_RE.test(e.message || '')) {
                 const _key = String(e.message || '').replace(/\d+/g, '#').slice(0, 160);
                 _rejectedStreak = _key === _last400Key ? _rejectedStreak + 1 : 1;
@@ -1968,19 +2000,19 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _is400Again = _rejectedStreak >= 2;
             }
             const _isPermanent = _is400Again || /does not exist|you do not have access|model not found|no such model/i.test(e.message || '')
-                || (isCustomEndpoint(activeEndpoint ?? _defaultEndpoint()) && /\bHTTP (?:401|403|404|410)\b/.test(e.message || ''));
+                || (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint()) && /\bHTTP (?:401|403|404|410)\b/.test(e.message || ''));
             // A model that takes no images (vLLM --language-model-only answers 400 "At most 0 image(s)"): the same request was re-sent
             // every few seconds with no end (real-model run). Remember it, say so, and resend with the image as a text note.
             if (/\bHTTP 400\b/.test(e.message || '') && IMAGE_REFUSAL_RE.test(e.message || '')) {
-                const _key = `${(activeEndpoint ?? _defaultEndpoint()).provider}|${(activeEndpoint ?? _defaultEndpoint()).model}`;
+                const _key = `${(ctx.activeEndpoint ?? _defaultEndpoint()).provider}|${(ctx.activeEndpoint ?? _defaultEndpoint()).model}`;
                 if (!modelRefusesImages(_key)) {
                     markModelRefusesImages(_key);
                     thinkTask.append(`\n[${_key}: this model does not accept images, sending the message without the image]\n`, 'error');
                     thinkTask.abort(); continue;
                 }
             }
-            if (_forceCompact && parseContextOverflow(e) !== null) { thinkTask.abort(); continue; }
-            const _oEp = activeEndpoint ?? _defaultEndpoint();
+            if (ctx._forceCompact && parseContextOverflow(e) !== null) { thinkTask.abort(); continue; }
+            const _oEp = ctx.activeEndpoint ?? _defaultEndpoint();
             if (_isPermanent) throw e;
             if ((_is429 || _isErr) && ++_outerFailStreak > _MAX_OUTER_FAILS) throw e;   // the retry layer gave up this many times in a row: report it instead of starting its budget over
             // withRetry has marked this endpoint already when it gave up; a second mark would lengthen the cooldown it just set.
@@ -2017,7 +2049,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
                 const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
                 if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
-                    activeEndpoint = fb; _sessionFallback = fb;
+                    ctx.activeEndpoint = fb; _sessionFallback = fb;
                     thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
                     thinkTask.append(`\n[${_epKey}][switching to ${fb.provider}|${fb.model}]\n`, 'error');
                     thinkTask.abort(); continue;
@@ -2026,7 +2058,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 const _free = getActiveMainModelList().filter((k: string) => k !== curKey && _takesTools(k) && _unavailableMs(k) === 0);
                 const next = _free.find(_sameFmt) ?? _free.find((k: string) => { const b = k.indexOf('|'); return _fmtOf(k.slice(0, b), k.slice(b + 1)) !== 'none'; });
                 if (next) {
-                    activeEndpoint = specToEndpoint(next); _sessionFallback = activeEndpoint;
+                    ctx.activeEndpoint = specToEndpoint(next); _sessionFallback = ctx.activeEndpoint;
                     thinkTask.setModel(modelFriendlyName(next));
                     thinkTask.append(`\n[${curKey}][${_is429 ? 'rate limited' : 'server error'}: rotating to ${next}]\n`, 'error');
                     thinkTask.abort(); continue;
@@ -2044,7 +2076,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
                     await sleepInterruptible(_waitMs, _myAbort?.signal);
                     const recovered = _anyFreeSpec(curKey);
-                    if (recovered) { activeEndpoint = specToEndpoint(recovered); _sessionFallback = activeEndpoint; }
+                    if (recovered) { ctx.activeEndpoint = specToEndpoint(recovered); _sessionFallback = ctx.activeEndpoint; }
                     thinkTask.abort(); continue;
                 }
             }
@@ -2053,28 +2085,28 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         _outerFailStreak = 0; _cutOffStreak = 0; _emptyStreak = 0; _stallStreak = 0; _compactStreak = 0; _rejectedStreak = 0; _last400Key = ''; _promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
         // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
-        ep = activeEndpoint ?? ep;
+        ep = ctx.activeEndpoint ?? ep;
         _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
         _endpointNeedsProbe.delete(_epKey);
-        recordSuccess(activeEndpoint ?? _defaultEndpoint());
+        recordSuccess(ctx.activeEndpoint ?? _defaultEndpoint());
         // Main-agent requests only (workers and utility calls use other paths): feeds the
         // per-model reliability count used by the Model Priority ranking.
-        recordModelSuccess((activeEndpoint ?? _defaultEndpoint())?.model);
+        recordModelSuccess((ctx.activeEndpoint ?? _defaultEndpoint())?.model);
         sessionSaveRawMessage?.(activeChatId, {
             role: 'assistant', kind: 'response', name: _epKey,
             content: message.content ?? null,
             ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
         });
         const { usage, _maxTokens, _latencyMs, _ttftMs, ...msg } = message as any;
-        _lastMaxTokensSent = _maxTokens ?? 0;
+        ctx._lastMaxTokensSent = _maxTokens ?? 0;
         // How the request went, for the turn log: total and first-token time, why it ended (finish_reason stays on the message for the checks).
         const _reqMeta = { latencyMs: _latencyMs, ttftMs: _ttftMs, finishReason: (msg as any).finish_reason ?? null };
         // Capture raw content for hallucinated-call detection before _stripThinking removes it.
         if (typeof msg.content === 'string') msg.content = _stripThinking(msg.content) || null;
         // Event log append: the sole write of the assistant message (a fn-tag model's request
         // projection drops tool_calls, see fnTagMessages).
-        _evtAppend(_s, 'assistant/message', {
-            turn: _s._evtTurn ?? 0,
+        _evtAppend(ctx._s, 'assistant/message', {
+            turn: ctx._s._evtTurn ?? 0,
             step,
             message: { role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}),
                        // Kept for a model that needs it back (modelNeedsReasoningEcho) and, with "Preserve thinking" on, where the provider is documented to take it (reasoningGoesBack:
@@ -2082,7 +2114,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                        ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (reasoningGoesBack(_epKey) && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
             ...(usage?.prompt_tokens ? { usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens ?? 0 } } : {}),
         }, { surfaceOp: 'append' });
-        if (usage?.prompt_tokens) { _lastInputTokens = usage.prompt_tokens; _lastInputHistLen = _histR(_s).length; }
+        if (usage?.prompt_tokens) { ctx._lastInputTokens = usage.prompt_tokens; ctx._lastInputHistLen = _histR(ctx._s).length; }
         // Observe prefix-cache capability: if the response carries cached_tokens > 0,
         // this endpoint actively caches the KV prefix — persist the fact so init.ts
         // can gate warmup calls to only these providers (no point priming a cache that
@@ -2090,7 +2122,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // not the pre-withRetry snapshot, so model-cycling retries are attributed correctly.
         const _cachedTok = usage?.prompt_tokens_details?.cached_tokens
                          ?? (usage as any)?.cached_tokens ?? 0;
-        if (_cachedTok > 0) recordCacheCapable(activeEndpoint ?? _defaultEndpoint());
+        if (_cachedTok > 0) recordCacheCapable(ctx.activeEndpoint ?? _defaultEndpoint());
         thinkTask.setTokens(
             usage?.prompt_tokens  ?? usage?.input_tokens,
             usage?.completion_tokens ?? usage?.output_tokens,
@@ -2101,7 +2133,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const textContent = typeof rawContent === 'string' ? rawContent
             : (Array.isArray(rawContent) ? rawContent.map(p => p.text || '').join('') : String(rawContent ?? ''));
 
-        if (softStopPending) { _dropUnansweredCalls(_s, step); return textContent || '*(break)*'; }
+        if (softStopPending) { _dropUnansweredCalls(ctx._s, step); return textContent || '*(break)*'; }
 
         let calls = message.tool_calls || [];
 
@@ -2129,7 +2161,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }));
             sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
             thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.map(c => c.name).join(', ')}]\n`, 'warn');
-            _replaceLastAssistantSurface(_s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
+            _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
             calls = _synCalls;
         }
 
@@ -2141,44 +2173,44 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
                 response: textContent, toolCalls: [], loopDetected: false, ..._reqMeta,
                 ..._loggedSystemPrompt(),
-                lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
+                lastUserMessage: (() => { try { const u = _histR(ctx._s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
             });
         }
 
         if (!calls.length) {
-            const _sa = await _handleTextOnlyStep(textContent, usage, step, thinkTask, _nudge);
+            const _sa = await _handleTextOnlyStep(ctx, textContent, usage, step, thinkTask, _nudge);
             if (_sa.do === 'return') return _sa.value;
             if (_sa.do === 'retry') { step--; }
             continue;
         }
 
-        ps.substCheck = 0;
-        ps.checkFires = {};
+        ctx.ps.substCheck = 0;
+        ctx.ps.checkFires = {};
         // A text saved by missing_state_line was not the answer after all — the model went on
         // working. Drop it, so a closing bare COMPLETED asks for a summary instead of showing it.
-        if (ps.savedByStateLine) { ps.saved = null; ps.savedByStateLine = false; }
+        if (ctx.ps.savedByStateLine) { ctx.ps.saved = null; ctx.ps.savedByStateLine = false; }
         // Role mode gets a tighter, explicit cap that emits BLOCKED rather than a silent synthesis.
-        if (_s.workflowMode && _s.role) {
-            const _roleCap = Math.min(_ROLE_STEP_CAP, _loopMax);
-            if (_stepCount + 1 >= _roleCap) {
-                _dropUnansweredCalls(_s, step);
+        if (ctx._s.workflowMode && ctx._s.role) {
+            const _roleCap = Math.min(_ROLE_STEP_CAP, ctx._loopMax);
+            if (ctx._stepCount + 1 >= _roleCap) {
+                _dropUnansweredCalls(ctx._s, step);
                 return await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent);
             }
         }
-        if (++_stepCount >= _loopMax) {
-            _dropUnansweredCalls(_s, step);
+        if (++ctx._stepCount >= ctx._loopMax) {
+            _dropUnansweredCalls(ctx._s, step);
             // Interactive chat: the user can simply continue, so say that plainly (with the open
             // tasks in Cowork) — the 160-token synthesis came back empty and left a bare
             // "*(stopped: …)*" after a 100-step Cowork build (fg-chat 2026-09-27-01-29-29).
-            if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax);
+            if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax);
             return await _gracefulSynthesis('step budget exhausted', textContent);
         }
         let _stepsLeftNudge: string | null = null;
-        if (_stepCount === _stepsLeftWarnAt) {
-            const _left = _loopMax - _stepCount;
+        if (ctx._stepCount === _stepsLeftWarnAt) {
+            const _left = ctx._loopMax - ctx._stepCount;
             // Autonomous runs (benchmarks, Cowork runner) end at the limit, so finish. Interactive chat
             // only pauses — the user can continue — so reach a clean stopping point rather than wrap up.
-            _stepsLeftNudge = (_s.workflowMode
+            _stepsLeftNudge = (ctx._s.workflowMode
                 ? `${_left} steps left in this turn. Finish now: if you changed code, check that the change is applied (read the changed lines back, or git diff where git works) and end with COMPLETED; if the task asks for an answer, give it. Do not start new exploration.`
                 : `${_left} steps left in this turn before it pauses. Reach a clean stopping point: finish the change you are making, don't start new ones, and leave files in a working state. The user can continue from there.`); // stored after this step's tool results, not between a call and its result (strict endpoints answer HTTP 400)
         }
@@ -2187,7 +2219,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (calls.length > _MAX_CALLS_PER_TURN) {
             _overflowStreak++;
             if (_overflowStreak >= 3) {
-                _dropUnansweredCalls(_s, step);
+                _dropUnansweredCalls(ctx._s, step);
                 // Recurring overflow: model ignores the batch-size nudge. Synthesise and exit
                 // rather than looping indefinitely (mirrors the step-budget exhaustion path).
                 return await _gracefulSynthesis('repeated tool-call overflow', textContent);
@@ -2197,7 +2229,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             // The assistant message in the history still lists every call the model made. Only the first ones get results, so
             // the rest would be calls with no result in the next request, which a checking endpoint rejects (HTTP 400 on each
             // retry, codex 419-421). The record keeps what ran.
-            _replaceLastAssistantSurface(_s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, _MAX_CALLS_PER_TURN) }), 'tool-call cap');
+            _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, _MAX_CALLS_PER_TURN) }), 'tool-call cap');
         } else {
             _overflowStreak = 0; _droppedCalls = 0;
         }
@@ -2213,12 +2245,12 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // or the next request shows the call as it was damaged (harness review of 2026-12-05, 1.1).
         for (let _i = 0; _i < calls.length; _i++) if (typeof _normCalls[_i]?.name === 'string' && _normCalls[_i].name && calls[_i]?.function) calls[_i].function.name = _normCalls[_i].name;   // the repaired name, not only the repaired arguments
         {
-            const _sess = _getEvtSession(_s), _last = _sess ? (_sess.events[_sess.surface[_sess.surface.length - 1]]?.data as any)?.message : null;
+            const _sess = _getEvtSession(ctx._s), _last = _sess ? (_sess.events[_sess.surface[_sess.surface.length - 1]]?.data as any)?.message : null;
             const sameCalls = Array.isArray(_last?.tool_calls) && _last.tool_calls.length === calls.length && calls.every((c: any, i: number) => c?.function?.name === _last.tool_calls[i]?.function?.name && c?.function?.arguments === _last.tool_calls[i]?.function?.arguments);
-            if (_last && !sameCalls) _replaceLastAssistantSurface(_s, step, m => ({ ...m, tool_calls: calls.map((c: any) => ({ ...c, function: { ...c.function } })) }), 'call-repair');
+            if (_last && !sameCalls) _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: calls.map((c: any) => ({ ...c, function: { ...c.function } })) }), 'call-repair');
         }
         const labels    = calls.map((tc: any) => toolLabel(tc.function.name, parseArgs(tc.function.arguments)));
-        const toolTasks = placeholder.addToolStep(labels, { main: true });
+        const toolTasks = ctx.placeholder.addToolStep(labels, { main: true });
 
         const oaiOldContents = await Promise.all(_normCalls.map((nc, i) => {
             const { name, args } = nc;
@@ -2251,17 +2283,17 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 blockedTools: _turnExcludedTools,
                 pausedTools: _stepPausedTools,
                 onPause: (t) => _pauseTool(t, step),
-                repeatCache: _repeatCache,
+                repeatCache: ctx._repeatCache,
                 onRepeat: (name) => _repeatedNames.push(name),
-                replFails: _s._replaceFailures,
+                replFails: ctx._s._replaceFailures,
                 signal: _myAbort?.signal ?? null,
             }));
         // Stopped while the tools ran: nothing of this step may reach the history (the next turn may already be running).
-        if (_myAbort?.signal.aborted) { toolTasks?.forEach?.((t: any) => t?.abort?.()); _dropUnansweredCalls(_s, step); return '*(break)*'; }   // a soft stop (pause after the step) still records the step
+        if (_myAbort?.signal.aborted) { toolTasks?.forEach?.((t: any) => t?.abort?.()); _dropUnansweredCalls(ctx._s, step); return '*(break)*'; }   // a soft stop (pause after the step) still records the step
         // A read-only refusal is free only while there is budget left and the tool hasn't already been
         // taken away for the rest of the turn; after that it counts, so the turn ends cleanly instead
         // of cycling pause → re-ask → pause to the step cap (sympy-15875, scikit-learn-12471, django-15957).
-        const _freeRefusal = _readOnlyRefusal && readRefusalIsFree(step, _loopMax, _normCalls.map(c => _pauseCount.get(c.name) ?? 0));
+        const _freeRefusal = _readOnlyRefusal && readRefusalIsFree(step, ctx._loopMax, _normCalls.map(c => _pauseCount.get(c.name) ?? 0));
         _repeatGuard = _toolStep.settle(_exec, { free: _freeRefusal, credit: true });
         // Failure streak (detectors.ts updateFailStreak): real progress resets it, real failures
         // add to it; read-only tools, silent exit-0 runs and missing-environment errors are neutral.
@@ -2273,7 +2305,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             ...(Array.isArray(r.result?.files_written) ? r.result.files_written : []),
         ]));
         consecutiveToolFails = updateFailStreak(consecutiveToolFails, _exec, _READ_ONLY_TOOLS);
-        _noteEmptyArgSteps(_sessionFallback && _sessionFallback !== _fallbackAtStart ? _sessionFallback : ep, _refused ? [] : _exec, (fb) => { activeEndpoint = fb; _sessionFallback = fb; });   // a repeat refusal is neutral
+        _noteEmptyArgSteps(_sessionFallback && _sessionFallback !== _fallbackAtStart ? _sessionFallback : ep, _refused ? [] : _exec, (fb) => { ctx.activeEndpoint = fb; _sessionFallback = fb; });   // a repeat refusal is neutral
         const _failedThisStep = consecutiveToolFails > _prevToolFails;
         convoLogTurn({
             step, model: ep.model, provider: ep.provider ?? getProvider(),
@@ -2283,11 +2315,11 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !(r.result?.error || r.result?.ok === false || (r.result?.exit_code != null && r.result.exit_code !== 0) || (r.result?.returncode != null && r.result.returncode !== 0)) })),   // run_git reports its exit as returncode   // a command that exited non-zero or a refused transition is not a success
             loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5, ..._reqMeta,
             ..._loggedSystemPrompt(),
-            lastUserMessage: (() => { try { const u = _histR(_s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
+            lastUserMessage: (() => { try { const u = _histR(ctx._s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
         });
         _noteStopAttempts(_exec);   // before any stop below, so the step that ends the run is included
         // Checked after the log row, so the step that ends the run is in the step log.
-        if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(_s, step); return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent); }
+        if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(ctx._s, step); return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent); }
         const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
         _noteStopOutputs(results);
 
@@ -2303,9 +2335,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _argEdits = new Map<string, (a: any) => any>();
         for (const [id, d] of oaiDiffs) _argEdits.set(id, (a: any) => ({ ...a, content: d, _contentCompressed: true }));
         for (const id of collectRanAsBash(results)) _argEdits.set(id, (a: any) => ({ ...a, language: 'bash' }));
-        if (_argEdits.size) _patchLastAssistantArgs(_s, step, _argEdits);
+        if (_argEdits.size) _patchLastAssistantArgs(ctx._s, step, _argEdits);
 
-        const replaceFailNudge = await _getReplaceFailNudge(_s._replaceFailures, _s._replaceNudgeSent);
+        const replaceFailNudge = await _getReplaceFailNudge(ctx._s._replaceFailures, ctx._s._replaceNudgeSent);
         const rewriteNudge = noteRewrites(_rewrites, results);
 
         const resSig = JSON.stringify(results.map(r => ({ n: r.name, res: r.result })), _fpTrunc);
@@ -2332,15 +2364,15 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         for (const r of results) {
             if (r.name === 'read_file') continue;
             const key = `${r.name}|${JSON.stringify(r.args)}|${JSON.stringify(r.result, _fpTrunc)}`;
-            const prev = (_dupSeen.get(key) ?? []).filter(s => _stepCount - s < REPEAT_WINDOW);
+            const prev = (ctx._dupSeen.get(key) ?? []).filter(s => ctx._stepCount - s < REPEAT_WINDOW);
             if (prev.length >= 3) {
                 _histStub.set(r.tc.id, {
                     ...(r.result?.exit_code != null ? { exit_code: r.result.exit_code } : {}),
                     note: `Same result as the ${prev.length} earlier runs of this exact call in your last ${REPEAT_WINDOW} steps — still shown above, not repeated here. If that result answers the task, give your answer now ("not found" is an answer too); otherwise take a different approach. Running it again will not change it.`,
                 });
             }
-            prev.push(_stepCount);
-            _dupSeen.set(key, prev);
+            prev.push(ctx._stepCount);
+            ctx._dupSeen.set(key, prev);
         }
         const _forHist = (tc: any, result: any) => _histStub.get(tc.id) ?? result;
         // A cycle through a few commands: each is stubbed, none reaches the repeat guard's 8-in-12
@@ -2366,8 +2398,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         for (const { tc, name, result } of results) {
             const _pfx = _errPrefix(result);
             const _histContent = _pfx + JSON.stringify(_historyResult(name, _forHist(tc, result), false, stepBudget));
-            _evtAppend(_s, 'tool/result', {
-                turn: _s._evtTurn ?? 0,
+            _evtAppend(ctx._s, 'tool/result', {
+                turn: ctx._s._evtTurn ?? 0,
                 step,
                 callId:  tc.id,
                 name,
@@ -2379,7 +2411,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Browser chat: saved after each step, at most every 5 s. It was saved only when the turn ended, so a tab that crashed or was
         // killed mid-turn (a page under check_page that hung or ran out of memory) came back with the turn's work gone and an Autopilot
         // task's chat empty. Headless runs keep their own per-event persistence.
-        if (_s === defaultSession && !runtime.hasNativeExec) {
+        if (ctx._s === defaultSession && !runtime.hasNativeExec) {
             const _since = Date.now() - _lastStepSave;
             if (_since >= 5000) {
                 _lastStepSave = Date.now();
@@ -2390,8 +2422,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             }
         }
 
-        const _reactive = !(ps._postCompactionTurns ?? 0) && reactiveSkillGuidance(results.map(r => ({ name: r.name, args: r.args, result: r.result })));
-        if (_reactive) { _emitNudge('reactive_guidance', _nudge(_reactive)); _forceToolCall = true; }
+        const _reactive = !(ctx.ps._postCompactionTurns ?? 0) && reactiveSkillGuidance(results.map(r => ({ name: r.name, args: r.args, result: r.result })));
+        if (_reactive) { ctx._emitNudge('reactive_guidance', _nudge(_reactive)); ctx._forceToolCall = true; }
         // Experiment syntax_watch: a file left broken for 2 steps is named again (twice at most, the second time after 6 steps),
         // with every file that still does not parse.
         if (runtime.experiment('syntax_watch')) {
@@ -2403,75 +2435,75 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _syntaxSeen.set(p, seen);
                 if ((seen.reminded === 0 && step - seen.since >= 2) || (seen.reminded === 1 && step - seen.since >= 6)) { seen.reminded++; due = true; }
             }
-            if (due) _emitNudge('syntax_watch', _nudge(`[OPEN SYNTAX ERRORS] ${open.length === 1 ? 'This file does' : 'These files do'} not parse since your last change:\n${open.map(([p, e]) => `- ${p}: ${e.split('\n').slice(-1)[0]}${/line \d+/.test(e) ? ` (${(/line \d+/.exec(e) as RegExpExecArray)[0]})` : ''}`).join('\n')}\nFix ${open.length === 1 ? 'it' : 'them'} before going on: read the lines around the error.`));
+            if (due) ctx._emitNudge('syntax_watch', _nudge(`[OPEN SYNTAX ERRORS] ${open.length === 1 ? 'This file does' : 'These files do'} not parse since your last change:\n${open.map(([p, e]) => `- ${p}: ${e.split('\n').slice(-1)[0]}${/line \d+/.test(e) ? ` (${(/line \d+/.exec(e) as RegExpExecArray)[0]})` : ''}`).join('\n')}\nFix ${open.length === 1 ? 'it' : 'them'} before going on: read the lines around the error.`));
         }
         // Track successful file edits — feeds the completion gate ('edit' condition).
         // Exclude fg-tasks/ writes (e.g. fg-tasks/current.md setup) — those aren't code edits.
         if (results.some(r => CONTENT_ARG_TOOLS.has(r.name) && !r.result?.error && !String(r.result?.path ?? '').startsWith('fg-tasks/')))
-            _editsThisRun = true;
+            ctx._editsThisRun = true;
         // What workers committed is an edit of this run too (codex R786, R787).
-        if (!_editsThisRun && results.some(r => r.name === 'run_workers' && !r.result?.error && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !p.startsWith('fg-tasks/')))))
-            _editsThisRun = true;
+        if (!ctx._editsThisRun && results.some(r => r.name === 'run_workers' && !r.result?.error && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !p.startsWith('fg-tasks/')))))
+            ctx._editsThisRun = true;
         // Also set _editsThisRun when execute_code writes workspace files (Director-role benchmarks
         // have no write_file, so the gate only fires if bash/python wrote files — detected via
         // files_written populated by nativeExec's pre/post filesystem snapshot in headless-runner.ts).
-        if (!_editsThisRun && results.some(r =>
+        if (!ctx._editsThisRun && results.some(r =>
             r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
             && Array.isArray(r.result?.files_written) && r.result.files_written.length > 0))
-            _editsThisRun = true;
+            ctx._editsThisRun = true;
         for (const r of results) if (r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0)
-            { for (const p of shellWritePaths(String(r.args?.code ?? ''))) _shellWrites.add(p); if (String(r.args?.language ?? 'bash') === 'bash') _shellCmds.push(String(r.args?.code ?? '')); }
-        if (!_stateChanged) _stateChanged = results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
+            { for (const p of shellWritePaths(String(r.args?.code ?? ''))) ctx._shellWrites.add(p); if (String(r.args?.language ?? 'bash') === 'bash') ctx._shellCmds.push(String(r.args?.code ?? '')); }
+        if (!ctx._stateChanged) ctx._stateChanged = results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
             && String(r.args?.language ?? 'bash') === 'bash' && taskPolicy.changesState(String(r.args?.code ?? '')));
-        noteVerification(_verif, { toolCalls: results.map(r => ({ name: r.name, args: r.args, result: r.result })) });
+        noteVerification(ctx._verif, { toolCalls: results.map(r => ({ name: r.name, args: r.args, result: r.result })) });
         // Which files changed this run — for the scratch-only completion check.
         for (const r of results) {
             if (r.result?.error) continue;
             if (r.name === 'write_file' || r.name === 'replace_in_file' || r.name === 'append_file') {
                 const p = r.result?.path ?? r.args?.path;
-                if (p && !String(p).startsWith('fg-tasks/')) _editedPaths.add(String(p));
+                if (p && !String(p).startsWith('fg-tasks/')) ctx._editedPaths.add(String(p));
             } else if (r.name === 'apply_patch') {
                 for (const m of String(r.args?.patch ?? r.args?.diff ?? '').matchAll(/^\+\+\+ (?:b\/)?(\S+)/gm))
-                    if (m[1] !== '/dev/null') _editedPaths.add(m[1]);
+                    if (m[1] !== '/dev/null') ctx._editedPaths.add(m[1]);
             } else if (r.name === 'execute_code' && (r.result?.exit_code ?? 0) === 0 && Array.isArray(r.result?.files_written)) {
-                for (const p of r.result.files_written) _editedPaths.add(String(p));
+                for (const p of r.result.files_written) ctx._editedPaths.add(String(p));
             } else if (r.name === 'run_workers') {
                 // What workers committed is a change of this run as much as the director's own edit: the invented-data gate looks at this set (codex R661).
-                for (const a of r.result?.agents ?? []) for (const p of _appliedWrites(r.result, a)) if (!p.startsWith('fg-tasks/')) _editedPaths.add(p);
+                for (const a of r.result?.agents ?? []) for (const p of _appliedWrites(r.result, a)) if (!p.startsWith('fg-tasks/')) ctx._editedPaths.add(p);
             }
         }
         if (results.some(r => !r.result?.error && (r.name === 'run_workers' || r.name === 'write_file'
             || r.name === 'replace_in_file' || r.name === 'append_file' || r.name === 'apply_patch'
             || (r.name === 'execute_code' && Array.isArray(r.result?.files_written) && r.result.files_written.length))))
-            _editEvents++;
+            ctx._editEvents++;
         // For directorLoop's closing turn: a project (non-scratch) file changed, by the director or a
         // worker. Repro/debug scripts alone don't make a fix worth finishing.
-        if ([..._editedPaths].some(p => !isScratchPath(p)) || results.some(r => r.name === 'run_workers'
+        if ([...ctx._editedPaths].some(p => !isScratchPath(p)) || results.some(r => r.name === 'run_workers'
             && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !isScratchPath(p)))))
             _turnStop.edited = true;
         // Track successful execute_code — feeds step_validation advisory mode.
         // A prior successful exec means the model can already use tools; further
         // step_validation fires should warn rather than block (T3.3/T3.7).
         if (results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0))
-            _execsThisRun = true;
+            ctx._execsThisRun = true;
 
         // ── Post-results nudge zone ─────────────────────────────────────────
         // Phase contract: this is the ONLY place user-role guidance may be appended
         // after tool execution — tool results are already in history above, so the
         // assistant tool_calls → role:'tool' pairing is intact.
-        if (_stepsLeftNudge)                   _emitNudge('steps_left', _nudge(_stepsLeftNudge));
-        if (_cycleNudge)                       _emitNudge('dup_cycle', _nudge(_cycleNudge));
+        if (_stepsLeftNudge)                   ctx._emitNudge('steps_left', _nudge(_stepsLeftNudge));
+        if (_cycleNudge)                       ctx._emitNudge('dup_cycle', _nudge(_cycleNudge));
         // stuck_detected: 3 consecutive identical full-result signatures — the model is in a
         // genuine loop with no new information. Nudge only: the nudge offers answering or BLOCKED,
         // both text replies, so forcing a tool call (tool_choice 'required') would rule them out
         // and leave repeating the call as the only move. The repeat guard ends real loops.
         // Do NOT _gracefulSynthesis here: for SWE tasks !_editsThisRun is true throughout the
         // entire exploration phase, so early termination kills tasks that would have recovered.
-        else if (stuckNudge)                  _emitNudge('stuck_detected', _nudge(stuckNudge));
-        else if (envFailNudge)                _emitNudge('env_failure', _nudge(envFailNudge));
-        else if (consecutiveToolFails >= 5 && _failedThisStep) _emitNudge('tool_failures', _nudge('Multiple consecutive tool calls are failing. Diagnose the root cause before retrying, or end with BLOCKED: if you cannot proceed.'));
-        else if (replaceFailNudge)            _emitNudge('replace_fail', _nudge(replaceFailNudge));
-        else if (rewriteNudge)                _emitNudge('rewrite_loop', _nudge(rewriteNudge));
+        else if (stuckNudge)                  ctx._emitNudge('stuck_detected', _nudge(stuckNudge));
+        else if (envFailNudge)                ctx._emitNudge('env_failure', _nudge(envFailNudge));
+        else if (consecutiveToolFails >= 5 && _failedThisStep) ctx._emitNudge('tool_failures', _nudge('Multiple consecutive tool calls are failing. Diagnose the root cause before retrying, or end with BLOCKED: if you cannot proceed.'));
+        else if (replaceFailNudge)            ctx._emitNudge('replace_fail', _nudge(replaceFailNudge));
+        else if (rewriteNudge)                ctx._emitNudge('rewrite_loop', _nudge(rewriteNudge));
         if (!stuckNudge) {
             const _errRes = results.filter(r => r.result?.error || (r.result?.exit_code != null && r.result.exit_code !== 0 && !(r.name === 'execute_code' && isNegativeProbe(r.args, r.result))));
             // Rate-limit: skip on the first error in a burst (the [TOOL ERROR] prefix in history
@@ -2481,16 +2513,16 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 const _errParts = _errRes.map(r => r.result?.error
                     ? `${r.name}: ${errorLine(r.result.error)}`
                     : `${r.name}: exit_code=${r.result.exit_code}`);
-                _emitNudge('tool_failure', _nudge(`Tool error(s) — ${_errParts.join('; ')}. Fix before declaring COMPLETED.`));
+                ctx._emitNudge('tool_failure', _nudge(`Tool error(s) — ${_errParts.join('; ')}. Fix before declaring COMPLETED.`));
             }
         }
-        if (_repeatedNames.length)            _emitNudge('tool_repeat', _nudge(`You repeated tool call(s) you already made this turn: ${_repeatedNames.join(', ')}. Here are the cached results — no need to re-execute, move forward.`));
-        if (_droppedCalls) _emitNudge('calls_capped', _nudge(`Only the first ${_MAX_CALLS_PER_TURN} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
+        if (_repeatedNames.length)            ctx._emitNudge('tool_repeat', _nudge(`You repeated tool call(s) you already made this turn: ${_repeatedNames.join(', ')}. Here are the cached results — no need to re-execute, move forward.`));
+        if (_droppedCalls) ctx._emitNudge('calls_capped', _nudge(`Only the first ${_MAX_CALLS_PER_TURN} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
         if (_badArgCalls.length) {
-            _emitNudge('bad_args', _nudge(`The arguments of your ${_badArgCalls.join(', ')} tool call(s) were not valid JSON, or arrived damaged (stray <|"|> markers, or code, in the argument names: a string value was closed with a backtick or the wrong marker, so the rest of the call was read as names) — they were executed with missing or EMPTY arguments and their errors reflect that, not the tool itself. Re-emit each call with plain JSON arguments: every value a normal JSON string in double quotes, no <|"|> markers, no backticks around values.`));
-            _forceToolCall = true;
+            ctx._emitNudge('bad_args', _nudge(`The arguments of your ${_badArgCalls.join(', ')} tool call(s) were not valid JSON, or arrived damaged (stray <|"|> markers, or code, in the argument names: a string value was closed with a backtick or the wrong marker, so the rest of the call was read as names) — they were executed with missing or EMPTY arguments and their errors reflect that, not the tool itself. Re-emit each call with plain JSON arguments: every value a normal JSON string in double quotes, no <|"|> markers, no backticks around values.`));
+            ctx._forceToolCall = true;
         }
-        if (_hasEmptyCode)        _emitNudge('empty_code', _nudge('execute_code was called with no code argument. Provide the code as: {"code": "...", "language": "bash"}.'));
+        if (_hasEmptyCode)        ctx._emitNudge('empty_code', _nudge('execute_code was called with no code argument. Provide the code as: {"code": "...", "language": "bash"}.'));
 
 
         // ps.lastToolFailed removed — assigned but never read (T2.7).
@@ -2513,7 +2545,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                                   : JSON.stringify(lsResult);
                         } catch (e) { lsOut = `(error: ${(e as Error).message})`; }
                         const _lsContent = `No results from "ls", results from "ls -la":\n${lsOut}`;
-                        _addUserMessage(_s, `<nudge>${_lsContent}</nudge>`);   // a nudge, so the stop summary does not read it as the user's message
+                        _addUserMessage(ctx._s, `<nudge>${_lsContent}</nudge>`);   // a nudge, so the stop summary does not read it as the user's message
                         break;
                     }
                 }
@@ -2527,7 +2559,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (softStopPending) return '*(break)*';
     }
     // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
-    if (!_s.workflowMode) return await _stepBudgetStopMessage(_loopMax, _droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
+    if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax, _droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
     return await _gracefulSynthesis('maximum step limit reached');
 }
 

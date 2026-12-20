@@ -11,8 +11,8 @@ describe('read dedup across a compaction', () => {
     it('_doCompact resets the seen-reads state, the repeat cache and the read ledger', () => {
         const body = src.slice(src.indexOf('async function _doCompact'), src.indexOf('convoLogTurn({ type: \'history_snapshot\''));
         expect(body).toMatch(/resetSeenReadFiles\(\)/);
-        expect(body).toMatch(/_repeatCache\.clear\(\)/);
-        expect(body).toMatch(/_readLedgers\.delete\(_repeatCache\)/);
+        expect(body).toMatch(/(?:ctx\.)?_repeatCache\.clear\(\)/);
+        expect(body).toMatch(/_readLedgers\.delete\((?:ctx\.)?_repeatCache\)/);
     });
     it('a read repeated after resetSeenReadFiles() returns the content again', () => {
         resetSeenReadFiles();

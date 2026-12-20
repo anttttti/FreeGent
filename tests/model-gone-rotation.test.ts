@@ -71,7 +71,7 @@ describe('a cloud model that answers HTTP 404 "does not exist"', () => {
 describe('the callers pass it', () => {
     const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), 'utf8');
     it('the main loop, the worker loop and the auxiliary call all let the retry handler see a gone model', () => {
-        expect(src('llm-loops.ts')).toMatch(/isModelGone\(e, activeEndpoint \?\? oaiEndpoint\(\)\)/);
+        expect(src('llm-loops.ts')).toMatch(/isModelGone\(e, (?:ctx\.)?activeEndpoint \?\? oaiEndpoint\(\)\)/);
         expect(src('workers.ts')).toMatch(/!explicitModel && isModelGone\(e, endpoint \?\? oaiEndpoint\(\)\)/);
         expect(src('workers.ts')).toMatch(/isCustomEndpoint\(ep\) \|\| isModelGone\(e, ep\)/);
     });
