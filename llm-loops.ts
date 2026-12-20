@@ -1324,6 +1324,7 @@ interface TurnCtx {
     _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
     _stepCount: number;
     _promptRejected: boolean;
+    _reminderSeq: number | undefined; _nudgeFn: (text: any) => any;
     _emptyFsNudged: boolean; _emptyListTargets: Map<string, number>; _stubStreak: number; _cycleNudged: boolean;
     _outerFailStreak: number; _cutOffStreak: number; _emptyStreak: number; _stallStreak: number; _compactStreak: number; _rejectedStreak: number; _last400Key: string;
 }
@@ -2122,6 +2123,115 @@ async function _emptyFsFallback(ctx: TurnCtx, results: Array<{ name: string; res
         }
 }
 
+// The adapter the text-only-step logic uses to push a reminder nudge and to take it back out of the history.
+function _makeOaiAdapter(ctx: TurnCtx): TurnCtx['_oaiAdapter'] {
+    return {
+        pushNudge: (text: any) => ctx._emitNudge('turn_state', ctx._nudgeFn(text)),
+        // The reply to the reminder was COMPLETED (or an acknowledgement): the reminder goes, and with it the reply when it carried no answer. The reminder is found by
+        // its event: a model that did work in answer to it (a check run, a file read) has tool results between the two, and removing "the second-last message" took
+        // the check's result instead and left its call unanswered (codex R79).
+        spliceReminder: (alsoReply: boolean): boolean => {
+            const _rs = _getEvtSession(ctx._s);
+            if (!_rs || ctx._reminderSeq === undefined || !_rs.surface.includes(ctx._reminderSeq)) return false;
+            const _replySeq = _rs.surface[_rs.surface.length - 1];
+            if (_replySeq === ctx._reminderSeq) return false;
+            // The model did work in answer to the reminder (a tool call and its result stand between): nothing is removed. The reminder stays in the record, harmless,
+            // and the result of the check it asked for is not lost with it.
+            if (_rs.surface[_rs.surface.length - 2] !== ctx._reminderSeq) { ctx._reminderSeq = undefined; return true; }
+            const tomb = (seq: number) => (_rs.append as _AppendSurface)('user/message', { role: 'user', content: '' }, { surfaceOp: { op: 'replace', start: seq, end: seq } });
+            try {
+                if (alsoReply) tomb(_replySeq);
+                tomb(ctx._reminderSeq);
+                ctx._reminderSeq = undefined;
+                return true;
+            } catch (_e) { console.warn('[session-event] spliceReminder failed:', _e); return false; }
+        },
+        spliceFromSecondLast: (count: any) => {
+            // Drop the splice from the session surface via a tombstone replace.
+            // Splices always start at history[length-2] and remove 'count' items.
+            // In the session surface the same items are at surf[surfLen-2] .. surf[surfLen-2+(count-1)].
+            // An empty-content user/message is the tombstone; deriveMessages() filters those.
+            // Guard: require surface.length >= count + 2 (not +1) so the splice range can never
+            // include surf[0] — the first user message (anchor) which must always remain on-surface
+            // to satisfy the "at least one user message" invariant required by vLLM templates.
+            const _splSess = _getEvtSession(ctx._s);
+            if (_splSess && _splSess.surface.length >= count + 2) {
+                const _sp = _splSess.surface;
+                const _spStart = _sp[_sp.length - 2];
+                const _spEnd   = _sp[_sp.length - 2 + (count - 1)];
+                if (_spStart !== undefined && _spEnd !== undefined) {
+                    try {
+                        (_splSess.append as _AppendSurface)('user/message',
+                            { role: 'user', content: '' },
+                            { surfaceOp: { op: 'replace', start: _spStart, end: _spEnd } });
+                    } catch (_e) {
+                        if (typeof console !== 'undefined')
+                            console.warn('[session-event] spliceFromSecondLast surface replace failed:', _e);
+                    }
+                }
+            }
+        },
+        histLen: () => _histR(ctx._s).length,
+    };
+}
+
+// Before a request: go back to the primary model once it has recovered, and rotate to the next one when the rotation setting says so.
+function _selectEndpoint(ctx: TurnCtx, endpoint: any): void {
+    // Revert fallback when primary recovered
+    if (!endpoint && ctx.activeEndpoint && _sessionFallback && !getEndpointRotation()) {
+        const ep0 = _defaultEndpoint();
+        if (!_isCoolingDown(ep0) && ctx.activeEndpoint.model !== ep0.model) {
+            ctx.activeEndpoint = null; _sessionFallback = null;
+        }
+    }
+    // Endpoint rotation
+    if (!endpoint) {
+        const ep = ctx.activeEndpoint ?? _defaultEndpoint();
+        const currentKey = `${ep.provider ?? getProvider()}|${ep.model}`;
+        const nextSpec = _nextRotationSpec(currentKey, _rotState);
+        if (nextSpec) { ctx.activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = ctx.activeEndpoint; }
+    }
+}
+
+// One model request with the retry layer around it. `h` carries what is per step: the thinking step, whether the request forces a tool call, the turn's 429 budget.
+async function _requestWithRetry(ctx: TurnCtx, h: { thinkTask: any; forceThisRequest: boolean; wait429: { ms: number }; attended: () => boolean; step: number; toolFilterOverride: Set<string> | null | undefined }): Promise<any> {
+    const { step, toolFilterOverride } = h;
+    const thinkTask = h.thinkTask;
+        return await withRetry(
+            async () => {
+                const msg = await callOAI((c, t) => thinkTask.append(c, t),
+                    p => thinkTask.setRequest(JSON.stringify(p, null, 2)),
+                    { endpointOverride: ctx.activeEndpoint, forceToolCall: h.forceThisRequest, maxTokens: ctx.oaiMaxTokens, inputTokensHint: ctx._lastInputTokens, toolFilterOverride: ctx._s._toolFilter ?? toolFilterOverride, evtSession: ctx._s, evtStep: step });
+                _throwIfTruncated(msg);
+                return msg;
+            },
+            _makeOAIRetryHandler({
+                wait429: h.wait429,
+                maxWaitMs: h.attended() ? ATTENDED_MAX_WAIT_MS : Infinity,
+                getEp:         () => ctx.activeEndpoint ?? oaiEndpoint(),
+                setEp:         (ep: any) => { ctx.activeEndpoint = ep; },
+                setFallback:   (fb: any) => { _sessionFallback = fb; },
+                onNote:        (msg: any) => thinkTask.append(`\n${msg}\n`, 'error'),
+                onModelChange: (key: any) => thinkTask.setModel(modelFriendlyName(key)),
+                onContextOverflow: (max: any) => {
+                    ctx.oaiMaxTokens = max;
+                    ctx._forceCompact = true;
+                    if (max < MIN_USEFUL_OUTPUT) ctx._promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
+                    thinkTask.append(`\n[context: reducing max_tokens to ${max}, will compact]\n`, 'thinking');
+                }
+            }),
+            Infinity,
+            (e: any) => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(ctx.activeEndpoint ?? oaiEndpoint()) || isModelGone(e, ctx.activeEndpoint ?? oaiEndpoint()),
+            (e: any) => {
+                const ep = ctx.activeEndpoint ?? oaiEndpoint();
+                sessionSaveRawMessage?.(activeChatId, {
+                    role: 'assistant', kind: 'request_failed',
+                    name: `${ep.provider}|${ep.model}`, content: e?.message ?? String(e),
+                });
+            }
+        );
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2147,7 +2257,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     // chat's (headless runs have their own session; the model saw none of their nudges from
     // 8028033 until emitNudge was bound here). The log is the only sink: emitNudge is told to
     // leave history alone and the nudge is appended below.
-    let _reminderSeq: number | undefined;   // the event of the last completion reminder pushed (identity, not position; see spliceReminder)
+    ctx._reminderSeq = undefined;   //   // the event of the last completion reminder pushed (identity, not position; see spliceReminder)
     ctx._emitNudge = (name: string, entry: any, opts: any = {}) => {
         emitNudge(name, entry, { suppressHistory: true, ...opts });
         // append all nudges to the event log as user/message so
@@ -2163,7 +2273,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             _evtAppend(ctx._s, 'user/message',
                 { role: 'user', content: _nudgeContent },
                 { surfaceOp: 'append' });
-            if (name === 'completion_gate' || name === 'turn_state') { const _ps = _getEvtSession(ctx._s); _reminderSeq = _ps ? _ps.surface[_ps.surface.length - 1] : undefined; }
+            if (name === 'completion_gate' || name === 'turn_state') { const _ps = _getEvtSession(ctx._s); ctx._reminderSeq = _ps ? _ps.surface[_ps.surface.length - 1] : undefined; }
         }
     };
     if (!_getEvtSession(ctx._s)) ctx._s._session = registry.create({ chatId: activeChatId ?? 'anon' });
@@ -2216,55 +2326,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._execsThisRun = false;      // any successful execute_code (exit 0) — feeds step_validation advisory mode (T3.3/T3.7)
     ctx._emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
     ctx._emptyListTargets = new Map<string, number>(); // path → count of consecutive empty list_files results
-    let _nudgeFn: any;
-    ctx._oaiAdapter = {
-        pushNudge: (text: any) => ctx._emitNudge('turn_state', _nudgeFn(text)),
-        // The reply to the reminder was COMPLETED (or an acknowledgement): the reminder goes, and with it the reply when it carried no answer. The reminder is found by
-        // its event: a model that did work in answer to it (a check run, a file read) has tool results between the two, and removing "the second-last message" took
-        // the check's result instead and left its call unanswered (codex R79).
-        spliceReminder: (alsoReply: boolean): boolean => {
-            const _rs = _getEvtSession(ctx._s);
-            if (!_rs || _reminderSeq === undefined || !_rs.surface.includes(_reminderSeq)) return false;
-            const _replySeq = _rs.surface[_rs.surface.length - 1];
-            if (_replySeq === _reminderSeq) return false;
-            // The model did work in answer to the reminder (a tool call and its result stand between): nothing is removed. The reminder stays in the record, harmless,
-            // and the result of the check it asked for is not lost with it.
-            if (_rs.surface[_rs.surface.length - 2] !== _reminderSeq) { _reminderSeq = undefined; return true; }
-            const tomb = (seq: number) => (_rs.append as _AppendSurface)('user/message', { role: 'user', content: '' }, { surfaceOp: { op: 'replace', start: seq, end: seq } });
-            try {
-                if (alsoReply) tomb(_replySeq);
-                tomb(_reminderSeq);
-                _reminderSeq = undefined;
-                return true;
-            } catch (_e) { console.warn('[session-event] spliceReminder failed:', _e); return false; }
-        },
-        spliceFromSecondLast: (count: any) => {
-            // Drop the splice from the session surface via a tombstone replace.
-            // Splices always start at history[length-2] and remove 'count' items.
-            // In the session surface the same items are at surf[surfLen-2] .. surf[surfLen-2+(count-1)].
-            // An empty-content user/message is the tombstone; deriveMessages() filters those.
-            // Guard: require surface.length >= count + 2 (not +1) so the splice range can never
-            // include surf[0] — the first user message (anchor) which must always remain on-surface
-            // to satisfy the "at least one user message" invariant required by vLLM templates.
-            const _splSess = _getEvtSession(ctx._s);
-            if (_splSess && _splSess.surface.length >= count + 2) {
-                const _sp = _splSess.surface;
-                const _spStart = _sp[_sp.length - 2];
-                const _spEnd   = _sp[_sp.length - 2 + (count - 1)];
-                if (_spStart !== undefined && _spEnd !== undefined) {
-                    try {
-                        (_splSess.append as _AppendSurface)('user/message',
-                            { role: 'user', content: '' },
-                            { surfaceOp: { op: 'replace', start: _spStart, end: _spEnd } });
-                    } catch (_e) {
-                        if (typeof console !== 'undefined')
-                            console.warn('[session-event] spliceFromSecondLast surface replace failed:', _e);
-                    }
-                }
-            }
-        },
-        histLen: () => _histR(ctx._s).length,
-    };
+    ctx._oaiAdapter = _makeOaiAdapter(ctx);
     _sessionFallback = null;
     _rotState.step = 0;
     const _ep0 = endpoint ?? _defaultEndpoint();
@@ -2316,20 +2378,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
         let thinkTask = ctx.placeholder.addThinkingTask({ histLen: _histR(ctx._s).length });
 
-        // Revert fallback when primary recovered
-        if (!endpoint && ctx.activeEndpoint && _sessionFallback && !getEndpointRotation()) {
-            const ep0 = _defaultEndpoint();
-            if (!_isCoolingDown(ep0) && ctx.activeEndpoint.model !== ep0.model) {
-                ctx.activeEndpoint = null; _sessionFallback = null;
-            }
-        }
-        // Endpoint rotation
-        if (!endpoint) {
-            const ep = ctx.activeEndpoint ?? _defaultEndpoint();
-            const currentKey = `${ep.provider ?? getProvider()}|${ep.model}`;
-            const nextSpec = _nextRotationSpec(currentKey, _rotState);
-            if (nextSpec) { ctx.activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = ctx.activeEndpoint; }
-        }
+        _selectEndpoint(ctx, endpoint);
 
         let ep    = ctx.activeEndpoint ?? _defaultEndpoint();   // let: a rotation inside withRetry changes the endpoint that answers (L4)
         const _fallbackAtStart = _sessionFallback;   // a fallback the retry layer sets during this call is the endpoint that answered (the strike must not go to the one that was refused)
@@ -2352,7 +2401,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             const role = _nudgeRole(ep.provider ?? getProvider());
             return { role, content: role === 'user' ? `<nudge>${text}</nudge>` : text };
         };
-        _nudgeFn = _nudge;
+        ctx._nudgeFn = _nudge;
         thinkTask.setModel(modelFriendlyName(_epKey));
         const last = _histR(ctx._s).at(-1);  // read from session
         thinkTask.setPrompt(typeof last?.content === 'string' ? stripInjected(last.content) || last.content : JSON.stringify(last, null, 2));
@@ -2360,39 +2409,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         let message;
         const _forceThisRequest = ctx._forceToolCall; ctx._forceToolCall = false;   // consumed here; a retry re-sends it
         try {
-            message = await withRetry(
-                async () => {
-                    const msg = await callOAI((c, t) => thinkTask.append(c, t),
-                        p => thinkTask.setRequest(JSON.stringify(p, null, 2)),
-                        { endpointOverride: ctx.activeEndpoint, forceToolCall: _forceThisRequest, maxTokens: ctx.oaiMaxTokens, inputTokensHint: ctx._lastInputTokens, toolFilterOverride: ctx._s._toolFilter ?? toolFilterOverride, evtSession: ctx._s, evtStep: step });
-                    _throwIfTruncated(msg);
-                    return msg;
-                },
-                _makeOAIRetryHandler({
-                    wait429: _wait429,
-                    maxWaitMs: _attended() ? ATTENDED_MAX_WAIT_MS : Infinity,
-                    getEp:         () => ctx.activeEndpoint ?? oaiEndpoint(),
-                    setEp:         (ep: any) => { ctx.activeEndpoint = ep; },
-                    setFallback:   (fb: any) => { _sessionFallback = fb; },
-                    onNote:        (msg: any) => thinkTask.append(`\n${msg}\n`, 'error'),
-                    onModelChange: (key: any) => thinkTask.setModel(modelFriendlyName(key)),
-                    onContextOverflow: (max: any) => {
-                        ctx.oaiMaxTokens = max;
-                        ctx._forceCompact = true;
-                        if (max < MIN_USEFUL_OUTPUT) ctx._promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
-                        thinkTask.append(`\n[context: reducing max_tokens to ${max}, will compact]\n`, 'thinking');
-                    }
-                }),
-                Infinity,
-                (e: any) => e.isTruncated || parseContextOverflow(e) !== null || isCustomEndpoint(ctx.activeEndpoint ?? oaiEndpoint()) || isModelGone(e, ctx.activeEndpoint ?? oaiEndpoint()),
-                (e: any) => {
-                    const ep = ctx.activeEndpoint ?? oaiEndpoint();
-                    sessionSaveRawMessage?.(activeChatId, {
-                        role: 'assistant', kind: 'request_failed',
-                        name: `${ep.provider}|${ep.model}`, content: e?.message ?? String(e),
-                    });
-                }
-            );
+            message = await _requestWithRetry(ctx, { thinkTask, forceThisRequest: _forceThisRequest, wait429: _wait429, attended: _attended, step, toolFilterOverride });
         } catch (e: any) {
             const _rec = await _recoverFromCallError(ctx, e, { thinkTask, stopped: _stopped, abortSignal: _myAbort?.signal, nudge: _nudge, attended: _attended, epKey: _epKey });
             if (_rec === 'continue') continue;
