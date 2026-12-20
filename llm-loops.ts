@@ -1576,6 +1576,57 @@ async function _handleTextOnlyStep(ctx: TurnCtx,
 }
                   // step-- then continue (token-cutoff discard)
 
+// What one step's tool results changed: edits, shell writes, state changes, verification, the closing-turn `edited` flag.
+function _noteStepEdits(ctx: TurnCtx, results: Array<{ name: string; args: any; result: any }>): void {
+    if (results.some(r => CONTENT_ARG_TOOLS.has(r.name) && !r.result?.error && !String(r.result?.path ?? '').startsWith('fg-tasks/')))
+        ctx._editsThisRun = true;
+    // What workers committed is an edit of this run too (codex R786, R787).
+    if (!ctx._editsThisRun && results.some(r => r.name === 'run_workers' && !r.result?.error && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !p.startsWith('fg-tasks/')))))
+        ctx._editsThisRun = true;
+    // Also set _editsThisRun when execute_code writes workspace files (Director-role benchmarks
+    // have no write_file, so the gate only fires if bash/python wrote files — detected via
+    // files_written populated by nativeExec's pre/post filesystem snapshot in headless-runner.ts).
+    if (!ctx._editsThisRun && results.some(r =>
+        r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
+        && Array.isArray(r.result?.files_written) && r.result.files_written.length > 0))
+        ctx._editsThisRun = true;
+    for (const r of results) if (r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0)
+        { for (const p of shellWritePaths(String(r.args?.code ?? ''))) ctx._shellWrites.add(p); if (String(r.args?.language ?? 'bash') === 'bash') ctx._shellCmds.push(String(r.args?.code ?? '')); }
+    if (!ctx._stateChanged) ctx._stateChanged = results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
+        && String(r.args?.language ?? 'bash') === 'bash' && taskPolicy.changesState(String(r.args?.code ?? '')));
+    noteVerification(ctx._verif, { toolCalls: results.map(r => ({ name: r.name, args: r.args, result: r.result })) });
+    // Which files changed this run — for the scratch-only completion check.
+    for (const r of results) {
+        if (r.result?.error) continue;
+        if (r.name === 'write_file' || r.name === 'replace_in_file' || r.name === 'append_file') {
+            const p = r.result?.path ?? r.args?.path;
+            if (p && !String(p).startsWith('fg-tasks/')) ctx._editedPaths.add(String(p));
+        } else if (r.name === 'apply_patch') {
+            for (const m of String(r.args?.patch ?? r.args?.diff ?? '').matchAll(/^\+\+\+ (?:b\/)?(\S+)/gm))
+                if (m[1] !== '/dev/null') ctx._editedPaths.add(m[1]);
+        } else if (r.name === 'execute_code' && (r.result?.exit_code ?? 0) === 0 && Array.isArray(r.result?.files_written)) {
+            for (const p of r.result.files_written) ctx._editedPaths.add(String(p));
+        } else if (r.name === 'run_workers') {
+            // What workers committed is a change of this run as much as the director's own edit: the invented-data gate looks at this set (codex R661).
+            for (const a of r.result?.agents ?? []) for (const p of _appliedWrites(r.result, a)) if (!p.startsWith('fg-tasks/')) ctx._editedPaths.add(p);
+        }
+    }
+    if (results.some(r => !r.result?.error && (r.name === 'run_workers' || r.name === 'write_file'
+        || r.name === 'replace_in_file' || r.name === 'append_file' || r.name === 'apply_patch'
+        || (r.name === 'execute_code' && Array.isArray(r.result?.files_written) && r.result.files_written.length))))
+        ctx._editEvents++;
+    // For directorLoop's closing turn: a project (non-scratch) file changed, by the director or a
+    // worker. Repro/debug scripts alone don't make a fix worth finishing.
+    if ([...ctx._editedPaths].some(p => !isScratchPath(p)) || results.some(r => r.name === 'run_workers'
+        && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !isScratchPath(p)))))
+        _turnStop.edited = true;
+    // Track successful execute_code — feeds step_validation advisory mode.
+    // A prior successful exec means the model can already use tools; further
+    // step_validation fires should warn rather than block (T3.3/T3.7).
+    if (results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0))
+        ctx._execsThisRun = true;
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2484,53 +2535,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         }
         // Track successful file edits — feeds the completion gate ('edit' condition).
         // Exclude fg-tasks/ writes (e.g. fg-tasks/current.md setup) — those aren't code edits.
-        if (results.some(r => CONTENT_ARG_TOOLS.has(r.name) && !r.result?.error && !String(r.result?.path ?? '').startsWith('fg-tasks/')))
-            ctx._editsThisRun = true;
-        // What workers committed is an edit of this run too (codex R786, R787).
-        if (!ctx._editsThisRun && results.some(r => r.name === 'run_workers' && !r.result?.error && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !p.startsWith('fg-tasks/')))))
-            ctx._editsThisRun = true;
-        // Also set _editsThisRun when execute_code writes workspace files (Director-role benchmarks
-        // have no write_file, so the gate only fires if bash/python wrote files — detected via
-        // files_written populated by nativeExec's pre/post filesystem snapshot in headless-runner.ts).
-        if (!ctx._editsThisRun && results.some(r =>
-            r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
-            && Array.isArray(r.result?.files_written) && r.result.files_written.length > 0))
-            ctx._editsThisRun = true;
-        for (const r of results) if (r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0)
-            { for (const p of shellWritePaths(String(r.args?.code ?? ''))) ctx._shellWrites.add(p); if (String(r.args?.language ?? 'bash') === 'bash') ctx._shellCmds.push(String(r.args?.code ?? '')); }
-        if (!ctx._stateChanged) ctx._stateChanged = results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0
-            && String(r.args?.language ?? 'bash') === 'bash' && taskPolicy.changesState(String(r.args?.code ?? '')));
-        noteVerification(ctx._verif, { toolCalls: results.map(r => ({ name: r.name, args: r.args, result: r.result })) });
-        // Which files changed this run — for the scratch-only completion check.
-        for (const r of results) {
-            if (r.result?.error) continue;
-            if (r.name === 'write_file' || r.name === 'replace_in_file' || r.name === 'append_file') {
-                const p = r.result?.path ?? r.args?.path;
-                if (p && !String(p).startsWith('fg-tasks/')) ctx._editedPaths.add(String(p));
-            } else if (r.name === 'apply_patch') {
-                for (const m of String(r.args?.patch ?? r.args?.diff ?? '').matchAll(/^\+\+\+ (?:b\/)?(\S+)/gm))
-                    if (m[1] !== '/dev/null') ctx._editedPaths.add(m[1]);
-            } else if (r.name === 'execute_code' && (r.result?.exit_code ?? 0) === 0 && Array.isArray(r.result?.files_written)) {
-                for (const p of r.result.files_written) ctx._editedPaths.add(String(p));
-            } else if (r.name === 'run_workers') {
-                // What workers committed is a change of this run as much as the director's own edit: the invented-data gate looks at this set (codex R661).
-                for (const a of r.result?.agents ?? []) for (const p of _appliedWrites(r.result, a)) if (!p.startsWith('fg-tasks/')) ctx._editedPaths.add(p);
-            }
-        }
-        if (results.some(r => !r.result?.error && (r.name === 'run_workers' || r.name === 'write_file'
-            || r.name === 'replace_in_file' || r.name === 'append_file' || r.name === 'apply_patch'
-            || (r.name === 'execute_code' && Array.isArray(r.result?.files_written) && r.result.files_written.length))))
-            ctx._editEvents++;
-        // For directorLoop's closing turn: a project (non-scratch) file changed, by the director or a
-        // worker. Repro/debug scripts alone don't make a fix worth finishing.
-        if ([...ctx._editedPaths].some(p => !isScratchPath(p)) || results.some(r => r.name === 'run_workers'
-            && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !isScratchPath(p)))))
-            _turnStop.edited = true;
-        // Track successful execute_code — feeds step_validation advisory mode.
-        // A prior successful exec means the model can already use tools; further
-        // step_validation fires should warn rather than block (T3.3/T3.7).
-        if (results.some(r => r.name === 'execute_code' && !r.result?.error && (r.result?.exit_code ?? 0) === 0))
-            ctx._execsThisRun = true;
+        _noteStepEdits(ctx, results);
 
         // ── Post-results nudge zone ─────────────────────────────────────────
         // Phase contract: this is the ONLY place user-role guidance may be appended
