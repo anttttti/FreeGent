@@ -890,7 +890,7 @@ export async function clearImportedLocalFiles() {
 const _LS_BASE = 'fg_localsync_base';          // path → hash both sides had when last in agreement
 const _LS_IMPORTED = 'fg_localsync_imported';  // path → hash the folder had when it was imported
 function _lsGet(key: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; } }
-function _lsSet(key: string, v: Record<string, string>): void { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+function _lsSet(key: string, v: Record<string, string>): void { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e: any) { console.warn('[local-sync] the sync state could not be saved:', e?.message ?? e); } }
 
 /** Content hashes of both sides, read one record at a time. Paths an import would skip (hidden, vendor dirs) are left out. */
 async function _hashBothSides(): Promise<{ workspace: Record<string, string>; local: Record<string, string> }> {
