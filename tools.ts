@@ -1349,7 +1349,7 @@ async function _handleUpdateTaskStatus(args: any) {
                     const t = others[i];
                     const mt = await (window as any).agentFileMtime(t.path).catch(() => null);
                     if (mt != null && Date.now() - Math.max(mt, wsNewest) > 15 * 60_000 && !(running && (window as any).runnerStartedTask?.(t.path))) {
-                        try { await setTaskStatus(t.path, 'open'); others.splice(i, 1); } catch {}
+                        try { await setTaskStatus(t.path, 'open'); others.splice(i, 1); } catch (e: any) { console.warn(`[tasks] could not reopen ${t.path}:`, e?.message ?? e); }
                     }
                 }
                 if (others.length) {
@@ -2999,7 +2999,7 @@ async function _applyStagingForRun(staging: Map<string, string | null>, snapshot
         // the file later would take this worker's unfinished edit as the run-start content and the
         // merge base. (A file that a run's own code rewrites cannot be pinned this way: its path
         // is not known before the run.)
-        let original: unknown; try { original = await snapshot?.get?.(path); } catch {}
+        let original: unknown; try { original = await snapshot?.get?.(path); } catch (e: any) { console.warn('[snapshot] could not read the pinned original of a file:', e?.message ?? e); }
         try {
             if (content === null) await agentDeleteFile(path);
             // A task card keeps the front matter it had (status, id, depends) when the run's files are written out: what is on disk at the final merge is taken as the original (review of dde5141).
