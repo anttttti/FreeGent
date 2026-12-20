@@ -6,7 +6,7 @@ import { appendFileSync, readFileSync, writeFileSync, renameSync, mkdirSync, exi
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { credentialFreeSettings } from './profile-keys.js';
+import { credentialFreeSettings } from '../profile-keys.js';
 
 const KEEP = 500;          // lines kept on disk, and offered
 const MAX_LINE = 20_000;   // a pasted file is not history

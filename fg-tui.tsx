@@ -6,21 +6,21 @@
 
 // bootstrap-jsdom MUST be the first import: it sets globalThis.window = dom.window
 // before any other module body runs. headless-runner re-exports dom for us.
-import './tui-env.js';
+import './tui/tui-env.js';
 import { detectProviderEnv, loadDotenv } from './dotenv.js';
 import { setup, dom, saveProfile, PROFILE_PATH, listWorkspaceSessions, resumeSession, recentWorkspaceInputs } from './headless-runner.js';
 import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
 import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
 import { parsePrivacyLevel } from './privacy.js';
 import { loadCfWorkerKeys, getDefaultMainModelList } from './config.js';
-import { findLocalModel, useLocalModel, type LocalSearch } from './tui-local-model.js';
+import { findLocalModel, useLocalModel, type LocalSearch } from './tui/tui-local-model.js';
 import { KEYS } from './storage-keys.js';
 import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
 export { listWorkspaceSessions, resumeSession };
-import { makeTuiPlaceholder } from './tui-placeholder.js';
-import * as Store from './tui-store.js';
+import { makeTuiPlaceholder } from './tui/tui-placeholder.js';
+import * as Store from './tui/tui-store.js';
 import { createMouseSplitter } from './mouse-input.js';
-import { takeSnapshot, restoreSnapshot, dropSnapshot, type Snapshot } from './tui-checkpoint.js';
+import { takeSnapshot, restoreSnapshot, dropSnapshot, type Snapshot } from './tui/tui-checkpoint.js';
 import { tmpdir } from 'node:os';
 import { getHeapStatistics } from 'node:v8';
 import { join as joinPath } from 'node:path';
@@ -33,13 +33,13 @@ import { logAppend, defaultLogPath, rotateLog } from './safe-log.js';
 import { aiBusy, setAiJob, activeChatId, setSoftStopPending, setActiveAbortController, setAgentStreaming, activeAbortController } from './state.js';
 import { setChatHistory, getChatHistory, chatSession } from './chat-history.js';
 import { stripInjected } from './history-util.js';
-import { typedText, setPast } from './tui-input-history.js';
-import { inputLogPath, loadInputLog } from './tui-input-log.js';
+import { typedText, setPast } from './tui/tui-input-history.js';
+import { inputLogPath, loadInputLog } from './tui/tui-input-log.js';
 import { _stripTerminal } from './turn-protocol.js';
 import React from 'react';
 import { render } from 'ink';
 import { Transform } from 'node:stream';
-import { TuiApp } from './tui-app.js';
+import { TuiApp } from './tui/tui-app.js';
 import { setApprovalHandler } from './tools.js';
 import { killRunningNative } from './native-running.js';
 import { registry } from './session-registry.js';

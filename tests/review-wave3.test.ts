@@ -11,7 +11,7 @@ describe('T3: file names that are object properties', () => {
 
 describe('U5: tool approvals', () => {
     it('two questions are asked one after the other, and Stop denies both', async () => {
-        const store = await import('../tui-store.js');
+        const store = await import('../tui/tui-store.js');
         const first = store.askToolApproval({ toolName: 'write_file', summary: 'a' });
         const second = store.askToolApproval({ toolName: 'write_file', summary: 'b' });
         await Promise.resolve(); await Promise.resolve();

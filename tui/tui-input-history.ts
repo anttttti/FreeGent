@@ -4,9 +4,9 @@
 // included. Oldest first; the position shown is n/total, the newest being total/total. Browsing starts with ↑ (the text being
 // typed is kept as the draft), ↓ past the newest gives the draft back, and editing a recalled message ends the browsing.
 // A fresh launch has no past of its own: the messages typed in this workspace's earlier sessions come first in the list (setPast), as a shell's history does.
-import { stripInjected } from './history-util.js';
-import { isGoalPrompt, goalCommand } from './goal.js';
-import { CONTINUATION_PROMPT, STEP_LIMIT_PROMPT } from './loop-director.js';
+import { stripInjected } from '../history-util.js';
+import { isGoalPrompt, goalCommand } from '../goal.js';
+import { CONTINUATION_PROMPT, STEP_LIMIT_PROMPT } from '../loop-director.js';
 
 export interface Browse { index: number; draft: string }
 

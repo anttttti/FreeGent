@@ -1,6 +1,6 @@
 import {afterAll,it,expect} from 'vitest';
-import * as Store from '../../tui-store.ts';
-import {userMessages} from '../../tui-input-history.ts';
+import * as Store from '../../tui/tui-store.ts';
+import {userMessages} from '../../tui/tui-input-history.ts';
 import {stripInjected} from '../../history-util.ts';
 import {_stripTerminal} from '../../turn-protocol.ts';
 const observations:any[]=[];

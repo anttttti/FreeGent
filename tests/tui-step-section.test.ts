@@ -1,7 +1,7 @@
 // A step shows its thinking open by default (as the WebUI follows it); a model call with only reply text shows that, a tool call's result stays
 // closed; a click on a label overrides that. A model that sends its text only as reasoning has no Output section, so its text shows under Thinking.
 import { describe, it, expect } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 
 describe('the section a step shows open', () => {
     it('is the thinking while the step has any, else a model call\'s reply text, else none', () => {
@@ -44,7 +44,7 @@ describe('the section a step shows open', () => {
 
 describe('a truncated step', () => {
     it('keeps the reason the WebUI badge shows (exploration Q05: markTruncated dropped it)', async () => {
-        const { makeTuiPlaceholder } = await import('../tui-placeholder.ts');
+        const { makeTuiPlaceholder } = await import('../tui/tui-placeholder.ts');
         Store.replaceEntries([]);
         const ph: any = makeTuiPlaceholder();
         const t = ph.addThinkingTask({ histLen: 0 });

@@ -3,8 +3,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import ts from 'typescript';
-import * as Store from '../../tui-store.ts';
-import {makeTuiPlaceholder} from '../../tui-placeholder.ts';
+import * as Store from '../../tui/tui-store.ts';
+import {makeTuiPlaceholder} from '../../tui/tui-placeholder.ts';
 const source=readFileSync('fg-tui.tsx','utf8'),sf=ts.createSourceFile('fg-tui.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),decl=sf.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='rerunFromStep')!;
 const fn=decl.getText(sf),code=ts.transpileModule(fn,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,observations:any[]=[];
 it.each(['original','compacted-short','compacted-regrown'])('old step anchor handles history=%s',async state=>{

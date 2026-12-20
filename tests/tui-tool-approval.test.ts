@@ -1,6 +1,6 @@
 // The TUI asks before a tool the Tool approval setting covers: a handler answers requestToolApproval where the WebUI has its toast.
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 
 let T: any;
 beforeAll(async () => { T = await import('../tools.ts'); });

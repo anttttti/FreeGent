@@ -1,9 +1,9 @@
 // --detect-local (terminal UI): the model server that answers on this machine becomes the first model of the run. endpoint-detect.ts says what is
 // listening; this picks the model and puts it first for this run only: the undo that useLocalModel returns takes it out again before the profile is saved.
-import { saveMainModelList } from './config.js';
-import { detectAll, LOCAL_ENDPOINT_PRESETS, type DetectResult, type DetectedModel } from './endpoint-detect.js';
-import { KEYS } from './storage-keys.js';
-import { isLocalAddress } from './privacy.js';
+import { saveMainModelList } from '../config.js';
+import { detectAll, LOCAL_ENDPOINT_PRESETS, type DetectResult, type DetectedModel } from '../endpoint-detect.js';
+import { KEYS } from '../storage-keys.js';
+import { isLocalAddress } from '../privacy.js';
 
 export interface LocalModel { server: string; baseUrl: string; apiFormat: DetectResult['apiFormat']; model: DetectedModel }
 export interface LocalSearch { found: LocalModel | null; also: string[]; error?: string }

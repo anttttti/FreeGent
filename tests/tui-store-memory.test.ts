@@ -1,6 +1,6 @@
 // A long TUI session (2.4 h, a 4 GB heap, then out of memory): old steps no longer hold their whole request.
 import { describe, it, expect } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 
 describe('step requests', () => {
     it('only the latest steps keep their whole request', () => {

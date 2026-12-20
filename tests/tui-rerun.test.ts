@@ -4,8 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as Store from '../tui-store.ts';
-import { makeTuiPlaceholder } from '../tui-placeholder.ts';
+import * as Store from '../tui/tui-store.ts';
+import { makeTuiPlaceholder } from '../tui/tui-placeholder.ts';
 
 const origin = (text: string, historyLen: number, ckptId = 1): Store.TurnOrigin => ({ text, historyLen, ckptId, model: 'openai · m' });
 beforeEach(() => { Store.replaceEntries([]); Store.setNextTurnOrigin(null); Store.askConfirm(null); });
@@ -124,7 +124,7 @@ describe('the question before a rewind or a rerun from a step', () => {
 
 describe('wired into the TUI', () => {
     const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), 'utf8');
-    const app = src('tui-app.tsx'), main = src('fg-tui.tsx'), core = src('agent-core.ts');
+    const app = src('tui/tui-app.tsx'), main = src('fg-tui.tsx'), core = src('agent-core.ts');
     it('the turn header has Rewind (asks first) and Rerun, the step has Rerun (asks whether to reset the workspace)', () => {
         expect(app).toMatch(/label="\[⏮ Rewind\]" onClick=\{\(\) => _askRewind\(turn\)\}/);
         expect(app).toMatch(/label="\[↺ Rerun\]" onClick=\{\(\) => \{ void rerunTurn\(turn\); \}\}/);
@@ -151,7 +151,7 @@ describe('wired into the TUI', () => {
 
 describe('the log does not measure the whole conversation on every redraw', () => {
     const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), 'utf8');
-    const app = src('tui-app.tsx');
+    const app = src('tui/tui-app.tsx');
     it('heights are lazy, and the cleaned and wrapped text of a finished turn is kept', () => {
         expect(app).toMatch(/const heights  = lazyHeights\(items\.length, i => \{/);
         expect(app).toMatch(/return _memo\(_cleanedFinal, text, \(\) => \{/);

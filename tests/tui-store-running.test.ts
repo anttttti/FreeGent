@@ -2,7 +2,7 @@
 // 054, 082: a local notice, a session list or a finished /compact marked the TUI ready under a running reply, and the next
 // message started a second turn on the same session).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 
 let turnsRunning = false;
 beforeEach(() => { vi.useFakeTimers(); Store.resetRunning(); turnsRunning = false; Store.setBusyProbe(() => turnsRunning); });

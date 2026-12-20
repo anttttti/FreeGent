@@ -1,6 +1,6 @@
 // A finished turn shows when it finished, as HH:MM.
 import { describe, it, expect } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 
 describe('turn completion time', () => {
     it('clockTime is local HH:MM with leading zeros', () => {

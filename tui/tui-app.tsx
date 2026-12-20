@@ -13,29 +13,29 @@
 //   │  > user input_                                               │ ← always visible
 //   └──────────────────────────────────────────────────────────────┘
 
-import { fmtDelay } from './retry.js';
+import { fmtDelay } from '../retry.js';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Text, useInput, useWindowSize, useApp } from 'ink';
 import * as Store from './tui-store.js';
-import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, runLoop, listWorkspaceSessions, resumeSession, isTurnBusy } from './fg-tui.js';
-import { goalRunning } from './goal.js';
-import { activeLoop } from './loop.js';
-import { forceSkillsNextTurn } from './turn-context.js';
-import { dom } from './headless-runner.js';
-import { KEYS } from './storage-keys.js';
+import { sendMessage, stopAgent, startNewSession, showRestoredConversation, retryLast, rewindLast, rewindToTurn, rerunTurn, rerunFromStep, setMouseHandler, setScrollHandler, runCompact, runGoal, runLoop, listWorkspaceSessions, resumeSession, isTurnBusy } from '../fg-tui.js';
+import { goalRunning } from '../goal.js';
+import { activeLoop } from '../loop.js';
+import { forceSkillsNextTurn } from '../turn-context.js';
+import { dom } from '../headless-runner.js';
+import { KEYS } from '../storage-keys.js';
 import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainModelList, getPausedMainModels, loadCfWorkerKeys,
-    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval, getThinkingLevel } from './config.js';
-import { getCooldownRemaining, modelFriendlyName } from './model-router.js';
-import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from './log-layout.js';
-import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from './input-edit.js';
-import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, RAW_COUNT_KEYS, type FieldDef } from './panel-defs.js';
-import { THINKING_LEVELS, isThinkingLevel } from './settings-defs.js';
-import { _stripTerminal } from './turn-protocol.js';
+    moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval, getThinkingLevel } from '../config.js';
+import { getCooldownRemaining, modelFriendlyName } from '../model-router.js';
+import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from '../log-layout.js';
+import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from '../input-edit.js';
+import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, RAW_COUNT_KEYS, type FieldDef } from '../panel-defs.js';
+import { THINKING_LEVELS, isThinkingLevel } from '../settings-defs.js';
+import { _stripTerminal } from '../turn-protocol.js';
 import * as InputHistory from './tui-input-history.js';
 import { inputLogPath, appendInputLog } from './tui-input-log.js';
-import { getChatHistory } from './chat-history.js';
-import { activeChatId } from './state.js';
-import { friendlyLabel } from './step-label.js';
+import { getChatHistory } from '../chat-history.js';
+import { activeChatId } from '../state.js';
+import { friendlyLabel } from '../step-label.js';
 
 // ── Click registry ─────────────────────────────────────────────────────────────
 // Maps "row:colFrom:colTo" → action. SectionLabel components populate this after

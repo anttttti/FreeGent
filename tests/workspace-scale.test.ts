@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createNativeExec } from '../native-exec.ts';
-import { takeSnapshot, dropSnapshot } from '../tui-checkpoint.ts';
+import { takeSnapshot, dropSnapshot } from '../tui/tui-checkpoint.ts';
 import { startLoopWatch, type Stall } from '../loop-watch.ts';
 
 const BIG = 100_000;

@@ -726,7 +726,7 @@ export async function listWorkspaceSessions(): Promise<
         const mine = all.filter(s => s.id.startsWith(_workspacePrefix)).sort((a, b) => b.lastAt - a.lastAt);
         // Every launch starts a session; those never used hold nothing to resume and would be picked first.
         // The newest few, one history at a time: every session's whole history was held in memory at once, and the module was imported again for each.
-        const { writtenText } = await import('./tui-input-history.js');
+        const { writtenText } = await import('./tui/tui-input-history.js');
         const recent = mine.slice(0, 60);
         const info: { messages: number; firstMessage: string }[] = [];
         for (const s of recent) {
@@ -750,7 +750,7 @@ const MAX_PAST_INPUT = 2000;   // longer is a pasted file or a script's request 
 export async function recentWorkspaceInputs(max = 200, maxSessions = 30): Promise<string[]> {
     if (!_sessionAdapter || !_workspacePrefix) return [];
     try {
-        const { userMessages } = await import('./tui-input-history.js');
+        const { userMessages } = await import('./tui/tui-input-history.js');
         const mine = (await _sessionAdapter.loadChatList()).filter(s => s.id.startsWith(_workspacePrefix) && !_SCRIPTED_CHAT.test(s.name ?? '')).sort((a, b) => b.lastAt - a.lastAt).slice(0, maxSessions);
         const out: string[] = [];   // newest session's messages first while collecting; reversed at the end
         for (const s of mine) {

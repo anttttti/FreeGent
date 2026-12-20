@@ -4,7 +4,7 @@
 // Mirror of msg-queue.ts types — kept in sync manually; msg-queue runs in JSDOM,
 // this module runs in Node.js, so we cannot share the module instance directly.
 import { typedText } from './tui-input-history.js';
-import { requestKeeper, trimKeptRequest, trimStepText } from './request-trim.js';
+import { requestKeeper, trimKeptRequest, trimStepText } from '../request-trim.js';
 
 export type QueueMode = 'steering' | 'queued';
 export interface QueuedMsg { id: string; text: string; mode: QueueMode; }

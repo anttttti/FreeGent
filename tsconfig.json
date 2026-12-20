@@ -25,21 +25,21 @@
     "vitest.config.ts",
     "fg-run.ts",
     "fg-tui.tsx",
-    "tui-app.tsx",
-    "tui-placeholder.ts",
+    "tui/tui-app.tsx",
+    "tui/tui-placeholder.ts",
     "headless-runner.ts",
     "finish-summary.ts",
     "native-exec.ts",
     "workspace-scan.ts",
     "safe-log.ts",
-    "tui-env.ts",
+    "tui/tui-env.ts",
     "loop-watch.ts",
     "mouse-input.ts",
-    "tui-checkpoint.ts",
+    "tui/tui-checkpoint.ts",
     "request-ledger.ts",
     "bootstrap-jsdom.ts",
     "node-fs-adapter.ts",
     "node-sqlite-adapter.ts",
-    "tui-input-log.ts"
+    "tui/tui-input-log.ts"
   ]
 }

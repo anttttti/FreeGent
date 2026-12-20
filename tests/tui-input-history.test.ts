@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { userMessages, writtenText, record, step, position, setPast, entries, type Browse } from '../tui-input-history.ts';
+import { userMessages, writtenText, record, step, position, setPast, entries, type Browse } from '../tui/tui-input-history.ts';
 
 describe('what the list holds', () => {
     it('is the user messages of a chat, oldest first, without what the harness injected', () => {
@@ -111,7 +111,7 @@ describe('↑ and ↓', () => {
 
 describe('wired into the TUI', () => {
     const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), 'utf8');
-    const app = src('tui-app.tsx');
+    const app = src('tui/tui-app.tsx');
     it('the composer handles the arrows with a header, the app scrolls the log with PgUp/PgDn and only uses the arrows for a panel without a list', () => {
         expect(app).toMatch(/InputHistory\.step\(browseRef\.current, key\.upArrow \? 'older' : 'newer'/);
         expect(app).toMatch(/message \$\{InputHistory\.position\(browse, InputHistory\.entries\(_historyList\(\)\)\.length\)\}/);
@@ -133,7 +133,7 @@ describe('wired into the TUI', () => {
 
 describe('/resume and --resume choose from a list', () => {
     const src = (f: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), 'utf8');
-    const app = src('tui-app.tsx'), main = src('fg-tui.tsx');
+    const app = src('tui/tui-app.tsx'), main = src('fg-tui.tsx');
     it('/resume opens the session list; /resume N still picks by number; Enter on an empty composer opens the highlighted session', () => {
         expect(app).toMatch(/Store\.setActivePanel\('resume'\)/);
         expect(app).toMatch(/name === 'resume'\s+\? <ResumePanel/);

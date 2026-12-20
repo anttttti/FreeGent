@@ -1,4 +1,4 @@
-import { findLocalModel, useLocalModel, type LocalModel, type ModelState } from '../tui-local-model.js';
+import { findLocalModel, useLocalModel, type LocalModel, type ModelState } from '../tui/tui-local-model.js';
 
 const json = (body: any, status = 200) => ({ ok: status < 400, status, json: async () => body }) as any;
 // A machine where only some of the usual servers are up: `up` maps "host:port" to routes. Every request is recorded.

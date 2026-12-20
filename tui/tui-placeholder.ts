@@ -2,8 +2,8 @@
 // chat-render.ts createResponsePlaceholder(), but drives tui-store instead of DOM.
 
 import * as Store from './tui-store.js';
-import { _stripTerminal } from './turn-protocol.js';
-import { mainAgentRole } from './state.js';
+import { _stripTerminal } from '../turn-protocol.js';
+import { mainAgentRole } from '../state.js';
 
 const _noop = (..._args: any[]) => {};
 

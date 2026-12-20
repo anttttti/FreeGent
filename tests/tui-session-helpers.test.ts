@@ -1,7 +1,7 @@
 // Pieces behind the TUI/CLI report fixes that need no terminal: restoring the screen from a saved history, number-field validation, which
 // settings are credentials, unknown roles, and reloading skills / roles / AGENTS.md after the agent writes them through a workspace adapter.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import * as Store from '../tui-store.ts';
+import * as Store from '../tui/tui-store.ts';
 import { numberFieldError, expandCount, SETTINGS_DEF, keyedFields } from '../panel-defs.ts';
 import { isCredentialKey } from '../profile-keys.ts';
 

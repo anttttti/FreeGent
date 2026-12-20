@@ -3,8 +3,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inputLogPath, loadInputLog, appendInputLog } from '../tui-input-log.ts';
-import { setPast, entries } from '../tui-input-history.ts';
+import { inputLogPath, loadInputLog, appendInputLog } from '../tui/tui-input-log.ts';
+import { setPast, entries } from '../tui/tui-input-history.ts';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'fg-inlog-')); });
