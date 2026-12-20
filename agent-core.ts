@@ -1472,6 +1472,65 @@ function _moveToNewChatIfDeletedElsewhere(container: HTMLElement | null): void {
     if (hadMessages) appendMessage('model', '<em>The chat you were writing in was deleted in another browser tab. Your message goes to a new chat.</em>', container);
 }
 
+/** A message that starts with "/": a command that ends this send (model-update, loop, goal, compact), or a skill that names this turn's skill and may rewrite the text. */
+async function _runSlashCommand(rawText: string, text: string, input: HTMLTextAreaElement, _prep: ReturnType<typeof currentPreparation>, container: HTMLElement | null): Promise<{ handled: boolean; text: string; slashSkill: string | null }> {
+    let _slashSkill: string | null = null;
+    if (rawText.startsWith('/')) {
+        const spaceIdx = rawText.indexOf(' ');
+        const cmd = (spaceIdx === -1 ? rawText.slice(1) : rawText.slice(1, spaceIdx)).toLowerCase();
+        if (cmd === 'model-update') {
+            input.innerHTML = '';
+            autoResizeTextarea(input);
+            showModelUpdateModal?.();
+            return { handled: true, text, slashSkill: null };
+        } else if (cmd === 'loop') {
+            input.innerHTML = '';
+            autoResizeTextarea(input);
+            window.clearInputDraft?.();
+            endPreparation(_prep);
+            runLoopCommand(spaceIdx === -1 ? '' : rawText.slice(spaceIdx + 1));
+            return { handled: true, text, slashSkill: null };
+        } else if (cmd === 'goal') {
+            input.innerHTML = '';
+            autoResizeTextarea(input);
+            window.clearInputDraft?.();
+            endPreparation(_prep);   // this send is over; the goal takes the chat once it has unwound
+            const goalArg = spaceIdx === -1 ? '' : rawText.slice(spaceIdx + 1);
+            setTimeout(() => { void runGoalCommand(goalArg); }, 0);
+            return { handled: true, text, slashSkill: null };
+        } else if (skillsRegistry.has(cmd)) {
+            _slashSkill = cmd;
+            text = spaceIdx === -1 ? `Invoke the /${cmd} skill.` : rawText.slice(spaceIdx + 1).trim();
+        } else if (cmd === 'compact') {
+            input.innerHTML = '';
+            autoResizeTextarea(input);
+            endPreparation(_prep);
+            setAgentStreaming(true);
+            setInputState(false);
+            const _ph: RenderAdapter = workflowMode ? NULL_RENDER_ADAPTER : createResponsePlaceholder(container);
+            setActivePlaceholder(_ph);
+            setActiveAbortController(new AbortController());
+            const ph = activePlaceholder;
+            const _compactCtl = activeAbortController;
+            try {
+                const _compacted = await compactHistory(ph);
+                // Stop during the summary leaves the history as it was: say so (codex R65). The stopped call's snapshot is not put back: a new turn may have added to the history since.
+                if (!_compactCtl?.signal?.aborted) setChatHistory(_compacted);
+                ph.finalize(_compactCtl?.signal?.aborted ? 'Compaction stopped.' : 'Compacted.');
+            } catch (e: any) {
+                ph.finalize(`**Compaction error:** ${e.message}`);
+                console.error('[compact]', e);
+            } finally {
+                if (activeAbortController === _compactCtl) saveHistory();
+                _tearDownTurn(undefined, _compactCtl);
+            }
+            _focusComposer(input);
+            return { handled: true, text, slashSkill: null };
+        }
+    }
+    return { handled: false, text, slashSkill: _slashSkill };
+}
+
 async function _agentSendReady(container: HTMLElement | null = null): Promise<void> {
     // Another tab may have saved this chat since this one loaded it: take its messages first.
     const _prep = currentPreparation();
@@ -1566,60 +1625,10 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
 
     const _isFirstTurn = chatHistoryLength() === 0;
     // A /skill command names a skill for this turn; the triggers below replace the turn's skill set, so it is added again after them.
-    let _slashSkill: string | null = null;
-    if (rawText.startsWith('/')) {
-        const spaceIdx = rawText.indexOf(' ');
-        const cmd = (spaceIdx === -1 ? rawText.slice(1) : rawText.slice(1, spaceIdx)).toLowerCase();
-        if (cmd === 'model-update') {
-            input.innerHTML = '';
-            autoResizeTextarea(input);
-            showModelUpdateModal?.();
-            return;
-        } else if (cmd === 'loop') {
-            input.innerHTML = '';
-            autoResizeTextarea(input);
-            window.clearInputDraft?.();
-            endPreparation(_prep);
-            runLoopCommand(spaceIdx === -1 ? '' : rawText.slice(spaceIdx + 1));
-            return;
-        } else if (cmd === 'goal') {
-            input.innerHTML = '';
-            autoResizeTextarea(input);
-            window.clearInputDraft?.();
-            endPreparation(_prep);   // this send is over; the goal takes the chat once it has unwound
-            const goalArg = spaceIdx === -1 ? '' : rawText.slice(spaceIdx + 1);
-            setTimeout(() => { void runGoalCommand(goalArg); }, 0);
-            return;
-        } else if (skillsRegistry.has(cmd)) {
-            _slashSkill = cmd;
-            text = spaceIdx === -1 ? `Invoke the /${cmd} skill.` : rawText.slice(spaceIdx + 1).trim();
-        } else if (cmd === 'compact') {
-            input.innerHTML = '';
-            autoResizeTextarea(input);
-            endPreparation(_prep);
-            setAgentStreaming(true);
-            setInputState(false);
-            const _ph: RenderAdapter = workflowMode ? NULL_RENDER_ADAPTER : createResponsePlaceholder(container);
-            setActivePlaceholder(_ph);
-            setActiveAbortController(new AbortController());
-            const ph = activePlaceholder;
-            const _compactCtl = activeAbortController;
-            try {
-                const _compacted = await compactHistory(ph);
-                // Stop during the summary leaves the history as it was: say so (codex R65). The stopped call's snapshot is not put back: a new turn may have added to the history since.
-                if (!_compactCtl?.signal?.aborted) setChatHistory(_compacted);
-                ph.finalize(_compactCtl?.signal?.aborted ? 'Compaction stopped.' : 'Compacted.');
-            } catch (e: any) {
-                ph.finalize(`**Compaction error:** ${e.message}`);
-                console.error('[compact]', e);
-            } finally {
-                if (activeAbortController === _compactCtl) saveHistory();
-                _tearDownTurn(undefined, _compactCtl);
-            }
-            _focusComposer(input);
-            return;
-        }
-    }
+    const _slash = await _runSlashCommand(rawText, text, input, _prep, container);
+    if (_slash.handled) return;
+    text = _slash.text;
+    const _slashSkill = _slash.slashSkill;
 
     // Name the chat now, in parallel with the turn (utility model, fire-and-forget) — waiting
     // for the turn left a long Cowork run labeled "New Chat" until it finished.
