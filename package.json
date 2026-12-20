@@ -37,7 +37,7 @@
     "preview": "vite preview",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && node scripts/typecheck-node-strict.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && node scripts/typecheck-node-strict.mjs && node scripts/typecheck-worker.mjs",
     "probe:headless": "node --experimental-strip-types --loader ./js-to-ts-loader.mjs scripts/headless-probe.mjs",
     "tui": "NODE_NO_WARNINGS=1 npx tsx fg-tui.tsx",
     "docs:dev": "vitepress dev docs",

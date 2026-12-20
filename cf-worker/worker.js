@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * cf-worker/worker.js — FreeGent CORS proxy for GitHub Pages deployments.
  *
@@ -739,6 +740,7 @@ function _hostOk(target) {
 // merge, pull request and Pages endpoints of repos owned by GITHUB_ALLOWED_OWNERS (comma-separated users or orgs;
 // unset = nothing is injected). A repo cannot be deleted, renamed or have its settings, hooks, keys or actions touched.
 const _GH_REPO = '(?:repos/([A-Za-z0-9_.-]+)/[A-Za-z0-9_.-]+)';
+/** @type {Array<[string, RegExp]>} */
 const GITHUB_PATHS = [
     // [method, path regex after the repo segment]
     ['GET',    /^\/(?:git\/(?:blobs|trees|commits|refs|ref|matching-refs|tags)(?:\/.*)?|commits(?:\/[^/]+)?|compare\/.+|branches(?:\/[^/]+)?|contents(?:\/.*)?|pulls(?:\/\d+(?:\/(?:files|commits))?)?|pages(?:\/builds(?:\/latest)?)?|tags|releases)?$/],
