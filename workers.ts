@@ -454,7 +454,7 @@ function _saveRoleForChat(name: string): void {
         if (name && name !== 'director') localStorage.setItem(chatKey.role(id), name);
         else localStorage.removeItem(chatKey.role(id));
         sessionSetChatRole?.(id, name && name !== 'director' ? name : null);
-    } catch {}
+    } catch (e: any) { console.warn('[role] the chat role could not be saved:', e?.message ?? e); }
 }
 /** Select the main role by name. A name that is not in the registry is refused (false) and nothing changes: it used to be accepted,
  *  leave the role null and run the agent with an empty system prompt, with the bad name saved on the chat (TUI report cases 035, 043). */
