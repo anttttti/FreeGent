@@ -1927,6 +1927,88 @@ async function _compactIfNeeded(ctx: TurnCtx, step: number): Promise<{ text: str
     return null;
 }
 
+// The model answered: record the success, log the raw reply, append it to the event log and close the thinking step.
+// Returns the endpoint that answered (a rotation inside withRetry may have changed it), its key, and the reply split into usage / message / request timing.
+function _recordResponse(ctx: TurnCtx, message: any, ep0: any, step: number, thinkTask: any): { ep: any; epKey: string; usage: any; msg: any; reqMeta: { latencyMs: any; ttftMs: any; finishReason: any } } {
+    // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
+    let ep = ctx.activeEndpoint ?? ep0;
+    const _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
+    _endpointNeedsProbe.delete(_epKey);
+    recordSuccess(ctx.activeEndpoint ?? _defaultEndpoint());
+    // Main-agent requests only (workers and utility calls use other paths): feeds the
+    // per-model reliability count used by the Model Priority ranking.
+    recordModelSuccess((ctx.activeEndpoint ?? _defaultEndpoint())?.model);
+    sessionSaveRawMessage?.(activeChatId, {
+        role: 'assistant', kind: 'response', name: _epKey,
+        content: message.content ?? null,
+        ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
+    });
+    const { usage, _maxTokens, _latencyMs, _ttftMs, ...msg } = message as any;
+    ctx._lastMaxTokensSent = _maxTokens ?? 0;
+    // How the request went, for the turn log: total and first-token time, why it ended (finish_reason stays on the message for the checks).
+    const _reqMeta = { latencyMs: _latencyMs, ttftMs: _ttftMs, finishReason: (msg as any).finish_reason ?? null };
+    // Capture raw content for hallucinated-call detection before _stripThinking removes it.
+    if (typeof msg.content === 'string') msg.content = _stripThinking(msg.content) || null;
+    // Event log append: the sole write of the assistant message (a fn-tag model's request
+    // projection drops tool_calls, see fnTagMessages).
+    _evtAppend(ctx._s, 'assistant/message', {
+        turn: ctx._s._evtTurn ?? 0,
+        step,
+        message: { role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}),
+                   // Kept for a model that needs it back (modelNeedsReasoningEcho) and, with "Preserve thinking" on, where the provider is documented to take it (reasoningGoesBack:
+                   // vLLM, and OpenRouter/NVIDIA for the model families listed there). Every other provider gets it stripped from the request, so storing it would only grow the history.
+                   ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (reasoningGoesBack(_epKey) && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
+        ...(usage?.prompt_tokens ? { usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens ?? 0 } } : {}),
+    }, { surfaceOp: 'append' });
+    if (usage?.prompt_tokens) { ctx._lastInputTokens = usage.prompt_tokens; ctx._lastInputHistLen = _histR(ctx._s).length; }
+    // Observe prefix-cache capability: if the response carries cached_tokens > 0,
+    // this endpoint actively caches the KV prefix — persist the fact so init.ts
+    // can gate warmup calls to only these providers (no point priming a cache that
+    // doesn't exist).  Uses the endpoint that actually responded (activeEndpoint),
+    // not the pre-withRetry snapshot, so model-cycling retries are attributed correctly.
+    const _cachedTok = usage?.prompt_tokens_details?.cached_tokens
+                     ?? (usage as any)?.cached_tokens ?? 0;
+    if (_cachedTok > 0) recordCacheCapable(ctx.activeEndpoint ?? _defaultEndpoint());
+    thinkTask.setTokens(
+        usage?.prompt_tokens  ?? usage?.input_tokens,
+        usage?.completion_tokens ?? usage?.output_tokens,
+    );
+    thinkTask.complete(); updateTokenLabel();
+    return { ep, epKey: _epKey, usage, msg, reqMeta: _reqMeta };
+}
+
+// The model wrote its call as text instead of a native tool call: parse it and run it as a real call. Returns the calls to run.
+function _repairPseudoCalls(ctx: TurnCtx, calls: any[], textContent: string, step: number, thinkTask: any): any[] {
+    // Pseudo-call repair: the model wrote its call as text instead of a native tool call. Parse it and run it as a real call, logged as
+    // kind:'<name>_pseudo_call_repaired' for corpus analysis.
+    //  xml: <search_workspace>{…} text (primed by angle-bracket context injection).
+    //  bracket: [[{"name":"…","parameters":{…}}]] (models that do not reliably use native function calling).
+    //  inline: the whole reply is `read_file("x")` or {"tool":"read_file","path":"x"} (glm5.3-flash, 2026-09-29); the text is only the call, so
+    //  history keeps the real call without it and the model then sees itself using native calls.
+    const _repairs: Array<[string, () => Array<{ name: string; args: any }> | null | undefined, boolean]> = [
+        ['xml', () => _repairXmlPseudoCalls(textContent, AGENT_TOOL_NAMES) ?? _repairLongcatPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
+        ['bracket', () => _repairBracketPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
+        ['inline', () => {
+            const order = Object.fromEntries((activeTools?.() ?? []).map((t: any) => [t.name, Object.keys(t.parameters?.properties ?? {})]));
+            return _repairInlinePseudoCalls(textContent, AGENT_TOOL_NAMES, order);
+        }, false],
+    ];
+    for (const [kind, find, keepContent] of _repairs) {
+        if (calls.length) break;
+        const found = find();
+        if (!found) continue;
+        const _synCalls = found.map((c, i) => ({
+            id: `${kind}_${step}_${i}`, type: 'function' as const,
+            function: { name: c.name, arguments: JSON.stringify(c.args) },
+        }));
+        sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
+        thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.map(c => c.name).join(', ')}]\n`, 'warn');
+        _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
+        calls = _synCalls;
+    }
+    return calls;
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2205,50 +2287,9 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         }
         ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = ''; ctx._promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
-        // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
-        ep = ctx.activeEndpoint ?? ep;
-        _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
-        _endpointNeedsProbe.delete(_epKey);
-        recordSuccess(ctx.activeEndpoint ?? _defaultEndpoint());
-        // Main-agent requests only (workers and utility calls use other paths): feeds the
-        // per-model reliability count used by the Model Priority ranking.
-        recordModelSuccess((ctx.activeEndpoint ?? _defaultEndpoint())?.model);
-        sessionSaveRawMessage?.(activeChatId, {
-            role: 'assistant', kind: 'response', name: _epKey,
-            content: message.content ?? null,
-            ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
-        });
-        const { usage, _maxTokens, _latencyMs, _ttftMs, ...msg } = message as any;
-        ctx._lastMaxTokensSent = _maxTokens ?? 0;
-        // How the request went, for the turn log: total and first-token time, why it ended (finish_reason stays on the message for the checks).
-        const _reqMeta = { latencyMs: _latencyMs, ttftMs: _ttftMs, finishReason: (msg as any).finish_reason ?? null };
-        // Capture raw content for hallucinated-call detection before _stripThinking removes it.
-        if (typeof msg.content === 'string') msg.content = _stripThinking(msg.content) || null;
-        // Event log append: the sole write of the assistant message (a fn-tag model's request
-        // projection drops tool_calls, see fnTagMessages).
-        _evtAppend(ctx._s, 'assistant/message', {
-            turn: ctx._s._evtTurn ?? 0,
-            step,
-            message: { role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}),
-                       // Kept for a model that needs it back (modelNeedsReasoningEcho) and, with "Preserve thinking" on, where the provider is documented to take it (reasoningGoesBack:
-                       // vLLM, and OpenRouter/NVIDIA for the model families listed there). Every other provider gets it stripped from the request, so storing it would only grow the history.
-                       ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (reasoningGoesBack(_epKey) && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
-            ...(usage?.prompt_tokens ? { usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens ?? 0 } } : {}),
-        }, { surfaceOp: 'append' });
-        if (usage?.prompt_tokens) { ctx._lastInputTokens = usage.prompt_tokens; ctx._lastInputHistLen = _histR(ctx._s).length; }
-        // Observe prefix-cache capability: if the response carries cached_tokens > 0,
-        // this endpoint actively caches the KV prefix — persist the fact so init.ts
-        // can gate warmup calls to only these providers (no point priming a cache that
-        // doesn't exist).  Uses the endpoint that actually responded (activeEndpoint),
-        // not the pre-withRetry snapshot, so model-cycling retries are attributed correctly.
-        const _cachedTok = usage?.prompt_tokens_details?.cached_tokens
-                         ?? (usage as any)?.cached_tokens ?? 0;
-        if (_cachedTok > 0) recordCacheCapable(ctx.activeEndpoint ?? _defaultEndpoint());
-        thinkTask.setTokens(
-            usage?.prompt_tokens  ?? usage?.input_tokens,
-            usage?.completion_tokens ?? usage?.output_tokens,
-        );
-        thinkTask.complete(); updateTokenLabel();
+        const _rr = _recordResponse(ctx, message, ep, step, thinkTask);
+        ep = _rr.ep; _epKey = _rr.epKey;
+        const { usage, msg, reqMeta: _reqMeta } = _rr;
 
         const rawContent  = msg.content;
         const textContent = typeof rawContent === 'string' ? rawContent
@@ -2258,33 +2299,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
         let calls = message.tool_calls || [];
 
-        // Pseudo-call repair: the model wrote its call as text instead of a native tool call. Parse it and run it as a real call, logged as
-        // kind:'<name>_pseudo_call_repaired' for corpus analysis.
-        //  xml: <search_workspace>{…} text (primed by angle-bracket context injection).
-        //  bracket: [[{"name":"…","parameters":{…}}]] (models that do not reliably use native function calling).
-        //  inline: the whole reply is `read_file("x")` or {"tool":"read_file","path":"x"} (glm5.3-flash, 2026-09-29); the text is only the call, so
-        //  history keeps the real call without it and the model then sees itself using native calls.
-        const _repairs: Array<[string, () => Array<{ name: string; args: any }> | null | undefined, boolean]> = [
-            ['xml', () => _repairXmlPseudoCalls(textContent, AGENT_TOOL_NAMES) ?? _repairLongcatPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
-            ['bracket', () => _repairBracketPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
-            ['inline', () => {
-                const order = Object.fromEntries((activeTools?.() ?? []).map((t: any) => [t.name, Object.keys(t.parameters?.properties ?? {})]));
-                return _repairInlinePseudoCalls(textContent, AGENT_TOOL_NAMES, order);
-            }, false],
-        ];
-        for (const [kind, find, keepContent] of _repairs) {
-            if (calls.length) break;
-            const found = find();
-            if (!found) continue;
-            const _synCalls = found.map((c, i) => ({
-                id: `${kind}_${step}_${i}`, type: 'function' as const,
-                function: { name: c.name, arguments: JSON.stringify(c.args) },
-            }));
-            sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
-            thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.map(c => c.name).join(', ')}]\n`, 'warn');
-            _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
-            calls = _synCalls;
-        }
+        calls = _repairPseudoCalls(ctx, calls, textContent, step, thinkTask);
 
         // Log no-tool-call turns; tool-call turns are logged after _exec with results.
         if (!calls.length) {
