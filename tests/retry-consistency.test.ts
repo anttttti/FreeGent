@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isTransient, _httpErrorFromResponse } from '../retry.js';
-import { _isRateLimit, _isServerError } from '../model-router.js';
+import { _isRateLimit, _isServerError } from '../models/model-router.js';
 
 describe('retry classifier contract', () => {
     const rateLimited = ['HTTP 429: slow down', 'HTTP 402: payment required', 'HTTP 503 unavailable', 'Rate limit reached',
@@ -37,7 +37,7 @@ describe('isProviderSide400', () => {
 
 describe('named waits and plan refusals', () => {
     it('reads a wait from the error text', async () => {
-        const { parseRetryHintMs } = await import('../model-router');
+        const { parseRetryHintMs } = await import('../models/model-router');
         expect(parseRetryHintMs('HTTP 429: ... was reached. Retry after 40s.')).toBe(40_000);
         expect(parseRetryHintMs('Please retry in about 30 seconds.')).toBe(30_000);
         expect(parseRetryHintMs('try again in 2 minutes')).toBe(120_000);
@@ -46,7 +46,7 @@ describe('named waits and plan refusals', () => {
         expect(parseRetryHintMs('Retry after 3 days')).toBeNull();
     });
     it('a short named wait overrides the first-failure one-hour penalty', async () => {
-        const m = await import('../model-router');
+        const m = await import('../models/model-router');
         const ep = { provider: 'vercel', model: 'x/never-succeeded' };
         m._markCooldown(ep, null, new Error('HTTP 429: limit of 5 requests per minute. Retry after 40s.'));
         expect(m.getCooldownRemaining('vercel|x/never-succeeded')).toBe(120);

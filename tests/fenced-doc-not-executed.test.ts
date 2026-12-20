@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 
 const W = window as any;
-beforeAll(async () => { await import('../model-caps.ts'); });
+beforeAll(async () => { await import('../models/model-caps.ts'); });
 
 describe('parseFnTagCalls fenced shell blocks (Format I-b)', () => {
     it('still rescues a bare bash fence', () => {
@@ -33,13 +33,13 @@ describe('a request that says "show, do not run" keeps its shell fence', () => {
         'Give an example snippet, documentation-only',
         'Write the command for the docs, without executing it',
     ])('userForbidsExecution: %s', async (ask) => {
-        const { userForbidsExecution } = await import('../model-caps.ts');
+        const { userForbidsExecution } = await import('../models/model-caps.ts');
         expect(userForbidsExecution(ask)).toBe(true);
         expect(W.parseFnTagCalls(fence, { fenceRescue: !userForbidsExecution(ask) }).tool_calls).toEqual([]);
     });
     it.each(['Count the lines in app.log', 'Run the tests and fix failures', 'list the files, then run them'])(
         'a task request leaves the rescue on: %s', async (ask) => {
-            const { userForbidsExecution } = await import('../model-caps.ts');
+            const { userForbidsExecution } = await import('../models/model-caps.ts');
             expect(userForbidsExecution(ask)).toBe(false);
             expect(W.parseFnTagCalls(fence, { fenceRescue: true }).tool_calls).toHaveLength(1);
         });

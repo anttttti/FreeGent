@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const KEY = 'fg_endpoint_cooldowns';
-const load = async () => { vi.resetModules(); return await import('../model-router.ts'); };
+const load = async () => { vi.resetModules(); return await import('../models/model-router.ts'); };
 
 describe('endpoint cooldowns survive a reload', () => {
     beforeEach(() => { localStorage.clear(); });

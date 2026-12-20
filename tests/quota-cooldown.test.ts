@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { _endpointCooldown, _markCooldown, getCooldownRemaining, isAccountQuotaError, parseQuotaResetMs,
-} from '../model-router.ts';
+} from '../models/model-router.ts';
 import { _httpErrorFromResponse } from '../retry.ts';
 
 const MSG = `HTTP 429: You've used this period's free allowance. Your next rolling 7-day period starts on 20 Oct 2026 at 04:23 UTC. Use the paid model 'deepseek-v4.1-flash' to keep going`;

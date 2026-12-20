@@ -139,7 +139,7 @@ describe('priority arrows move to the top or bottom', () => {
 
 describe('parseParamsB: trillion-scale models (R110-6)', () => {
     it('reads T and trillion as thousands of billions, in descriptions and ids', async () => {
-        const { parseParamsB } = await import('../model-rank-groups.ts');
+        const { parseParamsB } = await import('../models/model-rank-groups.ts');
         expect(parseParamsB('A 1.2T total parameters model', 'x').total).toBe(1200);
         expect(parseParamsB('a 1 trillion parameter model', 'x').total).toBe(1000);
         expect(parseParamsB('', 'kimi-k2-1t').total).toBe(1000);

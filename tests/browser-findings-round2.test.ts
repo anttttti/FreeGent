@@ -85,7 +85,7 @@ describe('approvals and disabled tools', () => {
 
 describe('own-endpoint 503', () => {
     it('is a server error to retry soon, not a rate limit, on a custom endpoint', async () => {
-        const { _isRateLimit } = await import('../model-router.ts');
+        const { _isRateLimit } = await import('../models/model-router.ts');
         expect(_isRateLimit('HTTP 503: busy', { provider: 'custom', model: 'm' })).toBe(false);
         expect(_isRateLimit('HTTP 503: busy', { provider: 'groq', model: 'm' })).toBe(true);
         expect(_isRateLimit('HTTP 429: x', { provider: 'custom', model: 'm' })).toBe(true);

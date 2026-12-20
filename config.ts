@@ -3,7 +3,7 @@
 import { evictOldChatCaches } from './chat-state.js';
 import { buildOAITools } from './tool-schemas.js';
 import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
-import { MODEL_CATALOG_DATA, DEFAULT_MAIN_MODELS_DATA } from './model-catalog.generated.js';
+import { MODEL_CATALOG_DATA, DEFAULT_MAIN_MODELS_DATA } from './models/model-catalog.generated.js';
 import { getChatHistory } from './chat-history.js';
 import { noteCredentialInputs } from './secret-egress.js';
 import { KEYS, roleBodyKey, roleBodyFnKey, roleBodyTplKey } from './storage-keys.js';

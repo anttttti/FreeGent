@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 
 let mod: any;
 beforeAll(async () => {
-    await import('../model-caps.ts'); await import('../step-validator.ts');
+    await import('../models/model-caps.ts'); await import('../step-validator.ts');
     mod = await import('../llm-loops.ts');
 });
 

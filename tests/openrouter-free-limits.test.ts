@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MODEL_CATALOG_DATA } from '../model-catalog.generated.ts';
+import { MODEL_CATALOG_DATA } from '../models/model-catalog.generated.ts';
 
 describe('OpenRouter free models', () => {
     it('all carry the free-tier request limits, so FreeGent throttles them before OpenRouter answers 429 (commit review of 4b4b513)', () => {

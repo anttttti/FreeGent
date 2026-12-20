@@ -8,7 +8,7 @@
   "profiles.ts",
   "config.ts",
   "history-util.ts",
-  "model-caps.ts",
+  "models/model-caps.ts",
   "ast.ts",
   "mcp.ts",
   "browser-tools.ts",
@@ -22,7 +22,7 @@
   "detectors.ts",
   "tool-call-repair.ts",
   "history.ts",
-  "model-router.ts",
+  "models/model-router.ts",
   "stream-decode.ts",
   "retry.ts",
   "turn-protocol.ts",
@@ -41,7 +41,7 @@
   "chat-attachments.ts",
   "agent-core.ts",
   "settings-ui.ts",
-  "model-update.ts",
+  "models/model-update.ts",
   "skills.ts",
   "tasks.ts",
   "editor.ts",
@@ -59,7 +59,7 @@
   "init.ts"
  ],
  "headless": [
-  "model-caps.ts",
+  "models/model-caps.ts",
   "ast.ts",
   "history-util.ts",
   "fetch-blacklist.ts",
@@ -72,7 +72,7 @@
   "detectors.ts",
   "tool-call-repair.ts",
   "history.ts",
-  "model-router.ts",
+  "models/model-router.ts",
   "stream-decode.ts",
   "retry.ts",
   "turn-protocol.ts",
@@ -100,7 +100,7 @@
   "session-store.ts",
   "tools.ts",
   "workers.ts",
-  "model-caps.ts",
+  "models/model-caps.ts",
   "tool-schemas.ts",
   "mcp.ts",
   "browser-tools.ts",
@@ -111,7 +111,7 @@
   "detectors.ts",
   "tool-call-repair.ts",
   "history.ts",
-  "model-router.ts",
+  "models/model-router.ts",
   "stream-decode.ts",
   "retry.ts",
   "deep-research.ts",
@@ -357,26 +357,6 @@
    "mcpToolSpecs",
    "saveMcpServers",
    "setMcpToolEnabled"
-  ],
-  "model-caps.ts": [
-   "clearLearnedToolFormats",
-   "getModelToolFormat",
-   "isToolsRejectedError",
-   "parseFnTagCalls",
-   "recordToolFormat"
-  ],
-  "model-router.ts": [
-   "_isRateLimit",
-   "_switchToFreeModel",
-   "_takesTools",
-   "firstFreeEndpoint",
-   "getCooldownRemaining",
-   "oaiEndpoint",
-   "specToEndpoint",
-   "utilityEndpoint"
-  ],
-  "model-update.ts": [
-   "showModelUpdateModal"
   ],
   "nudge-emitter.ts": [
    "emitNudge"
@@ -657,6 +637,26 @@
   ],
   "git/git-ui.ts": [
    "openGitPanel"
+  ],
+  "models/model-caps.ts": [
+   "clearLearnedToolFormats",
+   "getModelToolFormat",
+   "isToolsRejectedError",
+   "parseFnTagCalls",
+   "recordToolFormat"
+  ],
+  "models/model-router.ts": [
+   "_isRateLimit",
+   "_switchToFreeModel",
+   "_takesTools",
+   "firstFreeEndpoint",
+   "getCooldownRemaining",
+   "oaiEndpoint",
+   "specToEndpoint",
+   "utilityEndpoint"
+  ],
+  "models/model-update.ts": [
+   "showModelUpdateModal"
   ]
  }
 }

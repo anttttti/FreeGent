@@ -1,5 +1,5 @@
 import {it,beforeAll,expect} from 'vitest';
-import {oaiEndpoint} from '../../model-router.ts';
+import {oaiEndpoint} from '../../models/model-router.ts';
 import {makeReplayFetch} from '../../tests/replay-harness.ts';
 const W=window as any;
 beforeAll(async()=>{await import('../../llm-loops.ts')});

@@ -10,7 +10,7 @@ import {
     _isRateLimit, _isServerError,
     recordSuccess,
     knownLimitWaitMs, recordRequest,
-} from '../model-router.ts';
+} from '../models/model-router.ts';
 
 // getActiveMainModelList/saveMainModelList are plain globals from config.ts (loaded into
 // window by tests/setup.js), not exports of model-router.ts — see its no-import module header.
@@ -215,7 +215,7 @@ describe('known limits are counted across tabs', () => {
         globalThis.getAllModels = () => models;
         const ep = { provider: 'tabprov', model: 't' };
         recordRequest(ep);
-        const other = await import('../model-router.ts?other-tab');
+        const other = await import('../models/model-router.ts?other-tab');
         expect(other.knownLimitWaitMs(ep)).toBeGreaterThan(50_000);
     });
 });

@@ -1,7 +1,7 @@
 // Long-context conversation results (model ladder → generated model-ladder.ts) reach the ranking prompt and the update modal
 // through ladder-info.ts: best result over the providers serving a model, one summary line.
 import { describe, it, expect, beforeAll } from 'vitest';
-import { MODEL_LADDER, MODEL_LADDER_DATE, type LadderResult } from '../model-ladder.ts';
+import { MODEL_LADDER, MODEL_LADDER_DATE, type LadderResult } from '../models/model-ladder.ts';
 import { bestLadder, formatLadder } from '../ladder-info.ts';
 
 const W = window as any;

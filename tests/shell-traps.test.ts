@@ -3,7 +3,7 @@
 //   * an inline `python3 -c "..."` / heredoc whose quoting the model rewrites again and again.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { pseudoToolInShell, inlineScriptSyntaxFailure, _updateEnvFailureDetector, INLINE_SCRIPT_SIG } from '../detectors.ts';
-import { _knownToolNames } from '../model-caps.ts';
+import { _knownToolNames } from '../models/model-caps.ts';
 
 const W: any = window;
 beforeAll(async () => { await import('../tools.ts'); });

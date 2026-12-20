@@ -38,7 +38,7 @@ import { combineSignals } from './abort.js';
 import { isTaskPath, isTaskFile, isScratchTask, canonTaskStatus, isLedgerPath, TASK_STATUSES, keepTaskFrontMatter } from './task-status.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { rootPageOf, destructiveGitReason, pseudoToolInShell, doubledBackslashGrowth, overEscapedRegexLiterals, escapedLineBreaks, unescapeOnce } from './detectors.js';
-import { _knownToolNames } from './model-caps.js';
+import { _knownToolNames } from './models/model-caps.js';
 import { rmLang, rmSymbols } from './repo-map-symbols.js';
 import { taskPolicy } from './task-policy.js';
 import { checkSyntax, syntaxCheckable } from './syntax-check.js';

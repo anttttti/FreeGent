@@ -1,6 +1,6 @@
 // ladder-info.ts — reads the generated model-ladder.ts (long-context conversation results of the model ladder) for the
 // model ranking prompt (settings-ui.ts) and the model update modal (model-update.ts).
-import { MODEL_LADDER, MODEL_LADDER_DATE, type LadderResult } from './model-ladder.js';
+import { MODEL_LADDER, MODEL_LADDER_DATE, type LadderResult } from './models/model-ladder.js';
 
 const _acc = (r: LadderResult) => (r.attempted ? r.correct / r.attempted : 0);
 

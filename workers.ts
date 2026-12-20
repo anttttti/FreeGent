@@ -18,7 +18,7 @@ import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDe
 import { validateOutput } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
 import { sleepInterruptible, withRetry, _makeOAIRetryHandler, isModelGone, parseContextOverflow, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, responseCutOff } from './retry.js';
-import { getCooldownRemaining, oaiEndpoint, recordSuccess, specToEndpoint, modelFriendlyName, resolveWorkerModelSpec, _nextRotationSpec, singleRequestPerEndpoint, firstFreeEndpoint } from './model-router.js';
+import { getCooldownRemaining, oaiEndpoint, recordSuccess, specToEndpoint, modelFriendlyName, resolveWorkerModelSpec, _nextRotationSpec, singleRequestPerEndpoint, firstFreeEndpoint } from './models/model-router.js';
 import { _normPath, truncateResultForHistory, repairHistoryArray } from './history.js';
 import { isRealUserMessage, stripInjected } from './history-util.js';
 import { repairAllToolCalls } from './tool-call-repair.js';

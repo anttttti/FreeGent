@@ -1,6 +1,6 @@
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {getContextThreshold,getOAIContextTokens} from '../../config.ts';
-import {oaiEndpoint} from '../../model-router.ts';
+import {oaiEndpoint} from '../../models/model-router.ts';
 import {makeReplayFetch} from '../../tests/replay-harness.ts';
 const W=window as any,observations:any[]=[];
 beforeAll(async()=>{await import('../../llm-loops.ts')});

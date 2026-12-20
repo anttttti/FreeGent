@@ -9,7 +9,7 @@
 import './tui/tui-env.js';
 import { detectProviderEnv, loadDotenv } from './dotenv.js';
 import { setup, dom, saveProfile, PROFILE_PATH, listWorkspaceSessions, resumeSession, recentWorkspaceInputs } from './headless-runner.js';
-import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './model-router.js';
+import { isCacheCapable, oaiEndpoint, _markFlatCooldown } from './models/model-router.js';
 import { installPassHeader, installPrivacyGuard, tuiRouted } from './proxy.js';
 import { parsePrivacyLevel } from './privacy.js';
 import { loadCfWorkerKeys, getDefaultMainModelList } from './config.js';

@@ -1,5 +1,5 @@
 import {beforeAll,afterAll,it,expect,vi} from 'vitest';
-import {recordToolFormat} from '../../model-caps.ts';
+import {recordToolFormat} from '../../models/model-caps.ts';
 import {NULL_TASK_HANDLE} from '../../render-adapter.ts';
 const W=window as any,observations:any[]=[];
 beforeAll(async()=>{await import('../../llm-loops.ts');await import('../../step-validator.ts')});

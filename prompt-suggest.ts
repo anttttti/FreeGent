@@ -1,7 +1,7 @@
 import { getChatList } from './chat-state.js';
 import { activeHistory, stripInjected } from './history-util.js';
 import { NULL_TASK_HANDLE } from './render-adapter.js';
-import { _markCooldown } from './model-router.js';
+import { _markCooldown } from './models/model-router.js';
 // prompt-suggest.ts — post-turn prompt suggestion ("what would the user type next").
 // Uses callLLMComplete (the shared LLM router) — handles endpoint selection, cooldown,
 // model rotation, and retry exactly like all other background LLM calls in the codebase.

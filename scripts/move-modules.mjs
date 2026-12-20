@@ -20,15 +20,18 @@ const trackedSet = new Set(tracked);
 for (const f of files) if (!trackedSet.has(f)) { console.error(`${f} is not a tracked root file`); process.exit(2); }
 const moved = new Map(files.map(f => [f, posix.join(dest, posix.basename(f))]));   // old path -> new path
 const textFile = f => /\.(ts|tsx|js|mjs|cjs|html|json|yml|yaml|sh)$/.test(f) && !f.startsWith('bench/') && !f.startsWith('notes/') && !f.endsWith('package-lock.json') && !f.startsWith('node_modules/');
-const resolveTarget = (fromDir, spec) => {   // existing tracked file a relative specifier means, or null
-  const t = posix.normalize(posix.join(fromDir, spec));
-  for (const c of [t, t.replace(/\.js$/, '.ts'), t.replace(/\.js$/, '.tsx'), t.replace(/\.mjs$/, '.mts')]) if (trackedSet.has(c)) return c;
+const resolveTarget = (fromDir, spec) => {   // existing tracked file a relative specifier means (a ?query is ignored; no extension is tried as .ts and .tsx), or null
+  const t = posix.normalize(posix.join(fromDir, spec.replace(/\?.*$/, '')));
+  for (const c of [t, t.replace(/\.js$/, '.ts'), t.replace(/\.js$/, '.tsx'), t.replace(/\.mjs$/, '.mts'), t + '.ts', t + '.tsx']) if (trackedSet.has(c)) return c;
   return null;
 };
-const withSpelling = (spec, oldTarget, newTarget, fromNewDir) => {   // the new specifier: same extension spelling as before
-  const oldExt = /\.[a-z]+$/.exec(spec)?.[0] ?? '', realExt = /\.[a-z]+$/.exec(oldTarget)[0];
-  let np = newTarget; if (oldExt && oldExt !== realExt) np = newTarget.replace(/\.[a-z]+$/, oldExt);
-  let r = posix.relative(fromNewDir, np); if (!r.startsWith('.')) r = './' + r; return r;
+const withSpelling = (spec, oldTarget, newTarget, fromNewDir) => {   // the new specifier: same extension spelling and ?query as before
+  const query = /\?.*$/.exec(spec)?.[0] ?? '', bare = spec.replace(/\?.*$/, '');
+  const base = posix.basename(oldTarget).replace(/\.[a-z]+$/, '');   // the file name without its extension
+  const spelled = posix.basename(bare);
+  const oldExt = spelled.startsWith(base) ? spelled.slice(base.length) : '';   // '' (extensionless), '.js' or '.ts'
+  const np = newTarget.replace(/\.[a-z]+$/, oldExt);
+  let r = posix.relative(fromNewDir, np); if (!r.startsWith('.')) r = './' + r; return r + query;
 };
 const changes = [];
 const rewritten = new Map();

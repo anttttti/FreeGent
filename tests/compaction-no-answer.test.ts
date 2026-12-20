@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 const models = vi.hoisted(() => ({ list: [] as string[] }));
 vi.mock('../config.js', async (orig) => ({ ...(await orig<any>()), getActiveMainModelList: () => models.list }));
-vi.mock('../model-router.js', async (orig) => ({ ...(await orig<any>()), specToEndpoint: (spec: string) => { const [provider, model] = spec.split('|'); return { provider, model, url: `https://${provider}.test/${model}` }; } }));
+vi.mock('../models/model-router.js', async (orig) => ({ ...(await orig<any>()), specToEndpoint: (spec: string) => { const [provider, model] = spec.split('|'); return { provider, model, url: `https://${provider}.test/${model}` }; } }));
 import { _makeCompactRetryHandler } from '../llm-shared';
 
 const at = (spec: string) => { const [provider, model] = spec.split('|'); return { provider, model, url: `https://${provider}.test/${model}` }; };

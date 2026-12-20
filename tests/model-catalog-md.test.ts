@@ -10,7 +10,7 @@ const table = (...rows: string[]) => ['## Prov (`prov`)', '', '| Model | Name | 
 
 describe('the model files', () => {
     it('model-catalog.generated.ts is what the markdown files produce (run `npm run models:build`)', () => {
-        expect(readFileSync('model-catalog.generated.ts', 'utf8')).toBe(generate());
+        expect(readFileSync('models/model-catalog.generated.ts', 'utf8')).toBe(generate());
     });
     it('every default entry is a catalog model, and nothing is listed twice', () => {
         const cat = parseCatalog(readFileSync('docs/models/catalog.md', 'utf8'));

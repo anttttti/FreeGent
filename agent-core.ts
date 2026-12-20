@@ -5,7 +5,7 @@ import { pruneConvoLogFrom } from './convo-log.js';
 import { getChatList, reloadChatIfChangedElsewhere, autoNameChat, saveChatList, updateChatNameBar, updateRailRecentChats, chatChangedElsewhere } from './chat-state.js';
 import { getPendingAttachments, restoreFileAttachment, addWorkspaceAttachment, clearImageAttachments, addImageAttachment, _fileIcon, readAttachmentsInto, addFileAttachment, _fmtSz, _audioFmt, _LANG_MAP, warnAttachmentSendBusy } from './chat-attachments.js';
 import { sessionDeleteCheckpointAttachments, sessionHas, sessionSaveCheckpointAttachments, sessionLoadCheckpointAttachments, sessionPruneRawFrom } from './session-store.js';
-import { modelFriendlyName } from './model-router.js';
+import { modelFriendlyName } from './models/model-router.js';
 import { repairOAIHistory } from './history.js';
 import { getChatHistory, chatHistoryLength, setChatHistory, appendChatMessage, dropTrailingUserMessage, takeDroppedUserMessage } from './chat-history.js';
 import { beginPreparation, endPreparation, cancelPreparation, currentPreparation, preparing, type Preparation } from './turn-owner.js';

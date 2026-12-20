@@ -3,10 +3,10 @@ import { workflowMode, activeChatId, activeAbortController, setPendingAgentsCont
 import { type RenderAdapter } from './render-adapter.js';
 import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse, _CLIENT_ERROR_RE, CUSTOM_CLIENT_ERROR_ATTEMPTS } from './retry.js';
 import { knownLimitWaitMs, _unavailableMs, recordRequest, getCooldownRemaining, specToEndpoint, _isCoolingDown, modelFriendlyName, withEndpointSlot, recordSuccess,
-         firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './model-router.js';
+         firstFreeEndpoint, _defaultEndpoint, _markCooldown, _markFlatCooldown, _isRateLimit, _isServerError, _isNoAnswer, isNetworkError, NO_ANSWER_ROTATIONS } from './models/model-router.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload, buildRequestMessages, isCustomEndpoint, fnTagMessages, modelRefusesImages, stripImageParts } from './payload-builder.js';
-import { getModelToolFormat } from './model-caps.js';
+import { getModelToolFormat } from './models/model-caps.js';
 import { buildOAITools } from './tool-schemas.js';
 import { estimateTokens, getOAIContextTokens, getEndpointContextTokens, getSamplingParams, getActiveMainModelList, getMainModelList, getLocalApiProxy, getAgentProactiveCompact, getAgentCompactAt, getAgentCompactTokens, getPreserveThinking } from './config.js';
 import { sessionCompactHistory } from './session-store.js';

@@ -1,6 +1,6 @@
 import { NULL_TASK_HANDLE } from '../render-adapter.ts';
-import { showModelUpdateModal } from '../model-update.ts';
-import { modelPageUrl } from '../model-page-url.ts';
+import { showModelUpdateModal } from '../models/model-update.ts';
+import { modelPageUrl } from '../models/model-page-url.ts';
 import { stripThinkingFields } from '../payload-builder.ts';
 
 const W = window as any;

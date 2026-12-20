@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { withEndpointSlot } from '../model-router.ts';
+import { withEndpointSlot } from '../models/model-router.ts';
 
 const A = { provider: 'google', model: 'a' }, B = { provider: 'google', model: 'b' };
 afterEach(() => { delete (globalThis as any).getSingleRequestPerEndpoint; });

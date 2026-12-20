@@ -2,7 +2,7 @@
 // form reached the tool with empty arguments ("path is required"). Self-analysis task P6, which four agent runs did not fix.
 import { it, expect, beforeAll } from 'vitest';
 const W = window as any;
-beforeAll(async () => { await import('../model-caps.ts'); });
+beforeAll(async () => { await import('../models/model-caps.ts'); });
 const calls = (t: string) => W.parseFnTagCalls(t).tool_calls.map((c: any) => [c.function.name, JSON.parse(c.function.arguments)]);
 
 it('the attribute form keeps its arguments, with either quote, and multi-line values intact', () => {

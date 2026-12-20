@@ -1,6 +1,6 @@
 import {beforeAll,afterAll,it,expect,vi} from 'vitest';
 import {setChatHistory,getChatHistory,chatSession} from '../../chat-history.ts';
-import {recordToolFormat} from '../../model-caps.ts';
+import {recordToolFormat} from '../../models/model-caps.ts';
 const W=window as any,observations:any[]=[];
 beforeAll(async()=>{await import('../../llm-loops.ts')});
 it.each(['openai','fn-tag'] as const)('%s request retains executed command identity',async format=>{

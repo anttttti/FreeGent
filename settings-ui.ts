@@ -13,14 +13,14 @@ import { getPrivacyLevel, setPrivacyLevel, parsePrivacyLevel, PRIVACY_LABELS, PR
 import { rangeOf, THINKING_LEVELS, THINKING_LEVEL_LABELS } from './settings-defs.js';
 import { addableMainModelSpecs, addMainModel, moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, samplingRangeError, pyodideStatus, prefetchGeoCache, startPyodide, isServerKeyPlaceholder, updateModelLabel, getGeminiKey, getGroqKey, getNvidiaKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getTokenRouterKey, getVultrKey, getNousKey, getSandboxProvider, getSearchProvider, getTavilyKey, getHFKey, getSearchProxy, getBraveKey, getGithubToken, getStackExchangeKey, getAgentCompactTokens, getTemperature, getTopP, getTopK, getMinP, getPresencePenalty, getRepetitionPenalty, getThinkingLevel, fillMissingReleased, entryNeedsNoKey, getCustomModels, saveCustomModels, hideBuiltinModel, saveMainModelList, modelChoiceUsable, saveImageModel, saveAudioModel, saveVideoModel, getModelSuccessCounts, canonicalModelId, getHiddenModels, getImageModel, getAudioModel, getVideoModel, getAllModelsForMedia, textModelChoices, saveWorkerModel, saveUtilityModel, getWorkerModel, getEffectiveWorkerModel, getUtilityModel, getEffectiveUtilityModel, getContextThreshold, getAgentToolTruncation, getAgentMaxToolResult, getDirectorMaxToolResult, getAgentProactiveCompact, getAgentCompactAt, getAgentConcisePrompts, getAgentMaxSteps, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getAgentRoleModelRouting, getEndpointRotation, getRotationStepN, getAgentReviewLogs, getRunnerMaxContinues, getQaEnabled, getQaAcceptanceReview, getQaTestRunner, getQaPageCheck, getQaRegressionGuard, getQaReworkLimit, getEditReviewEnabled, getIntentValidation, getAgentPromptTemplate, isRoleEnabled, disabledRoles, skillsRegistry, getRoleBodyFn, getRoleBody, setRoleBody, setRoleBodyFn, isToolActive } from './config.js';
 import { resetSandbox, sandboxPolicyStale } from './exec-sandbox-host.js';
-import { clearAllCooldowns, modelFriendlyName, firstFreeEndpoint } from './model-router.js';
+import { clearAllCooldowns, modelFriendlyName, firstFreeEndpoint } from './models/model-router.js';
 import { fmtDelay } from './retry.js';
 import { bestLadder, formatLadder, MODEL_LADDER_DATE } from './ladder-info.js';
 import { renderRoleTemplate } from './role-template.js';
 import { getRoleBodyTpl, setRoleBodyTpl } from './config.js';
-import { parseParamsB, buildModelRankGroups, sortModelRankGroupsNewestFirst, type ModelRankGroup } from './model-rank-groups.js';
+import { parseParamsB, buildModelRankGroups, sortModelRankGroupsNewestFirst, type ModelRankGroup } from './models/model-rank-groups.js';
 export { parseParamsB, buildModelRankGroups, sortModelRankGroupsNewestFirst, type ModelRankGroup };
-import { modelPageUrl as _modelPageUrl } from './model-page-url.js';
+import { modelPageUrl as _modelPageUrl } from './models/model-page-url.js';
 import { detectEndpoint, detectAll, LOCAL_ENDPOINT_PRESETS, type DetectResult } from './endpoint-detect.js';
 import { FG_VERSION, FG_VERSION_URL } from './build-info.js';
 // settings-ui.js — FreeGent: settings modal, populateSettingsForm, header model displays

@@ -2,7 +2,7 @@
 // until the task's wall clock ends; (2) a cloud endpoint that refuses with HTTP 403 repeatedly is
 // skipped for a long while when there is somewhere to go.
 import { _makeOAIRetryHandler, SAME_ENDPOINT_WAIT_LIMIT_MS } from '../retry.ts';
-import { REFUSAL_LIMIT, _isCoolingDown, recordSuccess, getCooldownRemaining, isNetworkError } from '../model-router.ts';
+import { REFUSAL_LIMIT, _isCoolingDown, recordSuccess, getCooldownRemaining, isNetworkError } from '../models/model-router.ts';
 
 function handler(ep: any, extra: any = {}) {
     let cur = ep;
@@ -211,7 +211,7 @@ describe('requests that never get an answer', () => {
     const key = (e: any) => `${e.provider}|${e.model}`;
 
     it('try every model in the list, then back off', async () => {
-        const { NO_ANSWER_ROTATIONS } = await import('../model-router.ts');
+        const { NO_ANSWER_ROTATIONS } = await import('../models/model-router.ts');
         const list = Array.from({ length: 8 }, (_, i) => `kilo|walk-${i}`);
         useList(list);
         const { h, notes, ep } = handler(at(list[0]));
@@ -277,7 +277,7 @@ describe('bare transport and overload wordings (no HTTP status)', () => {
 
 describe('every model cooling', () => {
     it('moves on to the one that comes free first instead of re-sending to the failed one', async () => {
-        const { _markExactCooldown } = await import('../model-router.ts');
+        const { _markExactCooldown } = await import('../models/model-router.ts');
         (window as any).getActiveMainModelList = () => ['kilo|cool-a', 'kilo|cool-b', 'kilo|cool-c'];
         _markExactCooldown({ provider: 'kilo', model: 'cool-b' }, 90_000);
         _markExactCooldown({ provider: 'kilo', model: 'cool-c' }, 20_000);
@@ -365,7 +365,7 @@ describe('rotation and the tool-call format', () => {
 // A page opened without #fg_token gets a 401 for every model request: read as the model failing, it cooled the whole list and hid the message.
 describe('the dev server refusing its access token', () => {
     it('is no server error, no rate limit and not retried', async () => {
-        const { _isServerError, _isRateLimit } = await import('../model-router.ts');
+        const { _isServerError, _isRateLimit } = await import('../models/model-router.ts');
         const { isTransient } = await import('../retry.ts');
         for (const m of ['[groq|x] HTTP 401: Missing or wrong FreeGent token. Open the URL printed by the dev server (it includes #fg_token=…).', '[groq|x] HTTP 429: Too many failed token attempts']) {
             expect(_isServerError(m), m).toBe(false);

@@ -2,7 +2,7 @@
 // reply FreeGent can read, i.e. Ollama's OpenAI-compatible /v1/chat/completions, not the native /api/chat.
 const W = globalThis as any;
 let router: any;
-beforeAll(async () => { await import('../config.ts'); router = await import('../model-router.ts'); });
+beforeAll(async () => { await import('../config.ts'); router = await import('../models/model-router.ts'); });
 beforeEach(() => localStorage.clear());
 
 const endpointFor = (url: string, apiFormat?: string) => {

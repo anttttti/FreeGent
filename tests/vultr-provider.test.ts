@@ -1,4 +1,4 @@
-import { modelPageUrl } from '../model-page-url.ts';
+import { modelPageUrl } from '../models/model-page-url.ts';
 
 const W = window as any;
 const SPEC = 'vultr|qwen3.8-flash-next:free';

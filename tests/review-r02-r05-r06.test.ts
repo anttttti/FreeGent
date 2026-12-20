@@ -24,7 +24,7 @@ describe('R02: runner task label is text, not HTML', () => {
 describe('R05: an expired negative tool format is renewed', () => {
     beforeEach(() => { localStorage.clear(); vi.useRealTimers(); });
     it('re-learns none after the TTL', async () => {
-        const { recordToolFormat, getModelToolFormat } = await import('../model-caps.ts');
+        const { recordToolFormat, getModelToolFormat } = await import('../models/model-caps.ts');
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-01-01'));
         recordToolFormat('p', 'm', 'none');

@@ -80,7 +80,7 @@ describe('keyword-added tools and the role gate (R430)', () => {
 
 describe('learned no-tools result and a model list edit (R546)', () => {
     it('saving the custom model list forgets a learned "none" for custom endpoints only', async () => {
-        await import('../model-caps.ts'); await import('../config.ts');
+        await import('../models/model-caps.ts'); await import('../config.ts');
         W.recordToolFormat('custom', 'my-model', 'none');
         W.recordToolFormat('openrouter', 'some/model', 'none');
         expect(W.getModelToolFormat('custom', 'my-model')).toBe('none');

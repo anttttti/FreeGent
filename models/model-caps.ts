@@ -5,9 +5,9 @@
 //   'openai'  — standard JSON tool_calls delta (OpenAI function-calling spec)
 //   'fn-tag'  — <function=name>{"arg":"val"}</function> inline in content
 //   'none'    — model doesn't support tool calling; send no schema
-import { mcpToolNames } from './mcp.js';
-import { KEYS } from './storage-keys.js';
-import { ALL_TOOL_NAMES } from './tool-effects.js';
+import { mcpToolNames } from '../mcp.js';
+import { KEYS } from '../storage-keys.js';
+import { ALL_TOOL_NAMES } from '../tool-effects.js';
 
 const _TOOL_FORMATS = {
     // NVIDIA NIM — Nemotron models: thinking-focused, no function calling

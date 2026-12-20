@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showModelUpdateModal } from '../model-update.ts';
+import { showModelUpdateModal } from '../models/model-update.ts';
 
 const W = window as any;
 const removed = 'openrouter|nvidia/nemotron-3.5-super-vl:free';

@@ -61,7 +61,7 @@ describe('F6 privacy', () => {
 
 describe('F7 own-endpoint cooldown', () => {
     it('a custom endpoint 429 with no prior success is not penalised for an hour', async () => {
-        const m: any = await import('../model-router.ts');
+        const m: any = await import('../models/model-router.ts');
         const ep = { provider: 'custom', model: 'f7-test' };
         m._markCooldown(ep);
         const until = m._endpointCooldown.get('custom|f7-test');

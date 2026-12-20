@@ -25,7 +25,7 @@ import { dom } from '../headless-runner.js';
 import { KEYS } from '../storage-keys.js';
 import { addableMainModelSpecs, addMainModel, getActiveMainModelList, getMainModelList, getPausedMainModels, loadCfWorkerKeys,
     moveMainModels, removeMainModel, resetModelSelections, setMainModelPaused, specBlockedByPrivacy, specHasKey, getToolApproval, getThinkingLevel } from '../config.js';
-import { getCooldownRemaining, modelFriendlyName } from '../model-router.js';
+import { getCooldownRemaining, modelFriendlyName } from '../models/model-router.js';
 import { layoutWindow, lazyHeights, wrapRows, cursorWindow, stripControls } from '../log-layout.js';
 import { prevBoundary, nextBoundary, deleteBackward, deleteForward } from '../input-edit.js';
 import { SETTINGS_DEF, keyedFields, numberFieldError, expandCount, RAW_COUNT_KEYS, type FieldDef } from '../panel-defs.js';

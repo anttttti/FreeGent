@@ -9,7 +9,7 @@ import { pushHistory, historyOf } from './history-helpers.ts';
 
 const W = window as any;
 beforeAll(async () => {
-    await import('../model-caps.ts');
+    await import('../models/model-caps.ts');
     await import('../llm-loops.ts');
     await import('../step-validator.ts');
 });

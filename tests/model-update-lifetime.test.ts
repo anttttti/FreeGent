@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { showModelUpdateModal } from '../model-update.ts';
+import { showModelUpdateModal } from '../models/model-update.ts';
 const W = window as any;
 const deferred = <T>() => { let resolve!: (v: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; };
 beforeEach(() => { localStorage.clear(); document.body.innerHTML = ''; });

@@ -31,7 +31,7 @@ import { NodeSqliteAdapter } from './node-sqlite-adapter.js';
 // (evaluated in dom.window context below) can access them as free variables.
 import { createSession, setCurrentUserIntent } from './state.js';
 import { getDefaultMainModelList, getMainModelList } from './config.js';
-import './model-caps.js';
+import './models/model-caps.js';
 import './ast.js';
 import './history-util.js';
 import './fetch-blacklist.js';
@@ -48,7 +48,7 @@ import './payload-builder.js';
 import './detectors.js';
 import './tool-call-repair.js';
 import './history.js';
-import './model-router.js';
+import './models/model-router.js';
 import './stream-decode.js';
 import './retry.js';
 import './turn-protocol.js';

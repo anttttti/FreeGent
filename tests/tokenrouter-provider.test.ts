@@ -1,4 +1,4 @@
-import { modelPageUrl } from '../model-page-url.ts';
+import { modelPageUrl } from '../models/model-page-url.ts';
 
 const W = window as any;
 const SPEC = 'tokenrouter|deepseek/deepseek-v4.1-flash-1214-free';

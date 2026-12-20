@@ -25,7 +25,7 @@
   "retryDelay",
   "withRetry"
  ],
- "model-router.ts": [
+ "models/model-router.ts": [
   "NO_ANSWER_ROTATIONS",
   "RATE_LIMIT_MAX_MS",
   "RATE_LIMIT_PENALTY_MS",

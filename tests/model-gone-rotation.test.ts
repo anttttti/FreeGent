@@ -2,7 +2,7 @@
 // while the rest of the model pool worked. withRetry treats "does not exist" as a permanent configuration error and threw before
 // the retry handler (which pauses a dead cloud model and rotates to the next one) ever ran.
 import { withRetry, isModelGone, _makeOAIRetryHandler } from '../retry.ts';
-import { specToEndpoint } from '../model-router.ts';
+import { specToEndpoint } from '../models/model-router.ts';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

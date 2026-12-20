@@ -1,7 +1,7 @@
 // model-rank-groups.ts — the model ranking data: parameter counts from a description or id, and the catalog entries grouped by canonical model id with their merged features
 // (context, tools, thinking, release, benchmarks, ladder). Moved out of settings-ui.ts (2026-12-15 deep review §1.2); settings-ui.ts re-exports these names.
-import { canonicalModelId } from './config.js';
-import { bestLadder, formatLadder } from './ladder-info.js';
+import { canonicalModelId } from '../config.js';
+import { bestLadder, formatLadder } from '../ladder-info.js';
 
 // ── Model ranking helpers ─────────────────────────────────────────────────
 // Total/active parameter counts (billions) from a model description or id:

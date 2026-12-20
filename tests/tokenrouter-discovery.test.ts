@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { showModelUpdateModal } from '../model-update.ts';
+import { showModelUpdateModal } from '../models/model-update.ts';
 // TokenRouter's /models has no prices: the "-free" / ":free" ids are the free models (checked 2026-12-18), and without a key nothing is fetched.
 beforeEach(() => { localStorage.clear(); document.body.innerHTML = ''; });
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); document.body.innerHTML = ''; });

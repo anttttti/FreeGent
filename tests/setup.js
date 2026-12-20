@@ -31,7 +31,7 @@ await import('../tools.ts');
 // as a real module (after config.ts eval: its top level calls getAgentConcisePrompts()).
 await import('../workers.ts');
 // model-caps.ts: parseFnTagCalls, getModelToolFormat
-await import('../model-caps.ts');
+await import('../models/model-caps.ts');
 // tool-schemas.ts: _hasBashOrCode, buildOAITools, buildGeminiTools, activeTools
 await import('../tool-schemas.ts');
 // mcp.ts: MCP server registry, mcpToolSpecs, executeMcpTool, callMCPTool
@@ -53,7 +53,7 @@ await import('../tool-call-repair.ts');
 // history.ts: truncateResultForHistory, pruneSessionHistory, repairHistoryArray, _normPath
 await import('../history.ts');
 // model-router.ts: specToEndpoint, cooldowns, modelFriendlyName, resolveWorkerModelSpec
-await import('../model-router.ts');
+await import('../models/model-router.ts');
 // stream-decode.ts: readSSE, streamOAICompat, nonStreamOAICompat, streamGeminiSSE
 await import('../stream-decode.ts');
 // retry.ts: withRetry, isTransient, retry handlers, _parseRetryAfter

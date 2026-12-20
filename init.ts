@@ -13,7 +13,7 @@ import { initIDBSession } from './idb-session-adapter.js';
 import { buildOAITools } from './tool-schemas.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { buildChatPayload } from './payload-builder.js';
-import { isCacheCapable, _markFlatCooldown } from './model-router.js';
+import { isCacheCapable, _markFlatCooldown } from './models/model-router.js';
 import { sanitizePastedHtml } from './paste-sanitize.js';
 import { installFetchPipeline } from './fetch-pipeline.js';
 import { getPrivacyLevel } from './privacy.js';

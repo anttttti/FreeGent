@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'model-catalog.generated.ts');
+const OUT = join(ROOT, 'models/model-catalog.generated.ts');
 const unesc = (t) => t.replace(/&#123;/g, '{').replace(/&#124;/g, '|').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const COLUMNS = ['Model', 'Name', 'Released', 'Context', 'Params', 'Input', 'Tools', 'Thinking', 'Limits', 'Notes'];
 const MEDIA = new Set(['text', 'image']);
@@ -91,7 +91,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const text = generate();
     if (process.argv.includes('--check')) {
         let have = ''; try { have = readFileSync(OUT, 'utf8'); } catch { /* missing */ }
-        if (have !== text) { console.error('model-catalog.generated.ts is out of date with docs/models/*.md: run `npm run models:build`'); process.exit(1); }
-        console.log('model-catalog.generated.ts is up to date');
+        if (have !== text) { console.error('models/model-catalog.generated.ts is out of date with docs/models/*.md: run `npm run models:build`'); process.exit(1); }
+        console.log('models/model-catalog.generated.ts is up to date');
     } else { writeFileSync(OUT, text); console.log(`wrote ${OUT}`); }
 }

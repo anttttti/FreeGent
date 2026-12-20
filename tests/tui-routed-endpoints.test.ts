@@ -1,7 +1,7 @@
 // The TUI at Routed with a Developer key sends hosted-provider calls through the Worker; a local model server and every other headless run stay direct.
 const W = globalThis as any;
 let router: any;
-beforeAll(async () => { await import('../config.ts'); router = await import('../model-router.ts'); });
+beforeAll(async () => { await import('../config.ts'); router = await import('../models/model-router.ts'); });
 beforeEach(() => localStorage.clear());
 afterEach(() => { delete W.window._fgHeadless; delete W.window._fgTui; localStorage.clear(); });
 

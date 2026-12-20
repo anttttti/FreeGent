@@ -1,7 +1,7 @@
 import { NULL_TASK_HANDLE } from '../render-adapter.ts';
-import { showModelUpdateModal } from '../model-update.ts';
-import { modelPageUrl } from '../model-page-url.ts';
-import { _endpointCooldown, _markCooldown, getCooldownRemaining } from '../model-router.ts';
+import { showModelUpdateModal } from '../models/model-update.ts';
+import { modelPageUrl } from '../models/model-page-url.ts';
+import { _endpointCooldown, _markCooldown, getCooldownRemaining } from '../models/model-router.ts';
 import { _httpErrorFromResponse } from '../retry.ts';
 
 const W = window as any;
