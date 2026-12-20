@@ -22,6 +22,8 @@ history, model-router, stream-decode, retry, step-validator,
 nudge-emitter. Per-turn state (rotation counters, seen-maps, protocol counters) is owned
 by the loop and injected as a parameter object; domain modules hold no per-turn state.
 
+**Where modules live.** Most are in the repository root. Five groups of related modules are in folders: `tui/` (the terminal UI's store, input and checkpoints), `git/` (the in-browser git client and its UI), `models/` (catalog, ladder, router, caps, update), `pyodide/` (the Python runner and its worker) and `workspace/` (file list, scan, zip). A specifier names the folder (`./git/git-merge.js`; `../models/model-router.ts` from a test), and `index.html` and the three lists below use the same path. `scripts/module-files.mjs` lists the folders: scripts that scan the modules read it, so add a new folder there. `node scripts/move-modules.mjs <folder> <files…>` moves root modules into a folder and rewrites every import, `vi.mock` path, quoted file name and script tag; it prints what is left to check by hand (comments, sample file names in tests).
+
 **Registering a new module — wherever it runs, and always `globals.d.ts`:**
 1. `index.html` — `<script type="module" src="foo.ts">` tag (modules the browser app uses)
 2. `headless-runner.ts` — `import './foo.js';` (modules headless runs use; browser-only UI modules are not imported there)
