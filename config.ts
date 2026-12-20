@@ -1,5 +1,6 @@
 // config.js — FreeGent: global state, settings helpers, model catalog, pyodide, utilities
 // Loaded first; all other modules depend on this.
+import { evictOldChatCaches } from './chat-state.js';
 import { buildOAITools } from './tool-schemas.js';
 import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { MODEL_CATALOG_DATA, DEFAULT_MAIN_MODELS_DATA } from './model-catalog.generated.js';
@@ -47,11 +48,11 @@ export const skillsRegistry     = new Map(); // name → { name, description, bo
 function _storedJson(key: string, fallback: any, array = false): any {
     try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null || (array && !Array.isArray(v)) ? fallback : v; } catch { return fallback; }
 }
-const activeSkills       = new Set(_storedJson(KEYS.ACTIVE_SKILLS, [], true));
-const disabledRoles      = new Set(_storedJson(KEYS.DISABLED_ROLES, [], true));
+export const activeSkills       = new Set(_storedJson(KEYS.ACTIVE_SKILLS, [], true));
+export const disabledRoles      = new Set(_storedJson(KEYS.DISABLED_ROLES, [], true));
 export function isRoleEnabled(name: any) { return !disabledRoles.has(name); }
 export function getRoleBody(name: any)   { return localStorage.getItem(roleBodyKey(name)) || null; }
-function setRoleBody(name: any, body: any) {
+export function setRoleBody(name: any, body: any) {
     if (body !== null && body !== undefined) localStorage.setItem(roleBodyKey(name), body);
     else localStorage.removeItem(roleBodyKey(name));
 }
@@ -64,7 +65,7 @@ export function setRoleBodyTpl(name: string, text: string | null): void {
     if (text !== null && text !== undefined) localStorage.setItem(roleBodyTplKey(name), text);
     else localStorage.removeItem(roleBodyTplKey(name));
 }
-function setRoleBodyFn(name: any, code: any) {
+export function setRoleBodyFn(name: any, code: any) {
     if (code !== null && code !== undefined) localStorage.setItem(roleBodyFnKey(name), code);
     else localStorage.removeItem(roleBodyFnKey(name));
 }
@@ -155,7 +156,7 @@ export const isServerKeyPlaceholder = (v: any): boolean => typeof v === 'string'
 // entry into a placeholder. The server sends a short SHA-256 prefix per key, never the value;
 // older versions copied server keys into localStorage when Settings was saved, so any stored
 // value with a matching hash is removed — the placeholder takes over.
-async function loadServerKeys() {
+export async function loadServerKeys() {
     const status: Record<string, string> = (typeof window !== 'undefined' && (window as any).__FG_SERVER_KEYS) || {};
     for (const name of Object.keys(status)) _serverKeys[name] = `__fgsk__${name}__`;
     const subtle = typeof crypto !== 'undefined' ? crypto.subtle : undefined;
@@ -264,9 +265,9 @@ export function getGeminiModel()    {
     if (list.length && list[0].startsWith('google|')) return list[0].slice(7);
     return ls('fg_gemini_model', 'gemini-3.5-flash-lite');
 }
-function getOAIUrl()         { return ls('fg_openai_url', 'https://api.openai.com/v1').replace(/\/$/, ''); }
-function getOAIKey()         { return ls('fg_openai_key'); }
-function getOAIModel()       { return ls('fg_openai_model', 'gpt-5.4-mini'); }
+export function getOAIUrl()         { return ls('fg_openai_url', 'https://api.openai.com/v1').replace(/\/$/, ''); }
+export function getOAIKey()         { return ls('fg_openai_key'); }
+export function getOAIModel()       { return ls('fg_openai_model', 'gpt-5.4-mini'); }
 /** The input window for a request to this endpoint: for a custom or vLLM endpoint the smaller of the shared "max input tokens" setting and the model's own window when the catalog knows it; for a hosted model its own catalog window (the setting is the local server's, not a cap on theirs). A small
  *  custom model (8K) behind a shared setting of 50,000 was asked for an output larger than its whole context (codex R5-001). */
 export function getEndpointContextTokens(ep: { provider?: string; model?: string } | null | undefined): number {
@@ -280,19 +281,19 @@ export function getEndpointContextTokens(ep: { provider?: string; model?: string
     return shared;
 }
 export function getOAIContextTokens()   { const n = parseInt(ls('fg_openai_context',  '50000'), 10); return Number.isFinite(n) && n > 0 ? n : 50000; }
-function getGroqKey()        { return ls('fg_groq_key'); }
-function getNvidiaKey()      { return ls('fg_nvidia_key'); }
+export function getGroqKey()        { return ls('fg_groq_key'); }
+export function getNvidiaKey()      { return ls('fg_nvidia_key'); }
 function getOpenRouterKey()  { return ls('fg_openrouter_key'); }
-function getTokenHarborKey() { return ls('fg_tokenharbor_key'); }
-function getKiloKey()        { return ls('fg_kilo_key'); }
-function getVercelKey()      { return ls('fg_vercel_key'); }
-function getMoonmathKey()         { return ls(KEYS.MOONMATH_KEY); }
-function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
-function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
-function getTokenRouterKey() { return ls(KEYS.TOKENROUTER_KEY); }
-function getVultrKey()      { return ls(KEYS.VULTR_KEY); }
-function getNousKey()        { return ls('fg_nous_key'); }
-function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
+export function getTokenHarborKey() { return ls('fg_tokenharbor_key'); }
+export function getKiloKey()        { return ls('fg_kilo_key'); }
+export function getVercelKey()      { return ls('fg_vercel_key'); }
+export function getMoonmathKey()         { return ls(KEYS.MOONMATH_KEY); }
+export function getRequestyKey()    { return ls(KEYS.REQUESTY_KEY); }
+export function getNumesKey()      { return ls(KEYS.NUMES_KEY); }
+export function getTokenRouterKey() { return ls(KEYS.TOKENROUTER_KEY); }
+export function getVultrKey()      { return ls(KEYS.VULTR_KEY); }
+export function getNousKey()        { return ls('fg_nous_key'); }
+export function getSearchProvider() { return ls('fg_search_provider', 'auto'); }
 // Generic thinking level: 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' (THINKING_LEVELS in settings-defs.ts;
 // provider-agnostic, stored in fg_thinking_level).
 // 'default' = no thinking argument sent to the endpoint (endpoint uses its own default behaviour).
@@ -327,9 +328,9 @@ function _samplingNumber(key: string): number | null {
 export function getTemperature() { return _samplingNumber('fg_temperature'); }
 export function getTopP()        { return _samplingNumber('fg_top_p'); }
 export function getTopK()        { return _samplingNumber('fg_top_k'); }
-function getMinP()               { return _samplingNumber('fg_min_p'); }
-function getPresencePenalty()    { return _samplingNumber('fg_presence_penalty'); }
-function getRepetitionPenalty()  { return _samplingNumber('fg_repetition_penalty'); }
+export function getMinP()               { return _samplingNumber('fg_min_p'); }
+export function getPresencePenalty()    { return _samplingNumber('fg_presence_penalty'); }
+export function getRepetitionPenalty()  { return _samplingNumber('fg_repetition_penalty'); }
 // Returns a flat object of all non-null sampling params for injection into OpenAI-compatible payloads.
 export function getSamplingParams() {
     const p: any = {};
@@ -355,12 +356,12 @@ export function thinkingLevelBudget(provider: any) {
     if (level === 'default') return -1;
     return (_THINK_BUDGETS[provider] ?? _THINK_BUDGETS.google)[level] ?? 0;
 }
-function getTavilyKey()      { return ls('fg_tavily_key'); }
-function getHFKey()          { return ls('fg_hf_key'); }
+export function getTavilyKey()      { return ls('fg_tavily_key'); }
+export function getHFKey()          { return ls('fg_hf_key'); }
 // Normalizes a missing scheme (e.g. "myworker.workers.dev" pasted without "https://") —
 // unprefixed, fetch() resolves it as a path relative to the current page's own origin
 // instead of the intended host, silently hitting the local app instead of the proxy.
-function getSearchProxy() {
+export function getSearchProxy() {
     const v = ls('fg_search_proxy');
     return v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
 }
@@ -369,9 +370,9 @@ function getSearchProxy() {
 // then the same-origin /api/proxy (see cf-worker/ for the Worker script).
 function getEffectiveProxy() { return resolveProxy('get', getSearchProxy()); }
 export function getLocalApiProxy() { return resolveProxy('post', getSearchProxy()); }
-function getBraveKey()       { return ls('fg_brave_key'); }
-function getGithubToken()      { return ls('fg_github_token'); }
-function getStackExchangeKey() { return ls('fg_stackexchange_key'); }
+export function getBraveKey()       { return ls('fg_brave_key'); }
+export function getGithubToken()      { return ls('fg_github_token'); }
+export function getStackExchangeKey() { return ls('fg_stackexchange_key'); }
 export function getSandboxProvider()  { return ls('fg_sandbox_provider', 'wasm'); }
 // Set when the bash runtime fails to start in this browser (older engines pass the feature check
 // but cannot run the bundle). The prompt and tool list are rebuilt each turn, so they then stop
@@ -431,7 +432,7 @@ export async function prefetchGeoCache(): Promise<void> {
 }
 
 // ── Agent loop settings ────────────────────────────────────────────────────
-function getAgentToolTruncation()   { return ls('fg_agent_tool_result_truncation', 'true') !== 'false'; }
+export function getAgentToolTruncation()   { return ls('fg_agent_tool_result_truncation', 'true') !== 'false'; }
 // A whole-number setting. A stored value that is not a number (a hand-edited or imported profile:
 // "80k", "") gives the default, never NaN: with NaN every `> limit` test is false, so results
 // were never truncated and compaction never started.
@@ -440,8 +441,8 @@ export function intSetting(key: string, def: number, min = 0, max = Number.MAX_S
     const n = String(raw).trim() !== '' && Number.isFinite(whole) ? Math.trunc(whole) : parseInt(raw, 10);   // "1e5" is 100000, not the 1 that parseInt reads (R25-11)
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 }
-function getAgentMaxToolResult()    { return intSetting('fg_agent_max_tool_result', 100000, 1, 500000); }
-function getDirectorMaxToolResult() { return intSetting('fg_director_max_tool_result', 100000); } // 0 = disabled
+export function getAgentMaxToolResult()    { return intSetting('fg_agent_max_tool_result', 100000, 1, 500000); }
+export function getDirectorMaxToolResult() { return intSetting('fg_director_max_tool_result', 100000); } // 0 = disabled
 export function getAgentProactiveCompact() { return ls('fg_agent_proactive_compact', 'true') !== 'false'; }
 export function getAgentCompactAt()        { const v = parseFloat(ls('fg_agent_compact_at', '0.75')); return Number.isFinite(v) && v > 0 && v <= 1 ? v : 0.75; }
 export function getAgentCompactTokens()    { return intSetting('fg_agent_compact_tokens', 80000); } // 0 = disabled
@@ -454,18 +455,18 @@ export function getAgentMaxSteps() {
 }
 export function getAgentLeanWorkers()        { return ls('fg_agent_lean_workers', 'true') !== 'false'; }
 export function getAgentWorkerHistory()      { return ls('fg_agent_worker_history', 'true') !== 'false'; }
-function getAgentPromptTemplate()     { return ls('fg_agent_prompt_template', ''); }
+export function getAgentPromptTemplate()     { return ls('fg_agent_prompt_template', ''); }
 export function getAgentConcisePrompts()     { return ls('fg_agent_concise_prompts', 'true') !== 'false'; }
 export function getAgentWorkerReduce()       { return ls('fg_agent_worker_reduce', 'true') !== 'false'; }
-function getAgentRoleModelRouting()   { return ls('fg_agent_role_model_routing', 'true') !== 'false'; }
+export function getAgentRoleModelRouting()   { return ls('fg_agent_role_model_routing', 'true') !== 'false'; }
 export function getEndpointRotation()        { return ls('fg_endpoint_rotation', 'false') !== 'false'; }
 export function getSingleRequestPerEndpoint() { return ls('fg_single_request_per_endpoint', 'true') !== 'false'; }
-function getRotationStepN()           { return intSetting('fg_rotation_step_n', 5, 1); }
-function getAgentMaxDelegationDepth() { return intSetting('fg_agent_max_delegation_depth', 1); }
+export function getRotationStepN()           { return intSetting('fg_rotation_step_n', 5, 1); }
+export function getAgentMaxDelegationDepth() { return intSetting('fg_agent_max_delegation_depth', 1); }
 function getAgentLedger()             { return ls('fg_agent_ledger', 'true') !== 'false'; }
-function getAgentReviewLogs()         { return ls('fg_agent_review_logs', 'false') !== 'false'; }
+export function getAgentReviewLogs()         { return ls('fg_agent_review_logs', 'false') !== 'false'; }
 // (entity memory removed)
-function getIntentValidation() { return ls(KEYS.INTENT_VALIDATION, 'heuristic'); } // 'off' | 'heuristic'
+export function getIntentValidation() { return ls(KEYS.INTENT_VALIDATION, 'heuristic'); } // 'off' | 'heuristic'
 // 'off' | 'high' | 'all'. Unset, it follows the sandbox: code that runs on the host unisolated
 // (the 'local' provider → /api/execute without bubblewrap, as the user) asks first; browser
 // sandboxes and an isolated /api/execute don't. __FG_SERVER_INFO comes from the dev server.
@@ -480,17 +481,17 @@ export function getToolApproval() {
 
 function getRunnerMaxConsecutiveFails() { return intSetting('fg_agent_loop_max_consecutive_failures', 5, 1); }
 // Autopilot: how many fresh step budgets a task may have after the first (a turn that hits its step limit gets a plain "Continue"); 0 = pause at the first step limit.
-function getRunnerMaxContinues()        { return intSetting('fg_runner_max_continues', 25, 0, 25); }
-function getRateLimitCooldownMs()             { return intSetting('fg_rate_limit_cooldown_min', 2) * 60_000; }
+export function getRunnerMaxContinues()        { return intSetting('fg_runner_max_continues', 25, 0, 25); }
+export function getRateLimitCooldownMs()             { return intSetting('fg_rate_limit_cooldown_min', 2) * 60_000; }
 function getRunnerQa()        { return ls('fg_agent_loop_qa',        'true')  !== 'false'; }
-function getQaEnabled()          { return ls('fg_qa_enabled',          'true')  !== 'false'; }
-function getQaTestRunner()       { return ls('fg_qa_test_runner',       'true')  !== 'false'; }
-function getQaAcceptanceReview() { return ls('fg_qa_acceptance_review', 'true')  !== 'false'; }
-function getQaPageCheck()        { return ls('fg_qa_page_check',        'true')  !== 'false'; }
-function getQaRegressionGuard()  { return ls('fg_qa_regression_guard',  'false') !== 'false'; }
-function getQaReworkLimit()      { return intSetting('fg_qa_rework_limit', 3); }
+export function getQaEnabled()          { return ls('fg_qa_enabled',          'true')  !== 'false'; }
+export function getQaTestRunner()       { return ls('fg_qa_test_runner',       'true')  !== 'false'; }
+export function getQaAcceptanceReview() { return ls('fg_qa_acceptance_review', 'true')  !== 'false'; }
+export function getQaPageCheck()        { return ls('fg_qa_page_check',        'true')  !== 'false'; }
+export function getQaRegressionGuard()  { return ls('fg_qa_regression_guard',  'false') !== 'false'; }
+export function getQaReworkLimit()      { return intSetting('fg_qa_rework_limit', 3); }
 function getShowNudges()     { return ls('fg_show_nudges', 'false') !== 'false'; }
-function getEditReviewEnabled()  { return ls('fg_edit_review_enabled', 'false') !== 'false'; }
+export function getEditReviewEnabled()  { return ls('fg_edit_review_enabled', 'false') !== 'false'; }
 // Worker thinking budget: token count, or -1 to inherit from main model setting. Default: 24576 (high).
 export function getWorkerThinkingBudget()  {
     const v = parseInt(ls('fg_worker_thinking_budget', '24576'), 10);
@@ -509,12 +510,12 @@ const MODEL_CATALOG = MODEL_CATALOG_DATA;
 
 
 // ── Custom user-defined models ─────────────────────────────────────────────
-function getCustomModels() {
+export function getCustomModels() {
     try { return JSON.parse(ls(KEYS.CUSTOM_MODELS, '[]')); } catch { return []; }
 }
 // localStorage fills up with cached chat histories; on a quota error, evict old chats' caches
 // and retry. Throws if it still does not fit, so callers can tell the user.
-function saveCustomModels(arr: any) {
+export function saveCustomModels(arr: any) {
     (globalThis as any).clearLearnedToolFormats?.();   // and a learned "no tools" (codex R546)
     (globalThis as any).clearLearnedRefusals?.();   // a changed model list may mean a different server: ask it again (images, thinking controls, reasoning echo)
     const val = JSON.stringify(arr);
@@ -563,7 +564,7 @@ const _verNewer = (a: number[], b: number[]) => {
 };
 // Fills `released` on custom models that lack one (or have only an estimate) and saves the list.
 // Returns true when anything changed.
-function fillMissingReleased(): boolean {
+export function fillMissingReleased(): boolean {
     const custom = getCustomModels();
     if (!custom.some((m: any) => !m.released || m.releasedEstimated)) return false;
     const cache = _readCreatedCache();
@@ -598,16 +599,16 @@ function fillMissingReleased(): boolean {
 }
 
 // ── Hidden built-in models (user-removed) ─────────────────────────────────
-function getHiddenModels(): Set<string> {
+export function getHiddenModels(): Set<string> {
     try { return new Set(JSON.parse(ls(KEYS.HIDDEN_MODELS, '[]'))); } catch { return new Set(); }
 }
-function saveHiddenModels(set: Set<string>) {
+export function saveHiddenModels(set: Set<string>) {
     try { localStorage.setItem(KEYS.HIDDEN_MODELS, JSON.stringify([...set])); } catch {}
 }
-function hideBuiltinModel(key: string) {
+export function hideBuiltinModel(key: string) {
     const s = getHiddenModels(); s.add(key); saveHiddenModels(s);
 }
-function unhideBuiltinModel(key: string) {
+export function unhideBuiltinModel(key: string) {
     const s = getHiddenModels(); s.delete(key); saveHiddenModels(s);
 }
 
@@ -736,7 +737,7 @@ export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
     'vercel|recursive/flint-v1.0',               // HTTP 404 "Model 'recursive/flint-v1.0' not found"; Flint v1.1 replaces it (2026-12-05)
 ]);
 // A model of a removed provider is retired like a withdrawn one: a list that holds only those is empty by retirement, not a list to repair with the default endpoint (4a71646#2).
-function isBlacklistedModel(spec: string): boolean { return FREE_MODEL_BLACKLIST.has(spec) || _REMOVED_PROVIDERS.has(String(spec).split('|')[0]); }
+export function isBlacklistedModel(spec: string): boolean { return FREE_MODEL_BLACKLIST.has(spec) || _REMOVED_PROVIDERS.has(String(spec).split('|')[0]); }
 // Providers FreeGent no longer supports. Their entries are dropped even from saved custom models
 // (e.g. ones an earlier model-update check added), so saved priority lists prune them too.
 //   opencode — OpenCode Zen's free tier works only from the official OpenCode client since
@@ -815,7 +816,7 @@ export function getMainModelList() {
     }
     return getDefaultMainModelList();
 }
-function saveMainModelList(arr: any) {
+export function saveMainModelList(arr: any) {
     const deduped = [...new Set((arr || []).filter((x: any) => typeof x === 'string' && x.length > 0))];
     try { setPref(KEYS.MAIN_MODELS, JSON.stringify(deduped)); }
     catch (e) {
@@ -827,7 +828,7 @@ function saveMainModelList(arr: any) {
 
 // Settings → Model Priority → Defaults. Saved explicitly rather than removing the key: with no
 // saved list, getMainModelList() migrates a legacy fg_provider setting instead.
-function resetMainModelList() {
+export function resetMainModelList() {
     saveMainModelList(getDefaultMainModelList());
     savePausedMainModels([]);
 }
@@ -1060,7 +1061,7 @@ export const AV_CAPABLE_PROVIDERS: ReadonlySet<string> = new Set(['google', 'ope
 const _coversMedia = (entry: any, required: string[]): boolean => required.every(t =>
     (entry.media || ['text']).includes(t) && ((t !== 'audio' && t !== 'video') || AV_CAPABLE_PROVIDERS.has(entry.provider)));
 
-function getMediaCapableSpec(requiredMedia: any) {
+export function getMediaCapableSpec(requiredMedia: any) {
     if (!requiredMedia.length) return null;
     // Prefer explicitly configured media model if it covers all required types
     // Each media type has its own override. The one for the media being sent comes first: they used to be tried in a fixed order, image first, so an
@@ -1113,24 +1114,24 @@ function getMediaCapableSpec(requiredMedia: any) {
 }
 
 // Configured media-specific model overrides (single model per media type, empty = auto)
-function getImageModel() { return ls(KEYS.IMAGE_MODEL, ''); }
-function getAudioModel() { return ls(KEYS.AUDIO_MODEL, ''); }
-function getVideoModel() { return ls(KEYS.VIDEO_MODEL, ''); }
-function saveImageModel(v: any) { localStorage.setItem(KEYS.IMAGE_MODEL, v || ''); }
-function saveAudioModel(v: any) { localStorage.setItem(KEYS.AUDIO_MODEL, v || ''); }
-function saveVideoModel(v: any) { localStorage.setItem(KEYS.VIDEO_MODEL, v || ''); }
+export function getImageModel() { return ls(KEYS.IMAGE_MODEL, ''); }
+export function getAudioModel() { return ls(KEYS.AUDIO_MODEL, ''); }
+export function getVideoModel() { return ls(KEYS.VIDEO_MODEL, ''); }
+export function saveImageModel(v: any) { localStorage.setItem(KEYS.IMAGE_MODEL, v || ''); }
+export function saveAudioModel(v: any) { localStorage.setItem(KEYS.AUDIO_MODEL, v || ''); }
+export function saveVideoModel(v: any) { localStorage.setItem(KEYS.VIDEO_MODEL, v || ''); }
 // Utility model — single model used for title generation, prompt suggestions, and tool classification.
 // '' (empty / default) = fall through to priority list.
 // Worker model — used for all worker subagent (runWorkerTurn) calls.
 // ''                  = next in model priority (default rotation, same as main chat)
 // 'priority'          = always force the #1 model in the priority list
 // 'provider|model'    = always use that specific model
-function getWorkerModel() { return ls(KEYS.WORKER_MODEL, ''); }
-function saveWorkerModel(v: any) { localStorage.setItem(KEYS.WORKER_MODEL, v ?? ''); }
+export function getWorkerModel() { return ls(KEYS.WORKER_MODEL, ''); }
+export function saveWorkerModel(v: any) { localStorage.setItem(KEYS.WORKER_MODEL, v ?? ''); }
 
 // 'none'              = all utility LLM calls are disabled (no title gen, no suggestions).
 // 'provider|model'    = use that specific model.
-function getUtilityModel() {
+export function getUtilityModel() {
     const saved = ls(KEYS.UTILITY_MODEL, '');
     // A saved choice the provider has since withdrawn is no choice (the catalog and the main list drop it too): fall through to the default.
     if (saved && (saved === 'none' || !isBlacklistedModel(saved))) return saved;
@@ -1146,7 +1147,7 @@ function getUtilityModel() {
     } catch {}
     return 'google|gemma-4-26b-a4b-it';
 }
-function saveUtilityModel(v: any) { localStorage.setItem(KEYS.UTILITY_MODEL, v ?? ''); }
+export function saveUtilityModel(v: any) { localStorage.setItem(KEYS.UTILITY_MODEL, v ?? ''); }
 function isUtilityDisabled() { return getUtilityModel() === 'none'; }
 
 /** The text models the Worker and Utility Model selections list, in their order (by provider|model). */
@@ -1173,20 +1174,20 @@ export function usableModelChoice(saved: string): string {
     }
     return '';
 }
-function getEffectiveWorkerModel() { return usableModelChoice(getWorkerModel()); }
+export function getEffectiveWorkerModel() { return usableModelChoice(getWorkerModel()); }
 // Only a model the user picked gives way here; the built-in default (Gemma at Routed) without a key already falls back to
 // the priority list in utilityEndpoint.
-function getEffectiveUtilityModel() {
+export function getEffectiveUtilityModel() {
     const chosen = getUtilityModel();
     return chosen === ls(KEYS.UTILITY_MODEL, '') ? usableModelChoice(chosen) : chosen;
 }
 
 // Returns all catalog models supporting a given media type
-function getAllModelsForMedia(mediaType: any) {
+export function getAllModelsForMedia(mediaType: any) {
     return getAllModels().filter(m => (m.media || ['text']).includes(mediaType));
 }
 
-function getActiveModel() {
+export function getActiveModel() {
     const list = getActiveMainModelList();
     if (list.length) { const i = list[0].indexOf('|'); return i >= 0 ? list[0].slice(i + 1) : list[0]; }
     return ls('fg_openai_model', 'gpt-4o-mini');
@@ -1238,7 +1239,7 @@ export function isContextSizeKnown() {
     return getAllModels().some(x => x.provider === p && x.model === m);
 }
 
-function updateModelLabel() {
+export function updateModelLabel() {
     if (typeof updateActiveModelDisplay === 'function') updateActiveModelDisplay();
 }
 function _kFmt(n: number): string {
@@ -1257,7 +1258,7 @@ export function getContextUsage(): { used: number; limit: number } {
     const toolTokens  = toolSchemas.length ? estimateTokens(toolSchemas) : 0;
     return { used: histTokens + toolTokens, limit: getContextThreshold() };
 }
-function updateTokenLabel() {
+export function updateTokenLabel() {
     const toolSchemas = typeof buildOAITools === 'function'
         ? buildOAITools() : [];
     const toolTokens  = toolSchemas.length ? estimateTokens(toolSchemas) : 0;
@@ -1277,7 +1278,7 @@ function updateTokenLabel() {
 }
 
 // ── Pyodide ────────────────────────────────────────────────────────────────
-function updatePyodideStatusEl(text: any) {
+export function updatePyodideStatusEl(text: any) {
     const el = document.getElementById('pyodide-status');
     if (el) el.textContent = text;
 }
@@ -1295,7 +1296,7 @@ function _endPyodideWorker(status: string, label: string, message: string) {
         try { cb({ stdout: '', stderr: message, exit_code: 1 }); } catch {}
     }
 }
-function startPyodide() {
+export function startPyodide() {
     if (pyodideWorker) return pyodideReadyPromise;
     pyodideStatus = 'loading';
     updatePyodideStatusEl('Loading…');
@@ -1343,12 +1344,12 @@ function startPyodide() {
 }
 // Starts Pyodide when "Auto-load on startup" is on (the default), it is not loaded yet, and this is
 // a WebUI session.
-function autoloadPyodideIfEnabled() {
+export function autoloadPyodideIfEnabled() {
     if (pyodideStatus !== 'idle' || (window as any)._fgHeadless) return;
     if (localStorage.getItem(KEYS.PYODIDE_AUTOLOAD) === '0') return;
     try { startPyodide(); } catch (e) { console.warn('[pyodide] failed to start:', e); }
 }
-async function runWithPyodide(code: any, { filepath, signal, timeoutMs = PYODIDE_RUN_TIMEOUT_MS }: { filepath?: string; signal?: AbortSignal; timeoutMs?: number } = {}) {
+export async function runWithPyodide(code: any, { filepath, signal, timeoutMs = PYODIDE_RUN_TIMEOUT_MS }: { filepath?: string; signal?: AbortSignal; timeoutMs?: number } = {}) {
     if (pyodideStatus === 'error') await startPyodide().catch(() => {});   // one more try after a failed start (the worker was torn down)
     if (pyodideStatus === 'loading') await pyodideReadyPromise.catch(() => {});
     if (pyodideStatus !== 'ready') throw new Error('Pyodide not loaded: use another language, or check the Pyodide status in Settings and retry');
@@ -1478,51 +1479,9 @@ for (const [name, getter, setter] of [
 }
 
 // Constants, reference types, and all public functions:
-Object.assign(window, {
-    MAX_STEPS, samplingRangeError, ALL_TOOL_NAMES, OPT_IN_TOOLS, runWithPyodide, runWithWasm, skillsRegistry, activeSkills, disabledRoles, enabledTools, coworkEnabledTools, ls,
-    getMode, setMode, isToolActive,
-    isRoleEnabled, getRoleBody, setRoleBody, getRoleBodyFn, setRoleBodyFn, getProvider,
-    getGeminiKey, getGeminiModel,
-    getOAIUrl, getOAIKey, getOAIModel, getOAIContextTokens, getEndpointContextTokens,
-    getGroqKey,
-    getNvidiaKey, getOpenRouterKey, getTokenHarborKey, getKiloKey, getVercelKey, getMoonmathKey, getRequestyKey, getNumesKey, getTokenRouterKey, getVultrKey, getNousKey,
-    getSearchProvider, getThinkingLevel, thinkingLevelBudget, getTemperature,
-    getTopP, getTopK, getMinP, getPresencePenalty, getRepetitionPenalty, getSamplingParams,
-    getTavilyKey, getHFKey, getSearchProxy, getEffectiveProxy, getLocalApiProxy,
-    getBraveKey, getGithubToken, getStackExchangeKey,
-    getSandboxProvider, browserBashAvailable, getGeoCache, prefetchGeoCache, geoLookupEnabled,
-    getAgentToolTruncation, getAgentMaxToolResult, getDirectorMaxToolResult,
-    getAgentProactiveCompact, getAgentCompactAt, getAgentCompactTokens,
-    getAgentMaxSteps, getAgentLeanWorkers,
-    getAgentWorkerHistory, getAgentPromptTemplate, getAgentConcisePrompts,
-    getAgentWorkerReduce, getAgentRoleModelRouting,
-    getEndpointRotation, getSingleRequestPerEndpoint, getRotationStepN, getAgentMaxDelegationDepth,
-    getAgentLedger, getAgentReviewLogs,
-    getIntentValidation, getToolApproval,
-    getRunnerMaxConsecutiveFails, getRunnerMaxContinues, getRateLimitCooldownMs,
-    getRunnerQa,
-    getQaEnabled, getQaTestRunner, getQaPageCheck, getQaAcceptanceReview, getQaRegressionGuard, getQaReworkLimit,
-    getShowNudges,
-    getEditReviewEnabled, getWorkerThinkingBudget, getPreserveThinking,
-    getCustomModels, saveCustomModels, fillMissingReleased, rememberModelCreated,
-    getHiddenModels, saveHiddenModels, hideBuiltinModel, unhideBuiltinModel,
-    getAllModels, canonicalModelId, getModelSuccessCounts, recordModelSuccess, isBlacklistedModel, FREE_MODEL_BLACKLIST, getMainModelList, mainModelListIsEmptyByChoice, saveMainModelList, resetMainModelList,
-    getPausedMainModels, savePausedMainModels,
-    getActiveMainModelList, specHasKey, entryNeedsNoKey, specBlockedByPrivacy, loadCfWorkerKeys, getCfKeysDiagnostics, hasCfTavilyKey, hasCfBraveKey, guestQuotaOn, guestModeOn, cfWorkerKeysSettled,
-    getMediaCapableSpec, getImageModel, getAudioModel, getVideoModel,
-    saveImageModel, saveAudioModel, saveVideoModel, getAllModelsForMedia,
-    getWorkerModel, saveWorkerModel, getEffectiveWorkerModel,
-    getUtilityModel, saveUtilityModel, isUtilityDisabled, getEffectiveUtilityModel, usableModelChoice, modelChoiceUsable, textModelChoices,
-    getActiveModel, estimateTokens,
-    getContextThreshold, isContextSizeKnown, getContextUsage, updateModelLabel, updateTokenLabel,
-    updatePyodideStatusEl, startPyodide, autoloadPyodideIfEnabled, parseFrontmatter,
-    loadServerKeys, isServerKeyPlaceholder,
-    modelSupportsThinking,
-    _pyodideImageStore, rememberImage,
-    setDisabledTools,
-});
+Object.assign(window, { ALL_TOOL_NAMES, OPT_IN_TOOLS, runWithWasm, skillsRegistry, enabledTools, ls, setMode, getProvider, getOAIContextTokens, getOpenRouterKey, getTemperature, getEffectiveProxy, getLocalApiProxy, browserBashAvailable, getSingleRequestPerEndpoint, getAgentLedger, getRunnerMaxConsecutiveFails, getRunnerQa, getShowNudges, getCustomModels, saveCustomModels, rememberModelCreated, getAllModels, isBlacklistedModel, getMainModelList, getPausedMainModels, savePausedMainModels, getActiveMainModelList, loadCfWorkerKeys, getCfKeysDiagnostics, guestQuotaOn, guestModeOn, getMediaCapableSpec, isUtilityDisabled, getContextUsage, startPyodide, parseFrontmatter, _pyodideImageStore, setDisabledTools });
 
-function setDisabledTools(disabledList: any) {
+export function setDisabledTools(disabledList: any) {
     enabledTools.clear();
     // OPT_IN_TOOLS are disabled by default and must be explicitly enabled through a
     // dedicated Settings toggle — they are never re-enabled by omission from disabledList.

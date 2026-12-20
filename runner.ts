@@ -1,10 +1,12 @@
 // runner.ts — FreeGent: task runner — autonomous task loop
 // Depends on: config.js, qa.js, tasks.js, chat-state.js, agent-core.js, state.js
+import { saveCheckpointSnapshot } from './workspace.js';
+import { renderMarkdown } from './chat-render.js';
 import { forgetGatePass, gatesPassedDone } from './qa.js';
 import { clearMainAgentRole, setMainAgentRole } from './workers.js';
 import { setWorkflowMode, _clearHistory, setAiJob, aiBusy } from './state.js';
 import { claimJob, jobRefusal } from './job.js';
-import { enabledTools, coworkEnabledTools } from './config.js';
+import { enabledTools, coworkEnabledTools, getMode, setMode, getRunnerMaxContinues, getQaEnabled } from './config.js';
 import { canonTaskStatus, dependencyTasks } from './task-status.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { tabDiedInToolCall, spendAutoRecovery } from './page-check-guard.js';

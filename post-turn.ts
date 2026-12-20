@@ -1,4 +1,5 @@
 // post-turn.ts — FreeGent: post-turn background agent system (the review task written after a turn)
+import { getAgentReviewLogs } from './config.js';
 import { executeWorkers } from './workers.js';
 import { activeChatId, aiBusy } from './state.js';
 import { claimJob } from './job.js';

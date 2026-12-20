@@ -1,6 +1,9 @@
 // workspace.js — FreeGent file workspace
 // IndexedDB storage + optional File System Access API
 
+import { updateTokenLabel } from './config.js';
+import { getChatList, loadChatHistory, restoreChatMessages, renderHistoryFallback, updateChatNameBar, clearChatStorage } from './chat-state.js';
+import { getMessagesEl } from './chat-render.js';
 import { CKPT_MAX, foldCheckpointDeltas, replayCkpts, ckptDelta, replayCkptState } from './checkpoint-delta.js';
 export { CKPT_MAX, foldCheckpointDeltas };
 import { buildFileTreeFrom } from './file-tree.js';
@@ -55,12 +58,12 @@ const CKPT_STORE = 'checkpoints';
 const PROJ_STORE = 'projects';
 const SYNC_STORE = 'syncbase';   // texts the last sync/export/import agreed on (the base of a three-way merge) and the last sync's undo copy
 
-const _extOf = extOf;
-const _isBinaryExt = isBinaryExt;
-const _isDocExt = isDocExt;
+export const _extOf = extOf;
+export const _isBinaryExt = isBinaryExt;
+export const _isDocExt = isDocExt;
 const _mimeOf = mimeOfName;
-const _uint8ToBase64 = bytesToBase64;
-const _base64ToUint8 = base64ToBytes;
+export const _uint8ToBase64 = bytesToBase64;
+export const _base64ToUint8 = base64ToBytes;
 
 let db: IDBDatabase              = null as any;   // null until the database is opened: callers check it
 let fsaHandle: FileSystemDirectoryHandle | null       = null; // File System Access directory handle
@@ -106,7 +109,7 @@ async function getFsaMtime(name: any) {
 function _reloadAllSetup(): void { const w = window as any; try { w.loadAgentsContext?.(); w.loadRoles?.(); w.loadSkills?.(); } catch {} }
 // One poll at a time: a listing of a large folder can outlast the 1.5 s interval, and the polls that piled up each read, compared and wrote the same baseline.
 let _fsaPollBusy = false;
-async function pollFsaChanges() {
+export async function pollFsaChanges() {
     if (_fsaPollBusy) return;
     _fsaPollBusy = true;
     try { await _pollFsaChangesOnce(); } finally { _fsaPollBusy = false; }
@@ -171,7 +174,7 @@ async function _pollFsaChangesOnce() {
 }
 
 
-async function initDB() {
+export async function initDB() {
     return new Promise<any>((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
@@ -215,7 +218,7 @@ function _resyncImportedLocal(): Promise<void> {
     });
 }
 
-async function ensureDB() {
+export async function ensureDB() {
     if (db) {
         try { db.transaction(STORE, 'readonly').abort(); return; }   // cheap liveness probe
         catch { db = null as any; }
@@ -242,7 +245,7 @@ export async function readWorkspaceFile(name: any) {
     });
 }
 
-async function writeWorkspaceFile(name: any, content: any, lastModified: any = null, encoding: any = null) {
+export async function writeWorkspaceFile(name: any, content: any, lastModified: any = null, encoding: any = null) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         // size in bytes: decoded for base64 records, UTF-8 for text (not the stored string length)
@@ -307,7 +310,7 @@ async function listWorkspaceFileNames(): Promise<string[]> {
 
 // Writes and deletes in ONE transaction: all of it commits or none of it does, including when the tab closes or the browser dies
 // half-way (separate transactions left a mix of restored, deleted and untouched files). Used by the checkpoint restore.
-async function applyWorkspaceBatch(writes: Array<{ name: string; content: string; encoding?: string | null; lastModified?: number | null }>, deletes: string[], opts: { clearAll?: boolean; checkpoints?: any[] } = {}): Promise<void> {
+export async function applyWorkspaceBatch(writes: Array<{ name: string; content: string; encoding?: string | null; lastModified?: number | null }>, deletes: string[], opts: { clearAll?: boolean; checkpoints?: any[] } = {}): Promise<void> {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         const tx = db.transaction(opts.checkpoints ? [STORE, CKPT_STORE] : STORE, 'readwrite');
@@ -353,7 +356,7 @@ async function applyWorkspaceBatch(writes: Array<{ name: string; content: string
     });
 }
 
-async function deleteWorkspaceFile(name: any) {
+export async function deleteWorkspaceFile(name: any) {
     await ensureDB();
     return new Promise<void>((resolve, reject) => {
         const transaction = db.transaction(STORE, 'readwrite');
@@ -369,7 +372,7 @@ async function deleteWorkspaceFile(name: any) {
 }
 
 
-function fsaSupported() {
+export function fsaSupported() {
     // showDirectoryPicker requires a secure context (HTTPS or localhost).
     // On HTTP LAN the promise hangs forever, so check isSecureContext first.
     return 'showDirectoryPicker' in window && window.isSecureContext;
@@ -437,7 +440,7 @@ function _ckptLocked(chatId: any, ckptId: any): Promise<void> {
     const locks = typeof navigator !== 'undefined' ? (navigator as any).locks : null;
     return locks?.request ? locks.request(`fg-ckpt:${chatId}`, () => _saveCheckpointSnapshot(chatId, ckptId)) : _saveCheckpointSnapshot(chatId, ckptId);
 }
-function saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> {
+export function saveCheckpointSnapshot(chatId: any, ckptId: any): Promise<void> {
     const run = (_ckptQueue.get(chatId) ?? Promise.resolve()).catch(() => {}).then(() => _ckptLocked(chatId, ckptId));
     _ckptQueue.set(chatId, run);
     const clear = () => { if (_ckptQueue.get(chatId) === run) _ckptQueue.delete(chatId); };
@@ -580,7 +583,7 @@ async function getChatSnapshotInfo(chatId: any) {
     return { count: ckpts.length, start: strip(first), end: strip(last), changes: { added, modified, deleted } };
 }
 
-async function getCheckpointDiff(chatId: any, ckptId: any) {
+export async function getCheckpointDiff(chatId: any, ckptId: any) {
     const ckpts = await _getCkptsForChat(chatId);
     const ckpt = ckpts.find((c: any) => c.ckptId === ckptId);
     if (!ckpt) return null;
@@ -597,7 +600,7 @@ async function getCheckpointDiff(chatId: any, ckptId: any) {
     };
 }
 
-async function deleteCheckpointData(chatId: any) {
+export async function deleteCheckpointData(chatId: any) {
     const ckpts = await _getCkptsForChat(chatId);
     if (!ckpts.length) return;
     const tx    = db.transaction(CKPT_STORE, 'readwrite');
@@ -606,7 +609,7 @@ async function deleteCheckpointData(chatId: any) {
     return new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
 }
 
-async function cleanupDanglingCheckpoints(validChatIds: any) {
+export async function cleanupDanglingCheckpoints(validChatIds: any) {
     await ensureDB();
     const valid    = new Set(validChatIds);
     // An empty id list means the chat list was not loaded (or failed to load), not that every chat
@@ -629,7 +632,7 @@ async function cleanupDanglingCheckpoints(validChatIds: any) {
     await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
 }
 
-async function tryRestoreLocalFolder() {
+export async function tryRestoreLocalFolder() {
     if (!fsaSupported()) return;
     try {
         const handle = await loadFsaHandle();
@@ -652,7 +655,7 @@ async function tryRestoreLocalFolder() {
     }
 }
 
-async function reconnectLocalFolder() {
+export async function reconnectLocalFolder() {
     if (!pendingFsaHandle) return;
     try {
         const perm = await (pendingFsaHandle as any).requestPermission({ mode: 'readwrite' });
@@ -674,7 +677,7 @@ async function reconnectLocalFolder() {
     }
 }
 
-async function openLocalFolder() {
+export async function openLocalFolder() {
     if (!fsaSupported()) {
         // Fallback: webkitdirectory input imports files into IDB workspace as a snapshot.
         uploadFiles(true, true);
@@ -703,7 +706,7 @@ async function openLocalFolder() {
     return fsaHandle;
 }
 
-function closeFsaFolder() {
+export function closeFsaFolder() {
     stopFsaSync();
     fsaHandle = null;
     pendingFsaHandle = null;
@@ -713,7 +716,7 @@ function closeFsaFolder() {
     _reloadAllSetup();
 }
 
-async function updateFsaBadge() {
+export async function updateFsaBadge() {
     const badge   = document.getElementById('fsa-badge');
     const nameEl  = document.getElementById('fsa-name');
     if (!badge) return;
@@ -813,7 +816,7 @@ async function readFsaFile(name: any, asBase64 = false) {
     return decodeTextBytes(new Uint8Array(await file.arrayBuffer())) ?? await file.text();
 }
 
-async function writeFsaFile(name: any, content: any, encoding: string | null = null) {
+export async function writeFsaFile(name: any, content: any, encoding: string | null = null) {
     if (!fsaHandle) throw new Error('No local folder is synced — "local/…" paths are unavailable. Use the plain workspace path without the "local/" prefix (e.g. "src/main.js").');
     const { dir, filename } = await fsaNavigate(name, true);
     const handle   = await dir.getFileHandle(filename, { create: true });
@@ -834,7 +837,7 @@ async function _fsaHas(name: string): Promise<boolean> {
     catch (e: any) { if (_fsaMissing(e) || e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return false; throw e; }
 }
 
-async function deleteFsaFile(name: any) {
+export async function deleteFsaFile(name: any) {
     if (!fsaHandle) throw new Error('No local folder is synced — "local/…" paths are unavailable. Use the plain workspace path without the "local/" prefix (e.g. "src/main.js").');
     const { dir, filename } = await fsaNavigate(name);
     await dir.removeEntry(filename);
@@ -1806,7 +1809,7 @@ export const selectedFiles = new Set<string>();
 /** The files being dragged in the panel (set by a row's dragstart, read by the drop zones). One object, because the lists live in workspace-file-list.ts. */
 export const dragState: { files: string[] } = { files: [] };
 
-function updateSelectionUI() {
+export function updateSelectionUI() {
     document.querySelectorAll('.workspace-file-row[data-filename]').forEach(row => {
         row.classList.toggle('ws-selected', selectedFiles.has((row as HTMLElement).dataset.filename as string));
     });
@@ -1847,7 +1850,7 @@ if (typeof window !== 'undefined') window.addEventListener('message', async (e: 
 });
 
 
-async function downloadSelected() {
+export async function downloadSelected() {
     // The files chosen when Download was pressed: the selection can change while earlier files are still being read, and a live
     // Set made the batch skip a file and add another (codex 361).
     for (const name of [...selectedFiles]) {
@@ -1855,7 +1858,7 @@ async function downloadSelected() {
     }
 }
 
-async function deleteSelected() {
+export async function deleteSelected() {
     const deletable = [...selectedFiles];
     if (!deletable.length) return;
     const failed: string[] = [];   // a delete that failed was dropped without a word; the files stay listed and the person is told which
@@ -2169,7 +2172,7 @@ export function setupTrashZone(el: any) {
     });
 }
 
-async function copyFileBetween(srcName: any) {
+export async function copyFileBetween(srcName: any) {
     if (srcName.startsWith('local/')) {
         // local → IDB: preserve binary as base64
         const name = srcName.slice('local/'.length);
@@ -2232,7 +2235,7 @@ export async function downloadWorkspaceFolder(btn?: HTMLButtonElement): Promise<
     }
 }
 
-async function downloadFile(name: any) {
+export async function downloadFile(name: any) {
     try {
         const rec = await readWorkspaceRecord(name) ?? (() => { throw new Error(`File not found: ${name}`); })();   // a local/ file lives in the folder, not the store (T1)
         let blob: Blob;
@@ -2251,7 +2254,7 @@ async function downloadFile(name: any) {
     }
 }
 
-async function confirmDeleteFile(name: any) {
+export async function confirmDeleteFile(name: any) {
     try {
         await agentDeleteFile(name);
     } catch (e: any) {
@@ -2268,7 +2271,7 @@ const UPLOAD_MAX_BYTES  = 10 * 1024 * 1024; // 10 MB per file
 // deviceAttach: offer only what a phone's attachment sheet is for (camera, photos, audio, video).
 let _uploadInput: HTMLInputElement | null = null;
 
-function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
+export function uploadFiles(folder = false, asLocal = false, deviceAttach = false) {
     _uploadInput?.remove();
     const input = _uploadInput = document.createElement('input');
     input.type     = 'file';
@@ -2721,7 +2724,7 @@ async function _pdfLibrary(): Promise<any> {
         return mod;
     } catch (e: any) { throw new Error(`pdfjsLib document reader could not load (${e?.message ?? e}); check the connection and attach again`); }
 }
-async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector: string): Promise<any> {
+export async function _documentLibrary(name: 'pdfjsLib' | 'mammoth' | 'XLSX', selector: string): Promise<any> {
     if (name === 'pdfjsLib') return _pdfLibrary();
     const value = () => (globalThis as any)[name];
     if (value()) return value();
@@ -3022,7 +3025,7 @@ function _showFolderPrompt(projectName: any, folderName: any, projectId: any) {
     };
 }
 
-async function clearProject() {
+export async function clearProject() {
     const ov = document.createElement('div');
     ov.className = 'fg-modal-overlay';
     ov.innerHTML = `<div class="fg-modal fg-modal-sm">
@@ -3089,7 +3092,7 @@ async function clearProject() {
     };
 }
 
-async function saveProject() {
+export async function saveProject() {
     const nameInput = document.getElementById('project-name-input') as HTMLInputElement | null;
     const name = (nameInput?.value || '').trim() || localStorage.getItem('fg_project_name') || 'Project';
     if (nameInput && !nameInput.value.trim()) nameInput.value = name;
@@ -3118,7 +3121,7 @@ async function saveProject() {
     }
 }
 
-async function loadProjectUI() {
+export async function loadProjectUI() {
     const projects = await _idbGetAllProjects();
     if (!projects.length) { alert('No saved projects found.'); return; }
 
@@ -3164,7 +3167,7 @@ async function loadProjectUI() {
     });
 }
 
-async function exportProject() {
+export async function exportProject() {
     const nameInput = document.getElementById('project-name-input') as HTMLInputElement | null;
     const name = (nameInput?.value || '').trim() || localStorage.getItem('fg_project_name') || 'Project';
     if (_busyRefusesBackup('export the project')) return;
@@ -3202,7 +3205,7 @@ async function exportProject() {
 const PROJECT_IMPORT_MAX_BYTES = 512 * 1024 * 1024;
 
 /** `mode` 'replace' swaps the workspace and chats for the file's; 'merge' brings the file's workspace files into the current one, previewed, leaving chats alone. */
-async function importProject(inputEl: any, mode: 'replace' | 'merge' = 'replace') {
+export async function importProject(inputEl: any, mode: 'replace' | 'merge' = 'replace') {
     const file = inputEl.files?.[0];
     inputEl.value = '';
     if (!file) return;
@@ -3232,33 +3235,16 @@ try { if (typeof document !== 'undefined') { if (document.readyState === 'loadin
 // fsaHandle is mutable module state — expose a live accessor, not a snapshot.
 Object.defineProperty(window, 'fsaHandle', { get: () => fsaHandle, configurable: true });
 Object.assign(window, { documentLibrary: _documentLibrary });
-Object.assign(window, { readWorkspaceRecord, writeFsaFile, deleteFsaFile, hasLocalFolder, hasFsaFolder,
-    // IDB storage (called directly in tools.js, config.js, and tests)
-    getChatSnapshotInfo,
-    initDB, ensureDB, listWorkspaceFiles, readWorkspaceFile, writeWorkspaceFile, deleteWorkspaceFile, applyWorkspaceBatch,
-    // Document helpers exposed for tools.js and other classic scripts
-    _isBinaryExt, _isDocExt, _extOf, _uint8ToBase64, _base64ToUint8, extractDocumentText,
-    // Agent file ops (called via window.X in tools.js)
-    agentListFiles, agentListFilesInDir, agentHiddenDirs, agentDirExists, agentListFilesNoStat, agentReadFile, agentReadFileBytes, agentWriteFile, agentDeleteFile, agentFileMtime,
-    setWorkspaceAdapter, workspaceUsesAbsolutePaths, workspaceRootDir, workspaceName, _refuseGitMetadata,
-    readFileAsDataUrl,
-    getWorkspaceFilesDict: async () => {
+Object.assign(window, { readWorkspaceRecord, hasLocalFolder, hasFsaFolder, // IDB storage (called directly in tools.js, config.js, and tests)
+    getChatSnapshotInfo, initDB, listWorkspaceFiles, readWorkspaceFile, writeWorkspaceFile, deleteWorkspaceFile, // Document helpers exposed for tools.js and other classic scripts
+    _isBinaryExt, extractDocumentText, // Agent file ops (called via window.X in tools.js)
+    agentListFiles, agentListFilesInDir, agentListFilesNoStat, agentReadFile, agentReadFileBytes, agentWriteFile, agentDeleteFile, agentFileMtime, setWorkspaceAdapter, readFileAsDataUrl, getWorkspaceFilesDict: async () => {
         const recs = await listWorkspaceFiles();
         const d = Object.create(null);
         for (const r of recs) d[r.name] = r.content;
         return d;
-    },
-    buildPyRunnerHtml: _buildPyRunnerHtml,
-    // File list UI
-    renderFileList, updateSelectionUI, downloadSelected, deleteSelected,
-    copyFileBetween, openLocalSyncDialog, openCloudSyncDialog, refreshCloudSyncButton, undoLastSync, exportLocalChanges, downloadFile, confirmDeleteFile, uploadFiles,
-    fsaSupported, updateFsaBadge,
-    // FSA folder management
-    openLocalFolder, closeFsaFolder, reconnectLocalFolder, tryRestoreLocalFolder,
-    pollFsaChanges,
-    // Checkpoint API
-    saveCheckpointSnapshot, restoreCheckpointWorkspace, getCheckpointDiff,
-    deleteCheckpointData, cleanupDanglingCheckpoints,
-    // Project save/load/export/import
-    saveProject, loadProjectUI, exportProject, importProject, clearProject,
-});
+    }, buildPyRunnerHtml: _buildPyRunnerHtml, // File list UI
+    renderFileList, openCloudSyncDialog, refreshCloudSyncButton, // FSA folder management
+    openLocalFolder, // Checkpoint API
+    saveCheckpointSnapshot, restoreCheckpointWorkspace, // Project save/load/export/import
+    saveProject, loadProjectUI, exportProject, importProject, clearProject });

@@ -1,6 +1,9 @@
 // tools.js — FreeGent: tool specs, search implementations, tool execution, system prompt
 // Depends on: config.js, workspace.js, fetch-blacklist.js, history.js. All top-level consts are module-private.
 
+import { workspaceUsesAbsolutePaths, workspaceRootDir, workspaceName, agentDirExists, agentHiddenDirs, _refuseGitMetadata, writeWorkspaceFile } from './workspace.js';
+import { getIntentValidation, getSandboxProvider, rememberImage, getAgentMaxDelegationDepth, getEditReviewEnabled, getGithubToken, getStackExchangeKey, getHFKey, runWithPyodide, isToolActive, getToolApproval } from './config.js';
+import { executeBrowserTool } from './browser-tools.js';
 import { rolesRegistry, executeWorkers } from './workers.js';
 import { callMCPTool, MCP_CONTEXT7_URL, mcpToolRisk, executeMcpTool } from './mcp.js';
 import { activeTools } from './tool-schemas.js';

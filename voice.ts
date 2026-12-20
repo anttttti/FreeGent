@@ -1,4 +1,5 @@
 // voice.js — FreeGent: speech input (STT) and speech output (TTS)
+import { getGroqKey } from './config.js';
 import { KEYS, voiceApivKey, voiceListOf } from './storage-keys.js';
 
 let _mediaRecorder: MediaRecorder | null = null;

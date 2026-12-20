@@ -26,7 +26,7 @@ import { bumpWorkspaceEpoch, workspaceEpoch } from './exec-limits.js';
 import { readTextCapped } from './read-capped.js';
 import { isCredentialPath } from './secret-egress.js';
 
-import { selectedFiles, collapsedDirs, dragState, pendingFsaHandle, _wa, setupRubberBand, setupDropZone, setupTrashZone, makeDraggable, downloadWorkspaceFolder, clearImportedLocalFiles, openLocalSyncDialog, exportLocalChanges } from './workspace.js';
+import { selectedFiles, collapsedDirs, dragState, pendingFsaHandle, _wa, setupRubberBand, setupDropZone, setupTrashZone, makeDraggable, downloadWorkspaceFolder, clearImportedLocalFiles, openLocalSyncDialog, exportLocalChanges, copyFileBetween, updateSelectionUI, confirmDeleteFile, downloadFile, downloadSelected, deleteSelected, uploadFiles, openLocalFolder, closeFsaFolder, reconnectLocalFolder, fsaSupported } from './workspace.js';
 let _idbClickAnchorName: string | null = null;
 let _localClickAnchorName: string | null = null;
 

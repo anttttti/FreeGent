@@ -2,6 +2,8 @@
 // Depends on: config.js, tools.js, workers.js, tasks.js
 
 
+import { rebuildLedger } from './post-turn.js';
+import { getQaAcceptanceReview, getQaTestRunner, getQaPageCheck, getQaRegressionGuard, getQaEnabled, getQaReworkLimit } from './config.js';
 import { canonTaskStatus, TASK_DIRS, isScratchTask, taskIdOf, taskRootOf, dependencyTasks } from './task-status.js';
 import { isScratchPath, rootPageOf, _fpHash } from './detectors.js';
 import { buildFrontmatter, splitFrontmatter, setFrontmatterFields } from './frontmatter.js';

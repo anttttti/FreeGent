@@ -1,3 +1,4 @@
+import { metricsNote } from './convo-log.js';
 import { workflowMode, activeChatId, activeAbortController, setPendingAgentsContextInject, type AgentSession, defaultSession } from './state.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { withRetry, asTransportError, _isTimeoutError, parseContextOverflow, fmtDelay, _httpErrorFromResponse, _CLIENT_ERROR_RE, CUSTOM_CLIENT_ERROR_ATTEMPTS } from './retry.js';

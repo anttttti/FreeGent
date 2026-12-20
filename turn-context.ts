@@ -13,6 +13,7 @@
 // Same bug class as the payload-builder split: two call sites, one missing the logic.
 // Follows the payload-builder/step-validator pattern: ES module, exports, window bridge.
 
+import { skillsRegistry, getMode, activeSkills } from './config.js';
 import { runtime } from './runtime.js';
 import { takeCrashNote } from './page-check-guard.js';
 import { _skillUnavailable, evaluateSkillTriggers, buildTriggeredGuidance } from './skill-guidance.js';
@@ -273,7 +274,4 @@ export function formatWorkspaceListing(rawPaths: string[], { inContainer = false
     return wrap(`${count} — directories shown with file counts; use list_files with a path filter for details:\n${body}`);
 }
 
-Object.assign(window, {
-    _isCompletionRequest, isTaskCompletionRequest, buildWorkspaceIndex, collectWorkspacePaths, invalidateWorkspacePaths,
-    applyTurnTriggers, buildTurnPrelude,
-});
+Object.assign(window, { isTaskCompletionRequest, collectWorkspacePaths, invalidateWorkspacePaths, applyTurnTriggers, buildTurnPrelude });

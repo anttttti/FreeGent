@@ -106,7 +106,6 @@ export function processImgSlots(container: any): void {
         }
     });
 }
-window.processImgSlots = processImgSlots;
 
 // Regex for strings that look like workspace file paths (with a meaningful extension).
 // Matches bare filenames (game.html) and relative paths (src/index.ts, data/out.json).
@@ -207,7 +206,6 @@ export function processFileLinks(container: any): void {
         };
     });
 }
-window.processFileLinks = processFileLinks;
 
 // The workspace file a Markdown link points at: "/workspace/x.md" or a plain relative path, as the renderer percent-encodes it
 // (spaces, accents, any letter written as %xx), so the target is decoded before it is matched (codex 372/373). Links with a
@@ -1602,6 +1600,4 @@ export function initChatEmpty(): void {
 }
 
 // Window bridge for classic scripts.
-Object.assign(window, { plainTextOf, buildResponseEl, buildResponseActionRow, appendModelTurn, userBubbleHtml, processImgSlots, processFileLinks, renderMarkdown, cleanResponse,
-    getMessagesEl, scrollBottom, copyChatText, appendMessage, createResponsePlaceholder,
-    _updateChatEmpty, initChatEmpty });
+Object.assign(window, { plainTextOf, cleanResponse, appendMessage, createResponsePlaceholder });

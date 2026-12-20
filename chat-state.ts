@@ -1,5 +1,10 @@
 // chat-state.js — FreeGent: chat list, history persistence, chat management UI
 // Depends on: config.js, chat-render.js
+import { deleteCheckpointData } from './workspace.js';
+import { importChat, exportChat, exportChatMarkdown, sendChatLog, getChatStats, loadChatLog } from './convo-log.js';
+import { updateTokenLabel } from './config.js';
+import { getMessagesEl, userBubbleHtml, cleanResponse, appendModelTurn } from './chat-render.js';
+import { clearImageAttachments } from './chat-attachments.js';
 import { clearMainAgentRole, restoreRoleForChat } from './workers.js';
 import { stripInjected, extractAttachmentNames } from './history-util.js';
 import { sessionSyncChatList, sessionSaveHistory, sessionDeleteChat, sessionLoadHistoryStrict } from './session-store.js';
@@ -15,11 +20,11 @@ import { _stripTerminal } from './turn-protocol.js';
 
 // ── Chat list helpers ──────────────────────────────────────────────────────
 
-function getChatList() {
+export function getChatList() {
     try { return JSON.parse(localStorage.getItem(KEYS.CHAT_LIST) || '[]'); } catch { return []; }
 }
 
-function saveChatList(list: any) {
+export function saveChatList(list: any) {
     localStorage.setItem(KEYS.CHAT_LIST, JSON.stringify(list));
     // Additive: also mirror to the session-store adapter (SQLite in daemon/headless mode).
     // No-op when no adapter is injected — behavior for plain browser mode is unchanged.
@@ -159,8 +164,8 @@ let _readyWaiters: Array<() => void> = [];
 let _loadSeq = 0;
 /** Counts chat loads begun (every switch, restore and import). Work that waited across one of them has been overtaken by navigation,
  *  even when the reader is back in the chat it started in (codex 322). */
-function chatLoadSeq(): number { return _loadSeq; }
-function beginChatLoad(id: string): () => void {
+export function chatLoadSeq(): number { return _loadSeq; }
+export function beginChatLoad(id: string): () => void {
     _loadSeq++;
     const token = { id };
     _loads.push(token);
@@ -175,9 +180,9 @@ function beginChatLoad(id: string): () => void {
         if (!_loads.length) { const w = _readyWaiters; _readyWaiters = []; for (const f of w) f(); }
     };
 }
-function isChatLoading(): boolean { return _loads.length > 0; }
+export function isChatLoading(): boolean { return _loads.length > 0; }
 /** Resolves when no chat is loading (at once when none is). */
-function whenChatReady(): Promise<void> {
+export function whenChatReady(): Promise<void> {
     return _loads.length ? new Promise<void>(r => { _readyWaiters.push(r); }) : Promise.resolve();
 }
 
@@ -209,14 +214,14 @@ function _readStamp(id: string): { rev: string; trimmed: boolean; acked?: string
 // overwrite the other tab's messages).
 const _seenRev = new Map<string, string>();
 function _noteSeenRev(id: string) { const st = _readStamp(id); if (st?.rev) _seenRev.set(id, st.rev); }
-function chatChangedElsewhere(id: string | null = activeChatId): boolean {
+export function chatChangedElsewhere(id: string | null = activeChatId): boolean {
     if (!id) return false;
     const st = _readStamp(id);
     return !!(st?.rev && _seenRev.get(id) !== st.rev);
 }
 // Re-open the active chat from storage when another tab saved it. Never while a turn is running
 // (its own end-of-turn save is the newer write) and never saves this tab's stale copy first.
-async function reloadChatIfChangedElsewhere(): Promise<boolean> {
+export async function reloadChatIfChangedElsewhere(): Promise<boolean> {
     if (!activeChatId || agentStreaming || _loadingChatId || !chatChangedElsewhere()) return false;
     const inp = document.getElementById('agent-input');
     const draft = inp?.innerHTML ?? '';
@@ -292,7 +297,7 @@ async function _hasDurableHistory(id: string): Promise<boolean> {
 // oldest first, calling `retry` after each until it returns true. Only chats with a durable copy
 // are touched (see _durableHistory); they load from the session store (loadChatHistory).
 // Returns retry's last result.
-function evictOldChatCaches(retry: () => boolean): boolean {
+export function evictOldChatCaches(retry: () => boolean): boolean {
     const others = getChatList().filter((c: any) => c.id !== activeChatId && _durableHistory.has(c.id))
         .sort((a: any, b: any) => (a.lastAt || 0) - (b.lastAt || 0));
     for (const old of others) {
@@ -407,7 +412,7 @@ function markChatCacheUnacknowledged(id: string): void {
 }
 (window as any).markChatCacheUnacknowledged = markChatCacheUnacknowledged;
 
-async function loadChatHistory(id: string, seq?: number): Promise<boolean> {   // seq: the load that asked; a later one (A → B → A) has overtaken it even though the active chat is A again (U4)
+export async function loadChatHistory(id: string, seq?: number): Promise<boolean> {   // seq: the load that asked; a later one (A → B → A) has overtaken it even though the active chat is A again (U4)
     _noteSeenRev(id);
     try {
         // Try SQLite session store first (available when an adapter is injected).
@@ -583,7 +588,7 @@ function _reattachStepGraphHandlers(msgs: HTMLElement) {
     });
 }
 
-async function restoreChatMessages(id: any, seq?: number) {
+export async function restoreChatMessages(id: any, seq?: number) {
     try {
         const saved = await _loadHtml(id);
         if (!saved || saved === _STALE_SNAPSHOT) return false;
@@ -593,7 +598,7 @@ async function restoreChatMessages(id: any, seq?: number) {
         if (activeChatId !== id || (seq !== undefined && _loadSeq !== seq)) return false;
         const msgs = getMessagesEl();
         if (!msgs) return false;
-        msgs.innerHTML = saved;
+        msgs.innerHTML = saved as string;
         msgs.querySelectorAll('.seq-selected-detail').forEach((el: any) => { el.innerHTML = ''; });
         msgs.querySelectorAll('.seq-live-detail').forEach((el: any) => { el.innerHTML = ''; });
         msgs.querySelectorAll('.seq-task.seq-selected').forEach((el: any) => el.classList.remove('seq-selected'));
@@ -610,7 +615,7 @@ async function restoreChatMessages(id: any, seq?: number) {
                 if (action === 'rewind' || !action) {
                     b.onclick = (e) => { e.stopPropagation(); (window as any).rewindWithConfirm?.(ckptId, row); };
                 } else if (action === 'rerun') {
-                    b.onclick = (e) => { e.stopPropagation(); rerunCheckpoint?.(ckptId, row); };
+                    b.onclick = (e) => { e.stopPropagation(); rerunCheckpoint?.(ckptId, row as HTMLElement); };
                 }
             });
         });
@@ -633,7 +638,7 @@ async function restoreChatMessages(id: any, seq?: number) {
     return false;
 }
 
-function clearChatStorage(id: any) {
+export function clearChatStorage(id: any) {
     chatKey.all(id).forEach(k => localStorage.removeItem(k));
     _deleteHtml(id);
     sessionDeleteChat?.(id);
@@ -645,7 +650,7 @@ function clearChatStorage(id: any) {
     refreshStorageUsage();
 }
 
-function renderHistoryFallback() {
+export function renderHistoryFallback() {
     // Rows redrawn from saved history are not new answers: auto-speak must not read the last one aloud (codex M26).
     const w = window as any;
     w._noAutoSpeak = true;
@@ -733,7 +738,7 @@ function _renderHistoryFallback() {
 
 // ── Chat management ────────────────────────────────────────────────────────
 
-function updateChatNameBar() {
+export function updateChatNameBar() {
     const el    = document.getElementById('chat-name-display');
     if (!el) return;
     const list  = getChatList();
@@ -759,7 +764,7 @@ function promptRenameChat(id: any) {
     if (next !== null && next.trim()) setChatName(id, next.trim());
 }
 
-function startInlineRenameCurrentChat() {
+export function startInlineRenameCurrentChat() {
     if (!activeChatId) return;
     const nameEl0 = document.getElementById('chat-name-display');
     if (!nameEl0 || nameEl0.tagName === 'INPUT') return;
@@ -796,7 +801,7 @@ function startInlineRenameCurrentChat() {
     input.addEventListener('blur', commit);
 }
 
-function deleteCurrentChat() {
+export function deleteCurrentChat() {
     if (activeChatId) deleteChat(activeChatId);
 }
 
@@ -965,7 +970,7 @@ async function _fillChatSnapshots(chatId: string, snaps: HTMLElement) {
 }
 
 // Render the 2 most recent chat titles directly in the left rail, below the Chats button.
-function updateRailRecentChats() {
+export function updateRailRecentChats() {
     const el = document.getElementById('rail-recent-chats');
     if (!el) return;
     const recent = getChatList().slice().reverse();
@@ -988,7 +993,7 @@ function updateRailRecentChats() {
 }
 
 // The Chats tab replaced the sliding sidebar; these names stay because the rail and shortcuts call them.
-function toggleChatsDropdown() {
+export function toggleChatsDropdown() {
     activateTab?.('chats');
 }
 
@@ -1036,7 +1041,7 @@ function _turnRunning(): boolean {
 // The viewer's Stop must only ever stop. It used to click the hidden main action button, which becomes
 // Send once the run has ended, so a later click submitted the owner chat's unsent draft and files
 // (codex report 8, cases 281/282/296). Called when a run ends: the bar stops claiming one is running.
-function refreshChatViewer() {
+export function refreshChatViewer() {
     const viewer = document.getElementById('fg-chat-viewer');
     if (!viewer || _turnRunning()) return;
     viewer.querySelector('#fg-chat-viewer-stop')?.remove();
@@ -1047,7 +1052,7 @@ function refreshChatViewer() {
 // A paused task's question, shown in the viewer: the composer is hidden while another chat is viewed, and the runner's reply box is on the
 // Tasks tab, so a user on the Chat tab had nowhere to answer and nothing said where (autopilot exploration AE-22, 2026-10-28).
 // `reason` null removes it (the run went on or stopped).
-function chatViewerShowQuestion(reason: string | null) {
+export function chatViewerShowQuestion(reason: string | null) {
     const viewer = document.getElementById('fg-chat-viewer');
     const old = viewer?.querySelector('.fg-chat-viewer-question') as HTMLElement | null;
     if (old && reason && old.dataset.reason === reason) return;   // the same question: keep what is being typed
@@ -1078,7 +1083,7 @@ function chatViewerShowQuestion(reason: string | null) {
     try { input.focus(); } catch {}
 }
 
-function closeChatViewer() {
+export function closeChatViewer() {
     _viewingChatId = null;
     document.body.classList.remove('fg-viewing-other');
     document.getElementById('fg-chat-viewer')?.remove();
@@ -1219,7 +1224,7 @@ const _NAME_CHECKS = [{
     llmPrompt: 'Is this text a meta-commentary or rephrasing of a task instruction rather than a proper short chat title? Answer YES if it is not a valid title.',
 }];
 
-async function autoNameChat(chatId: any, firstUserMessage: any) {
+export async function autoNameChat(chatId: any, firstUserMessage: any) {
     if (!firstUserMessage || !chatId) return;
     // Immediately set a draft name from the first words — guarantees naming even if the API call fails.
     const draft = firstUserMessage.trim().replace(/\s+/g, ' ').split(' ').slice(0, 7).join(' ');
@@ -1255,7 +1260,7 @@ async function autoNameChat(chatId: any, firstUserMessage: any) {
 
 // ── Chat search (Cmd+K) ───────────────────────────────────────────────────
 
-function _filterChatsDropdown(query: string) {
+export function _filterChatsDropdown(query: string) {
     const el = document.getElementById('chats-dropdown');
     if (!el) return;
     const q = query.trim().toLowerCase();
@@ -1267,7 +1272,7 @@ function _filterChatsDropdown(query: string) {
 }
 
 // Open the chats dropdown and focus the search box (Cmd/Ctrl+K).
-function focusChatSearch() {
+export function focusChatSearch() {
     activateTab?.('chats');
     setTimeout(() => {
         const inp = document.getElementById('chat-search-input') as HTMLInputElement | null;
@@ -1292,7 +1297,7 @@ async function _historyForSearch(id: string): Promise<any[] | null> {
 // Search all chat histories for messages containing `query`.
 // Returns up to 30 results sorted newest-first with an HTML excerpt snippet. `opts.current` says the search is still wanted (a newer keystroke
 // ends it between two chats); `opts.onUnreadable` gets the number of chats whose history could not be read, so "No results" is not claimed for them.
-async function searchMessages(query: string, opts: { current?: () => boolean; onUnreadable?: (n: number) => void } = {}): Promise<any[]> {
+export async function searchMessages(query: string, opts: { current?: () => boolean; onUnreadable?: (n: number) => void } = {}): Promise<any[]> {
     const q = query.trim();
     if (!q) return [];
     // The match and the highlight both come from one case-insensitive expression run on the original text, so offsets always refer to
@@ -1341,7 +1346,7 @@ async function searchMessages(query: string, opts: { current?: () => boolean; on
 // ── Window bridge ─────────────────────────────────────────────────────────
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { reloadChatIfChangedElsewhere, chatChangedElsewhere, getChatList, saveChatList, clearChatStorage, evictOldChatCaches, updateChatMetaLastAt, saveHistory, loadChatHistory, restoreChatMessages, renderHistoryFallback, updateChatNameBar, setChatName, startInlineRenameCurrentChat, deleteCurrentChat, toggleChatsDropdown, renderChatsDropdown, switchToChat, closeChatViewer, refreshChatViewer, chatViewerShowQuestion, isChatLoading, beginChatLoad, whenChatReady, chatLoadSeq, autoNameChat, focusChatSearch, _filterChatsDropdown, searchMessages, updateRailRecentChats });
+Object.assign(window, { reloadChatIfChangedElsewhere, chatChangedElsewhere, getChatList, clearChatStorage, evictOldChatCaches, updateChatMetaLastAt, saveHistory, loadChatHistory, renderHistoryFallback, setChatName, deleteCurrentChat, renderChatsDropdown, switchToChat, closeChatViewer, refreshChatViewer, chatViewerShowQuestion, isChatLoading, beginChatLoad, whenChatReady, chatLoadSeq, autoNameChat, searchMessages, updateRailRecentChats });
 
 // Attach the inline-rename click handler programmatically so it works even if
 // the inline onclick fires before the window bridge is seen by the browser.

@@ -26,7 +26,7 @@ import { buildSystemPrompt, _buildWorkspaceDesc, _buildEnvContext, resolveRoleBo
 import { _skillRequiresUnmet } from './skill-guidance.js';
 import { isCustomEndpoint, buildChatPayload } from './payload-builder.js';
 import { splitLines, diffRegions, tryMerge } from './diff-utils.js';
-import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, whyNoActiveModel, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled, getPreserveThinking } from './config.js';
+import { getProvider, getMainModelList, mainModelListIsEmptyByChoice, getActiveMainModelList, whyNoActiveModel, getTemperature, getAgentConcisePrompts, getAgentLeanWorkers, getAgentWorkerHistory, getAgentWorkerReduce, getEndpointRotation, ls, enabledTools, isToolActive, ALL_TOOL_NAMES, skillsRegistry, isRoleEnabled, getPreserveThinking, getSandboxProvider, getEffectiveWorkerModel, getActiveModel, getAgentMaxToolResult } from './config.js';
 import { KEYS, chatKey } from './storage-keys.js';
 import { toolLabel } from './tools.js';
 import { activeTools } from './tool-schemas.js';

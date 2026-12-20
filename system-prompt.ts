@@ -8,7 +8,7 @@ import { mcpServerInstructionsBlock } from './mcp.js';
 import { _skillRequiresUnmet, skillBody, _skillExcludedForRole, _skillExcludedForMode } from './skill-guidance.js';
 import { runtime } from './runtime.js';
 import { renderRoleTemplate } from './role-template.js';
-import { getRoleBodyTpl } from './config.js';
+import { getRoleBodyTpl, getSandboxProvider, isToolActive, getRoleBody, getImageModel, getAudioModel, getVideoModel, getSearchProvider, getAgentPromptTemplate, skillsRegistry, activeSkills, getMode } from './config.js';
 import { mainAgentRole, _sessionToolFilter } from './state.js';
 
 // Shared environment detection helpers — called by buildSystemPrompt and exported for workers.ts.

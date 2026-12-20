@@ -1,6 +1,8 @@
 // skills.js — FreeGent: skills loading, rendering, toggle, install, create form, autocomplete
 // Depends on: config.js, workspace.js
 
+import { getMode, isToolActive, getGeoCache, getSandboxProvider, activeSkills, disabledRoles, skillsRegistry, coworkEnabledTools } from './config.js';
+import { browserBridgeAvailable } from './browser-tools.js';
 import { _buildLangsDesc } from './system-prompt.js';
 import { runtime } from './runtime.js';
 import { buildFrontmatter, splitFrontmatter } from './frontmatter.js';
@@ -75,7 +77,7 @@ open → **in-progress** → **in-review** → **done**
 - List_files only when task filenames are unknown.
 - Ledger shows open but task file says done → ledger is stale. Sync with update_task_status and investigate.`;
 
-const BUILTIN_SKILLS = [
+export const BUILTIN_SKILLS = [
     {
         name: 'debug',
         description: 'Systematically diagnose an error — trace to root cause, apply minimal fix, verify.',
@@ -289,7 +291,7 @@ Returns \`{ success, path, model, prompt, display }\`: write the \`display\` mar
 const _IMAGE_BODY_NO_GEN = [_imageHead('Two'), _IMG_CHARTS, _IMG_SVG, _IMG_NEVER, `### Workflow
 **Diagram/SVG request:** generate SVG code, paste raw \`<svg>...</svg>\` XML in your reply.`].join('\n\n');
 
-const BUILTIN_RULES = [
+export const BUILTIN_RULES = [
     {
         name: 'datetime',
         type: 'rule',
@@ -1111,7 +1113,7 @@ export function unsafeSkillName(name: string): string | null {
 // Keep the file input in the DOM and referenced while the picker is open (iOS Safari drops change events on detached inputs).
 let _skillUploadInput: HTMLInputElement | null = null;
 
-async function installSkillFromFiles() {
+export async function installSkillFromFiles() {
     _skillUploadInput?.remove();
     const input = _skillUploadInput = document.createElement('input');
     input.type = 'file';
@@ -1143,7 +1145,7 @@ async function installSkillFromFiles() {
 // Stored as fg_skill_triggers: { skillName: { trigger, trigger_on_filetype, ... } }
 // Only fields the user has explicitly edited are stored; others fall through to
 // the skill's built-in / SKILL.md defaults.
-const _TRIGGER_FIELDS = [
+export const _TRIGGER_FIELDS = [
     { key: 'trigger',             label: 'Keywords' },
     { key: 'trigger_on_filetype', label: 'Filetypes' },
     { key: 'trigger_on_tool',     label: 'On tool' },
@@ -1168,7 +1170,7 @@ function _resetSkillTriggerOverrides(skillName: any) {
 
 // Build the trigger-editor block for one skill in the checklist.
 // Shows each trigger field as a compact chip when collapsed, inline textarea when expanded.
-function _buildSkillTriggerEditor(skill: any) {
+export function _buildSkillTriggerEditor(skill: any) {
     const overrides = _getSkillTriggerOverrides()[skill.name] || {};
     const wrap = document.createElement('div');
     wrap.className = 'skill-trigger-wrap';
@@ -1301,7 +1303,7 @@ function _skillSetOn(skill: any, isBuiltin: any, on: any) {
     }
 }
 
-async function _deleteSkillEntry(skill: any) {
+export async function _deleteSkillEntry(skill: any) {
     const isRule = skill.type === 'rule';
     try {
         // The file it was loaded from (a `local/` skill, a `.skill.md` file), not the path a new one would be given (W3).
@@ -1524,7 +1526,7 @@ function _restoreEditorDrafts(root: HTMLElement, drafts: Map<string, _EditorDraf
     });
 }
 
-function renderSkillsChecklist() {
+export function renderSkillsChecklist() {
     const el = (document.getElementById('settings-skills-list') as HTMLInputElement);
     if (!el) return;
     const _drafts = _captureEditorDrafts(el);
@@ -1567,7 +1569,7 @@ function renderSkillsChecklist() {
     _restoreEditorDrafts(el, _drafts);
 }
 
-function renderToolsChecklist() {
+export function renderToolsChecklist() {
     const el = (document.getElementById('settings-tools-list') as HTMLInputElement);
     if (!el) return;
     el.innerHTML = '';
@@ -1626,7 +1628,7 @@ function renderToolsChecklist() {
 }
 
 let _skillAutocompleteSetup = false;
-function setupSkillAutocomplete() {
+export function setupSkillAutocomplete() {
     if (_skillAutocompleteSetup) return;
     const input    = (document.getElementById('agent-input') as HTMLInputElement);
     const dropdown = (document.getElementById('skill-autocomplete') as HTMLInputElement);
@@ -1736,4 +1738,4 @@ function setupSkillAutocomplete() {
 }
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
-Object.assign(window, { BUILTIN_SKILLS, BUILTIN_RULES, loadSkills, installSkillFromFiles, _TRIGGER_FIELDS, _buildSkillTriggerEditor, _deleteSkillEntry, renderSkillsChecklist, renderToolsChecklist, setupSkillAutocomplete });
+Object.assign(window, { BUILTIN_SKILLS, BUILTIN_RULES, loadSkills, installSkillFromFiles, _buildSkillTriggerEditor, _deleteSkillEntry, renderSkillsChecklist, renderToolsChecklist });

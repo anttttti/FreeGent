@@ -1,5 +1,11 @@
 // init.js — FreeGent: DOMContentLoaded bootstrap, wires all modules together
 // Depends on: all other modules (loaded last)
+import { cleanupDanglingCheckpoints } from './workspace.js';
+import { setupSkillAutocomplete } from './skills.js';
+import { acceptSuggestion } from './prompt-suggest.js';
+import { getChatList, beginChatLoad, loadChatHistory, restoreChatMessages, renderHistoryFallback, updateChatNameBar, updateRailRecentChats, focusChatSearch, searchMessages } from './chat-state.js';
+import { initChatEmpty, getMessagesEl, copyChatText } from './chat-render.js';
+import { setupChatDropZone, addFileAttachment } from './chat-attachments.js';
 import { clearMainAgentRole, restoreRoleForChat } from './workers.js';
 import { sessionMigrateLocalStorage, sessionLoadChatList } from './session-store.js';
 import { initIDBSession } from './idb-session-adapter.js';
@@ -17,7 +23,7 @@ import { buildRedactedChatJson } from './convo-log.js';
 import { KEYS, chatKey } from './storage-keys.js';
 import { escapeHtml, jsArg } from './html-escape.js';
 import { lease, revokeLeases } from './lease.js';
-import { guestModeOn, getCfKeysDiagnostics, cfWorkerKeysSettled } from './config.js';
+import { guestModeOn, getCfKeysDiagnostics, cfWorkerKeysSettled, getTemperature, loadServerKeys, updateModelLabel, updateTokenLabel, getMode, setMode, prefetchGeoCache, autoloadPyodideIfEnabled } from './config.js';
 import { storedCredentialValues } from './stored-credentials.js';
 import './git-ui.js';   // defines window.openGitPanel for the project toolbar's Git button
 

@@ -1,3 +1,4 @@
+import { isToolActive } from './config.js';
 import { combineSignals } from './abort.js';
 import { readTextCapped } from './read-capped.js';
 // Text-only browser tools. The configured bridge owns Playwright and session state;
@@ -70,5 +71,4 @@ export function browserPromptGuidance(allows: (name: string) => boolean): string
     if (!_browserUrl || !BROWSER_TOOL_NAMES.some(n => isToolActive(n) && allows(n))) return '';
     return '\n## Browser\nUse browser_snapshot to observe the accessibility tree and element refs. Use those refs in browser_click, browser_type, and browser_select; refresh the observation after navigation. Only configured local sites are reachable. Submit the requested structured response with browser_done when finished. No screenshots or arbitrary page scripts are available.\n';
 }
-Object.assign(window, { BROWSER_TOOL_NAMES, BROWSER_TOOLS_SPEC, setBrowserBridge,
-    browserBridgeAvailable, executeBrowserTool, browserPromptGuidance });
+Object.assign(window, { setBrowserBridge, browserPromptGuidance });

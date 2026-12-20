@@ -1,6 +1,7 @@
 // convo-log.js — FreeGent: conversation logging and export
 // Depends on: config.js, chat-state.js
 // Loaded after chat-state.js, before agent-core.js
+import { getChatList, saveChatList, updateChatNameBar, renderHistoryFallback } from './chat-state.js';
 import { sessionHas, sessionLogTurn, sessionLoadTurnLog, sessionPruneTurnLogFrom, sessionLoadRawMessages } from './session-store.js';
 import { chatKey, SESSION_KEYS } from './storage-keys.js';
 import { FG_VERSION } from './build-info.js';
@@ -70,7 +71,7 @@ let _metricsWriter: ((record: object) => void) | null = null;
 export function setMetricsWriter(fn: ((record: object) => void) | null): void { _metricsWriter = fn; }
 /** Report a model request that is not a main-loop step (a worker's request) to the run's metrics
  *  only: it is counted, not added to the conversation log. No-op outside a headless run. */
-export function metricsNote(record: { type: string; promptTokens?: number; responseTokens?: number; cachedTokens?: number; kept?: boolean; error?: string; attempt?: number; preFlight?: boolean }): void {
+export function metricsNote(record: { type: string; promptTokens?: number; responseTokens?: number; cachedTokens?: number; kept?: boolean; error?: string; attempt?: number; preFlight?: boolean; name?: string }): void {
     try { _metricsWriter?.(record); } catch {}
 }
 
@@ -139,7 +140,7 @@ async function _loadPersistedLog(chatId: string): Promise<ConvoLogEntry[]> {
 
 // Merge a chat's persisted log into the in-memory conversationLog. Called by switchToChat so
 // the log viewer and exports correctly reflect the restored session's history after a reload.
-async function loadChatLog(chatId: string | null): Promise<void> {
+export async function loadChatLog(chatId: string | null): Promise<void> {
     if (!chatId) return;
     try {
         const entries = await _loadPersistedLog(chatId);
@@ -158,7 +159,7 @@ async function loadChatLog(chatId: string | null): Promise<void> {
 }
 
 // Per-chat numbers for the Chats tab: user turns and the models that answered (with step counts).
-async function getChatStats(chatId: string): Promise<{ turns: number; models: { model: string; steps: number }[] }> {
+export async function getChatStats(chatId: string): Promise<{ turns: number; models: { model: string; steps: number }[] }> {
     const hist = (await _chatHistoryFor(chatId)) ?? [];
     // The user's own sends: a framework nudge or a text-format tool result is a user-role message too (55% of the user rows in a sample of headless chats began with <nudge>),
     // while a message with images or files has array content and is a real turn.
@@ -176,7 +177,7 @@ async function getChatStats(chatId: string): Promise<{ turns: number; models: { 
 // Rewind/Rerun so a superseded run's log entries don't linger alongside the replacement —
 // without this, conversationLog only ever grows, and a single export can show the same
 // failed attempt repeated many times over instead of just the current one.
-function pruneConvoLogFrom(chatId: string, sinceMs: number): void {
+export function pruneConvoLogFrom(chatId: string, sinceMs: number): void {
     const before = conversationLog.length;
     conversationLog = conversationLog.filter(e => { const t = new Date(e.ts).getTime(); return !(e.chatId === chatId && (t >= sinceMs || !Number.isFinite(t))); });   // a row with no usable time goes from both copies, as it does from the stored one (R113-3)
     if (conversationLog.length !== before) {
@@ -290,7 +291,7 @@ async function _buildChatPayload(id: any) {
     return payload;
 }
 
-async function exportChat(id: any) {
+export async function exportChat(id: any) {
     if (!id) { alert('No chat to export.'); return; }
     try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }   // with the key lock closed the saved values cannot be removed from the file
     _downloadBlob(
@@ -323,7 +324,7 @@ export async function buildRedactedChatJson(id: string): Promise<string> {
     assertCredentialsReadable();
     return redactSecrets(JSON.stringify(await _buildChatPayload(id)), storedSecretValues());
 }
-async function sendChatLog(id: any) {
+export async function sendChatLog(id: any) {
     if (!id) { alert('No chat to send.'); return; }
     const url = 'https://proxy.freegent.ai/log';
     if (getPrivacyLevel() !== 'routed') { alert('Sending logs is off at the Provider-only and Local privacy levels (Settings → Privacy). Download the chat instead.'); return; }
@@ -341,7 +342,7 @@ async function sendChatLog(id: any) {
 
 // ── Markdown export ───────────────────────────────────────────────────────
 
-async function exportChatMarkdown(id: any) {
+export async function exportChatMarkdown(id: any) {
     if (!id) { alert('No chat to export.'); return; }
     try { assertCredentialsReadable(); } catch (e: any) { alert(e.message); return; }
     const list = getChatList();
@@ -387,7 +388,7 @@ async function exportChatMarkdown(id: any) {
 // (more likely just after an export, which leaves a big heap to collect). So the input stays in the page, and in this variable, until a file is chosen.
 let _importInput: HTMLInputElement | null = null;
 
-async function importChat() {
+export async function importChat() {
     _importInput?.remove();   // one left by a picker that was cancelled
     const input = _importInput = document.createElement('input');
     input.type = 'file'; input.accept = '.json'; input.style.display = 'none';
@@ -433,7 +434,7 @@ async function importChat() {
         updateChatNameBar?.();
         renderChatsDropdown?.();
         // Render history from JSON since there is no saved HTML for the imported chat.
-        renderHistoryFallback?.(activeChatId);
+        renderHistoryFallback?.();
     };
     input.click();
 }

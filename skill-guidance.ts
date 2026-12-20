@@ -2,6 +2,7 @@
 // Also owns skill trigger evaluation (review items R3/R5).
 // Depends on: config.js globals (skillsRegistry, activeSkills),
 //             state.js (currentTurnSkills, mainAgentRole, _reactiveFired, _failureCounts).
+import { isToolActive, activeSkills, skillsRegistry } from './config.js';
 import { runtime } from './runtime.js';
 import { unsafePatternReason } from './page-expect.js';
 import { currentTurnSkills, mainAgentRole, _reactiveFired, _failureCounts, _toolCallHistory, setReactiveFired } from './state.js';

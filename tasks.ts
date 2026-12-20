@@ -1,5 +1,6 @@
 // tasks.ts — FreeGent: task file loading and Kanban board rendering
 
+import { rebuildLedger } from './post-turn.js';
 import { splitFrontmatter, parseFmLines, setFmLines, buildFrontmatter } from './frontmatter.js';
 import { workspaceEpoch } from './exec-limits.js';
 import { lease } from './lease.js';

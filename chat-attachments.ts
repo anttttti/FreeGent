@@ -25,7 +25,7 @@ async function waitForAttachments(): Promise<boolean> {
     return _attachmentReads.size === 0;
 }
 function hasPendingAttachments(): boolean { return !!(_pendingImages.length || _pendingFiles.length || _attachmentReads.size); }
-function warnAttachmentSendBusy(): void {
+export function warnAttachmentSendBusy(): void {
     const strip = document.getElementById('img-strip');
     if (!strip || strip.querySelector('[data-attachment-send-status]')) return;
     const status = document.createElement('div'); status.className = 'file-chip media-warn-chip';
@@ -36,7 +36,7 @@ function warnAttachmentSendBusy(): void {
 // Attachments whose read failed, per chat, until the next send takes them: the warning chip goes away when the send clears the
 // composer, but the model and the transcript must still be told that the file did not arrive.
 const _failedReads: { owner: string | null; text: string }[] = [];
-function takeAttachmentFailures(): string[] {
+export function takeAttachmentFailures(): string[] {
     const mine = _failedReads.filter(f => f.owner === _readerChat());
     for (const f of mine) _failedReads.splice(_failedReads.indexOf(f), 1);
     return mine.map(f => f.text);
@@ -109,7 +109,7 @@ const _TEXT_EXTS = new Set([
     'tex','rst','org','adoc','wiki',
 ]);
 
-const _LANG_MAP = {
+export const _LANG_MAP = {
     py:'python', pyw:'python', js:'javascript', mjs:'javascript', cjs:'javascript',
     ts:'typescript', tsx:'tsx', jsx:'jsx', vue:'vue', svelte:'svelte',
     rb:'ruby', go:'go', rs:'rust', java:'java', cpp:'cpp', cxx:'cpp', cc:'cpp',
@@ -121,9 +121,9 @@ const _LANG_MAP = {
     md:'markdown', tex:'latex', graphql:'graphql', prisma:'prisma',
 };
 
-function _guessMime(ext: string): string { return mimeOfExt(ext); }
+export function _guessMime(ext: string): string { return mimeOfExt(ext); }
 
-function _fileIcon(mimeType: string, name: string): string {
+export function _fileIcon(mimeType: string, name: string): string {
     if (mimeType === 'application/pdf')    return '📄';
     if (mimeType.startsWith('image/'))     return '🖼️';
     if (mimeType.startsWith('audio/'))     return '🎵';
@@ -136,13 +136,13 @@ function _fileIcon(mimeType: string, name: string): string {
     return '📝';
 }
 
-function _fmtSz(n: number): string {
+export function _fmtSz(n: number): string {
     return n >= 1048576 ? `${(n/1048576).toFixed(1)} MB`
          : n >= 1024    ? `${(n/1024).toFixed(0)} KB`
          : `${n} B`;
 }
 
-function _audioFmt(mimeType: string): string {
+export function _audioFmt(mimeType: string): string {
     const m = { 'audio/mpeg':'mp3', 'audio/mp3':'mp3', 'audio/wav':'wav',
                 'audio/ogg':'ogg', 'audio/flac':'flac', 'audio/mp4':'mp4',
                 'audio/aac':'aac', 'audio/webm':'webm', 'audio/aiff':'aiff',
@@ -180,7 +180,7 @@ const _attachmentWorkspacePath = (basename: string): string => `attachments/${Da
 
 // Images go into the request as they are: the sum of what is waiting to be sent is bounded, or several large pictures made a request no provider takes (R55a-1).
 const _MAX_PENDING_IMAGE_CHARS = 40_000_000;   // base64 characters, about 30 MB of pictures
-function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): boolean {   // false: refused
+export function addImageAttachment(mimeType: string, base64: string, extra: { name?: string; workspacePath?: string } = {}): boolean {   // false: refused
     if (_pendingImages.reduce((n, i) => n + i.base64.length, 0) + base64.length > _MAX_PENDING_IMAGE_CHARS) {
         _showAttachmentWarning(`${extra.name ?? 'This picture'} was not attached: ${_pendingImages.length ? 'the pictures waiting to be sent are already about 30 MB. Send them first, or remove one.' : `it is about ${Math.round(base64.length * 0.75 / 1048576)} MB and the limit is about 30 MB.`}`);
         return false;
@@ -220,7 +220,7 @@ const _readerChat = (): string | null => (globalThis as any).activeChatId ?? nul
 // While a sink is set, files read by addFileAttachment / addWorkspaceAttachment are collected into it instead of the composer: the message
 // editor reads the files it adds the same way and keeps them in its own list until Re-run.
 let _sink: { images: _Img[]; files: any[] } | null = null;
-async function readAttachmentsInto(sink: { images: _Img[]; files: any[] }, work: () => Promise<unknown>): Promise<void> {
+export async function readAttachmentsInto(sink: { images: _Img[]; files: any[] }, work: () => Promise<unknown>): Promise<void> {
     // Every read `work` starts takes the sink in the synchronous part of its call; it is not set while the reads run, so two overlapping calls cannot
     // swap each other's files and a file chosen in the composer meanwhile goes to the composer.
     const prev = _sink; _sink = sink;
@@ -229,7 +229,7 @@ async function readAttachmentsInto(sink: { images: _Img[]; files: any[] }, work:
     await done;
 }
 
-function clearImageAttachments(): void {
+export function clearImageAttachments(): void {
     revokeLeases<_ReadMeta>('read', t => !t.meta.survives);
     _attachmentReads.clear();
     _pendingImages = [];
@@ -244,7 +244,7 @@ function clearImageAttachments(): void {
 // and switching back puts the chips back, like the text draft. Before this the draft came back and the file
 // did not, so a restored draft was sent without the attachment its author had chosen.
 const _parkedAttachments = new Map<string, { images: _Img[]; files: typeof _pendingFiles; warnings: string[] }>();
-function parkPendingAttachments(chatId: string | null | undefined): void {
+export function parkPendingAttachments(chatId: string | null | undefined): void {
     if (!chatId) return;
     for (const t of liveLeases<_ReadMeta>('read')) if (t.chat === chatId) t.meta.survives = true;   // reads still running follow their chat
     // An entry that is still in the map was never restored (restore removes it): the chat was left again while its history
@@ -256,7 +256,7 @@ function parkPendingAttachments(chatId: string | null | undefined): void {
     else _parkedAttachments.delete(chatId);
 }
 /** Forget every parked attachment and cancel every read (Clear project: they belong to the project that is going). */
-function clearParkedAttachments(): void {
+export function clearParkedAttachments(): void {
     _parkedAttachments.clear();
     _failedReads.length = 0;
     revokeLeases('read');
@@ -266,7 +266,7 @@ function _parkFor(chatId: string): { images: _Img[]; files: typeof _pendingFiles
     if (!p) { p = { images: [], files: [], warnings: [] }; _parkedAttachments.set(chatId, p); }
     return p;
 }
-function restoreParkedAttachments(chatId: string | null | undefined): void {
+export function restoreParkedAttachments(chatId: string | null | undefined): void {
     const parked = chatId ? _parkedAttachments.get(chatId) : null;
     if (!parked) return;
     _parkedAttachments.delete(chatId!);
@@ -278,7 +278,7 @@ function restoreParkedAttachments(chatId: string | null | undefined): void {
 }
 // A read still running when the reader returns to its chat is waited for again and shown again, so a Send does not go out
 // without a file the reader already chose (the file would otherwise turn up afterwards, attached to a later turn).
-function resumePendingReads(chatId: string | null | undefined): void {
+export function resumePendingReads(chatId: string | null | undefined): void {
     if (!chatId) return;
     const strip = document.getElementById('img-strip');
     for (const t of liveLeases<_ReadMeta>('read')) {
@@ -298,7 +298,7 @@ function resumePendingReads(chatId: string | null | undefined): void {
 
 // Returns snapshots of the pending arrays for callers that need to read state
 // (saveCheckpoint, agentSend) without exposing the mutable arrays directly.
-function getPendingAttachments(): {
+export function getPendingAttachments(): {
     images: _Img[];
     files: { name: string; mimeType: string; contentType: string; content: string; size: number; workspacePath?: string }[];
 } {
@@ -307,12 +307,12 @@ function getPendingAttachments(): {
 
 // Restores a saved attachment entry into pending state (used by rerunCheckpoint and
 // _startEditUserMsg when replaying a turn with previously-attached files).
-function restoreFileAttachment(att: { name: string; mimeType: string; contentType: string; content: string; size: number; workspacePath?: string }): void {
+export function restoreFileAttachment(att: { name: string; mimeType: string; contentType: string; content: string; size: number; workspacePath?: string }): void {
     _pendingFiles.push(att);
     _addFileChip(att);
 }
 
-function addFileAttachment(file: File, existingPath?: string, owner: string | null = _readerChat(), sink: { images: _Img[]; files: any[] } | null = _sink): Promise<void> {
+export function addFileAttachment(file: File, existingPath?: string, owner: string | null = _readerChat(), sink: { images: _Img[]; files: any[] } | null = _sink): Promise<void> {
     const token = _newRead(owner, file.name, sink);
     const strip = document.getElementById('img-strip');
     const loading = document.createElement('div');
@@ -421,7 +421,7 @@ async function _loadFileAttachment(file: File, token: _ReadToken, existingPath?:
 }
 
 let _chatDropZoneSetup = false;
-function setupChatDropZone(): void {
+export function setupChatDropZone(): void {
     if (_chatDropZoneSetup) return;
     const chatPanel = document.querySelector('#tab-content [data-panel="chat"]') as HTMLElement | null;
     const overlay   = document.getElementById('chat-drop-overlay');
@@ -464,7 +464,7 @@ document.addEventListener('paste', e => {
 });
 
 // ── Attach menu: Attach (device camera / photos) · Upload (any file) · Select (workspace file) ──
-function toggleAttachMenu(ev?: Event): void {
+export function toggleAttachMenu(ev?: Event): void {
     ev?.stopPropagation();
     const menu = document.getElementById('attach-menu');
     if (!menu) return;
@@ -497,9 +497,9 @@ document.addEventListener('keydown', e => {
 });
 
 // "Attach": the device's own attachment sheet (Photo Library / Take Photo / Files on phones).
-function attachFromDevice(): void { closeAttachMenu(); (document.getElementById('attach-device-input') as HTMLInputElement | null)?.click(); }
+export function attachFromDevice(): void { closeAttachMenu(); (document.getElementById('attach-device-input') as HTMLInputElement | null)?.click(); }
 // "Upload": the plain file picker, every file type.
-function attachUpload(): void { closeAttachMenu(); (document.getElementById('attach-file-input') as HTMLInputElement | null)?.click(); }
+export function attachUpload(): void { closeAttachMenu(); (document.getElementById('attach-file-input') as HTMLInputElement | null)?.click(); }
 
 // "Select": pick files that are already in the workspace (or the synced local folder).
 // Resolves with the chosen paths, or [] when cancelled. Shared by the chat and the task dialog.
@@ -572,7 +572,7 @@ async function pickWorkspaceFiles(heading = 'Attach files from the workspace'): 
     });
 }
 
-async function attachFromWorkspace(): Promise<void> {
+export async function attachFromWorkspace(): Promise<void> {
     closeAttachMenu();
     const paths = await pickWorkspaceFiles();   // all reads start together, under the chat that picked them (as for a drop, D036)
     await Promise.all(paths.map(path => addWorkspaceAttachment(path).catch(e => _attachmentError(path, e))));
@@ -591,7 +591,7 @@ async function saveFileToWorkspace(file: File): Promise<string> {
 
 // Attach a file that is already in the workspace: same pipeline as an upload, no extra copy.
 // mimeType: the type the file was attached with, when known (a checkpoint keeps it); the name's extension is only a guess.
-function addWorkspaceAttachment(path: string, mimeType?: string): Promise<void> {
+export function addWorkspaceAttachment(path: string, mimeType?: string): Promise<void> {
     // The byte read is part of the attachment: it is owned by the chat the file was chosen in, and Clear/Send cancel it like any
     // other read. Before this only the later File read had a token, so a workspace read that failed after Clear still put its
     // warning in the fresh chat and its next request (codex report 8, case 219).
@@ -617,13 +617,6 @@ function addWorkspaceAttachment(path: string, mimeType?: string): Promise<void> 
     return run;
 }
 
-Object.assign(window, {
-    toggleAttachMenu, attachFromDevice, attachUpload, attachFromWorkspace, addWorkspaceAttachment,
-    pickWorkspaceFiles, saveFileToWorkspace,
-});
+Object.assign(window, { toggleAttachMenu, attachFromDevice, attachUpload, attachFromWorkspace, addWorkspaceAttachment, pickWorkspaceFiles, saveFileToWorkspace });
 
-Object.assign(window, {
-    addImageAttachment, clearImageAttachments, parkPendingAttachments, restoreParkedAttachments, clearParkedAttachments, addFileAttachment, waitForAttachments, hasPendingAttachments, warnAttachmentSendBusy,
-    readAttachmentsInto, setupChatDropZone, restoreFileAttachment, getPendingAttachments, takeAttachmentFailures, resumePendingReads,
-    _guessMime, _fileIcon, _fmtSz, _LANG_MAP, _audioFmt,
-});
+Object.assign(window, { addImageAttachment, clearImageAttachments, parkPendingAttachments, restoreParkedAttachments, addFileAttachment, waitForAttachments, hasPendingAttachments, readAttachmentsInto, setupChatDropZone, restoreFileAttachment, getPendingAttachments, takeAttachmentFailures, resumePendingReads, _fileIcon, _audioFmt });

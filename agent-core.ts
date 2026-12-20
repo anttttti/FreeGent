@@ -1,5 +1,9 @@
 // agent-core.js — FreeGent: checkpoints, input state, main send/abort/clear, textarea resize
 // Depends on: config.js, chat-render.js, chat-state.js, llm-loops.js, chat-attachments.js
+import { saveCheckpointSnapshot, getCheckpointDiff, writeFsaFile, deleteFsaFile } from './workspace.js';
+import { pruneConvoLogFrom } from './convo-log.js';
+import { getChatList, reloadChatIfChangedElsewhere, autoNameChat, saveChatList, updateChatNameBar, updateRailRecentChats, chatChangedElsewhere } from './chat-state.js';
+import { getPendingAttachments, restoreFileAttachment, addWorkspaceAttachment, clearImageAttachments, addImageAttachment, _fileIcon, readAttachmentsInto, addFileAttachment, _fmtSz, _audioFmt, _LANG_MAP, warnAttachmentSendBusy } from './chat-attachments.js';
 import { sessionDeleteCheckpointAttachments, sessionHas, sessionSaveCheckpointAttachments, sessionLoadCheckpointAttachments, sessionPruneRawFrom } from './session-store.js';
 import { modelFriendlyName } from './model-router.js';
 import { repairOAIHistory } from './history.js';
@@ -22,7 +26,7 @@ import { setMainAgentRole, clearMainAgentRole } from './workers.js';
 import { sandboxBusy } from './exec-sandbox-host.js';
 import { runtime } from './runtime.js';
 import { _stripTerminal } from './turn-protocol.js';
-import { getActiveMainModelList, getMainModelList, specHasKey, specBlockedByPrivacy, getProvider, getContextThreshold, pythonRunBusy } from './config.js';
+import { getActiveMainModelList, getMainModelList, specHasKey, specBlockedByPrivacy, getProvider, getContextThreshold, pythonRunBusy, getActiveModel, updateTokenLabel, getMediaCapableSpec, getGeminiModel, skillsRegistry, autoloadPyodideIfEnabled } from './config.js';
 import { getPrivacyLevel } from './privacy.js';
 import { canOfferGuestQuota, offerGuestQuota } from './guest-quota.js';
 import { acquireChatLease, releaseChatLease, chatLeaseHolderAlive } from './chat-lease.js';
@@ -31,7 +35,7 @@ import { resetAgentFiles } from './detectors.js';
 let _agentFilesChat: string | null = null;   // the chat whose agent-written module names detectors.ts holds
 // The names of the modules the agent wrote belong to this chat's project: another chat starts without them (R62-1: the set was never cleared and grew over the session).
 function _forgetOtherChatFiles(): void { if (_agentFilesChat !== activeChatId) { _agentFilesChat = activeChatId; resetAgentFiles(); } }
-import { getMessagesEl, appendMessage, renderMarkdown } from './chat-render.js';
+import { getMessagesEl, appendMessage, renderMarkdown, userBubbleHtml } from './chat-render.js';
 import { generateAndShowSuggestion } from './prompt-suggest.js';
 import { repairLedgerIfBroken, runPostTurnAgents } from './post-turn.js';
 import { escapeHtml } from './html-escape.js';
@@ -769,7 +773,6 @@ Object.assign(window, { rerunFromStep, bindRerunButton, rerunTurnFromHistory: ru
 window.rewindToCheckpoint  = rewindToCheckpoint;
 (window as any).rewindWithConfirm = rewindWithConfirm;
 window.rerunCheckpoint   = rerunCheckpoint;
-window.showCheckpointDiff = showCheckpointDiff;
 (window as any).showCheckpointFileDiff = showCheckpointFileDiff;
 (window as any).fitChangedFiles = fitChangedFiles;
 
@@ -1019,7 +1022,6 @@ function autoResizeTextarea(el: HTMLTextAreaElement): void {
 
 window._readInputText  = _readInputText;
 window._setInputText   = _setInputText;
-window._htmlToMarkdown = _htmlToMarkdown;
 
 // ── Message queue ──────────────────────────────────────────────────────────────
 
@@ -1374,7 +1376,7 @@ export function attachmentBudgetChars(contextTokens: number): number {
 export function attachmentTextBlocks(files: { name: string; content: string; workspacePath?: string }[], budget: number): string {
     let left = budget;
     return files.map(f => {
-        const lang = _LANG_MAP[f.name.split('.').pop()?.toLowerCase() || ''] || '';
+        const lang = (_LANG_MAP as Record<string, string>)[f.name.split('.').pop()?.toLowerCase() || ''] || '';
         const where = f.workspacePath ? `\nOriginal file: ${f.workspacePath}` : '';
         let content = f.content;
         if (content.length > left) {

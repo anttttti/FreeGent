@@ -10,6 +10,7 @@
 // (same stranded-sibling pattern as nonStreamOAICompat before stream-decode.ts).
 //
 // Follows the step-validator/…/stream-decode pattern: ES module, exports, window bridge.
+import { metricsNote } from './convo-log.js';
 import { _anyFreeSpec, isDevServerRefusal, knownLimitWaitMs, _unavailableMs, _markExactCooldown, _isServerError, noteRefusal, REFUSAL_LIMIT, REFUSAL_COOLDOWN_MS, _isNoAnswer, NO_ANSWER_ROTATIONS, _markCooldown, _markFlatCooldown, getRateLimitFallbackEndpoint, isNetworkError } from './model-router.js';
 import { runtime } from './runtime.js';
 import { KEYS } from './storage-keys.js';

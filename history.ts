@@ -18,6 +18,7 @@
 //
 // Follows the step-validator/…/tool-call-repair pattern: ES module, exports, window bridge.
 
+import { ls, getDirectorMaxToolResult, getAgentMaxToolResult } from './config.js';
 import {
     _seenReadFiles, _seenListFiles, setSeenReadFiles, setSeenListFiles,
     activeChatId,
