@@ -1323,6 +1323,7 @@ interface TurnCtx {
     _shellCmds: string[];
     _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
     _stepCount: number;
+    _promptRejected: boolean;
     _outerFailStreak: number; _cutOffStreak: number; _emptyStreak: number; _stallStreak: number; _compactStreak: number; _rejectedStreak: number; _last400Key: string;
 }
 
@@ -1860,6 +1861,72 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
         throw e;
 }
 
+// Before a request: is the history over the compaction threshold? Compacts it, or ends the turn when compaction no longer helps.
+// A history that is one message too big for the window cannot be sent or compacted: that throws `contextTooLarge`.
+async function _compactIfNeeded(ctx: TurnCtx, step: number): Promise<{ text: string } | null> {
+    // ── Token estimation and compaction ─────────────────────────────────────────────
+    // The server's count is the prompt of the LAST call. What the model's step added since (a 1000-line read_file, a listing, a search, nudges) is not in it, and that
+    // is often 5-20k tokens: counting only the old figure sent a request that overflowed the window ("calls failing near the compaction limit", then a clamp of
+    // max_tokens, a "write it shorter" nudge and the compaction a step too late). The messages after that call are estimated and added.
+    const _tokEst = ctx._lastInputTokens > 0
+        ? ctx._lastInputTokens + (ctx._lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(ctx._s).slice(ctx._lastInputHistLen)) * 1.1) : 0)
+        : (() => {          // fallback: estimate from history (step 0 only, before first server response)
+            const h = _histR(ctx._s);
+            if (h.length !== ctx._lastHistoryLen || ctx._lastEstTokens === 0) {
+                ctx._lastHistoryLen = h.length;
+                ctx._lastEstTokens  = Math.ceil(estimateTokens(h) * 1.1);
+            }
+            return ctx._lastEstTokens;
+        })();
+    // A conversation that is one message too big for the window cannot be sent or compacted (the compaction keeps the
+    // task text, so it overflows too): every attempt costs a full prefill, 45 s each on a local 27B, and four
+    // compactions plus the retries took minutes to end (real-model run: a pasted 25k-token text, 30k window).
+    // Refuse at once; the turn rolls back, so the next message works. About 7.5k of the window is the system prompt and tools.
+    if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint())) {
+        const _h0 = _histR(ctx._s);
+        if (_h0.length <= 2) {
+            // The estimate is chars/4 and runs about a third under real tokens for numbers and code, so the server's own
+            // "no room" answer counts as proof (ctx._promptRejected; _forceCompact is also set by a recovered overflow or a cut-off
+            // reply, which say nothing about the prompt). The estimate alone is only used interactively: autonomous and
+            // benchmark runs have compressed system prompts and would be refused on a guess.
+            const _est = estimateTokens(_h0), _win = getOAIContextTokens();
+            if (_est > _win * 0.5 && (ctx._promptRejected || (!(ctx._s.workflowMode ?? workflowMode) && _est + 7500 + MIN_USEFUL_OUTPUT > _win))) {
+                const _chars = _h0.reduce((n: number, m: any) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length), 0);
+                const e: any = new Error(`That message (${Math.round(_chars / 1000)}k characters) does not fit the model's ${Math.round(_win / 1000)}k-token context window, which also holds about 7k of system prompt and tools, so it cannot be sent. Shorten it, or save the text as a file in the workspace and ask about the file.`);
+                e.contextTooLarge = true;
+                throw e;
+            }
+        }
+    }
+    // The first step of a turn has no server-reported token count yet (it is per turn), so a long chat never reached the
+    // threshold test above and grew until the server refused it (real-model run: three 3k-token messages, threshold 7k,
+    // no compaction, then a 400 and a stalled 28k-token prefill). Use the estimate, which runs about a fifth under real
+    // tokens for numbers and code, with a margin.
+    const _openingStepOverThreshold = step === 0 && ctx._lastInputTokens === 0 && _histR(ctx._s).length > 3 && _tokEst * 1.2 > _compactThreshold();
+    if (ctx._forceCompact || _openingStepOverThreshold || (_tokEst > _compactThreshold() && ctx._lastInputTokens > _compactThreshold() * 0.3)) {
+        // Compaction after compaction with no response in between: the context is not getting
+        // smaller, and each round spends a step (v0.66 sanitize-git-repo: 119 rounds, then the
+        // step limit). Stop with what there is.
+        if (++ctx._compactStreak > _MAX_COMPACT_STREAK) {
+            // The only thing in the conversation is one message that fills the window: nothing can be compacted, the
+            // message can never be sent. Say so plainly and let the turn roll back (the message leaves the history,
+            // so the next message works) instead of a model-written "force-stopped" essay.
+            const _h1 = _histR(ctx._s);
+            if (_h1.length <= 2) {
+                const _est = estimateTokens(_h1), _win = getOAIContextTokens();
+                if (_est + 3000 > _win) {
+                    const e: any = new Error(`That message is about ${Math.round(_est / 1000)}k tokens; the model's context window is ${Math.round(_win / 1000)}k and the system prompt needs about 6k of it. It was not sent. Shorten it, or save the text as a file in the workspace and ask about the file.`);
+                    e.contextTooLarge = true;
+                    throw e;
+                }
+            }
+            return { text: await _gracefulSynthesis(`the conversation no longer fits the model's context after ${_MAX_COMPACT_STREAK} compactions in a row`, '') };
+        }
+        await _doCompact(ctx, step);
+    }
+    return null;
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2013,7 +2080,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx.activeEndpoint = endpoint ?? _sessionFallback ?? null;
     ctx.oaiMaxTokens = null;
     ctx._forceCompact = false;
-    let _promptRejected   = false;   // the server said the prompt itself leaves no room for an answer (not just a too-large max_tokens)
+    ctx._promptRejected   = false;   // the server said the prompt itself leaves no room for an answer (not just a too-large max_tokens)
     ctx._lastInputTokens = 0;
     ctx._lastInputHistLen = 0;    // history length when _lastInputTokens was reported: what came after it (tool results, nudges) is not in that count
     ctx._lastHistoryLen = 0;    // last history.length seen by the estimator (for cache hit check)
@@ -2047,66 +2114,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _pruSess = _getEvtSession(ctx._s);
         if (_pruSess) pruneSessionHistory(_pruSess);
 
-        // ── Token estimation and compaction ─────────────────────────────────────────────
-        // The server's count is the prompt of the LAST call. What the model's step added since (a 1000-line read_file, a listing, a search, nudges) is not in it, and that
-        // is often 5-20k tokens: counting only the old figure sent a request that overflowed the window ("calls failing near the compaction limit", then a clamp of
-        // max_tokens, a "write it shorter" nudge and the compaction a step too late). The messages after that call are estimated and added.
-        const _tokEst = ctx._lastInputTokens > 0
-            ? ctx._lastInputTokens + (ctx._lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(ctx._s).slice(ctx._lastInputHistLen)) * 1.1) : 0)
-            : (() => {          // fallback: estimate from history (step 0 only, before first server response)
-                const h = _histR(ctx._s);
-                if (h.length !== ctx._lastHistoryLen || ctx._lastEstTokens === 0) {
-                    ctx._lastHistoryLen = h.length;
-                    ctx._lastEstTokens  = Math.ceil(estimateTokens(h) * 1.1);
-                }
-                return ctx._lastEstTokens;
-            })();
-        // A conversation that is one message too big for the window cannot be sent or compacted (the compaction keeps the
-        // task text, so it overflows too): every attempt costs a full prefill, 45 s each on a local 27B, and four
-        // compactions plus the retries took minutes to end (real-model run: a pasted 25k-token text, 30k window).
-        // Refuse at once; the turn rolls back, so the next message works. About 7.5k of the window is the system prompt and tools.
-        if (isCustomEndpoint(ctx.activeEndpoint ?? _defaultEndpoint())) {
-            const _h0 = _histR(ctx._s);
-            if (_h0.length <= 2) {
-                // The estimate is chars/4 and runs about a third under real tokens for numbers and code, so the server's own
-                // "no room" answer counts as proof (_promptRejected; _forceCompact is also set by a recovered overflow or a cut-off
-                // reply, which say nothing about the prompt). The estimate alone is only used interactively: autonomous and
-                // benchmark runs have compressed system prompts and would be refused on a guess.
-                const _est = estimateTokens(_h0), _win = getOAIContextTokens();
-                if (_est > _win * 0.5 && (_promptRejected || (!(ctx._s.workflowMode ?? workflowMode) && _est + 7500 + MIN_USEFUL_OUTPUT > _win))) {
-                    const _chars = _h0.reduce((n: number, m: any) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length), 0);
-                    const e: any = new Error(`That message (${Math.round(_chars / 1000)}k characters) does not fit the model's ${Math.round(_win / 1000)}k-token context window, which also holds about 7k of system prompt and tools, so it cannot be sent. Shorten it, or save the text as a file in the workspace and ask about the file.`);
-                    e.contextTooLarge = true;
-                    throw e;
-                }
-            }
-        }
-        // The first step of a turn has no server-reported token count yet (it is per turn), so a long chat never reached the
-        // threshold test above and grew until the server refused it (real-model run: three 3k-token messages, threshold 7k,
-        // no compaction, then a 400 and a stalled 28k-token prefill). Use the estimate, which runs about a fifth under real
-        // tokens for numbers and code, with a margin.
-        const _openingStepOverThreshold = step === 0 && ctx._lastInputTokens === 0 && _histR(ctx._s).length > 3 && _tokEst * 1.2 > _compactThreshold();
-        if (ctx._forceCompact || _openingStepOverThreshold || (_tokEst > _compactThreshold() && ctx._lastInputTokens > _compactThreshold() * 0.3)) {
-            // Compaction after compaction with no response in between: the context is not getting
-            // smaller, and each round spends a step (v0.66 sanitize-git-repo: 119 rounds, then the
-            // step limit). Stop with what there is.
-            if (++ctx._compactStreak > _MAX_COMPACT_STREAK) {
-                // The only thing in the conversation is one message that fills the window: nothing can be compacted, the
-                // message can never be sent. Say so plainly and let the turn roll back (the message leaves the history,
-                // so the next message works) instead of a model-written "force-stopped" essay.
-                const _h1 = _histR(ctx._s);
-                if (_h1.length <= 2) {
-                    const _est = estimateTokens(_h1), _win = getOAIContextTokens();
-                    if (_est + 3000 > _win) {
-                        const e: any = new Error(`That message is about ${Math.round(_est / 1000)}k tokens; the model's context window is ${Math.round(_win / 1000)}k and the system prompt needs about 6k of it. It was not sent. Shorten it, or save the text as a file in the workspace and ask about the file.`);
-                        e.contextTooLarge = true;
-                        throw e;
-                    }
-                }
-                return await _gracefulSynthesis(`the conversation no longer fits the model's context after ${_MAX_COMPACT_STREAK} compactions in a row`, '');
-            }
-            await _doCompact(ctx, step);
-        }
+        const _cr = await _compactIfNeeded(ctx, step);
+        if (_cr) return _cr.text;
 
         if ((ctx.ps._postCompactionTurns ?? 0) > 0) ctx.ps._postCompactionTurns!--;
 
@@ -2175,7 +2184,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     onContextOverflow: (max: any) => {
                         ctx.oaiMaxTokens = max;
                         ctx._forceCompact = true;
-                        if (max < MIN_USEFUL_OUTPUT) _promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
+                        if (max < MIN_USEFUL_OUTPUT) ctx._promptRejected = true;   // retry.ts reports 256 when there is no headroom at all
                         thinkTask.append(`\n[context: reducing max_tokens to ${max}, will compact]\n`, 'thinking');
                     }
                 }),
@@ -2194,7 +2203,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             if (_rec === 'continue') continue;
             return _rec.text;
         }
-        ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = ''; _promptRejected = false;   // a response came back whole
+        ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = ''; ctx._promptRejected = false;   // a response came back whole
         if (!message) throw new Error('No response from model');
         // The endpoint that answered is the one withRetry left active, not the one this step started with: reasoning echo, the probe flag and the logs below belong to it (L4).
         ep = ctx.activeEndpoint ?? ep;
