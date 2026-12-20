@@ -1324,6 +1324,7 @@ interface TurnCtx {
     _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
     _stepCount: number;
     _promptRejected: boolean;
+    _overflowStreak: number; _droppedCalls: number;
     _reminderSeq: number | undefined; _nudgeFn: (text: any) => any;
     _emptyFsNudged: boolean; _emptyListTargets: Map<string, number>; _stubStreak: number; _cycleNudged: boolean;
     _outerFailStreak: number; _cutOffStreak: number; _emptyStreak: number; _stallStreak: number; _compactStreak: number; _rejectedStreak: number; _last400Key: string;
@@ -2232,6 +2233,50 @@ async function _requestWithRetry(ctx: TurnCtx, h: { thinkTask: any; forceThisReq
         );
 }
 
+// More calls than a turn runs: only the first ones run (the rest are dropped from the history too); a third overflow in a row ends the turn.
+async function _capCalls(ctx: TurnCtx, calls: any[], step: number, textContent: string): Promise<{ text: string } | null> {
+    // Cap per-turn tool calls — see _MAX_CALLS_PER_TURN comment above.
+    if (calls.length > _MAX_CALLS_PER_TURN) {
+        ctx._overflowStreak++;
+        if (ctx._overflowStreak >= 3) {
+            _dropUnansweredCalls(ctx._s, step);
+            // Recurring overflow: model ignores the batch-size nudge. Synthesise and exit
+            // rather than looping indefinitely (mirrors the step-budget exhaustion path).
+            return { text: await _gracefulSynthesis('repeated tool-call overflow', textContent) };
+        }
+        ctx._droppedCalls = calls.length - _MAX_CALLS_PER_TURN;
+        calls.length = _MAX_CALLS_PER_TURN;
+        // The assistant message in the history still lists every call the model made. Only the first ones get results, so
+        // the rest would be calls with no result in the next request, which a checking endpoint rejects (HTTP 400 on each
+        // retry, codex 419-421). The record keeps what ran.
+        _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, _MAX_CALLS_PER_TURN) }), 'tool-call cap');
+    } else {
+        ctx._overflowStreak = 0; ctx._droppedCalls = 0;
+    }
+    return null;
+}
+
+// A step with tool calls counts against the step budget: at the role cap or the step limit the turn ends here.
+async function _stopAtStepLimit(ctx: TurnCtx, step: number, textContent: string): Promise<{ text: string } | null> {
+    // Role mode gets a tighter, explicit cap that emits BLOCKED rather than a silent synthesis.
+    if (ctx._s.workflowMode && ctx._s.role) {
+        const _roleCap = Math.min(_ROLE_STEP_CAP, ctx._loopMax);
+        if (ctx._stepCount + 1 >= _roleCap) {
+            _dropUnansweredCalls(ctx._s, step);
+            return { text: await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent) };
+        }
+    }
+    if (++ctx._stepCount >= ctx._loopMax) {
+        _dropUnansweredCalls(ctx._s, step);
+        // Interactive chat: the user can simply continue, so say that plainly (with the open
+        // tasks in Cowork) — the 160-token synthesis came back empty and left a bare
+        // "*(stopped: …)*" after a 100-step Cowork build (fg-chat 2026-09-27-01-29-29).
+        if (!ctx._s.workflowMode) return { text: await _stepBudgetStopMessage(ctx._loopMax) };
+        return { text: await _gracefulSynthesis('step budget exhausted', textContent) };
+    }
+    return null;
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2306,7 +2351,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._forceToolCall = !!forceToolCall;
     // A chat turn with someone at it: not Autopilot, not a /goal or other job, not a headless run (the TUI is attended).
     const _attended = () => !(ctx._s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
-    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; let _overflowStreak = 0; let _droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
+    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; ctx._overflowStreak = 0; ctx._droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
     ctx._repeatCache = new Map();
     ctx._dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     ctx._stubStreak = 0; ctx._cycleNudged = false;      // consecutive steps whose every result was stubbed
@@ -2361,7 +2406,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
     const _wait429 = { ms: 0 };   // the 2-hour cloud-429 budget is the turn's, shared by every step's retry handler
     for (let step = 0; step < ctx._loopMax; step++) {
-        _droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
+        ctx._droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
         if (_stopped()) return '*(break)*';
         const _paused = [..._toolPauses].filter(([, until]) => step <= until).map(([t]) => t);
         _stepPausedTools = _paused.length ? new Set(_paused) : null;
@@ -2455,22 +2500,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // A text saved by missing_state_line was not the answer after all — the model went on
         // working. Drop it, so a closing bare COMPLETED asks for a summary instead of showing it.
         if (ctx.ps.savedByStateLine) { ctx.ps.saved = null; ctx.ps.savedByStateLine = false; }
-        // Role mode gets a tighter, explicit cap that emits BLOCKED rather than a silent synthesis.
-        if (ctx._s.workflowMode && ctx._s.role) {
-            const _roleCap = Math.min(_ROLE_STEP_CAP, ctx._loopMax);
-            if (ctx._stepCount + 1 >= _roleCap) {
-                _dropUnansweredCalls(ctx._s, step);
-                return await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent);
-            }
-        }
-        if (++ctx._stepCount >= ctx._loopMax) {
-            _dropUnansweredCalls(ctx._s, step);
-            // Interactive chat: the user can simply continue, so say that plainly (with the open
-            // tasks in Cowork) — the 160-token synthesis came back empty and left a bare
-            // "*(stopped: …)*" after a 100-step Cowork build (fg-chat 2026-09-27-01-29-29).
-            if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax);
-            return await _gracefulSynthesis('step budget exhausted', textContent);
-        }
+        const _limit = await _stopAtStepLimit(ctx, step, textContent);
+        if (_limit) return _limit.text;
         let _stepsLeftNudge: string | null = null;
         if (ctx._stepCount === _stepsLeftWarnAt) {
             const _left = ctx._loopMax - ctx._stepCount;
@@ -2481,24 +2512,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 : `${_left} steps left in this turn before it pauses. Reach a clean stopping point: finish the change you are making, don't start new ones, and leave files in a working state. The user can continue from there.`); // stored after this step's tool results, not between a call and its result (strict endpoints answer HTTP 400)
         }
 
-        // Cap per-turn tool calls — see _MAX_CALLS_PER_TURN comment above.
-        if (calls.length > _MAX_CALLS_PER_TURN) {
-            _overflowStreak++;
-            if (_overflowStreak >= 3) {
-                _dropUnansweredCalls(ctx._s, step);
-                // Recurring overflow: model ignores the batch-size nudge. Synthesise and exit
-                // rather than looping indefinitely (mirrors the step-budget exhaustion path).
-                return await _gracefulSynthesis('repeated tool-call overflow', textContent);
-            }
-            _droppedCalls = calls.length - _MAX_CALLS_PER_TURN;
-            calls.length = _MAX_CALLS_PER_TURN;
-            // The assistant message in the history still lists every call the model made. Only the first ones get results, so
-            // the rest would be calls with no result in the next request, which a checking endpoint rejects (HTTP 400 on each
-            // retry, codex 419-421). The record keeps what ran.
-            _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, _MAX_CALLS_PER_TURN) }), 'tool-call cap');
-        } else {
-            _overflowStreak = 0; _droppedCalls = 0;
-        }
+        const _capped = await _capCalls(ctx, calls, step, textContent);
+        if (_capped) return _capped.text;
 
         // Malformed tool-call arguments (deterministic tier): JSON.parse failures
         // silently became {} and the tool executed with empty args ("apply_patch: missing
@@ -2642,7 +2657,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Phase contract: this is the ONLY place user-role guidance may be appended
         // after tool execution — tool results are already in history above, so the
         // assistant tool_calls → role:'tool' pairing is intact.
-        _emitResultNudges(ctx, { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls, _badArgCalls, _hasEmptyCode, _nudge });
+        _emitResultNudges(ctx, { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls: ctx._droppedCalls, _badArgCalls, _hasEmptyCode, _nudge });
 
 
         // ps.lastToolFailed removed — assigned but never read (T2.7).
@@ -2660,7 +2675,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (softStopPending) return '*(break)*';
     }
     // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
-    if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax, _droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
+    if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax, ctx._droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
     return await _gracefulSynthesis('maximum step limit reached');
 }
 
