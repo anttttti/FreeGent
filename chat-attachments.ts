@@ -620,3 +620,4 @@ export function addWorkspaceAttachment(path: string, mimeType?: string): Promise
 Object.assign(window, { toggleAttachMenu, attachFromDevice, attachUpload, attachFromWorkspace, addWorkspaceAttachment, pickWorkspaceFiles, saveFileToWorkspace });
 
 Object.assign(window, { addImageAttachment, clearImageAttachments, parkPendingAttachments, restoreParkedAttachments, addFileAttachment, waitForAttachments, hasPendingAttachments, readAttachmentsInto, setupChatDropZone, restoreFileAttachment, getPendingAttachments, takeAttachmentFailures, resumePendingReads, _fileIcon, _audioFmt });
+Object.assign(window, { clearParkedAttachments });   // workspace.ts reads it through an alias (w.clearParkedAttachments?.())

@@ -1480,7 +1480,7 @@ for (const [name, getter, setter] of [
 
 // Constants, reference types, and all public functions:
 Object.assign(window, { ALL_TOOL_NAMES, OPT_IN_TOOLS, runWithWasm, skillsRegistry, enabledTools, ls, setMode, getProvider, getOAIContextTokens, getOpenRouterKey, getTemperature, getEffectiveProxy, getLocalApiProxy, browserBashAvailable, getSingleRequestPerEndpoint, getAgentLedger, getRunnerMaxConsecutiveFails, getRunnerQa, getShowNudges, getCustomModels, saveCustomModels, rememberModelCreated, getAllModels, isBlacklistedModel, getMainModelList, getPausedMainModels, savePausedMainModels, getActiveMainModelList, loadCfWorkerKeys, getCfKeysDiagnostics, guestQuotaOn, guestModeOn, getMediaCapableSpec, isUtilityDisabled, getContextUsage, startPyodide, parseFrontmatter, _pyodideImageStore, setDisabledTools });
-Object.assign(window, { getMode, estimateTokens, getAgentCompactTokens, getAgentProactiveCompact });   // called as page globals by the browser probes (bench/browser)
+Object.assign(window, { getMode, estimateTokens, getAgentCompactTokens, getAgentProactiveCompact, saveMainModelList, updateModelLabel });   // read as page globals: by the browser probes (bench/browser), and through an alias (w.saveMainModelList, w.updateModelLabel?.()) by the TUI and the key dialogs
 
 export function setDisabledTools(disabledList: any) {
     enabledTools.clear();

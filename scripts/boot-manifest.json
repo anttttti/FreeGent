@@ -182,6 +182,7 @@
    "attachFromWorkspace",
    "attachUpload",
    "clearImageAttachments",
+   "clearParkedAttachments",
    "getPendingAttachments",
    "hasPendingAttachments",
    "parkPendingAttachments",
@@ -219,6 +220,7 @@
    "reloadChatIfChangedElsewhere",
    "renderChatsDropdown",
    "renderHistoryFallback",
+   "saveChatList",
    "saveHistory",
    "searchMessages",
    "setChatName",
@@ -266,11 +268,13 @@
    "rememberModelCreated",
    "runWithWasm",
    "saveCustomModels",
+   "saveMainModelList",
    "savePausedMainModels",
    "setDisabledTools",
    "setMode",
    "skillsRegistry",
-   "startPyodide"
+   "startPyodide",
+   "updateModelLabel"
   ],
   "convo-log.ts": [
    "conversationLog",

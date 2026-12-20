@@ -1347,6 +1347,7 @@ export async function searchMessages(query: string, opts: { current?: () => bool
 
 // Window bridge for classic scripts and inline handlers (ESM migration).
 Object.assign(window, { reloadChatIfChangedElsewhere, chatChangedElsewhere, getChatList, clearChatStorage, evictOldChatCaches, updateChatMetaLastAt, saveHistory, loadChatHistory, renderHistoryFallback, setChatName, deleteCurrentChat, renderChatsDropdown, switchToChat, closeChatViewer, refreshChatViewer, chatViewerShowQuestion, isChatLoading, beginChatLoad, whenChatReady, chatLoadSeq, autoNameChat, searchMessages, updateRailRecentChats });
+Object.assign(window, { saveChatList });   // the TUI reads it through an alias (g.saveChatList?.())
 
 // Attach the inline-rename click handler programmatically so it works even if
 // the inline onclick fires before the window bridge is seen by the browser.
