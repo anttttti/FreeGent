@@ -1,5 +1,7 @@
 # Changelog
 
+The sections below are the release notes, written by hand. Every deployment is also a git tag (`vMAJOR.MINOR.N`); `node scripts/deploy-log.mjs` lists what each one changed, from the commit subjects (`--last N`, `--since vX.Y.N`, `--all`).
+
 ## v1.0.1
 
 ### Added
