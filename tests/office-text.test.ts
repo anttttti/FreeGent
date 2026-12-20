@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
-import { zipFiles } from '../workspace-zip.js';
+import { zipFiles } from '../workspace/workspace-zip.js';
 import { readZip, pptxSlides, odfText, docxText, fixXlsxCharRefs } from '../office-text.js';
 
 // jsdom's Blob has no stream(); zipFiles needs the real one to deflate.

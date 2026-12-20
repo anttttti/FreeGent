@@ -11,12 +11,12 @@
 //     checkpoint reports "too large";
 //   - at most two scans at once, so parallel workers cost two scans, not one each.
 import { spawn } from 'node:child_process';
-import { scrubEnv } from './secret-env.js';
+import { scrubEnv } from '../secret-env.js';
 import { readdir, lstat } from 'node:fs/promises';
 import { readFileSync, statSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
-import { trackOp } from './loop-watch.js';
-import { SKIP_DIRS } from './skip-dirs.js';
+import { trackOp } from '../loop-watch.js';
+import { SKIP_DIRS } from '../skip-dirs.js';
 
 export const SCAN_MAX_ENTRIES = 20_000;
 export const SCAN_DEADLINE_MS = 400;

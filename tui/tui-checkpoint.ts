@@ -11,7 +11,7 @@
 import { SKIP_DIRS } from '../skip-dirs.js';
 import { mkdir, lstat, copyFile, rm, readFile, rmdir, stat, realpath } from 'node:fs/promises';
 import { join, dirname, sep } from 'node:path';
-import { listFiles } from '../workspace-scan.js';
+import { listFiles } from '../workspace/workspace-scan.js';
 import { _skipEntry } from '../node-fs-adapter.js';
 
 export const MAX_FILES = 2000;

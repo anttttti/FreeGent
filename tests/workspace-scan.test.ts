@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, appendFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { snapshotMarks, changedSince, listFiles } from '../workspace-scan.ts';
+import { snapshotMarks, changedSince, listFiles } from '../workspace/workspace-scan.ts';
 import { createNativeExec } from '../native-exec.ts';
 
 const dirs: string[] = [];

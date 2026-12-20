@@ -221,7 +221,7 @@ export async function fixXlsxCharRefs(bytes: Uint8Array): Promise<Uint8Array> {
             if (changed) fixed.set(name, new TextEncoder().encode(out));
         }
         if (!fixed.size) return bytes;
-        const { zipFiles } = await import('./workspace-zip.js');
+        const { zipFiles } = await import('./workspace/workspace-zip.js');
         return await zipFiles([...zip].map(([name, get]) => ({ name, data: fixed.get(name) ?? get() })));
     } catch (e) { if (_zipRejected(e)) throw e; return bytes; }
 }

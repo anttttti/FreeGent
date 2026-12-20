@@ -1504,7 +1504,7 @@ export async function exportLocalChanges(): Promise<void> {
         if (!changed.length) { alert('The Local Folder has no changes since it was imported.'); return; }
         const files: { name: string; data: Uint8Array; mtime?: number }[] = [];
         for (const p of changed) files.push({ name: p, data: await agentReadFileBytes('local/' + p) });
-        const { zipFiles } = await import('./workspace-zip.js');
+        const { zipFiles } = await import('./workspace/workspace-zip.js');
         const zip = await zipFiles(files);
         const file = new File([zip as BlobPart], 'folder-changes.zip', { type: 'application/zip' });
         const nav: any = navigator;
@@ -2209,7 +2209,7 @@ export async function copyFileBetween(srcName: any) {
     }
 }
 
-import { renderFileList, buildFileActions } from './workspace-file-list.js';
+import { renderFileList, buildFileActions } from './workspace/workspace-file-list.js';
 export { renderFileList, buildFileActions };
 
 // The whole Workspace column (not the Local Folder) as one zip; extracting it gives the folder.
@@ -2221,7 +2221,7 @@ export async function downloadWorkspaceFolder(btn?: HTMLButtonElement): Promise<
         if (!names.length) { alert('The workspace has no files to download.'); return; }
         const files: { name: string; data: Uint8Array; mtime?: number }[] = [];
         for (const f of names) files.push({ name: f.name, data: await agentReadFileBytes(f.name), mtime: f.lastModified });
-        const { zipFiles } = await import('./workspace-zip.js');
+        const { zipFiles } = await import('./workspace/workspace-zip.js');
         const zip = await zipFiles(files);
         const base = (document.getElementById('project-name-input') as HTMLInputElement | null)?.value.trim().replace(/[\\/:*?"<>|]+/g, '_') || 'workspace';
         const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));

@@ -30,7 +30,7 @@
     "headless-runner.ts",
     "finish-summary.ts",
     "native-exec.ts",
-    "workspace-scan.ts",
+    "workspace/workspace-scan.ts",
     "safe-log.ts",
     "tui/tui-env.ts",
     "loop-watch.ts",

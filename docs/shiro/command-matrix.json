@@ -5514,8 +5514,7 @@
         "shiro/commands/xz.ts",
         "shiro/commands/zip.ts",
         "shiro/node-compat/execution.ts",
-        "shiro/wasi-packages.ts",
-        "workspace-zip.ts"
+        "shiro/wasi-packages.ts"
       ]
     },
     {

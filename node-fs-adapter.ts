@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { scrubEnv } from './secret-env.js';
 import { join, dirname, resolve } from 'node:path';
 import type { WorkspaceAdapter } from './workspace.js';
-import { listFiles } from './workspace-scan.js';
+import { listFiles } from './workspace/workspace-scan.js';
 
 const _LOCAL = 'local/';
 const _SKIP = SKIP_DIRS;

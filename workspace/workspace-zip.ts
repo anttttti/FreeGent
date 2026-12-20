@@ -1,8 +1,8 @@
 // workspace-zip.ts — builds a ZIP archive from in-memory files (the Workspace "Download" button).
 // Deflated or stored entries, no ZIP64 (4 GiB limits), UTF-8 names.
 
-import { crc32 } from './shiro/commands/checksums';
-import { dosStamp } from './shiro/utils/dos-stamp';
+import { crc32 } from '../shiro/commands/checksums';
+import { dosStamp } from '../shiro/utils/dos-stamp';
 
 async function deflateRaw(data: Uint8Array): Promise<Uint8Array> {
     if (typeof CompressionStream === 'undefined' || typeof Blob.prototype.stream !== 'function') return data;   // an engine without it (Safari 12) stores the entries: the archive is larger, not missing

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
 import { scrubEnv } from './secret-env.js';
-import { snapshotMarks, changedSince } from './workspace-scan.js';
+import { snapshotMarks, changedSince } from './workspace/workspace-scan.js';
 import { appendOut, clipOutput, stripCurlProgress, type OutBuf } from './exec-output.js';
 import { registerNativeRun } from './native-running.js';
 

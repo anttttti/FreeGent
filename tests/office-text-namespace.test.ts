@@ -1,7 +1,7 @@
 // The same OOXML document can bind its namespaces to other prefixes; the extractors must read it the same way.
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
-import { zipFiles } from '../workspace-zip.js';
+import { zipFiles } from '../workspace/workspace-zip.js';
 import { pptxSlides, docxText } from '../office-text.js';
 
 // jsdom's Blob has no stream(); zipFiles needs the real one to deflate.
