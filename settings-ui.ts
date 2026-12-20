@@ -30,7 +30,7 @@ import { FG_VERSION, FG_VERSION_URL } from './build-info.js';
 // Written to window so init.ts can read it by name without importing this module.
 window._settingsPopulating = false;
 
-function switchSettingsTab(tab: any) {
+export function switchSettingsTab(tab: any) {
     document.querySelectorAll('.settings-tab-btn').forEach(btn =>
         btn.classList.toggle('active', (btn as HTMLElement).dataset.tab === tab));
     document.querySelectorAll('.settings-tab-panel').forEach(panel =>
@@ -110,7 +110,7 @@ function _renderVoicePriorityList(containerId: any, catalog: any, storageKey: an
     container.innerHTML = html;
 }
 
-function _addVoiceItem(storageKey: any, containerId: any, type: any) {
+export function _addVoiceItem(storageKey: any, containerId: any, type: any) {
     const sel = (document.getElementById(`${containerId}-add-sel`) as HTMLInputElement);
     if (!sel?.value) return;
     const list = _getVoiceList(storageKey, type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech']);
@@ -118,7 +118,7 @@ function _addVoiceItem(storageKey: any, containerId: any, type: any) {
     _renderVoicePriorityList(containerId, type === 'stt' ? _VOICE_STT_CATALOG : _VOICE_TTS_CATALOG, storageKey, list);
 }
 
-function _removeVoiceItem(storageKey: any, idx: any, containerId: any, type: any) {
+export function _removeVoiceItem(storageKey: any, idx: any, containerId: any, type: any) {
     const def = type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech'];
     const list = _getVoiceList(storageKey, def);
     list.splice(idx, 1);
@@ -126,7 +126,7 @@ function _removeVoiceItem(storageKey: any, idx: any, containerId: any, type: any
     _renderVoicePriorityList(containerId, type === 'stt' ? _VOICE_STT_CATALOG : _VOICE_TTS_CATALOG, storageKey, def);
 }
 
-function _moveVoiceItem(storageKey: any, idx: any, dir: any, containerId: any, type: any) {
+export function _moveVoiceItem(storageKey: any, idx: any, dir: any, containerId: any, type: any) {
     const def = type === 'stt' ? ['groq|whisper-large-v3-turbo','browser|webspeech'] : ['browser|webspeech'];
     const list = _getVoiceList(storageKey, def);
     if (idx < 0 || idx >= list.length) return;
@@ -139,7 +139,7 @@ function _moveVoiceItem(storageKey: any, idx: any, dir: any, containerId: any, t
 
 // ── Voice settings save / populate ──────────────────────────────────────────
 
-function saveVoiceSettings() {
+export function saveVoiceSettings() {
     const get = (id: any) => (document.getElementById(id) as HTMLInputElement);
     patchPrefs({
         fg_voice_stt_lang:  get('voice-stt-lang')?.value  || '',
@@ -150,7 +150,7 @@ function saveVoiceSettings() {
     });
 }
 
-function populateVoiceTab() {
+export function populateVoiceTab() {
     _renderVoicePriorityList('voice-stt-list', _VOICE_STT_CATALOG, 'fg_voice_stt_list',
         ['groq|whisper-large-v3-turbo', 'browser|webspeech']);
     _renderVoicePriorityList('voice-tts-list', _VOICE_TTS_CATALOG, 'fg_voice_tts_list',
@@ -207,7 +207,7 @@ const _PRIVACY_NOTES: Record<string, string> = {
     provider: 'Models that browsers cannot call directly (NVIDIA, Kilo, Numes, TokenRouter) are left out of the rotation on a hosted page. The Worker\'s keys and its guest quota are not available.',
     local:    'Only local models are usable. Add one under Models → Add custom model (for example http://localhost:11434/v1).',
 };
-function _applyPrivacyLevelUI(level: string) {
+export function _applyPrivacyLevelUI(level: string) {
     document.querySelectorAll<HTMLInputElement>('input[name="privacy-level"]').forEach(r => { r.checked = r.value === level; });
     const note = document.getElementById('privacy-level-note');
     if (note) note.textContent = _PRIVACY_NOTES[level] || '';
@@ -253,7 +253,7 @@ function onPrivacyLevelChange(level: string) {
     try { (window as any).scheduleArtifactRefresh?.(''); } catch {}
 }
 
-function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
+export function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
     if (which === 'geo') {
         setPref('fg_geo_lookup', checked ? '1' : '0');
         if (checked) prefetchGeoCache?.().catch(() => {});
@@ -262,13 +262,13 @@ function onPrivacyChange(which: 'geo' | 'analytics', checked: boolean) {
     }
 }
 
-function onPyodideAutoloadChange(checked: any) {
+export function onPyodideAutoloadChange(checked: any) {
     setPref('fg_pyodide_autoload', checked ? '1' : '0');
     if (checked && (typeof pyodideStatus === 'undefined' || pyodideStatus === 'idle' || pyodideStatus === 'error'))
         startPyodide?.();
 }
 
-function onSandboxProviderChange() {
+export function onSandboxProviderChange() {
     const sel = (document.getElementById('sandbox-provider') as HTMLInputElement);
     const val = sel?.value || 'none';
     _applySandboxProviderUI(val);
@@ -417,7 +417,7 @@ let _keyPasteLen = 0;
     }
 };
 
-function saveSettings() {
+export function saveSettings() {
     // Guard: only write API key fields when the input has a value OR was explicitly
     // populated by populateSettingsForm (data-fg-loaded="1") and then cleared.
     // An empty field without data-fg-loaded means the form opened before the keys
@@ -507,7 +507,7 @@ export function renderOrphanKeys() {
     }
 }
 
-function populateSettingsForm() {
+export function populateSettingsForm() {
     window._settingsPopulating = true;
     renderOrphanKeys();
     (window as any).renderGuestAccess?.();
@@ -626,7 +626,7 @@ function syncHdrCompactSelect() {
     sel.value = v;
 }
 
-function initHdrPicker() {
+export function initHdrPicker() {
     updateActiveModelDisplay();
     syncHdrCompactSelect();
 }
@@ -635,7 +635,7 @@ function refreshCooldowns() { if (typeof getActiveMainModelList === 'function') 
 
 // 1 Hz on desktop; 5 s on touch-only devices (phones/tablets) to reduce CPU pressure.
 // Model cooldown countdown doesn't need sub-second precision on mobile.
-const _cooldownTickMs = ('ontouchstart' in window && !window.matchMedia('(hover: hover)').matches) ? 5000 : 1000;
+const _cooldownTickMs = ('ontouchstart' in window && !window.matchMedia?.('(hover: hover)')?.matches) ? 5000 : 1000;
 setInterval(() => { if (!document.hidden) refreshCooldowns(); }, _cooldownTickMs);
 
 // ── Model cooldown popup ──────────────────────────────────────────────────
@@ -660,9 +660,9 @@ function _renderCooldownPopup() {
         rows.push(`<div class="mcp-row"><button type="button" class="mcp-clear" data-onmousedown="clearModelCooldowns()" title="Forget which models are rate limited or out of quota and try them again">Clear cooldowns</button></div>`);
     popup.innerHTML = rows.join('');
 }
-function clearModelCooldowns() { clearAllCooldowns(); _renderCooldownPopup(); (window as any).renderMainModelList?.(); }
+export function clearModelCooldowns() { clearAllCooldowns(); _renderCooldownPopup(); (window as any).renderMainModelList?.(); }
 
-function showModelCooldownPopup() {
+export function showModelCooldownPopup() {
     const popup = (document.getElementById('model-cooldown-popup') as HTMLInputElement);
     if (!popup) return;
     _renderCooldownPopup();
@@ -670,13 +670,13 @@ function showModelCooldownPopup() {
     _cooldownPopupTimer = setInterval(_renderCooldownPopup, 1000);
 }
 
-function hideModelCooldownPopup() {
+export function hideModelCooldownPopup() {
     (document.getElementById('model-cooldown-popup') as HTMLInputElement)?.classList.remove('visible');
     clearInterval(_cooldownPopupTimer as any);
     _cooldownPopupTimer = null;
 }
 
-function applyHdrCompactTokens() {
+export function applyHdrCompactTokens() {
     const val = (document.getElementById('hdr-compact-tokens') as HTMLSelectElement)?.value ?? '20000';
     setPref('fg_agent_compact_tokens', val);
     syncHdrCompactSelect();
@@ -685,12 +685,12 @@ function applyHdrCompactTokens() {
     if (el) el.value = val;
 }
 
-function applyHdrReasoning() {
+export function applyHdrReasoning() {
     const sel = (document.getElementById('hdr-reasoning') as HTMLInputElement);
     if (sel) setPref('fg_thinking_level', sel.value);
 }
 
-function saveSamplingSetting(key: any, value: any, el?: HTMLInputElement) {
+export function saveSamplingSetting(key: any, value: any, el?: HTMLInputElement) {
     // A value outside the field's range is not saved, and the field says why (codex R255): it used to be saved and sent as it was.
     const why = samplingRangeError(key, value);
     el?.setCustomValidity?.(why ? `Not saved: ${why}` : '');
@@ -698,7 +698,7 @@ function saveSamplingSetting(key: any, value: any, el?: HTMLInputElement) {
     // An emptied field is kept as empty: the parameter is then not sent. Removing the key made FreeGent's default come back.
     setPref(key, value.trim());
 }
-function populateSamplingSettings() {
+export function populateSamplingSettings() {
     const set = (id: any, lsKey: any, getter: any) => {
         const el = (document.getElementById(id) as HTMLInputElement);
         if (!el) return;
@@ -741,7 +741,7 @@ function _providerLabel(p: any) {
 let _modelSort: { col: string | null; dir: string } = { col: null, dir: 'asc' };
 
 
-function _sortModelCatalog(col: any) {
+export function _sortModelCatalog(col: any) {
     if (_modelSort.col === col) {
         _modelSort = _modelSort.dir === 'asc' ? { col, dir: 'desc' } : { col: null, dir: 'asc' };
     } else {
@@ -750,7 +750,7 @@ function _sortModelCatalog(col: any) {
     renderModelCatalogTable();
 }
 
-function renderModelCatalogTable() {
+export function renderModelCatalogTable() {
     const container = (document.getElementById('model-catalog-table') as HTMLInputElement);
     if (!container) return;
 
@@ -871,7 +871,7 @@ function renderModelCatalogTable() {
     container.innerHTML = html;
 }
 
-function _onNewModelProviderChange() {
+export function _onNewModelProviderChange() {
     const v = (document.getElementById('new-model-provider') as HTMLInputElement)?.value;
     const show = v === 'custom';
     ['new-model-url-row', 'new-model-key-row', 'new-model-api-row'].forEach(id => {
@@ -880,7 +880,7 @@ function _onNewModelProviderChange() {
     });
 }
 
-function showAddCustomModelForm() {
+export function showAddCustomModelForm() {
     const f = (document.getElementById('add-custom-model-form') as HTMLInputElement);
     if (f) f.style.display = f.style.display === 'none' ? '' : 'none';
     _detectSeq++;
@@ -896,7 +896,7 @@ function _setDetectStatus(id: string, text: string, bad = false) {
 }
 
 let _detectSeq = 0;   // a detection answers only the form state it was asked for: a later one, another address or a closed form discards it (EV031)
-async function detectNewModel() {
+export async function detectNewModel() {
     const val = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim();
     _setDetectStatus('new-model-detect-status', 'Detecting…');
     const seq = ++_detectSeq, asked = val('new-model-url'), form = document.getElementById('add-custom-model-form');
@@ -922,7 +922,7 @@ function _fillNewModel(r: DetectResult, also = '') {
 }
 
 // One click: the usual local addresses are asked at once (no key goes to a guessed address); the first that lists a model fills the form.
-async function detectLocalModels() {
+export async function detectLocalModels() {
     _setDetectStatus('new-model-detect-status', 'Looking for a model server on this machine…');
     const seq = ++_detectSeq, form = document.getElementById('add-custom-model-form');
     const field = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim(), asked = field('new-model-url');
@@ -940,7 +940,7 @@ async function detectLocalModels() {
     _fillNewModel(up[0], also);
 }
 
-function _onNewModelIdChange() {
+export function _onNewModelIdChange() {
     const id = ((document.getElementById('new-model-id') as HTMLInputElement | null)?.value || '').trim();
     const m = _newModelDetected.find(x => x.id === id);
     if (!m) return;
@@ -951,7 +951,7 @@ function _onNewModelIdChange() {
 }
 
 // Edit dialog: asks the server again what it serves and sets the context window (a vLLM server often gets another model at the same address).
-async function redetectEditModel() {
+export async function redetectEditModel() {
     const val = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim();
     const key = val('emd-model-key');
     const model = key.slice(key.indexOf('|') + 1);
@@ -970,7 +970,7 @@ async function redetectEditModel() {
     _setDetectStatus('emd-detect-status', `${r.server}: context ${m.contextK ? m.contextK + 'K' : 'not reported'}.`);
 }
 
-function addCustomModel() {
+export function addCustomModel() {
     const provider  = (document.getElementById('new-model-provider') as HTMLInputElement)?.value || 'custom';
     const model     = ((document.getElementById('new-model-id') as HTMLInputElement)?.value || '').trim();
     const label     = ((document.getElementById('new-model-label') as HTMLInputElement)?.value || model).trim();
@@ -1000,7 +1000,7 @@ function addCustomModel() {
     renderMainModelList();
 }
 
-function deleteModel(key: string) {
+export function deleteModel(key: string) {
     // Custom models: remove from fg_custom_models
     const custom = getCustomModels();
     const isCustom = custom.some((c: any) => `${c.provider}|${c.model}` === key);
@@ -1017,11 +1017,11 @@ function deleteModel(key: string) {
 }
 
 // Legacy alias kept for any lingering inline onclick references
-function deleteCustomModel(key: any) { deleteModel(key); }
+export function deleteCustomModel(key: any) { deleteModel(key); }
 
 // ── Edit model dialog ────────────────────────────────────────────────────────
 
-function openEditModelDialog(key: string) {
+export function openEditModelDialog(key: string) {
     const all = getAllModels();
     const m   = all.find((x: any) => `${x.provider}|${x.model}` === key);
     if (!m) return;
@@ -1106,7 +1106,7 @@ function _readEditModelForm(): Record<string, string | boolean> {
 // Save writes the fields this form changed, onto the entry as it is stored now. A form left open while another tab edited or
 // deleted the model used to write all its old values back (context and note reverted, codex 357), recreate a deleted model as a
 // hidden entry (349), or leave a cleared optional field at its old value (351).
-function saveEditModel() {
+export function saveEditModel() {
     const dialog = document.getElementById('fg-edit-model-dialog');
     const key = (document.getElementById('emd-model-key') as HTMLInputElement)?.value;
     if (!key) return;
@@ -1198,7 +1198,7 @@ let _touchDrag: _TouchDragState | null = null;
 
 // Ends a drag without moving anything: a touchcancel (the browser or OS took the gesture) left the old drag live, and the next
 // one-finger gesture's touchend reordered from the old row (codex R330).
-function _priorityTouchCancel(): _TouchDragState | null {
+export function _priorityTouchCancel(): _TouchDragState | null {
     const d = _touchDrag;
     _touchDrag = null;
     d?.srcEl.classList.remove('model-priority-dragging');
@@ -1206,7 +1206,7 @@ function _priorityTouchCancel(): _TouchDragState | null {
     return d;
 }
 
-function _priorityTouchStart(event: TouchEvent, containerId: string, idx: number): void {
+export function _priorityTouchStart(event: TouchEvent, containerId: string, idx: number): void {
     if (event.touches.length !== 1) return;
     const row = (event.target as Element).closest('.model-priority-row');
     if (!row) return;
@@ -1215,7 +1215,7 @@ function _priorityTouchStart(event: TouchEvent, containerId: string, idx: number
     row.classList.add('model-priority-dragging');
 }
 
-function _priorityTouchMove(event: TouchEvent): void {
+export function _priorityTouchMove(event: TouchEvent): void {
     if (!_touchDrag || event.touches.length !== 1) return;
     event.preventDefault(); // prevent page scroll while drag-reordering
     const { clientX, clientY } = event.touches[0];
@@ -1227,7 +1227,7 @@ function _priorityTouchMove(event: TouchEvent): void {
 }
 
 let _touchReorderAt = 0;   // when a touch drag last reordered: the click a browser sends after it must not toggle the row it ended over (R121-M1)
-function _priorityTouchEnd(event: TouchEvent): void {
+export function _priorityTouchEnd(event: TouchEvent): void {
     const d = _priorityTouchCancel();
     const touch = event.changedTouches[0];
     if (!d || !touch) return;
@@ -1271,14 +1271,14 @@ function _priorityRowClick(event: MouseEvent, key: string): void {
     renderMainModelList();
 }
 
-function _handleDragStart(event: any, containerId: any, idx: any) {
+export function _handleDragStart(event: any, containerId: any, idx: any) {
     event.dataTransfer.setData('text/plain', idx);
     event.dataTransfer.setData('application/x-fg-model', String(idx));   // a dropped file or selected text is not a drag of ours (R121-L5)
     event.target.classList.add('model-priority-dragging');
     event.dataTransfer.effectAllowed = 'move';
 }
 
-function _handleDragEnd(event: any) {
+export function _handleDragEnd(event: any) {
     // Always clean up the dragging highlight — fires whether or not a drop occurred.
     event.target.classList.remove('model-priority-dragging');
     // Also clear any stale drag-over highlights left on other rows.
@@ -1293,17 +1293,17 @@ function _priorityRow(el: EventTarget | null): Element | null {
     return el.closest('.model-priority-row') ?? el;
 }
 
-function _handleDragOver(event: any) {
+export function _handleDragOver(event: any) {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     _priorityRow(event.target)?.classList.add('model-priority-drag-over');
 }
 
-function _handleDragLeave(event: any) {
+export function _handleDragLeave(event: any) {
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
 }
 
-function _handleDrop(event: any, containerId: any, targetIdx: any) {
+export function _handleDrop(event: any, containerId: any, targetIdx: any) {
     event.preventDefault();
     _priorityRow(event.target)?.classList.remove('model-priority-drag-over');
     const list = getMainModelList();
@@ -1452,20 +1452,20 @@ function _renderPriorityList(containerId: any, list: any) {
     container.innerHTML = html;
 }
 
-function _togglePauseItem(key: any) {
+export function _togglePauseItem(key: any) {
     setMainModelPaused(key, !getPausedMainModels().includes(key));
     renderMainModelList();
     updateActiveModelDisplay();
 }
 
-function renderMainModelList() {
+export function renderMainModelList() {
     _renderPriorityList('main-model-list', getMainModelList());
     updateInputModelBtn();
 }
 
 // ── Input-bar model quick-picker ─────────────────────────────────────────────
 
-function updateInputModelBtn(): void {
+export function updateInputModelBtn(): void {
     const btn = document.getElementById('input-model-btn');
     if (!btn) return;
     // Mirror the same active-model logic as updateActiveModelDisplay: walk the
@@ -1506,7 +1506,7 @@ function _sizeInputModelPicker(picker: HTMLElement): void {
     const clipTop = Math.max(0, picker.closest('.tab-panel')?.getBoundingClientRect().top ?? 0);
     picker.style.maxHeight = `${Math.max(64, Math.min(320, picker.getBoundingClientRect().bottom - clipTop - 8))}px`;
 }
-function toggleInputModelPicker(): void {
+export function toggleInputModelPicker(): void {
     const picker = document.getElementById('input-model-picker');
     if (!picker) return;
     if (picker.classList.contains('picker-open')) {
@@ -1568,7 +1568,7 @@ function _renderInputModelPicker(picker: HTMLElement): void {
     }
 }
 
-function _selectInputModel(spec: string): void {
+export function _selectInputModel(spec: string): void {
     // Choosing a model is choosing to use it: a paused one is resumed. (It used to move to the front and stay paused,
     // so the button, the highlight and the routing disagreed about which model was in use.)
     const paused = getPausedMainModels();
@@ -1582,7 +1582,7 @@ function _selectInputModel(spec: string): void {
     document.getElementById('input-model-picker')?.classList.remove('picker-open');
 }
 
-function saveMediaModel(type: any, value: any) {
+export function saveMediaModel(type: any, value: any) {
     if (type === 'image') saveImageModel(value);
     else if (type === 'audio') saveAudioModel(value);
     else if (type === 'video') saveVideoModel(value);
@@ -1629,7 +1629,7 @@ export function formatModelRankLine(n: number, g: ModelRankGroup): string {
     return `${n}. ${g.id} — ${params}, ${g.contextK != null ? `${g.contextK}K ctx` : 'ctx unknown'}, ${caps}${g.released ? `, released ${g.released}` : ''}${aa}${ladder}${used}`;
 }
 
-function resetModelPriorityDefaults() {
+export function resetModelPriorityDefaults() {
     if (!confirm('Restore the default model selections? The Model Priority list is replaced by the default list, paused models are resumed, and Worker Model and Utility Model go back to Default.')) return;
     resetModelSelections();
     _prioritySelected.clear();
@@ -1639,7 +1639,7 @@ function resetModelPriorityDefaults() {
     updateActiveModelDisplay();
 }
 
-async function autoPopulateModelPriority() {
+export async function autoPopulateModelPriority() {
     const btn = document.getElementById('auto-rank-btn') as HTMLButtonElement;
     const _IDLE_LABEL = '<span style="color:#a855f7">✦</span> Populate';
     if (btn) { btn.disabled = true; btn.innerHTML = '⟳ Ranking…'; }
@@ -1839,7 +1839,7 @@ Call rank_models with a ranked list of the model NUMBERS above (1-indexed intege
     }
 }
 
-function renderMediaModelSelectors() {
+export function renderMediaModelSelectors() {
     const container = (document.getElementById('media-model-selectors') as HTMLInputElement);
     if (!container) return;
     const rows = [
@@ -1896,10 +1896,10 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
 }
 
 // Picked in the selection: saved, then drawn again so a model without a key shows which one is used instead.
-function _selectWorkerModel(v: string) { saveWorkerModel(v); renderWorkerModelSelector(); }
-function _selectUtilityModel(v: string) { saveUtilityModel(v); renderUtilityModelSelector(); }
+export function _selectWorkerModel(v: string) { saveWorkerModel(v); renderWorkerModelSelector(); }
+export function _selectUtilityModel(v: string) { saveUtilityModel(v); renderUtilityModelSelector(); }
 
-function renderWorkerModelSelector() {
+export function renderWorkerModelSelector() {
     const saved = typeof getWorkerModel === 'function' ? getWorkerModel() : '';
     const effective = typeof getEffectiveWorkerModel === 'function' ? getEffectiveWorkerModel() : saved;
     _renderModelChoice('worker-model-selector', 'worker-model-combo', '_selectWorkerModel', saved, effective, [
@@ -1908,7 +1908,7 @@ function renderWorkerModelSelector() {
     ]);
 }
 
-function renderUtilityModelSelector() {
+export function renderUtilityModelSelector() {
     const saved = typeof getUtilityModel === 'function' ? getUtilityModel() : '';
     const effective = typeof getEffectiveUtilityModel === 'function' ? getEffectiveUtilityModel() : saved;
     _renderModelChoice('utility-model-selector', 'utility-model-combo', '_selectUtilityModel', saved, effective, [
@@ -1918,7 +1918,7 @@ function renderUtilityModelSelector() {
 }
 
 /** ↑ (dir -1) moves the row to the top of the ranking, ↓ (dir 1) to the bottom. With several rows selected, all of them move, keeping their order. */
-function _movePriorityItem(containerId: any, idx: any, dir: any) {
+export function _movePriorityItem(containerId: any, idx: any, dir: any) {
     const list = getMainModelList();
     if (idx < 0 || idx >= list.length) return;
     const moving = _prioritySelected.size > 1 && _prioritySelected.has(list[idx]) ? _prioritySelected : new Set<string>([list[idx]]);
@@ -1927,7 +1927,7 @@ function _movePriorityItem(containerId: any, idx: any, dir: any) {
     updateActiveModelDisplay();
 }
 
-function _removePriorityItem(containerId: any, idx: any) {
+export function _removePriorityItem(containerId: any, idx: any) {
     const key = getMainModelList()[idx];
     if (!key) return;
     removeMainModel(key);
@@ -1935,7 +1935,7 @@ function _removePriorityItem(containerId: any, idx: any) {
     updateActiveModelDisplay();
 }
 
-function _addPriorityItem(containerId: any) {
+export function _addPriorityItem(containerId: any) {
     const sel = (document.getElementById(`${containerId}-add-sel`) as HTMLInputElement);
     const key = sel?.value;
     if (!key) return;
@@ -1945,7 +1945,7 @@ function _addPriorityItem(containerId: any) {
 }
 
 
-function saveAgentSetting(key: any, value: any) {
+export function saveAgentSetting(key: any, value: any) {
     if (typeof value === 'boolean') value = value ? 'true' : 'false';
     setPref(key, String(value));
     if (key === 'fg_agent_compact_tokens') { try { syncHdrCompactSelect(); } catch {} }
@@ -2009,7 +2009,7 @@ function populateAgentSettings() {
     if (tpl) tpl.value = getAgentPromptTemplate();
 }
 
-function renderRolesTab() {
+export function renderRolesTab() {
     const el = (document.getElementById('roles-tab-content') as HTMLInputElement);
     if (!el) return;
     el.innerHTML = '';
@@ -2275,7 +2275,7 @@ function _comboRenderDropdown(comboId: string, q: string): void {
 
 // Add a model directly from the combo dropdown (add-mode) without closing it,
 // so the user can keep adding more models from the same search.
-function _comboAddItem(comboId: string, value: string): void {
+export function _comboAddItem(comboId: string, value: string): void {
     const combo = document.getElementById(comboId);
     if (!combo) return;
     // Save the current search query — renderMainModelList() will replace the combo element.
@@ -2296,7 +2296,7 @@ function _comboAddItem(comboId: string, value: string): void {
     _comboRenderDropdown(comboId, savedQuery);  // re-render with restored query
 }
 
-function _comboFilter(comboId: string): void {
+export function _comboFilter(comboId: string): void {
     const combo = document.getElementById(comboId);
     if (!combo) return;
     const input = combo.querySelector('.model-combo-input') as HTMLInputElement;
@@ -2305,7 +2305,7 @@ function _comboFilter(comboId: string): void {
     _comboRenderDropdown(comboId, input?.value ?? '');
 }
 
-function _comboOpen(comboId: string): void {
+export function _comboOpen(comboId: string): void {
     const combo = document.getElementById(comboId);
     if (!combo) return;
     const input  = combo.querySelector('.model-combo-input') as HTMLInputElement;
@@ -2317,7 +2317,7 @@ function _comboOpen(comboId: string): void {
     _comboRenderDropdown(comboId, '');
 }
 
-function _comboBlur(comboId: string): void {
+export function _comboBlur(comboId: string): void {
     // Delay so the mousedown on an option fires before the blur hides the dropdown.
     setTimeout(() => {
         const combo = document.getElementById(comboId);
@@ -2345,7 +2345,7 @@ function _comboBlur(comboId: string): void {
     }, 150);
 }
 
-function _comboKey(event: KeyboardEvent, comboId: string): void {
+export function _comboKey(event: KeyboardEvent, comboId: string): void {
     const combo = document.getElementById(comboId);
     if (!combo) return;
     const dd = combo.querySelector('.model-combo-dropdown') as HTMLElement;
@@ -2372,7 +2372,7 @@ function _comboKey(event: KeyboardEvent, comboId: string): void {
     items[cur]?.scrollIntoView({ block: 'nearest' });
 }
 
-function _comboSelect(comboId: string, value: string): void {
+export function _comboSelect(comboId: string, value: string): void {
     const combo = document.getElementById(comboId);
     if (!combo) return;
     const opts = _comboGetOpts(combo);
@@ -2448,7 +2448,7 @@ function _renderMcpLibrary(servers: any[]) {
                     await addMcpLibraryServer(lib.id, keyInput?.value || '');
                     renderMcpTab();
                 } catch (e) {
-                    status.textContent = `✗ ${e.message}`;
+                    status.textContent = `✗ ${(e as Error).message}`;
                     btn.disabled = false; btn.textContent = 'Add';
                 }
             });
@@ -2459,7 +2459,7 @@ function _renderMcpLibrary(servers: any[]) {
     }
 }
 
-function renderMcpTab() {
+export function renderMcpTab() {
     const el = document.getElementById('settings-mcp-list');
     if (!el) return;
     el.innerHTML = '';
@@ -2553,7 +2553,7 @@ function renderMcpTab() {
     }
 }
 
-function showAddMcpForm(show?: boolean) {
+export function showAddMcpForm(show?: boolean) {
     const f = document.getElementById('add-mcp-form');
     if (!f) return;
     f.style.display = (show ?? f.style.display === 'none') ? '' : 'none';
@@ -2562,7 +2562,7 @@ function showAddMcpForm(show?: boolean) {
     _onNewMcpAuthChange();
 }
 
-function _onNewMcpAuthChange() {
+export function _onNewMcpAuthChange() {
     const v = (document.getElementById('new-mcp-auth') as HTMLSelectElement)?.value || 'none';
     const hr = document.getElementById('new-mcp-header-row');
     const kr = document.getElementById('new-mcp-key-row');
@@ -2570,7 +2570,7 @@ function _onNewMcpAuthChange() {
     if (kr) kr.style.display = v === 'none' ? 'none' : '';
 }
 
-async function submitAddMcpServer() {
+export async function submitAddMcpServer() {
     const val = (id: string) => ((document.getElementById(id) as HTMLInputElement)?.value || '').trim();
     const st  = document.getElementById('add-mcp-status');
     const btn = document.getElementById('add-mcp-btn') as HTMLButtonElement | null;
@@ -2600,7 +2600,7 @@ async function submitAddMcpServer() {
         renderMcpTab();
         if (!entry.tools?.length) alert(`Connected to ${entry.name}, but it lists no tools.`);
     } catch (e) {
-        setStatus(`✗ ${e.message}`, true);
+        setStatus(`✗ ${(e as Error).message}`, true);
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -2633,4 +2633,4 @@ async function submitAddMcpServer() {
     onPrefChange(/^fg_(main_models|paused_main|custom_models)$/, () => { try { updateInputModelBtn(); } catch {} });
 }
 
-Object.assign(window, { clearModelCooldowns, switchSettingsTab, _comboFilter, _comboOpen, _comboBlur, _comboKey, _comboSelect, _comboAddItem, _addVoiceItem, _removeVoiceItem, _moveVoiceItem, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, populateSettingsForm, updateActiveModelDisplay, initHdrPicker, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, populateSamplingSettings, renderModelCatalogTable, _sortModelCatalog, showAddCustomModelForm, detectNewModel, detectLocalModels, _onNewModelIdChange, redetectEditModel, addCustomModel, deleteModel, deleteCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, saveMediaModel, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, _selectWorkerModel, _selectUtilityModel, autoPopulateModelPriority, resetModelPriorityDefaults,_priorityRowClick, _movePriorityItem, _removePriorityItem, _addPriorityItem, saveAgentSetting, renderRolesTab, _handleDragStart, _handleDragEnd, _handleDragOver, _handleDragLeave, _handleDrop, _togglePauseItem, _priorityTouchStart, _priorityTouchMove, _priorityTouchEnd, _priorityTouchCancel, updateInputModelBtn, toggleInputModelPicker, _selectInputModel, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });
+Object.assign(window, { populateSettingsForm, _addVoiceItem, _comboAddItem, _comboBlur, _comboFilter, _comboKey, _comboOpen, _comboSelect, _handleDragEnd, _handleDragLeave, _handleDragOver, _handleDragStart, _handleDrop, _moveVoiceItem, _onNewModelIdChange, _priorityTouchCancel, _priorityTouchEnd, _priorityTouchMove, _priorityTouchStart, _removePriorityItem, _removeVoiceItem, _selectInputModel, _sortModelCatalog, _togglePauseItem, clearModelCooldowns, deleteModel, saveMediaModel, switchSettingsTab, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, updateActiveModelDisplay, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, renderModelCatalogTable, showAddCustomModelForm, detectNewModel, detectLocalModels, redetectEditModel, addCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, autoPopulateModelPriority, resetModelPriorityDefaults, _priorityRowClick, _movePriorityItem, saveAgentSetting, renderRolesTab, updateInputModelBtn, toggleInputModelPicker, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });

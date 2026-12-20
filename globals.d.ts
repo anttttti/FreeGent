@@ -203,7 +203,6 @@ declare global {
     var stripInjected: any;
     var extractAttachmentNames: ((s: string) => { text: string; names: string[] }) | undefined;
     // ── bridged by init.ts ──
-    var _addPriorityItem: any;
     var _addVoiceItem: any;
     var _movePriorityItem: any;
     var _moveVoiceItem: any;
@@ -216,7 +215,6 @@ declare global {
     var applyHdrReasoning: any;
     var closeFileTab: any;
     var applyToolbarDefault: () => void;
-    var deleteCustomModel: any;
     var installSkillFromFiles: any;
     var loadSkills: any;
     var notifyLocalFileChanged: any;
@@ -356,13 +354,11 @@ declare global {
     var _handleDragStart: any;
     var _handleDrop: any;
     var _settingsPopulating: any;
+    var populateSettingsForm: any;
     var _togglePauseItem: any;
     var hideModelCooldownPopup: any;
-    var initHdrPicker: any;
     var onPyodideAutoloadChange: any;
     var onSandboxProviderChange: any;
-    var populateSamplingSettings: any;
-    var populateSettingsForm: any;
     var renderRolesTab: any;
     var saveSamplingSetting: any;
     var showModelCooldownPopup: any;

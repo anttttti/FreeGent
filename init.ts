@@ -1,5 +1,6 @@
 // init.js — FreeGent: DOMContentLoaded bootstrap, wires all modules together
 // Depends on: all other modules (loaded last)
+import { updateInputModelBtn, initHdrPicker, saveSettings, onSandboxProviderChange } from './settings-ui.js';
 import { cleanupDanglingCheckpoints } from './workspace.js';
 import { setupSkillAutocomplete } from './skills.js';
 import { acceptSuggestion } from './prompt-suggest.js';

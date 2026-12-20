@@ -1,5 +1,6 @@
 // tabs.js — FreeGent: tab management, file tabs, notify local file changed
 // Depends on: config.js, settings-ui.js, skills.js, tasks.js, editor.js
+import { populateSettingsForm, switchSettingsTab } from './settings-ui.js';
 import { pollFsaChanges, downloadFile, _base64ToUint8 } from './workspace.js';
 import { _updateChatEmpty, renderMarkdown, processImgSlots, processFileLinks } from './chat-render.js';
 import { setFrameDoc } from './frame-host.js';

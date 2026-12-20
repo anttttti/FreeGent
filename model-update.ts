@@ -8,6 +8,7 @@
 // ── Proxy helpers ─────────────────────────────────────────────────────────
 
 // Returns the active proxy base URL — CF Worker on GitHub Pages, local /api/proxy otherwise.
+import { renderModelCatalogTable, renderMainModelList } from './settings-ui.js';
 import { getTokenHarborKey, getKiloKey, getRequestyKey, getMoonmathKey, specHasKey, getTokenRouterKey, getGeminiKey, getGroqKey, getNvidiaKey, getNousKey, isBlacklistedModel, getCustomModels, saveCustomModels, hideBuiltinModel, unhideBuiltinModel, saveMainModelList, fillMissingReleased } from './config.js';
 import { escapeHtml } from './html-escape.js';
 import { KEYS } from './storage-keys.js';

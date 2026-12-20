@@ -1,5 +1,6 @@
 // chat-render.js — FreeGent: markdown rendering, message UI, sequence graph
 // Depends on: config.js, state.js (mainAgentRole).
+import { updateInputModelBtn } from './settings-ui.js';
 import { mainAgentRole } from './state.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { _stripTerminal } from './turn-protocol.js';

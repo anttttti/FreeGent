@@ -1,3 +1,4 @@
+import { populateSettingsForm } from './settings-ui.js';
 import { keyVaultEnabled, keyVaultUnlocked } from './key-vault.js';
 import { patchPrefs } from './prefs.js';
 // profiles.js — FreeGent settings profiles
