@@ -1627,6 +1627,79 @@ function _noteStepEdits(ctx: TurnCtx, results: Array<{ name: string; args: any; 
         ctx._execsThisRun = true;
 }
 
+// A reply that was cut off, filtered, stalled or empty is thrown as `isTruncated`, so the retry handler cycles the model pool like it does for a 429.
+function _throwIfTruncated(msg: any): void {
+    // Detect responses that need a retry — four triggers, all throw isTruncated
+    // so _makeOAIRetryHandler cycles the model pool (same path as 429s/server errors).
+    const _text = (typeof msg.content === 'string' ? msg.content : '').trim();
+    const _fr   = (msg as any).finish_reason as string | null | undefined;
+    // 1. Known retry-worthy finish_reason values (see _FR_* sets at module level).
+    const _frTokenCap = _fr != null && _FR_TOKEN_CAP.has(_fr);
+    const _frFiltered = _fr != null && _FR_FILTERED.has(_fr);
+    const _frError    = _fr != null && _FR_ERROR.has(_fr);
+    // 2. finish_reason null/missing: only fire when content is clearly mid-construction
+    //    (dangling | for tables, open [ ( ` for fences/links) — avoids retrying
+    //    providers that simply omit finish_reason on well-formed responses.
+    const _DANGLING_RE = /[|(\[`]\s*$|```\w*\s*$|\|[ \t]*[*_~`#]+\s*$/;
+    const _missingFR   = _fr == null && !msg.tool_calls?.length
+        && _text.length > 0 && !_isComplete(_text) && _DANGLING_RE.test(_text);
+    // 3. Legacy: very short content despite output tokens (blank/truncated start).
+    //    Requires _text.length > 0 — empty text with completion_tokens is handled
+    //    by _isEmptyReasoning in _handleTextOnlyStep, not by model cycling.
+    // Only when the provider did not say the reply ended ("stop"): with a reasoning model
+    // completion_tokens counts the reasoning, so a correct one-word answer ("PONG", "391") after
+    // 200 reasoning tokens looked cut off and was retried until the turn gave up (real-model run).
+    const _shortTrunc  = _text.length > 0 && _text.length < 20 && !/[.!?]/.test(_text)
+        && (_fr == null || !_FR_STOP_OK.has(_fr))
+        && !_isComplete(_text) && !msg.tool_calls?.length
+        && (msg.usage?.completion_tokens ?? 0) >= 10;
+    // 4. Completely empty response with no tool calls — provider swallowed the
+    //    request (e.g. upstream 429 returned as an empty stream rather than an
+    //    HTTP error). Token cap guard excluded: a real 0-token stop is not empty.
+    //    Reasoning-only excluded (completion_tokens > 0): handled by _isEmptyReasoning.
+    const _emptyResponse = !_text && !msg.tool_calls?.length && !_frTokenCap
+        && !(msg.usage?.completion_tokens > 0);
+    // 5. Tool call cut off at max_tokens. Streamed vLLM responses report
+    //    finish_reason "tool_calls" and close the JSON, so only the token count
+    //    shows it; executing it runs truncated code (v0.54: 40 such calls).
+    const _toolCapHit = !!msg.tool_calls?.length && (msg as any)._maxTokens > 0
+        && (msg.usage?.completion_tokens ?? 0) >= (msg as any)._maxTokens * _TOKEN_FILL_RATIO;
+    // 6. Stream went silent mid-response and was cut (SSE idle timeout): the text is
+    //    a fragment, and any tool call in progress was lost.
+    const _frStalled = _fr != null && _FR_STALLED.has(_fr);
+    if (_frTokenCap || _toolCapHit || _frFiltered || _frError || _frStalled || _missingFR || _shortTrunc || _emptyResponse) {
+        const _truncReason = _frStalled ? 'stream_stalled:idle_timeout'
+            : _toolCapHit ? `tool_call_cut_off:${msg.usage?.completion_tokens}`
+            : _frTokenCap ? `finish_reason:${_fr}`
+            : _frFiltered ? `finish_reason:filtered(${_fr})`
+            : _frError    ? `finish_reason:error(${_fr})`
+            : _missingFR  ? `finish_reason:missing,dangling:"${_text.slice(-20)}"`
+            : _emptyResponse ? 'empty:no_content'
+            : `short:"${_text}"`;
+        // Do NOT call markTruncated here: the step stays 'running' so that
+        // content from the retry attempt appends to the same step and is
+        // visible, and complete() can close it as 'done' on success.
+        // markTruncated is called in the outer catch if the whole pool is
+        // exhausted and the error escapes withRetry.
+        const _e: any = new Error(`TruncatedResponse(${_truncReason})`);
+        _e.isTruncated = true;
+        _e.truncReason = _truncReason;
+        if (_frTokenCap || _toolCapHit) {
+            // Head and tail of what was discarded, for the log: the text was in no log
+            // before, so the cause of v0.59's 154 cut-offs (repetition? long code?)
+            // couldn't be checked.
+            const _args = (msg.tool_calls ?? []).map((t: any) => `${t.function?.name}(${t.function?.arguments ?? ''})`).join(' ');
+            const _cut = `${_text}${_args ? ` ${_args}` : ''}`;
+            _e.outputCapHit = { tokens: msg.usage?.completion_tokens ?? 0, toolCall: !!msg.tool_calls?.length, maxTokens: (msg as any)._maxTokens ?? 0,
+                head: _cut.slice(0, 500), tail: _cut.length > 1000 ? _cut.slice(-500) : '',
+                degenerate: (msg as any).degenerate ?? null };
+        }
+        if (_frFiltered) _e.isFiltered = true;
+        if (_frStalled) _e.streamStalled = true;
+        throw _e;
+    }
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -1928,75 +2001,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                     const msg = await callOAI((c, t) => thinkTask.append(c, t),
                         p => thinkTask.setRequest(JSON.stringify(p, null, 2)),
                         { endpointOverride: ctx.activeEndpoint, forceToolCall: _forceThisRequest, maxTokens: ctx.oaiMaxTokens, inputTokensHint: ctx._lastInputTokens, toolFilterOverride: ctx._s._toolFilter ?? toolFilterOverride, evtSession: ctx._s, evtStep: step });
-                    // Detect responses that need a retry — four triggers, all throw isTruncated
-                    // so _makeOAIRetryHandler cycles the model pool (same path as 429s/server errors).
-                    const _text = (typeof msg.content === 'string' ? msg.content : '').trim();
-                    const _fr   = (msg as any).finish_reason as string | null | undefined;
-                    // 1. Known retry-worthy finish_reason values (see _FR_* sets at module level).
-                    const _frTokenCap = _fr != null && _FR_TOKEN_CAP.has(_fr);
-                    const _frFiltered = _fr != null && _FR_FILTERED.has(_fr);
-                    const _frError    = _fr != null && _FR_ERROR.has(_fr);
-                    // 2. finish_reason null/missing: only fire when content is clearly mid-construction
-                    //    (dangling | for tables, open [ ( ` for fences/links) — avoids retrying
-                    //    providers that simply omit finish_reason on well-formed responses.
-                    const _DANGLING_RE = /[|(\[`]\s*$|```\w*\s*$|\|[ \t]*[*_~`#]+\s*$/;
-                    const _missingFR   = _fr == null && !msg.tool_calls?.length
-                        && _text.length > 0 && !_isComplete(_text) && _DANGLING_RE.test(_text);
-                    // 3. Legacy: very short content despite output tokens (blank/truncated start).
-                    //    Requires _text.length > 0 — empty text with completion_tokens is handled
-                    //    by _isEmptyReasoning in _handleTextOnlyStep, not by model cycling.
-                    // Only when the provider did not say the reply ended ("stop"): with a reasoning model
-                    // completion_tokens counts the reasoning, so a correct one-word answer ("PONG", "391") after
-                    // 200 reasoning tokens looked cut off and was retried until the turn gave up (real-model run).
-                    const _shortTrunc  = _text.length > 0 && _text.length < 20 && !/[.!?]/.test(_text)
-                        && (_fr == null || !_FR_STOP_OK.has(_fr))
-                        && !_isComplete(_text) && !msg.tool_calls?.length
-                        && (msg.usage?.completion_tokens ?? 0) >= 10;
-                    // 4. Completely empty response with no tool calls — provider swallowed the
-                    //    request (e.g. upstream 429 returned as an empty stream rather than an
-                    //    HTTP error). Token cap guard excluded: a real 0-token stop is not empty.
-                    //    Reasoning-only excluded (completion_tokens > 0): handled by _isEmptyReasoning.
-                    const _emptyResponse = !_text && !msg.tool_calls?.length && !_frTokenCap
-                        && !(msg.usage?.completion_tokens > 0);
-                    // 5. Tool call cut off at max_tokens. Streamed vLLM responses report
-                    //    finish_reason "tool_calls" and close the JSON, so only the token count
-                    //    shows it; executing it runs truncated code (v0.54: 40 such calls).
-                    const _toolCapHit = !!msg.tool_calls?.length && (msg as any)._maxTokens > 0
-                        && (msg.usage?.completion_tokens ?? 0) >= (msg as any)._maxTokens * _TOKEN_FILL_RATIO;
-                    // 6. Stream went silent mid-response and was cut (SSE idle timeout): the text is
-                    //    a fragment, and any tool call in progress was lost.
-                    const _frStalled = _fr != null && _FR_STALLED.has(_fr);
-                    if (_frTokenCap || _toolCapHit || _frFiltered || _frError || _frStalled || _missingFR || _shortTrunc || _emptyResponse) {
-                        const _truncReason = _frStalled ? 'stream_stalled:idle_timeout'
-                            : _toolCapHit ? `tool_call_cut_off:${msg.usage?.completion_tokens}`
-                            : _frTokenCap ? `finish_reason:${_fr}`
-                            : _frFiltered ? `finish_reason:filtered(${_fr})`
-                            : _frError    ? `finish_reason:error(${_fr})`
-                            : _missingFR  ? `finish_reason:missing,dangling:"${_text.slice(-20)}"`
-                            : _emptyResponse ? 'empty:no_content'
-                            : `short:"${_text}"`;
-                        // Do NOT call markTruncated here: the step stays 'running' so that
-                        // content from the retry attempt appends to the same step and is
-                        // visible, and complete() can close it as 'done' on success.
-                        // markTruncated is called in the outer catch if the whole pool is
-                        // exhausted and the error escapes withRetry.
-                        const _e: any = new Error(`TruncatedResponse(${_truncReason})`);
-                        _e.isTruncated = true;
-                        _e.truncReason = _truncReason;
-                        if (_frTokenCap || _toolCapHit) {
-                            // Head and tail of what was discarded, for the log: the text was in no log
-                            // before, so the cause of v0.59's 154 cut-offs (repetition? long code?)
-                            // couldn't be checked.
-                            const _args = (msg.tool_calls ?? []).map((t: any) => `${t.function?.name}(${t.function?.arguments ?? ''})`).join(' ');
-                            const _cut = `${_text}${_args ? ` ${_args}` : ''}`;
-                            _e.outputCapHit = { tokens: msg.usage?.completion_tokens ?? 0, toolCall: !!msg.tool_calls?.length, maxTokens: (msg as any)._maxTokens ?? 0,
-                                head: _cut.slice(0, 500), tail: _cut.length > 1000 ? _cut.slice(-500) : '',
-                                degenerate: (msg as any).degenerate ?? null };
-                        }
-                        if (_frFiltered) _e.isFiltered = true;
-                        if (_frStalled) _e.streamStalled = true;
-                        throw _e;
-                    }
+                    _throwIfTruncated(msg);
                     return msg;
                 },
                 _makeOAIRetryHandler({
