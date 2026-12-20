@@ -1,6 +1,6 @@
 // The pure-JS SHA-256 that checks the Pyodide pins in a frame without crypto.subtle (R115-7): standard vectors, so a wrong implementation is caught here, not as a pin mismatch.
 import { describe, it, expect } from 'vitest';
-import { sha256Hex } from '../pyodide-pinned.ts';
+import { sha256Hex } from '../pyodide/pyodide-pinned.ts';
 
 describe('sha256Hex without crypto.subtle', () => {
     it('matches the standard test vectors', async () => {

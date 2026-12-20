@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, copyFileSync, writeFileSync, statSync, rmSync, cpSync, mkdirSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, copyFileSync, writeFileSync, statSync, rmSync, cpSync, mkdirSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+// @ts-ignore: plain .mjs
+import { MODULE_DIRS } from '../scripts/module-files.mjs';
 
 const repository = resolve(import.meta.dirname, '..');
 let root: string;
@@ -14,7 +16,7 @@ beforeAll(() => {
     for (const entry of readdirSync(repository,{withFileTypes:true})) {
         if (entry.isFile() && /\.(ts|js|mjs)$/.test(entry.name)) copyFileSync(join(repository,entry.name),join(root,entry.name));
     }
-    for (const path of ['shiro','exec-sandbox','docs/shiro']) cpSync(join(repository,path),join(root,path),{recursive:true});
+    for (const path of ['shiro','exec-sandbox','docs/shiro',...MODULE_DIRS.filter((d: string) => existsSync(join(repository,d)))]) cpSync(join(repository,path),join(root,path),{recursive:true});
     mkdirSync(join(root,'scripts')); copyFileSync(join(repository,'scripts/shiro-inventory.mjs'),join(root,'scripts/shiro-inventory.mjs'));
     copyFileSync(join(repository,'package.json'),join(root,'package.json'));
     symlinkSync(join(repository,'node_modules'),join(root,'node_modules'),'dir');

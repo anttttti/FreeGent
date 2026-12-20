@@ -5,7 +5,7 @@
 // exec-sandbox/entry.ts does, and runs Python as pyodide-worker.ts does.
 import { IDBFactory } from 'fake-indexeddb';
 import { __setPyodideForTest } from '../shiro/commands/python';
-import { runInPyodide } from '../pyodide-run';
+import { runInPyodide } from '../pyodide/pyodide-run';
 import { runJs } from '../exec-sandbox/js-run';
 import { runBash } from '../exec-sandbox/bash-run';
 import { resetSandbox } from '../exec-sandbox-host';

@@ -1,7 +1,7 @@
 // py-runner-html.ts — the page that runs a Python file in the browser: Pyodide in the preview frame, the file's folder mounted at /workspace, matplotlib and pygame set up.
 // Moved out of workspace.ts (2026-12-15 deep review §1.2): a pure builder of a string from a file name, its code and the workspace files, with no workspace state.
 import { isBinaryExt } from './mime.js';
-import { PYODIDE_CDN } from './pyodide-version.js';
+import { PYODIDE_CDN } from './pyodide/pyodide-version.js';
 
 export function buildPyRunnerHtml(filename: any, code: any, files: any) {
     const sj = (v: any) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');

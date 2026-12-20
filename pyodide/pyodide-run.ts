@@ -5,10 +5,10 @@
 // Files cross the worker boundary as strings: text as is, binary as "\x00BIN\x00<base64>", and
 // images Python wrote as "\x00IMG\x00<mime>\x00<base64>" (shown inline in the chat).
 
-import { imageMimeOfName, DISPLAY_LIBS_RE as _DISPLAY_LIBS } from './mime.js';
-import { concatBytes, sameBytes, bytesToBase64, base64ToBytes, isTextBytes, bytesToText } from './shiro/utils/bytes.js';
-import { withRuntimeLock } from './shiro/runtime-lock.js';
-import { snapshotRuntimeFiles, clearRuntimeDir } from './shiro/runtime-filesystem.js';
+import { imageMimeOfName, DISPLAY_LIBS_RE as _DISPLAY_LIBS } from '../mime.js';
+import { concatBytes, sameBytes, bytesToBase64, base64ToBytes, isTextBytes, bytesToText } from '../shiro/utils/bytes.js';
+import { withRuntimeLock } from '../shiro/runtime-lock.js';
+import { snapshotRuntimeFiles, clearRuntimeDir } from '../shiro/runtime-filesystem.js';
 import { THREADS_SHIM_PY } from './pyodide-threads-shim.js';
 
 type RunResult = {

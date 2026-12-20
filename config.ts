@@ -9,7 +9,7 @@ import { noteCredentialInputs } from './secret-egress.js';
 import { KEYS, roleBodyKey, roleBodyFnKey, roleBodyTplKey } from './storage-keys.js';
 import { createSandboxedPyodideWorker, sandboxCall, EXEC_FILE_MAX_CHARS } from './exec-sandbox-host.js';
 import { omittedFileWriteMessage, EXEC_COPY_MAX_CHARS, planWorkspaceCopy, namesFile, snapshotEpoch, snapshotWorkspace, staleGuard, addLiveFolderInput, withLiveFiles, EXEC_TIMEOUT_MS } from './exec-limits.js';
-import { decodeOutputFile, encodeInputFile } from './pyodide-run.js';
+import { decodeOutputFile, encodeInputFile } from './pyodide/pyodide-run.js';
 import { resolveProxy, getDevKey } from './proxy.js';
 import { getPrivacyLevel, providerBlockedByPrivacy } from './privacy.js';
 import { isStaticHost } from './static-hosts.js';

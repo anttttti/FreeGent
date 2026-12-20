@@ -1,11 +1,11 @@
 // pyodide-worker.ts — runs Python in a Web Worker via Pyodide (the run itself: pyodide-run.ts).
 // Bundled into one classic script by dev-api.ts buildExecSandbox().
-import './polyfills';
+import '../polyfills';
 import { runInPyodide } from './pyodide-run';
 import { PYODIDE_CDN } from './pyodide-version';
 import { fetchPinnedFiles, serveVerified, scriptBlobUrls, type PinnedFile } from './pyodide-pinned';
-import { installWorkerFetch, handleNetReply } from './exec-sandbox/worker-fetch';
-import { blockOtherNetwork } from './exec-sandbox/net-block';
+import { installWorkerFetch, handleNetReply } from '../exec-sandbox/worker-fetch';
+import { blockOtherNetwork } from '../exec-sandbox/net-block';
 
 let pyodide: any = null;
 

@@ -1,7 +1,7 @@
 // pyodide-pinned.ts — Pyodide's core files, fetched and checked against PYODIDE_PINS (pyodide-version.ts) before anything runs them. Used by the sandbox worker (pyodide-worker.ts) and by the
 // shell's `python` command (shiro/commands/python.ts): a CDN that served other bytes is refused instead of run beside the agent's code (ZE27a).
 import { PYODIDE_CDN, PYODIDE_VERSION, PYODIDE_PINS, PYODIDE_MJS_PIN } from './pyodide-version';
-import { sha256 } from './shiro/commands/checksums';
+import { sha256 } from '../shiro/commands/checksums';
 
 export interface PinnedFile { bytes: Uint8Array; type: string }
 const _TYPES: Record<string, string> = { js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };

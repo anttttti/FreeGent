@@ -11,7 +11,7 @@ import { NodeFsAdapter } from '../node-fs-adapter';
 import { _normToolPath } from '../tools';
 import { getShell, resetShell } from '../shiro/shell-singleton';
 import { __setPyodideForTest } from '../shiro/commands/python';
-import { runInPyodide, encodeInputFile, decodeOutputFile } from '../pyodide-run';
+import { runInPyodide, encodeInputFile, decodeOutputFile } from '../pyodide/pyodide-run';
 import { runJs } from '../exec-sandbox/js-run';
 import { loadNodePyodide } from './parity-utils';
 

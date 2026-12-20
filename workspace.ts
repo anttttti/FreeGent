@@ -1834,7 +1834,7 @@ if (typeof window !== 'undefined') window.addEventListener('message', async (e: 
     const target = e.source as Window;
     try {
         _pinnedForFrames ??= (async () => {
-            const { fetchPinnedFiles, patchLoaderModule } = await import('./pyodide-pinned.js');
+            const { fetchPinnedFiles, patchLoaderModule } = await import('./pyodide/pyodide-pinned.js');
             const all = await fetchPinnedFiles(_pageFetch ?? fetch, true);
             const mjs = [...all].find(([u]) => u.endsWith('/pyodide.mjs'))![1];
             const files = [...all].filter(([u]) => !/\/pyodide\.m?js$/.test(u)).map(([url, f]) => ({ url, type: f.type, bytes: f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer }));

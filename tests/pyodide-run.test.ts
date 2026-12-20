@@ -1,7 +1,7 @@
 // pyodide-run.ts on a real Pyodide: the program runs from its exact source, with sys.path as
 // CPython sets it. (Output, exit status and file sync are compared with CPython by
 // scripts/exec-diff.sh.)
-import { runInPyodide, micropipPlan, boundedOutput } from '../pyodide-run';
+import { runInPyodide, micropipPlan, boundedOutput } from '../pyodide/pyodide-run';
 import { loadNodePyodide } from './parity-utils';
 
 let py: any;

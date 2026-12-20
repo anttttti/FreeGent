@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:f
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { fileChanges, loadNodePyodide, readTree, recordBytes, toRecord, type WsRecord } from './parity-utils';
-import { decodeOutputFile, encodeInputFile, runInPyodide } from '../pyodide-run';
+import { decodeOutputFile, encodeInputFile, runInPyodide } from '../pyodide/pyodide-run';
 import { runJs } from '../exec-sandbox/js-run';
 import { newShell, resetShell } from '../shiro/shell-singleton';
 import { __setPyodideForTest } from '../shiro/commands/python';

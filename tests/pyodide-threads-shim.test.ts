@@ -2,7 +2,7 @@
 // Here its Python is run on a host CPython with the install forced; in the browser it only installs when a thread really cannot start.
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { THREADS_SHIM_PY } from '../pyodide-threads-shim';
+import { THREADS_SHIM_PY } from '../pyodide/pyodide-threads-shim';
 
 const hasPy = spawnSync('python3', ['--version']).status === 0;
 const run = (body: string) => spawnSync('python3', ['-I', '-c', THREADS_SHIM_PY.replace('_fg_install_inline_threads()\ndel _fg_install_inline_threads', '_fg_install_inline_threads(True)') + '\n' + body], { encoding: 'utf8' });

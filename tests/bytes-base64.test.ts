@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bytesToBase64, base64ToBytes } from '../shiro/utils/bytes.js';
-import { encodeOutputFile, decodeOutputFile } from '../pyodide-run.js';
+import { encodeOutputFile, decodeOutputFile } from '../pyodide/pyodide-run.js';
 
 describe('shared base64 helpers', () => {
     it('round-trips arbitrary bytes, including > 32 KB', () => {

@@ -2,7 +2,7 @@ import type { Command, CommandContext } from './index';
 import { bytesToText, textToBytes, concatBytes, sameBytes } from '../utils/bytes';
 import { withRuntimeLock } from '../runtime-lock';
 import { snapshotRuntimeFiles, clearRuntimeDir, stageRuntimePath } from '../runtime-filesystem';
-import { PYODIDE_VERSION } from '../../pyodide-version';
+import { PYODIDE_VERSION } from '../../pyodide/pyodide-version';
 
 /**
  * python/python3: Python interpreter via Pyodide (WebAssembly CPython)
@@ -32,7 +32,7 @@ async function ensurePyodide(ctx: CommandContext): Promise<any> {
 
     // The loader and every file it runs come through the pinned hashes first (pyodide-pinned.ts; ZE27a): the module is the pinned text with its one script import redirected to
     // the verified copy, and the wasm, stdlib and lock file are answered from the verified bytes.
-    const { fetchPinnedFiles, serveVerified, scriptBlobUrls, patchLoaderModule } = await import('../../pyodide-pinned');
+    const { fetchPinnedFiles, serveVerified, scriptBlobUrls, patchLoaderModule } = await import('../../pyodide/pyodide-pinned');
     const files = await fetchPinnedFiles(globalThis.fetch.bind(globalThis), true);
     const blobs = scriptBlobUrls(files);
     (globalThis as any).__fgPyodideUrl = (u: string) => blobs.get(String(u)) ?? u;

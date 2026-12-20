@@ -45,7 +45,7 @@ describe('no unsupported syntax in page code', () => {
     const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0')
         .filter(rel => /\.(ts|tsx|js)$/.test(rel) && !skip.test(rel) && !/^(fg-tui|tui\/tui-app|headless|dev-api|native-exec|vite\.config|vitest)/.test(rel));
     // Sandbox/worker bundles are built for es2020 (own frame); the wasm/x86 runtime needs BigInt anyway.
-    const bundled = /^(shiro\/(x86|wasi-runtime|wasi-host|wasi-worker|wasm-module)|exec-sandbox\/|pyodide-worker)/;
+    const bundled = /^(shiro\/(x86|wasi-runtime|wasi-host|wasi-worker|wasm-module)|exec-sandbox\/|pyodide\/pyodide-worker)/;
 
     it('has no regex-literal lookbehind (Safari < 16.4 SyntaxError)', () => {
         const bad = files.filter(f => !bundled.test(f)).flatMap(f => readFileSync(join(root, f), 'utf8').split('\n')

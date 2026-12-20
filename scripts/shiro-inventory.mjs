@@ -108,7 +108,7 @@ function catalogExpression(path,node,seen=new Set()) {
   }
 }
 catalogExpression('shiro/commands/index.ts',ts.factory.createIdentifier('COMMAND_CATALOG'));
-const entrypoints = ['shiro/shell-singleton.ts','exec-sandbox/entry.ts','pyodide-run.ts','headless-runner.ts'];
+const entrypoints = ['shiro/shell-singleton.ts','exec-sandbox/entry.ts','pyodide/pyodide-run.ts','headless-runner.ts'];
 const reachable = new Set();
 const queue = [...entrypoints];
 for (let index = 0; index < queue.length; index++) {
