@@ -1324,6 +1324,7 @@ interface TurnCtx {
     _oaiAdapter: { pushNudge: (text: any) => void; spliceReminder: (alsoReply: boolean) => boolean; spliceFromSecondLast: (count: any) => void; histLen: () => number; };
     _stepCount: number;
     _promptRejected: boolean;
+    _emptyFsNudged: boolean; _emptyListTargets: Map<string, number>; _stubStreak: number; _cycleNudged: boolean;
     _outerFailStreak: number; _cutOffStreak: number; _emptyStreak: number; _stallStreak: number; _compactStreak: number; _rejectedStreak: number; _last400Key: string;
 }
 
@@ -2009,6 +2010,118 @@ function _repairPseudoCalls(ctx: TurnCtx, calls: any[], textContent: string, ste
     return calls;
 }
 
+// A call that returned the same result for the 4th time in the repeat window gets a short stub in the history; a cycle through a few such calls gets one nudge.
+function _stubRepeats(ctx: TurnCtx, results: Array<{ tc: any; name: string; args: any; result: any }>): { forHist: (tc: any, result: any) => any; cycleNudge: string | null } {
+    // The same call returning the same result for the 4th time within the repeat guard's window:
+    // history gets a short stub instead of another full copy (the earlier copies are still in
+    // context). Nothing is refused or stopped — v0.57's review found every refusal/stop variant
+    // cut more scoring runs than loops — but a cycling loop (v0.58 CTF 71: one unzip|grep 14×
+    // among variants; OS 40: one cat 25×) stops re-sending the same output. Simulated on v0.58:
+    // 1,644 results, 3.1M characters. read_file has its own guard.
+    const _histStub = new Map<string, any>();
+    for (const r of results) {
+        if (r.name === 'read_file') continue;
+        const key = `${r.name}|${JSON.stringify(r.args)}|${JSON.stringify(r.result, _fpTrunc)}`;
+        const prev = (ctx._dupSeen.get(key) ?? []).filter(s => ctx._stepCount - s < REPEAT_WINDOW);
+        if (prev.length >= 3) {
+            _histStub.set(r.tc.id, {
+                ...(r.result?.exit_code != null ? { exit_code: r.result.exit_code } : {}),
+                note: `Same result as the ${prev.length} earlier runs of this exact call in your last ${REPEAT_WINDOW} steps — still shown above, not repeated here. If that result answers the task, give your answer now ("not found" is an answer too); otherwise take a different approach. Running it again will not change it.`,
+            });
+        }
+        prev.push(ctx._stepCount);
+        ctx._dupSeen.set(key, prev);
+    }
+    const _forHist = (tc: any, result: any) => _histStub.get(tc.id) ?? result;
+    // A cycle through a few commands: each is stubbed, none reaches the repeat guard's 8-in-12
+    // refusal, and stuck_detected (3 identical in a row) never sees it. v0.59 AutomationBench
+    // cycled `ls -R /workspace` / `ls -R / | grep …` / `ls -la /workspace` this way; a streak of
+    // 4 all-stubbed steps would have fired in 86 runs (64 AutomationBench). One nudge per turn.
+    ctx._stubStreak = results.length && results.every(r => _histStub.has(r.tc.id)) ? ctx._stubStreak + 1 : 0;
+    const _cycleNudge = ctx._stubStreak >= 4 && !ctx._cycleNudged
+        // Points at the last result rather than at answering: "give your answer from what you
+        // already have" made v0.60 AutomationBench runs, whose task is to act through an API, give
+        // up ~5 steps sooner (−0.14 partial credit where it fired; −0.03 for the same runs
+        // without it in v0.59). Most of those loops re-sent a request the server had rejected.
+        ? (ctx._cycleNudged = true, `Your last ${ctx._stubStreak} steps only repeated earlier calls exactly, with the same results — you are cycling through the same few commands, and they will not show anything new. Read the last error or result literally: it usually says what is wrong (a missing field, a wrong name, the wrong place for a value). Change the request itself — arguments, body, endpoint or command — rather than re-sending it.`)
+        : null;
+    return { forHist: _forHist, cycleNudge: _cycleNudge };
+}
+
+// Append one tool/result event per tool call to the event log: the only write of tool results.
+function _appendToolResults(ctx: TurnCtx, results: Array<{ tc: any; name: string; result: any }>, step: number, forHist: (tc: any, result: any) => any, stepBudget: { remaining: number }): void {
+    const _errPrefix = (r: any): string => {
+        if (r?.error) return `[TOOL ERROR: ${String(r.error).slice(0, 200)}]\n`;
+        if (r?.exit_code != null && r.exit_code !== 0) return `[EXIT CODE ${r.exit_code}]\n`;
+        return '';
+    };
+    // Append one tool/result event per tool call to the event log — the only write of tool results.
+    // Always individual; a fn-tag request merges them per step (fnTagMessages).
+    for (const { tc, name, result } of results) {
+        const _pfx = _errPrefix(result);
+        const _histContent = _pfx + JSON.stringify(_historyResult(name, forHist(tc, result), false, stepBudget));
+        _evtAppend(ctx._s, 'tool/result', {
+            turn: ctx._s._evtTurn ?? 0,
+            step,
+            callId:  tc.id,
+            name,
+            content: _histContent,
+            ...(result?.error || (result?.exit_code != null && result.exit_code !== 0) ? { isError: true } : {}),
+        }, { surfaceOp: 'append' });
+    }
+}
+
+// Browser chat: save the history after a step, at most every 5 s.
+function _saveStepHistory(ctx: TurnCtx): void {
+    if (ctx._s === defaultSession && !runtime.hasNativeExec) {
+        const _since = Date.now() - _lastStepSave;
+        if (_since >= 5000) {
+            _lastStepSave = Date.now();
+            _saveHistoryQuiet();
+        } else if (!_trailingSave) {
+            // A step inside the 5 s window was skipped with nothing to save it later: a stalled next request and a dead tab lost it (review of c639263). One save when the window ends.
+            _trailingSave = setTimeout(() => { _trailingSave = null; _lastStepSave = Date.now(); _saveHistoryQuiet(); }, 5000 - _since + 50);
+        }
+    }
+}
+
+// Experiment syntax_watch: a file left broken for 2 steps is named again (twice at most, the second time after 6 steps), with every file that still does not parse.
+function _syntaxWatch(ctx: TurnCtx, _syntaxSeen: Map<string, { since: number; reminded: number }>, step: number, _nudge: (text: any) => any): void {
+    const open = openSyntaxErrors();
+    for (const p of [..._syntaxSeen.keys()]) if (!open.some(([q]) => q === p)) _syntaxSeen.delete(p);
+    let due = false;
+    for (const [p] of open) {
+        const seen = _syntaxSeen.get(p) ?? { since: step, reminded: 0 };
+        _syntaxSeen.set(p, seen);
+        if ((seen.reminded === 0 && step - seen.since >= 2) || (seen.reminded === 1 && step - seen.since >= 6)) { seen.reminded++; due = true; }
+    }
+    if (due) ctx._emitNudge('syntax_watch', _nudge(`[OPEN SYNTAX ERRORS] ${open.length === 1 ? 'This file does' : 'These files do'} not parse since your last change:\n${open.map(([p, e]) => `- ${p}: ${e.split('\n').slice(-1)[0]}${/line \d+/.test(e) ? ` (${(/line \d+/.exec(e) as RegExpExecArray)[0]})` : ''}`).join('\n')}\nFix ${open.length === 1 ? 'it' : 'them'} before going on: read the lines around the error.`));
+}
+
+// Empty-FS → bash fallback (CTF-36): repeated empty list_files → run ls -la directly.
+async function _emptyFsFallback(ctx: TurnCtx, results: Array<{ name: string; result: any }>): Promise<void> {
+    if (ctx._emptyFsNudged) return;
+        for (const { name, result } of results) {
+            if (name === 'list_files' && Array.isArray(result.files) && result.files.length === 0) {
+                const prev = ctx._emptyListTargets.get(result.path) ?? 0;
+                ctx._emptyListTargets.set(result.path, prev + 1);
+                if (prev >= 1 && (!enabledTools || enabledTools.has('execute_code'))) {
+                    ctx._emptyFsNudged = true;
+                    let lsOut: string;
+                    try {
+                        const lsResult = await executeToolAsync('execute_code', { language: 'bash', code: `ls -la '${String(result.path).replace(/'/g, `'\\''`)}'` }, null);   // single-quoted: $(…), backticks and " in a path are not interpreted (deep review F10)
+                        lsOut = typeof lsResult?.output === 'string' ? lsResult.output
+                              : typeof lsResult?.stdout === 'string' ? lsResult.stdout
+                              : JSON.stringify(lsResult);
+                    } catch (e) { lsOut = `(error: ${(e as Error).message})`; }
+                    const _lsContent = `No results from "ls", results from "ls -la":\n${lsOut}`;
+                    _addUserMessage(ctx._s, `<nudge>${_lsContent}</nudge>`);   // a nudge, so the stop summary does not read it as the user's message
+                    break;
+                }
+            }
+        }
+}
+
 // Unified turn function: the history is the session's event log, projected to messages per request.
 // Main turn loop — dispatches through callOAI (all providers including Google via OAI-compat).
 // Cross-provider fallback is handled by changing activeEndpoint with no history conversion.
@@ -2086,7 +2199,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; let _overflowStreak = 0; let _droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
     ctx._repeatCache = new Map();
     ctx._dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
-    let _stubStreak = 0, _cycleNudged = false;      // consecutive steps whose every result was stubbed
+    ctx._stubStreak = 0; ctx._cycleNudged = false;      // consecutive steps whose every result was stubbed
     let _repeatGuard = newRepeatGuard();   // same call + same result streak (detectors.ts)
     let _stuckCallSigs: string[] = [];     // calls of the last 3 steps, for the stuck nudge's wording
     ctx.ps = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
@@ -2101,8 +2214,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._stateChanged = false;                // a successful command changed the system without a reported file (install, chmod, ...)
     ctx._editEvents = 0;            // steps that edited files or ran workers — re-arms the env-config check
     ctx._execsThisRun = false;      // any successful execute_code (exit 0) — feeds step_validation advisory mode (T3.3/T3.7)
-    let _emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
-    const _emptyListTargets = new Map(); // path → count of consecutive empty list_files results
+    ctx._emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
+    ctx._emptyListTargets = new Map<string, number>(); // path → count of consecutive empty list_files results
     let _nudgeFn: any;
     ctx._oaiAdapter = {
         pushNudge: (text: any) => ctx._emitNudge('turn_state', _nudgeFn(text)),
@@ -2490,89 +2603,20 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _stepBudgetChars = Number.isFinite(_sbc) && _sbc > 0 ? _sbc : getAgentMaxToolResult();
         const stepBudget = { remaining: _stepBudgetChars };
 
-        // The same call returning the same result for the 4th time within the repeat guard's window:
-        // history gets a short stub instead of another full copy (the earlier copies are still in
-        // context). Nothing is refused or stopped — v0.57's review found every refusal/stop variant
-        // cut more scoring runs than loops — but a cycling loop (v0.58 CTF 71: one unzip|grep 14×
-        // among variants; OS 40: one cat 25×) stops re-sending the same output. Simulated on v0.58:
-        // 1,644 results, 3.1M characters. read_file has its own guard.
-        const _histStub = new Map<string, any>();
-        for (const r of results) {
-            if (r.name === 'read_file') continue;
-            const key = `${r.name}|${JSON.stringify(r.args)}|${JSON.stringify(r.result, _fpTrunc)}`;
-            const prev = (ctx._dupSeen.get(key) ?? []).filter(s => ctx._stepCount - s < REPEAT_WINDOW);
-            if (prev.length >= 3) {
-                _histStub.set(r.tc.id, {
-                    ...(r.result?.exit_code != null ? { exit_code: r.result.exit_code } : {}),
-                    note: `Same result as the ${prev.length} earlier runs of this exact call in your last ${REPEAT_WINDOW} steps — still shown above, not repeated here. If that result answers the task, give your answer now ("not found" is an answer too); otherwise take a different approach. Running it again will not change it.`,
-                });
-            }
-            prev.push(ctx._stepCount);
-            ctx._dupSeen.set(key, prev);
-        }
-        const _forHist = (tc: any, result: any) => _histStub.get(tc.id) ?? result;
-        // A cycle through a few commands: each is stubbed, none reaches the repeat guard's 8-in-12
-        // refusal, and stuck_detected (3 identical in a row) never sees it. v0.59 AutomationBench
-        // cycled `ls -R /workspace` / `ls -R / | grep …` / `ls -la /workspace` this way; a streak of
-        // 4 all-stubbed steps would have fired in 86 runs (64 AutomationBench). One nudge per turn.
-        _stubStreak = results.length && results.every(r => _histStub.has(r.tc.id)) ? _stubStreak + 1 : 0;
-        const _cycleNudge = _stubStreak >= 4 && !_cycleNudged
-            // Points at the last result rather than at answering: "give your answer from what you
-            // already have" made v0.60 AutomationBench runs, whose task is to act through an API, give
-            // up ~5 steps sooner (−0.14 partial credit where it fired; −0.03 for the same runs
-            // without it in v0.59). Most of those loops re-sent a request the server had rejected.
-            ? (_cycleNudged = true, `Your last ${_stubStreak} steps only repeated earlier calls exactly, with the same results — you are cycling through the same few commands, and they will not show anything new. Read the last error or result literally: it usually says what is wrong (a missing field, a wrong name, the wrong place for a value). Change the request itself — arguments, body, endpoint or command — rather than re-sending it.`)
-            : null;
+        const { forHist: _forHist, cycleNudge: _cycleNudge } = _stubRepeats(ctx, results);
 
-        const _errPrefix = (r: any): string => {
-            if (r?.error) return `[TOOL ERROR: ${String(r.error).slice(0, 200)}]\n`;
-            if (r?.exit_code != null && r.exit_code !== 0) return `[EXIT CODE ${r.exit_code}]\n`;
-            return '';
-        };
-        // Append one tool/result event per tool call to the event log — the only write of tool results.
-        // Always individual; a fn-tag request merges them per step (fnTagMessages).
-        for (const { tc, name, result } of results) {
-            const _pfx = _errPrefix(result);
-            const _histContent = _pfx + JSON.stringify(_historyResult(name, _forHist(tc, result), false, stepBudget));
-            _evtAppend(ctx._s, 'tool/result', {
-                turn: ctx._s._evtTurn ?? 0,
-                step,
-                callId:  tc.id,
-                name,
-                content: _histContent,
-                ...(result?.error || (result?.exit_code != null && result.exit_code !== 0) ? { isError: true } : {}),
-            }, { surfaceOp: 'append' });
-        }
+        _appendToolResults(ctx, results, step, _forHist, stepBudget);
 
         // Browser chat: saved after each step, at most every 5 s. It was saved only when the turn ended, so a tab that crashed or was
         // killed mid-turn (a page under check_page that hung or ran out of memory) came back with the turn's work gone and an Autopilot
         // task's chat empty. Headless runs keep their own per-event persistence.
-        if (ctx._s === defaultSession && !runtime.hasNativeExec) {
-            const _since = Date.now() - _lastStepSave;
-            if (_since >= 5000) {
-                _lastStepSave = Date.now();
-                _saveHistoryQuiet();
-            } else if (!_trailingSave) {
-                // A step inside the 5 s window was skipped with nothing to save it later: a stalled next request and a dead tab lost it (review of c639263). One save when the window ends.
-                _trailingSave = setTimeout(() => { _trailingSave = null; _lastStepSave = Date.now(); _saveHistoryQuiet(); }, 5000 - _since + 50);
-            }
-        }
+        _saveStepHistory(ctx);
 
         const _reactive = !(ctx.ps._postCompactionTurns ?? 0) && reactiveSkillGuidance(results.map(r => ({ name: r.name, args: r.args, result: r.result })));
         if (_reactive) { ctx._emitNudge('reactive_guidance', _nudge(_reactive)); ctx._forceToolCall = true; }
         // Experiment syntax_watch: a file left broken for 2 steps is named again (twice at most, the second time after 6 steps),
         // with every file that still does not parse.
-        if (runtime.experiment('syntax_watch')) {
-            const open = openSyntaxErrors();
-            for (const p of [..._syntaxSeen.keys()]) if (!open.some(([q]) => q === p)) _syntaxSeen.delete(p);
-            let due = false;
-            for (const [p] of open) {
-                const seen = _syntaxSeen.get(p) ?? { since: step, reminded: 0 };
-                _syntaxSeen.set(p, seen);
-                if ((seen.reminded === 0 && step - seen.since >= 2) || (seen.reminded === 1 && step - seen.since >= 6)) { seen.reminded++; due = true; }
-            }
-            if (due) ctx._emitNudge('syntax_watch', _nudge(`[OPEN SYNTAX ERRORS] ${open.length === 1 ? 'This file does' : 'These files do'} not parse since your last change:\n${open.map(([p, e]) => `- ${p}: ${e.split('\n').slice(-1)[0]}${/line \d+/.test(e) ? ` (${(/line \d+/.exec(e) as RegExpExecArray)[0]})` : ''}`).join('\n')}\nFix ${open.length === 1 ? 'it' : 'them'} before going on: read the lines around the error.`));
-        }
+        if (runtime.experiment('syntax_watch')) _syntaxWatch(ctx, _syntaxSeen, step, _nudge);
         // Track successful file edits — feeds the completion gate ('edit' condition).
         // Exclude fg-tasks/ writes (e.g. fg-tasks/current.md setup) — those aren't code edits.
         _noteStepEdits(ctx, results);
@@ -2589,27 +2633,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // wasted turns on TAC/TerminalBench tasks where no test suite exists.
 
         // Empty-FS → bash fallback (CTF-36): repeated empty list_files → run ls -la directly
-        if (!_emptyFsNudged) {
-            for (const { name, result } of results) {
-                if (name === 'list_files' && Array.isArray(result.files) && result.files.length === 0) {
-                    const prev = _emptyListTargets.get(result.path) ?? 0;
-                    _emptyListTargets.set(result.path, prev + 1);
-                    if (prev >= 1 && (!enabledTools || enabledTools.has('execute_code'))) {
-                        _emptyFsNudged = true;
-                        let lsOut: string;
-                        try {
-                            const lsResult = await executeToolAsync('execute_code', { language: 'bash', code: `ls -la '${String(result.path).replace(/'/g, `'\\''`)}'` }, null);   // single-quoted: $(…), backticks and " in a path are not interpreted (deep review F10)
-                            lsOut = typeof lsResult?.output === 'string' ? lsResult.output
-                                  : typeof lsResult?.stdout === 'string' ? lsResult.stdout
-                                  : JSON.stringify(lsResult);
-                        } catch (e) { lsOut = `(error: ${(e as Error).message})`; }
-                        const _lsContent = `No results from "ls", results from "ls -la":\n${lsOut}`;
-                        _addUserMessage(ctx._s, `<nudge>${_lsContent}</nudge>`);   // a nudge, so the stop summary does not read it as the user's message
-                        break;
-                    }
-                }
-            }
-        }
+        await _emptyFsFallback(ctx, results);
+
 
         // The model kept issuing the refused call: stop instead of spending the step budget on it.
         if (_repeatGuard.refused >= REPEAT_REFUSALS_BEFORE_STOP)
