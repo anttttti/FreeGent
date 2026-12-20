@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Turn the window-bridge uses of one module into imports (step 5b of the 2026-12-15 plan).
-//   node scripts/bridge-to-imports.mjs <owner.ts> [--drop]
+//   node scripts/bridge-to-imports.mjs <owner.ts> [--drop [--why] [--no-bench]] [--force-graph]
 // For every other source file that uses a name `owner` puts on window as a free variable, an `import { name } from './owner.js'` is added (merged into an existing
 // import of that module). With --drop, a name that no test, string, `window.x` access or data-on* attribute still needs is taken off the owner's Object.assign(window, …),
 // off globals.d.ts and off the manifest. Check the result with `npm run typecheck`, `npm run probe:headless` and the tests.
 import ts from 'typescript';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { keepReasons } from './bridge-keep-reasons.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,11 +23,6 @@ const testText = testFiles.map(read).join('\n');
 const stubbed = n => new RegExp(`\\.${n.replace(/\$/g, '\\$')}\\s*=(?!=)|(?:spyOn|stubGlobal|defineProperty)\\([^)]*['"\`]${n.replace(/\$/g, '\\$')}['"\`]|delete\\s+\\w+\\.${n.replace(/\$/g, '\\$')}\\b|\\b${n.replace(/\$/g, '\\$')}\\s*:\\s*(?:vi\\.fn|async|\\()`).test(testText);
 const names = (manifest.bridge[owner] ?? []).filter(n => declRe(n).test(read(owner)) && !stubbed(n));
 if (!names.length) { console.error(`${owner}: nothing to convert`); process.exit(0); }
-{
-  let t = read(owner), changed = false;
-  for (const n of names) { if (new RegExp(`^export\\s*\\{[^}]*\\b${n.replace(/\$/g, '\\$')}\\b`, 'm').test(t)) continue; const re = new RegExp(`^((?:async )?(?:function\\*? |const |let |var |class )${n.replace(/\$/g, '\\$')}\\b)`, 'm'); if (re.test(t)) { t = t.replace(re, 'export $1'); changed = true; } }
-  if (changed) writeFileSync(join(ROOT, owner), t);
-}
 const sources = readdirSync(ROOT).filter(f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts') && f !== owner);
 
 function freeUses(file, text) {
@@ -49,6 +45,22 @@ function freeUses(file, text) {
 }
 
 const ownerBase = './' + owner.replace(/\.tsx?$/, '.js');
+// An import makes the importer load the owner. A module the test setup or a headless run already loads must not start loading a browser-only owner
+// (its top level reads window.matchMedia, builds the DOM): every test would then fail, or `fg-run` would. The first runs of this tool broke 100+ tests that way.
+{
+  // Each environment separately: a module in the test setup needs an owner that is also in the test setup, one in the headless load needs an owner that is in it.
+  const envsOf = f => ['tests', 'headless'].filter(env => manifest[env].includes(f) && !manifest[env].includes(owner));
+  const bad = sources.filter(f => envsOf(f).length && freeUses(f, read(f)).length);
+  if (bad.length && !process.argv.includes('--force-graph')) {
+    console.error(`${owner} is not loaded by ${[...new Set(bad.flatMap(envsOf))].join(' and ')}, but ${bad.join(', ')} ${bad.length > 1 ? 'are' : 'is'} and would import it. Nothing was changed. Convert it only if ${owner} loads without a browser (then add it to that list in the manifest), or pass --force-graph.`);
+    process.exit(3);
+  }
+}
+{
+  let t = read(owner), changed = false;
+  for (const n of names) { if (new RegExp(`^export\\s*\\{[^}]*\\b${n.replace(/\$/g, '\\$')}\\b`, 'm').test(t)) continue; const re = new RegExp(`^((?:async )?(?:function\\*? |const |let |var |class )${n.replace(/\$/g, '\\$')}\\b)`, 'm'); if (re.test(t)) { t = t.replace(re, 'export $1'); changed = true; } }
+  if (changed) writeFileSync(join(ROOT, owner), t);
+}
 const touched = [];
 for (const f of sources) {
   let text = read(f);
@@ -72,12 +84,13 @@ console.log(touched.length ? touched.join('\n') : 'no source file needed an impo
 
 if (drop) {
   const tests = testFiles.filter(f => !f.endsWith('test-bridge.js'));
-  const sourcesAndHtml = [...readdirSync(ROOT).filter(f => /\.(ts|tsx|html)$/.test(f) && !f.endsWith('.d.ts')), 'cf-worker/worker.js'];
   const esc = n => n.replace(/\$/g, '\\$');
   // A test that boots a real headless run (a fixture script, a subprocess) reads the global the module put on window: it cannot be given one by tests/setup.js.
   const usedByFixtures = n => new RegExp(`\\b(?:globalThis|window)\\b[^.\\n]{0,14}\\??\\.${esc(n)}\\b`).test(testText);
-  const usedByOther0 = n => sourcesAndHtml.some(f => f !== owner && new RegExp(`\\b(?:window|globalThis)\\b[^.\\n]{0,14}\\??\\.${esc(n)}\\b|['"\`]${esc(n)}['"\`]|data-on\\w+="[^"]*\\b${esc(n)}\\(`).test(read(f)));
-  const usedByOther = n => usedByOther0(n) || usedByFixtures(n);
+  // Handlers in any root file (the owner's own template strings too), window access, alias reads (w.x?.()) and the bench repo's probes: see scripts/bridge-keep-reasons.mjs.
+  if (!existsSync(join(ROOT, 'bench')) && !process.argv.includes('--no-bench')) { console.error('bench/ is missing: its browser probes call page globals and cannot be checked. Pass --no-bench to drop anyway.'); process.exit(2); }
+  const reasons = keepReasons(ROOT, owner, names);
+  const usedByOther = n => reasons.has(n) || usedByFixtures(n);
   const usedByTests = n => tests.some(f => new RegExp(`(?<![\\w$])${esc(n)}(?![\\w$])`).test(read(f)));   // any mention: W.name, g.name, (window as any).name, a bare name
   const inSetup = manifest.tests.includes(owner);   // only a module the test setup already loads can hand its names to the tests without loading more
   const gone = names.filter(n => !usedByOther(n) && (!usedByTests(n) || inSetup));
@@ -104,4 +117,5 @@ if (drop) {
     if (!setup.includes("import('./test-bridge.js')")) writeFileSync(join(ROOT, 'tests/setup.js'), setup.replace("installBenchPolicy();", "installBenchPolicy();\n// The test-only globals of modules that no longer bridge them (scripts/bridge-to-imports.mjs).\nawait import('./test-bridge.js');"));
   }
   console.log(`bridge names dropped: ${gone.join(', ') || 'none'}; kept: ${names.filter(n => !gone.includes(n)).join(', ') || 'none'}`);
+  if (process.argv.includes('--why')) for (const n of names.filter(n => !gone.includes(n))) console.log(`  ${n}: ${(reasons.get(n) ?? [usedByTests(n) ? 'used by a test (owner not in the test setup)' : 'a test replaces it or a fixture reads it']).slice(0, 3).join('; ')}`);
 }
