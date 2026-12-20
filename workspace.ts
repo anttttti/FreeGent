@@ -3235,6 +3235,7 @@ try { if (typeof document !== 'undefined') { if (document.readyState === 'loadin
 // fsaHandle is mutable module state — expose a live accessor, not a snapshot.
 Object.defineProperty(window, 'fsaHandle', { get: () => fsaHandle, configurable: true });
 Object.assign(window, { documentLibrary: _documentLibrary });
+Object.assign(window, { copyFileBetween, openLocalSyncDialog, exportLocalChanges, uploadFiles });   // called as page globals by the browser probes (bench/browser/probes)
 Object.assign(window, { readWorkspaceRecord, hasLocalFolder, hasFsaFolder, // IDB storage (called directly in tools.js, config.js, and tests)
     getChatSnapshotInfo, initDB, listWorkspaceFiles, readWorkspaceFile, writeWorkspaceFile, deleteWorkspaceFile, // Document helpers exposed for tools.js and other classic scripts
     _isBinaryExt, extractDocumentText, // Agent file ops (called via window.X in tools.js)
