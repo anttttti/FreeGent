@@ -1618,8 +1618,8 @@ export function _agentsFromMangledArgs(args: any): any[] | null {
     return agent.id && agent.task ? [agent] : null;
 }
 
-export async function executeWorkers(args: any): Promise<any> {
-    const depth = args.depth || 0;
+/** The agent list of a run_workers call, cleaned up: the shapes models send it in, repeated ids, role names, the bounds. An `error` result means nothing is started. */
+function _normalizeWorkerAgents(args: any): { error: string } | { agents: any[]; idsRenamed: Record<string, string>; _callSig: string } {
     // Accept several calling conventions models use instead of {agents:[...]}:
     //   {workers:[...]}         — wrong key name
     //   {id,task,role}          — single agent passed at top level
@@ -1679,6 +1679,15 @@ export async function executeWorkers(args: any): Promise<any> {
         console.warn(`[executeWorkers] agent ${a.id} has unknown/disabled role "${a.role}" — falling back to director`);
         return { ...a, role: 'director' };
     });
+    return { agents, idsRenamed, _callSig };
+}
+
+export async function executeWorkers(args: any): Promise<any> {
+    const depth = args.depth || 0;
+    const norm = _normalizeWorkerAgents(args);
+    if ('error' in norm) return norm;
+    let agents = norm.agents;
+    const { idsRenamed, _callSig } = norm;
 
     // Backpressure: if all active model endpoints are rate-limited, wait before spawning.
     if (!softStopPending) {
