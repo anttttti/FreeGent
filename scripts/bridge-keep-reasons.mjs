@@ -8,9 +8,10 @@
 import ts from 'typescript';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { moduleFiles } from './module-files.mjs';
 
 const esc = n => n.replace(/[$.*+?^${}()|[\]\\]/g, '\\$&');
-const rootFiles = root => readdirSync(root).filter(f => /\.(ts|tsx|html)$/.test(f) && !f.endsWith('.d.ts'));
+const rootFiles = root => moduleFiles(root, { html: true });
 function walk(dir, exts, out = []) {
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir)) {

@@ -7,6 +7,8 @@
 import ts from 'typescript';
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { keepReasons } from './bridge-keep-reasons.mjs';
+import { moduleFiles } from './module-files.mjs';
+import { posix } from 'node:path';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +25,7 @@ const testText = testFiles.map(read).join('\n');
 const stubbed = n => new RegExp(`\\.${n.replace(/\$/g, '\\$')}\\s*=(?!=)|(?:spyOn|stubGlobal|defineProperty)\\([^)]*['"\`]${n.replace(/\$/g, '\\$')}['"\`]|delete\\s+\\w+\\.${n.replace(/\$/g, '\\$')}\\b|\\b${n.replace(/\$/g, '\\$')}\\s*:\\s*(?:vi\\.fn|async|\\()`).test(testText);
 const names = (manifest.bridge[owner] ?? []).filter(n => declRe(n).test(read(owner)) && !stubbed(n));
 if (!names.length) { console.error(`${owner}: nothing to convert`); process.exit(0); }
-const sources = readdirSync(ROOT).filter(f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts') && f !== owner);
+const sources = moduleFiles(ROOT).filter(f => f !== owner);
 
 function freeUses(file, text) {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -44,7 +46,8 @@ function freeUses(file, text) {
   return [...used].filter(n => !declared.has(n));
 }
 
-const ownerBase = './' + owner.replace(/\.tsx?$/, '.js');
+// The specifier an importer uses for the owner: relative to the importer's own folder (modules live in the root and in a few folders).
+const specFor = f => { const r = posix.relative(posix.dirname(f), owner.replace(/\.tsx?$/, '.js')); return r.startsWith('.') ? r : './' + r; };
 // An import makes the importer load the owner. A module the test setup or a headless run already loads must not start loading a browser-only owner
 // (its top level reads window.matchMedia, builds the DOM): every test would then fail, or `fg-run` would. The first runs of this tool broke 100+ tests that way.
 {
@@ -66,6 +69,7 @@ for (const f of sources) {
   let text = read(f);
   const need = freeUses(f, text);
   if (!need.length) continue;
+  const ownerBase = specFor(f);
   const re = new RegExp(`^import \\{([^}]*)\\} from '${ownerBase.replace(/[./]/g, '\\$&')}';$`, 'm');
   const m = re.exec(text);
   if (m) {

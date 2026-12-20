@@ -1,6 +1,8 @@
 // The app page's script-src has no 'unsafe-inline': every inline script in index.html is allowed by its hash, and an edited one stops running until its hash follows.
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+// @ts-ignore: plain .mjs
+import { moduleFiles } from '../scripts/module-files.mjs';
 import { createHash } from 'node:crypto';
 
 const html = readFileSync('index.html', 'utf8');
@@ -16,7 +18,7 @@ describe('Content-Security-Policy of index.html', () => {
     });
     it('no markup of the app has an inline event handler (the policy drops them without a word; write data-on<event>, inline-actions.ts)', () => {
         const found: string[] = [];
-        for (const f of ['index.html', ...readdirSync('.').filter(n => /\.tsx?$/.test(n))]) {
+        for (const f of ['index.html', ...moduleFiles('.')]) {
             if (f === 'exec-sandbox-host.ts') continue;   // its one handler is in the sandbox frame's document, which the frame host loads
             readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
                 if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;

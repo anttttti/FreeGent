@@ -4,7 +4,8 @@
 //   node scripts/boot-manifest.mjs --check   fail when a list or the bridge differs from the manifest (tests/boot-manifest.test.ts runs this)
 //   node scripts/boot-manifest.mjs --write   regenerate the manifest after adding a module or a bridged name on purpose
 // The three lists are intentionally different subsets (the browser app, what a headless run needs, what most tests need): the manifest records which target loads which module and in what order.
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { moduleFiles } from './module-files.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +22,7 @@ export function currentLists() {
   const tests = [...read('tests/setup.js').matchAll(/^\s*await import\(['"]\.\.\/([^'"]+)['"]\)/gm)].map(m => norm(m[1]));
   // Names a module puts on window at its top level (`Object.assign(window, { a, b })`), by file.
   const bridge = {};
-  for (const f of readdirSync(ROOT).filter(f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts'))) {
+  for (const f of moduleFiles(ROOT)) {
     const names = new Set();
     for (const m of read(f).matchAll(/^Object\.assign\(window,\s*\{([\s\S]*?)\}\s*\)/gm))
       for (const n of m[1].replace(/\/\/[^\n]*/g, '').matchAll(/(?:^|[,\s])([A-Za-z_$][\w$]*)\s*(?::|,|\s|$)/g)) if (!KEYWORDS.has(n[1])) names.add(n[1]);
