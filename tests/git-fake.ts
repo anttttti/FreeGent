@@ -1,8 +1,8 @@
 // A fake GitHub for the git tests: commits are file maps with parents, branches point at commits. It answers the endpoints git-remote,
 // git-project, git-sync and git-merge call, including creating blobs, trees, commits and (unforced) ref updates.
-import { gitBlobSha, snapshot } from '../git-project.ts';
-import type { GhCall } from '../git-remote.ts';
-import type { Workspace } from '../git-sync.ts';
+import { gitBlobSha, snapshot } from '../git/git-project.ts';
+import type { GhCall } from '../git/git-remote.ts';
+import type { Workspace } from '../git/git-sync.ts';
 
 export const enc = (s: string) => new TextEncoder().encode(s), dec = (b: Uint8Array) => new TextDecoder().decode(b);
 

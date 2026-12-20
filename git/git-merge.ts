@@ -5,7 +5,7 @@
 import { need, refPath, withTrailers, type GhCall, type PushArgs } from './git-remote.js';
 import { remoteTree, remoteState, branchHead, type GitBinding, type LocalFile } from './git-project.js';
 import { delta, fetchBlob, isText, type Workspace } from './git-sync.js';
-import { mergeText, resolveSegments, type Segment } from './merge3.js';
+import { mergeText, resolveSegments, type Segment } from '../merge3.js';
 
 export type Resolution = 'ours' | 'theirs' | { text: string };
 export interface ConflictInfo { path: string; kind: 'text' | 'binary' | 'delete-edit'; segments?: Segment[] }

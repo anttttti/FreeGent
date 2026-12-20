@@ -1,7 +1,7 @@
 // git-ui.ts — the Git panel (project toolbar → Git): link a project to a GitHub branch, see changes, commit and push, pull, branches, stash, history,
 // and settle merge conflicts. All behaviour is in git-controller.ts; this file only draws it and routes clicks.
-import { escapeHtml } from './html-escape.js';
-import { resolveSegments, type Pick } from './merge3.js';
+import { escapeHtml } from '../html-escape.js';
+import { resolveSegments, type Pick } from '../merge3.js';
 import { projectKey } from './git-project.js';
 import type { GitController, GitSummary } from './git-controller.js';
 import type { ConflictInfo, Resolution } from './git-merge.js';

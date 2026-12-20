@@ -1,5 +1,5 @@
-import { projectKey, gitBlobSha, snapshot, statusOf, isClean, pushChanges, advance, remoteFiles, remoteState, bindBranch, loadBinding, saveBinding, type GitBinding } from '../git-project.ts';
-import type { GhCall } from '../git-remote.ts';
+import { projectKey, gitBlobSha, snapshot, statusOf, isClean, pushChanges, advance, remoteFiles, remoteState, bindBranch, loadBinding, saveBinding, type GitBinding } from '../git/git-project.ts';
+import type { GhCall } from '../git/git-remote.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -111,7 +111,7 @@ describe('projectKey', () => {
 
 describe('refPath (R97-2)', () => {
     it('encodes each segment and refuses dot segments that would climb out of the repository path', async () => {
-        const { refPath } = await import('../git-remote.ts');
+        const { refPath } = await import('../git/git-remote.ts');
         expect(refPath('feature/a b#1')).toBe('feature/a%20b%231');
         for (const b of ['a/../../../victim/secret', '..', 'a/./b']) expect(() => refPath(b)).toThrow(/Not a branch name/);
     });

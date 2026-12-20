@@ -84,7 +84,7 @@ export function makeGhCall(auth: GhAuth, opts: { fetch?: typeof fetch; onRate?: 
 
 // The page's call: settings → auth → call. Lazy imports keep config.ts out of tests of the pure parts above.
 export async function ghCallFromSettings(opts: { onRate?: (r: GhRate) => void } = {}): Promise<{ call: GhCall; auth: GhAuth }> {
-    const [{ ls, getLocalApiProxy }, { getDevKey }] = await Promise.all([import('./config.js'), import('./proxy.js')]);
+    const [{ ls, getLocalApiProxy }, { getDevKey }] = await Promise.all([import('../config.js'), import('../proxy.js')]);
     const auth = chooseGhAuth({ token: ls('fg_github_token'), devKey: getDevKey(), proxy: getLocalApiProxy() });
     return { call: makeGhCall(auth, opts), auth };
 }

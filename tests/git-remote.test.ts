@@ -1,4 +1,4 @@
-import { pushCommit, createBranch, withTrailers, type GhCall } from '../git-remote.ts';
+import { pushCommit, createBranch, withTrailers, type GhCall } from '../git/git-remote.ts';
 
 // A tiny GitHub: one branch, commits and trees as maps. Enough to see what pushCommit sends and how it reacts to a moved head.
 function fakeGh(opts: { moveHeadOnUpdate?: boolean } = {}) {

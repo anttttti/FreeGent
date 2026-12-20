@@ -1,4 +1,4 @@
-import { chooseGhAuth, makeGhCall, commitIdentity } from '../git-transport.ts';
+import { chooseGhAuth, makeGhCall, commitIdentity } from '../git/git-transport.ts';
 
 const res = (status: number, body: any, headers: Record<string, string> = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers });
 

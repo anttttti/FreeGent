@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
-import { openGitPanel } from '../git-ui.ts';
-import { GitController } from '../git-controller.ts';
-import { idbKv } from '../git-sync.ts';
+import { openGitPanel } from '../git/git-ui.ts';
+import { GitController } from '../git/git-controller.ts';
+import { idbKv } from '../git/git-sync.ts';
 import { fakeRepo, fakeWs } from './git-fake.ts';
 
 const L = (...l: string[]) => l.map(x => x + '\n').join('');

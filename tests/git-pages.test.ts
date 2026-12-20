@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { vi, afterEach } from 'vitest';
-import { pagesInfo, enablePages, siteUrl } from '../git-pages.ts';
-import { GitController } from '../git-controller.ts';
-import { idbKv } from '../git-sync.ts';
-import { openGitPanel } from '../git-ui.ts';
+import { pagesInfo, enablePages, siteUrl } from '../git/git-pages.ts';
+import { GitController } from '../git/git-controller.ts';
+import { idbKv } from '../git/git-sync.ts';
+import { openGitPanel } from '../git/git-ui.ts';
 import { fakeRepo, fakeWs } from './git-fake.ts';
 
 describe('Pages', () => {
@@ -85,7 +85,7 @@ describe('sitesSuffix', () => {
     const ask = async (reply: any, worker = 'https://my.worker/') => {
         const f = vi.fn().mockResolvedValue(reply);
         vi.stubGlobal('fetch', f);
-        const { sitesSuffix } = await import('../git-pages.ts');
+        const { sitesSuffix } = await import('../git/git-pages.ts');
         return { out: await sitesSuffix(worker), url: f.mock.calls[0]?.[0] };
     };
     afterEach(() => vi.unstubAllGlobals());
@@ -97,7 +97,7 @@ describe('sitesSuffix', () => {
         expect((await ask(new Response(JSON.stringify({ sitesSuffix: null })))).out).toBeNull();
         expect((await ask(new Response(JSON.stringify({ sitesSuffix: 'evil.com/x' })))).out).toBeNull();
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-        const { sitesSuffix } = await import('../git-pages.ts');
+        const { sitesSuffix } = await import('../git/git-pages.ts');
         expect(await sitesSuffix('https://w')).toBeNull();
     });
     it('GitController.pages() in shared mode asks the Worker of its own auth, with no override', async () => {

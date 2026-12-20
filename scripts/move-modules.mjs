@@ -43,7 +43,7 @@ for (const f of tracked.filter(textFile)) {
   });
   const base = f.endsWith('.html') ? /\bsrc="([a-z0-9-]+\.tsx?)"/g : null;
   if (base) out = out.replace(base, (all, n) => moved.has(n) ? `src="${moved.get(n)}"` : all);
-  // a quoted whole file name: 'git-merge.ts' (not a path, not a relative specifier)
+  // a quoted whole file name: 'git/git-merge.ts' (not a path, not a relative specifier)
   out = out.replace(/(['"`])([a-z0-9-]+\.tsx?)\1/g, (all, q, n) => moved.has(n) && !(dirname(f) !== '.' && false) ? q + moved.get(n) + q : all);
   if (out !== text) { rewritten.set(f, out); changes.push(f); }
 }

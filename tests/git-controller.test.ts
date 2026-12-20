@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { GitController, type GitDeps } from '../git-controller.ts';
-import { idbKv } from '../git-sync.ts';
+import { GitController, type GitDeps } from '../git/git-controller.ts';
+import { idbKv } from '../git/git-sync.ts';
 import { fakeRepo, fakeWs, enc } from './git-fake.ts';
 
 const C1 = '1'.repeat(40), C2 = '2'.repeat(40);   // real-length ids: createBranch takes a 40-hex string as a sha

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { checkout, branchFromHere, discard, stashSave, stashPop, stashList, idbKv, type KV } from '../git-sync.ts';
-import { statusOf, bindBranch, type GitBinding } from '../git-project.ts';
+import { checkout, branchFromHere, discard, stashSave, stashPop, stashList, idbKv, type KV } from '../git/git-sync.ts';
+import { statusOf, bindBranch, type GitBinding } from '../git/git-project.ts';
 import { fakeRepo, fakeWs, enc } from './git-fake.ts';
 
 const memKv = (): KV => { const m = new Map<string, any>(); return { get: async k => m.get(k), set: async (k, v) => { m.set(k, v); }, del: async k => { m.delete(k); }, keys: async p => [...m.keys()].filter(k => k.startsWith(p)) }; };
@@ -100,7 +100,7 @@ describe('stash', () => {
 
 describe('workspaceWriter and the project epoch (harness review of 613053c)', () => {
     it('a write after the project was cleared or replaced is refused, not brought into the new project', async () => {
-        const { workspaceWriter } = await import('../git-sync.ts');
+        const { workspaceWriter } = await import('../git/git-sync.ts');
         const { bumpWorkspaceEpoch } = await import('../exec-limits.ts');
         const w = await workspaceWriter();
         await w.write('ok.txt', enc('x'));   // before the epoch moves, a write goes through

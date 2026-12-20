@@ -16,7 +16,7 @@ import { gunzipSync } from './inflate.js';
 import { taskTitleKey, isTaskPath, isTaskFile } from './task-status.js';
 import { clearChatHistory } from './chat-history.js';
 import { tryMerge } from './diff-utils.js';
-import { saveBinding, projectKey } from './git-project.js';
+import { saveBinding, projectKey } from './git/git-project.js';
 import { CloudSyncClient, sha256Hex, cloudSlug, pool, type CloudFile, type CloudManifest } from './cloud-sync.js';
 import { DEFAULT_CF_WORKER, getDevKey } from './proxy.js';
 import { getPrivacyLevel } from './privacy.js';

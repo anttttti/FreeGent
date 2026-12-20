@@ -1,6 +1,6 @@
-import { mergeFile, mergePull, mergeBranches, enc as encode } from '../git-merge.ts';
+import { mergeFile, mergePull, mergeBranches, enc as encode } from '../git/git-merge.ts';
 import { resolveSegments } from '../merge3.ts';
-import { statusOf, bindBranch } from '../git-project.ts';
+import { statusOf, bindBranch } from '../git/git-project.ts';
 import { fakeRepo, fakeWs, enc, dec } from './git-fake.ts';
 
 const L = (...l: string[]) => l.map(x => x + '\n').join('');

@@ -26,7 +26,7 @@ import { escapeHtml, jsArg } from './html-escape.js';
 import { lease, revokeLeases } from './lease.js';
 import { guestModeOn, getCfKeysDiagnostics, cfWorkerKeysSettled, getTemperature, loadServerKeys, updateModelLabel, updateTokenLabel, getMode, setMode, prefetchGeoCache, autoloadPyodideIfEnabled } from './config.js';
 import { storedCredentialValues } from './stored-credentials.js';
-import './git-ui.js';   // defines window.openGitPanel for the project toolbar's Git button
+import './git/git-ui.js';   // defines window.openGitPanel for the project toolbar's Git button
 
 // ── Dark mode ─────────────────────────────────────────────────────────────
 // data-theme is set by an inline <script> in <head> (before styles.css) to

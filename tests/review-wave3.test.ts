@@ -1,6 +1,6 @@
 // Regression tests for the 2026-12-15 deep review, wave 3 (persistence, workspace, UI races).
 import { describe, it, expect } from 'vitest';
-import { statusOf } from '../git-project.js';
+import { statusOf } from '../git/git-project.js';
 
 describe('T3: file names that are object properties', () => {
     it('a file called constructor is added, not "already known"', () => {

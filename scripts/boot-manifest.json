@@ -309,9 +309,6 @@
    "blacklistRemove",
    "stripUnavailable"
   ],
-  "git-ui.ts": [
-   "openGitPanel"
-  ],
   "guest-quota.ts": [
    "renderGuestAccess"
   ],
@@ -657,6 +654,9 @@
    "setWorkspaceAdapter",
    "uploadFiles",
    "writeWorkspaceFile"
+  ],
+  "git/git-ui.ts": [
+   "openGitPanel"
   ]
  }
 }

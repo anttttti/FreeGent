@@ -2,7 +2,7 @@
 // There are no local commits. The base is the remote commit the project was last in step with, plus the blob sha of every file in it; a
 // file's git blob sha is computed locally, so status needs no network and "changed" means exactly what git would call changed.
 import { need, refPath, type GhCall } from './git-remote.js';
-import { isCredentialPath } from './secret-egress.js';
+import { isCredentialPath } from '../secret-egress.js';
 
 export interface GitBinding { repo: string; branch: string; base: string; files: Record<string, string>; identity?: 'own' | 'shared' }
 export interface GitStatus { added: string[]; modified: string[]; deleted: string[] }
@@ -142,7 +142,7 @@ export function saveBinding(projectId: string, b: GitBinding | null): void {
 
 // The project's files as the workspace holds them (not the imported local/ folder).
 export async function workspaceBytes(): Promise<Record<string, Uint8Array>> {
-    const ws: any = await import('./workspace.js');
+    const ws: any = await import('../workspace.js');
     const out: Record<string, Uint8Array> = {};
     for (const f of await ws.agentListFiles()) if (f.name && !String(f.name).endsWith('/') && tracked(f.name) && !f.isLocal) out[f.name] = await ws.agentReadFileBytes(f.name);
     return out;

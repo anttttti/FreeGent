@@ -3,7 +3,7 @@
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const MODULE_DIRS = ['tui'];   // add a folder here when modules are moved into it
+export const MODULE_DIRS = ['tui', 'git', 'models', 'pyodide', 'workspace'];   // add a folder here when modules are moved into it
 const isModule = f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts');
 export function moduleFiles(root, { html = false } = {}) {
   const ok = f => isModule(f) || (html && f.endsWith('.html'));
