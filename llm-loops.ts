@@ -708,7 +708,7 @@ async function _runToolCalls(normCalls: Array<{name: string; args: any}>, toolTa
             const _crashedAlready = _same && sameCallCrashed(_same.sig, _same.ws, _same.scripts);
             const _mark = runtime.hasNativeExec || _crashedAlready ? 0 : beginToolCall(name, _crashLabel(name, args), activeChatId ?? null, _same);
             // A call that can run for minutes: the chat is saved first, so a crash in it loses only this step (the step save is at most every 5 s).
-            if (_mark && !forWorker && _LONG_TOOLS.has(name)) { _lastStepSave = Date.now(); try { (globalThis as any).saveHistory?.(); } catch {} }
+            if (_mark && !forWorker && _LONG_TOOLS.has(name)) { _lastStepSave = Date.now(); _saveHistoryQuiet(); }
             if (_crashedAlready) result = { error: `${_crashedAlready.script ? `This call runs ${_crashedAlready.script}, which took` : 'This exact call took'} the browser tab down at ${new Date(_crashedAlready.at).toISOString().slice(11, 16)}Z (it had run ${_crashedAlready.seconds} s) and no file has changed since, so it was not run again. Change it: run one test file per call with \`timeout 20 node file.mjs\`, cut the loop or the data, or fix the code first.` };
             else try { result = await executeToolAsync(name, args, context, task ? (message: string) => task.append(message + '\n', 'thinking') : undefined); }
             catch (e: any) { result = { error: String(e?.message ?? e), hint: _toolErrorHint(name) }; }
@@ -813,8 +813,8 @@ const _BROKEN_CALL_RE = /<tool_call\|>|<\|tool_call>|<\|"\|>/;
 // it. None of the 69 sampled gold patches adds a top-level directory.
 export async function envConfigEdits(task: string, edited: Iterable<string> = []): Promise<string[]> {
     let changed: string[] = [], created: string[] = [];
-    try { changed = (await (globalThis as any).fgChangedFiles?.()) ?? []; } catch {}
-    try { created = (await (globalThis as any).fgNewFiles?.()) ?? []; } catch {}
+    try { changed = (await (globalThis as any).fgChangedFiles?.()) ?? []; } catch (e: any) { console.warn('[workers] could not list the files the workers changed:', e?.message ?? e); }
+    try { created = (await (globalThis as any).fgNewFiles?.()) ?? []; } catch (e: any) { console.warn('[workers] could not list the files the workers created:', e?.message ?? e); }
     const asked = withoutNegatedClauses(task);   // naming a file to leave alone is not asking for its edit (codex R660)
     const config = [...new Set([...edited, ...changed].map(String))]
         .filter(p => _ENV_CONFIG_RE.test(p) && !asked.includes(p.split('/').pop() ?? ''));
@@ -1243,6 +1243,11 @@ function applyKeywordToolFilter(taskText: string, session?: AgentSession): void 
     if (!extras.length) return; // no matches — leave additions set unchanged
     if (_s._toolFilter === null) _s._toolFilter = new Set();
     for (const t of extras) _s._toolFilter?.add(t);
+}
+
+/** The chat's history is written mid-turn too; a failed write is logged, never thrown into the turn. */
+function _saveHistoryQuiet(): void {
+    try { (globalThis as any).saveHistory?.(); } catch (e: any) { console.warn('[history] saving the chat failed:', e?.message ?? e); }
 }
 
 /** Sentinel returned by _handleTextOnlyStep; caller translates to runTurn control flow. */
@@ -2415,10 +2420,10 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             const _since = Date.now() - _lastStepSave;
             if (_since >= 5000) {
                 _lastStepSave = Date.now();
-                try { (globalThis as any).saveHistory?.(); } catch {}
+                _saveHistoryQuiet();
             } else if (!_trailingSave) {
                 // A step inside the 5 s window was skipped with nothing to save it later: a stalled next request and a dead tab lost it (review of c639263). One save when the window ends.
-                _trailingSave = setTimeout(() => { _trailingSave = null; _lastStepSave = Date.now(); try { (globalThis as any).saveHistory?.(); } catch {} }, 5000 - _since + 50);
+                _trailingSave = setTimeout(() => { _trailingSave = null; _lastStepSave = Date.now(); _saveHistoryQuiet(); }, 5000 - _since + 50);
             }
         }
 
