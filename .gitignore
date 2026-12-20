@@ -46,3 +46,7 @@ fg-current-profile.json
 /.freegent/
 /.vitepress/
 /scratch/
+/r[0-9]*-*.txt
+/r[0-9]*-*.mjs
+/r[0-9]*-*.py
+/scratch-*.mjs
