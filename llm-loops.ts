@@ -1255,6 +1255,46 @@ type StepAction =
     | { do: 'return'; value: string }   // return value from runTurn
     | { do: 'continue' }                // continue the step loop
     | { do: 'retry' };
+/** What the step knows when its tool results are in: the nudges to emit, in priority order, are decided from these. */
+interface ResultNudgeInput { _stepsLeftNudge: any; _cycleNudge: any; stuckNudge: any; envFailNudge: any; replaceFailNudge: any; rewriteNudge: any; consecutiveToolFails: number; _failedThisStep: boolean; results: any[]; _repeatedNames: string[]; _droppedCalls: number; _badArgCalls: string[]; _hasEmptyCode: boolean; _nudge: (text: any) => any }
+
+// ── Post-results nudges ─────────────────────────────────────────────────
+function _emitResultNudges(ctx: TurnCtx, n: ResultNudgeInput): void {
+    const { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls, _badArgCalls, _hasEmptyCode, _nudge } = n;
+    if (_stepsLeftNudge)                   ctx._emitNudge('steps_left', _nudge(_stepsLeftNudge));
+    if (_cycleNudge)                       ctx._emitNudge('dup_cycle', _nudge(_cycleNudge));
+    // stuck_detected: 3 consecutive identical full-result signatures — the model is in a
+    // genuine loop with no new information. Nudge only: the nudge offers answering or BLOCKED,
+    // both text replies, so forcing a tool call (tool_choice 'required') would rule them out
+    // and leave repeating the call as the only move. The repeat guard ends real loops.
+    // Do NOT _gracefulSynthesis here: for SWE tasks !_editsThisRun is true throughout the
+    // entire exploration phase, so early termination kills tasks that would have recovered.
+    else if (stuckNudge)                  ctx._emitNudge('stuck_detected', _nudge(stuckNudge));
+    else if (envFailNudge)                ctx._emitNudge('env_failure', _nudge(envFailNudge));
+    else if (consecutiveToolFails >= 5 && _failedThisStep) ctx._emitNudge('tool_failures', _nudge('Multiple consecutive tool calls are failing. Diagnose the root cause before retrying, or end with BLOCKED: if you cannot proceed.'));
+    else if (replaceFailNudge)            ctx._emitNudge('replace_fail', _nudge(replaceFailNudge));
+    else if (rewriteNudge)                ctx._emitNudge('rewrite_loop', _nudge(rewriteNudge));
+    if (!stuckNudge) {
+        const _errRes = results.filter(r => r.result?.error || (r.result?.exit_code != null && r.result.exit_code !== 0 && !(r.name === 'execute_code' && isNegativeProbe(r.args, r.result))));
+        // Rate-limit: skip on the first error in a burst (the [TOOL ERROR] prefix in history
+        // already carries the signal). Fire only on the 2nd+ consecutive error, and stop at 5+
+        // where tool_failures (the escalation path at :1073) already fired.
+        if (_errRes.length && consecutiveToolFails >= 2 && consecutiveToolFails < 5) {
+            const _errParts = _errRes.map(r => r.result?.error
+                ? `${r.name}: ${errorLine(r.result.error)}`
+                : `${r.name}: exit_code=${r.result.exit_code}`);
+            ctx._emitNudge('tool_failure', _nudge(`Tool error(s) — ${_errParts.join('; ')}. Fix before declaring COMPLETED.`));
+        }
+    }
+    if (_repeatedNames.length)            ctx._emitNudge('tool_repeat', _nudge(`You repeated tool call(s) you already made this turn: ${_repeatedNames.join(', ')}. Here are the cached results — no need to re-execute, move forward.`));
+    if (_droppedCalls) ctx._emitNudge('calls_capped', _nudge(`Only the first ${_MAX_CALLS_PER_TURN} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
+    if (_badArgCalls.length) {
+        ctx._emitNudge('bad_args', _nudge(`The arguments of your ${_badArgCalls.join(', ')} tool call(s) were not valid JSON, or arrived damaged (stray <|"|> markers, or code, in the argument names: a string value was closed with a backtick or the wrong marker, so the rest of the call was read as names) — they were executed with missing or EMPTY arguments and their errors reflect that, not the tool itself. Re-emit each call with plain JSON arguments: every value a normal JSON string in double quotes, no <|"|> markers, no backticks around values.`));
+        ctx._forceToolCall = true;
+    }
+    if (_hasEmptyCode)        ctx._emitNudge('empty_code', _nudge('execute_code was called with no code argument. Provide the code as: {"code": "...", "language": "bash"}.'));
+}
+
 // State of one runTurn call that the functions lifted out of it read or write; runTurn keeps everything else local.
 interface TurnCtx {
     _forceCompact: boolean;
@@ -2496,38 +2536,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Phase contract: this is the ONLY place user-role guidance may be appended
         // after tool execution — tool results are already in history above, so the
         // assistant tool_calls → role:'tool' pairing is intact.
-        if (_stepsLeftNudge)                   ctx._emitNudge('steps_left', _nudge(_stepsLeftNudge));
-        if (_cycleNudge)                       ctx._emitNudge('dup_cycle', _nudge(_cycleNudge));
-        // stuck_detected: 3 consecutive identical full-result signatures — the model is in a
-        // genuine loop with no new information. Nudge only: the nudge offers answering or BLOCKED,
-        // both text replies, so forcing a tool call (tool_choice 'required') would rule them out
-        // and leave repeating the call as the only move. The repeat guard ends real loops.
-        // Do NOT _gracefulSynthesis here: for SWE tasks !_editsThisRun is true throughout the
-        // entire exploration phase, so early termination kills tasks that would have recovered.
-        else if (stuckNudge)                  ctx._emitNudge('stuck_detected', _nudge(stuckNudge));
-        else if (envFailNudge)                ctx._emitNudge('env_failure', _nudge(envFailNudge));
-        else if (consecutiveToolFails >= 5 && _failedThisStep) ctx._emitNudge('tool_failures', _nudge('Multiple consecutive tool calls are failing. Diagnose the root cause before retrying, or end with BLOCKED: if you cannot proceed.'));
-        else if (replaceFailNudge)            ctx._emitNudge('replace_fail', _nudge(replaceFailNudge));
-        else if (rewriteNudge)                ctx._emitNudge('rewrite_loop', _nudge(rewriteNudge));
-        if (!stuckNudge) {
-            const _errRes = results.filter(r => r.result?.error || (r.result?.exit_code != null && r.result.exit_code !== 0 && !(r.name === 'execute_code' && isNegativeProbe(r.args, r.result))));
-            // Rate-limit: skip on the first error in a burst (the [TOOL ERROR] prefix in history
-            // already carries the signal). Fire only on the 2nd+ consecutive error, and stop at 5+
-            // where tool_failures (the escalation path at :1073) already fired.
-            if (_errRes.length && consecutiveToolFails >= 2 && consecutiveToolFails < 5) {
-                const _errParts = _errRes.map(r => r.result?.error
-                    ? `${r.name}: ${errorLine(r.result.error)}`
-                    : `${r.name}: exit_code=${r.result.exit_code}`);
-                ctx._emitNudge('tool_failure', _nudge(`Tool error(s) — ${_errParts.join('; ')}. Fix before declaring COMPLETED.`));
-            }
-        }
-        if (_repeatedNames.length)            ctx._emitNudge('tool_repeat', _nudge(`You repeated tool call(s) you already made this turn: ${_repeatedNames.join(', ')}. Here are the cached results — no need to re-execute, move forward.`));
-        if (_droppedCalls) ctx._emitNudge('calls_capped', _nudge(`Only the first ${_MAX_CALLS_PER_TURN} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
-        if (_badArgCalls.length) {
-            ctx._emitNudge('bad_args', _nudge(`The arguments of your ${_badArgCalls.join(', ')} tool call(s) were not valid JSON, or arrived damaged (stray <|"|> markers, or code, in the argument names: a string value was closed with a backtick or the wrong marker, so the rest of the call was read as names) — they were executed with missing or EMPTY arguments and their errors reflect that, not the tool itself. Re-emit each call with plain JSON arguments: every value a normal JSON string in double quotes, no <|"|> markers, no backticks around values.`));
-            ctx._forceToolCall = true;
-        }
-        if (_hasEmptyCode)        ctx._emitNudge('empty_code', _nudge('execute_code was called with no code argument. Provide the code as: {"code": "...", "language": "bash"}.'));
+        _emitResultNudges(ctx, { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls, _badArgCalls, _hasEmptyCode, _nudge });
 
 
         // ps.lastToolFailed removed — assigned but never read (T2.7).
