@@ -299,6 +299,7 @@ const _VERCEL_FREE_IDS = [
     'reflection/beam-contributor',   // $0 under contributor terms (Reflection may train on prompts); beam-free ended and beam is priced since 2026-12-03
     'nvidia/nemotron-3.5-lightning-free',   // in the catalog: left off this list, a fallback discovery proposed its removal unprobed (Sol 6.2 review of 9608c36)
     'recursive/flint-v1.1',   // in the catalog: left off this list, the fallback proposed its removal (Codex review of 865c5b8)
+    'subquadratic/subq-savant-1.4',   // in the catalog since 2026-12-21 ($0 on Vercel): on this list so a fallback discovery probes it and does not propose its removal
 ];
 // Tool-capable but narrow-domain training — opt-in via 'domain-specific' filter chip.
 const _VERCEL_DOMAIN_SPECIFIC = new Set([

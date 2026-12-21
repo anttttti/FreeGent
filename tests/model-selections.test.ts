@@ -11,7 +11,7 @@ beforeAll(async () => {
     document.body.insertAdjacentHTML('beforeend', '<div id="worker-model-selector"></div><div id="utility-model-selector"></div><div id="main-model-list"></div>');
 });
 afterEach(() => {
-    for (const k of ['fg_groq_key', 'fg_kilo_key', 'fg_worker_model', 'fg_utility_model', 'fg_main_models', 'fg_paused_main', 'fg_custom_models', 'fg_privacy_level']) localStorage.removeItem(k);
+    for (const k of ['fg_nvidia_key', 'fg_kilo_key', 'fg_worker_model', 'fg_utility_model', 'fg_main_models', 'fg_paused_main', 'fg_custom_models', 'fg_privacy_level']) localStorage.removeItem(k);
 });
 
 const list = () => W.textModelChoices() as string[];
@@ -19,7 +19,7 @@ const firstOf = (provider: string) => list().find(s => s.startsWith(provider + '
 
 describe('model selections', () => {
     it('a picked model without a key gives way to the next usable one in the list, wrapping around', () => {
-        localStorage.setItem('fg_groq_key', 'gsk-test');
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
         const kilo = firstOf('kilo');
         expect(W.modelChoiceUsable(kilo)).toBe(false);
         const next = W.usableModelChoice(kilo);
@@ -28,14 +28,14 @@ describe('model selections', () => {
         const expected = [...order.slice(from + 1), ...order.slice(0, from)].find(s => W.modelChoiceUsable(s) && !W.isBlacklistedModel(s));
         expect(next).toBe(expected);
         // A usable choice and the fixed choices are kept as they are.
-        expect(W.usableModelChoice(firstOf('groq'))).toBe(firstOf('groq'));
+        expect(W.usableModelChoice(firstOf('nvidia'))).toBe(firstOf('nvidia'));
         for (const fixed of ['', 'priority', 'none']) expect(W.usableModelChoice(fixed)).toBe(fixed);
     });
 
     it('keeps the saved choice, so it applies again once its key is set', () => {
         const kilo = firstOf('kilo');
         localStorage.setItem('fg_worker_model', kilo);
-        localStorage.setItem('fg_groq_key', 'gsk-test');
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
         expect(W.getEffectiveWorkerModel()).not.toBe(kilo);
         expect(W.getWorkerModel()).toBe(kilo);
         localStorage.setItem('fg_kilo_key', 'sk-kilo');
@@ -48,13 +48,13 @@ describe('model selections', () => {
     });
 
     it('lists only usable models, and says which model is used instead of a picked one that lost its key', () => {
-        localStorage.setItem('fg_groq_key', 'gsk-test');
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
         const kilo = firstOf('kilo');
         localStorage.setItem('fg_utility_model', kilo);
         W.renderUtilityModelSelector();
         const combo = document.getElementById('utility-model-combo')!;
         const values = JSON.parse(combo.dataset.options!).map((o: any) => o.value);
-        expect(values).toContain(firstOf('groq'));
+        expect(values).toContain(firstOf('nvidia'));
         expect(values).not.toContain(kilo);
         expect(values.filter((v: string) => v.includes('|')).every((v: string) => W.modelChoiceUsable(v))).toBe(true);
         expect((combo.querySelector('.model-combo-value') as HTMLInputElement).value).toBe(W.getEffectiveUtilityModel());
@@ -62,8 +62,8 @@ describe('model selections', () => {
     });
 
     it('a picked model that has its key but is ruled out by the privacy level is not said to lack a key (codex A13)', () => {
-        const hosted = firstOf('groq');
-        localStorage.setItem('fg_groq_key', 'gsk-test');
+        const hosted = firstOf('nvidia');
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
         localStorage.setItem('fg_utility_model', hosted);
         localStorage.setItem('fg_privacy_level', 'local');
         W.renderUtilityModelSelector();
@@ -73,11 +73,11 @@ describe('model selections', () => {
     });
 
     it('"Search to add models" offers only usable models', () => {
-        localStorage.setItem('fg_groq_key', 'gsk-test');
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
         localStorage.setItem('fg_main_models', JSON.stringify([]));
         W.renderMainModelList();
         const values = JSON.parse(document.getElementById('main-model-list-add-combo')!.dataset.options!).map((o: any) => o.value);
-        expect(values).toContain(firstOf('groq'));
+        expect(values).toContain(firstOf('nvidia'));
         expect(values).not.toContain(firstOf('kilo'));
         expect(values.every((v: string) => W.modelChoiceUsable(v))).toBe(true);
     });

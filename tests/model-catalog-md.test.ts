@@ -2,6 +2,7 @@
 // and the parser must refuse what it cannot read exactly (a wrong cell would otherwise change a model's limits or context silently).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { FREE_MODEL_BLACKLIST } from '../config.ts';
 // @ts-expect-error plain .mjs script, no types
 import { generate, parseCatalog, parseDefaultList } from '../scripts/gen-model-catalog.mjs';
 
@@ -24,7 +25,8 @@ describe('the default priority list', () => {
     const cat = parseCatalog(readFileSync('docs/models/catalog.md', 'utf8'));
     const list: string[] = parseDefaultList(readFileSync('docs/models/default-priority.md', 'utf8'), cat);
     it('has at least one model of every provider that has a catalog model, so no provider with a free model is left out', () => {
-        const missing = [...new Set(cat.map((e: any) => e.provider))].filter(p => !list.some(s => s.startsWith(p + '|')));
+        // a provider whose catalog models are all blacklisted (Groq's free tier refuses an agent turn) has nothing to route to
+        const missing = [...new Set(cat.filter((e: any) => !FREE_MODEL_BLACKLIST.has(`${e.provider}|${e.model}`)).map((e: any) => e.provider))].filter(p => !list.some(s => s.startsWith(p + '|')));
         expect(missing).toEqual([]);
     });
 });

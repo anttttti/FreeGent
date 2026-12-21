@@ -42,13 +42,13 @@ describe('F6 privacy', () => {
         const W = window as any;
         localStorage.clear();
         localStorage.setItem('fg_privacy_level', 'routed');
-        localStorage.setItem('fg_groq_key', 'k');
-        localStorage.setItem('fg_main_models', JSON.stringify(['groq|openai/gpt-oss-120b']));
+        localStorage.setItem('fg_nvidia_key', 'k');
+        localStorage.setItem('fg_main_models', JSON.stringify(['nvidia|z-ai/glm-5.3-flash']));
         expect(W.getUtilityModel()).toBe('google|gemma-4-26b-a4b-it');
         localStorage.setItem('fg_privacy_level', 'provider');
-        expect(W.getUtilityModel()).toBe('groq|openai/gpt-oss-120b');
-        localStorage.setItem('fg_utility_model', 'groq|openai/gpt-oss-20b');
-        expect(W.getUtilityModel()).toBe('groq|openai/gpt-oss-20b');
+        expect(W.getUtilityModel()).toBe('nvidia|z-ai/glm-5.3-flash');
+        localStorage.setItem('fg_utility_model', 'nvidia|qwen/qwen4-35b-a3b');
+        expect(W.getUtilityModel()).toBe('nvidia|qwen/qwen4-35b-a3b');
         localStorage.clear();
     });
     it('analytics honour Do Not Track and the opt-out', () => {

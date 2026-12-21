@@ -655,6 +655,9 @@ export function recordModelSuccess(model: string): void {
 // Record the error and date for each entry; re-check occasionally and delete entries that
 // start working again.
 export const FREE_MODEL_BLACKLIST: ReadonlySet<string> = new Set([
+    'groq|openai/gpt-oss-120b',                  // HTTP 413 above 8000 tokens a request on the free tier (TPM limit 8000; headers and a 9K-token request, 2026-12-21): an agent turn is larger. A paid Dev Tier key has higher limits
+    'groq|openai/gpt-oss-20b',                   // same: TPM limit 8000 on the free tier (2026-12-21)
+    'groq|qwen/qwen3.8-27b',                     // HTTP 413 above 7000 input tokens a request on the free tier (ITPM limit 7000, 2026-12-21)
     'openrouter|stealth/tinsel-alpha',           // HTTP 404 "no longer available on OpenRouter: no provider serves this model anymore" (2026-12-12)
     'kilo|stealth/tinsel-alpha',                 // HTTP 404 "does not exist" (2026-12-12)
     'vercel|stealth/tinsel-alpha',               // HTTP 404 "model not found" (2026-12-12)

@@ -124,9 +124,9 @@ it('discovers only advertised Free-plan IDs, deduplicates aliases, and excludes 
 });
 
 it('"Priority model" for the Worker resolves through the usable priority list, not a model without a key', () => {
-    W.saveMainModelList([DEEPSEEK, 'groq|openai/gpt-oss-20b']);
-    localStorage.setItem('fg_groq_key', 'synthetic-groq-credential');
+    W.saveMainModelList([DEEPSEEK, 'nvidia|qwen/qwen4-35b-a3b']);
+    localStorage.setItem('fg_nvidia_key', 'synthetic-nvidia-credential');
     localStorage.setItem('fg_worker_model', 'priority');
-    expect(W.getActiveMainModelList()[0]).toBe('groq|openai/gpt-oss-20b');
-    expect(W.resolveWorkerModelSpec(null, null)).toBe('groq|openai/gpt-oss-20b');
+    expect(W.getActiveMainModelList()[0]).toBe('nvidia|qwen/qwen4-35b-a3b');
+    expect(W.resolveWorkerModelSpec(null, null)).toBe('nvidia|qwen/qwen4-35b-a3b');
 });

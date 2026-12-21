@@ -25,9 +25,9 @@ https://console.groq.com/docs/models
 
 | Model | Name | Released | Context | Params | Input | Tools | Thinking | Limits | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| `openai/gpt-oss-120b` | GPT-OSS 120B (Groq) | 2025-08 | 128 | 117 | text | yes | no | 30 requests/min; 1000 requests/day | OpenAI open-weight model served on Groq infrastructure. Free-tier limits read from Groq response headers 2026-10-06: 1000 requests/day and only 8000 tokens/minute, so long agent contexts can be refused |
-| `openai/gpt-oss-20b` | GPT-OSS 20B (Groq) | 2025-08 | 128 | 21 | text | yes | no | 30 requests/min; 1000 requests/day | Ultra-fast ~1000 T/s; OpenAI open-weight 20B on Groq infrastructure. Free tier: 1000 requests/day, 8000 tokens/minute (response headers, 2026-10-06) |
-| `qwen/qwen3.8-27b` | Qwen3.8 27B (Groq) | 2026-08 | 131 | 27 | text, image | yes | yes | 30 requests/min; 1000 requests/day | Qwen3.8 27B dense VLM on Groq; tool calls verified 2026-10-06; 131K context, 16K max output. Free tier: 1000 requests/day, 8000 tokens/minute (response headers); paid per token beyond that |
+| `openai/gpt-oss-120b` | GPT-OSS 120B (Groq) | 2025-08 | 128 | 117 | text | yes | no | 30 requests/min; 100 requests/day | OpenAI open-weight model served on Groq infrastructure. Free-tier limits read from Groq response headers 2026-12-21: 100 requests/day and 8000 tokens/minute; a request over 8000 tokens is refused (HTTP 413), so it cannot hold an agent turn; blacklisted 2026-12-21 |
+| `openai/gpt-oss-20b` | GPT-OSS 20B (Groq) | 2025-08 | 128 | 21 | text | yes | no | 30 requests/min; 100 requests/day | Ultra-fast ~1000 T/s; OpenAI open-weight 20B on Groq infrastructure. Free tier: 100 requests/day, 8000 tokens/minute (response headers, 2026-12-21); blacklisted for the same reason |
+| `qwen/qwen3.8-27b` | Qwen3.8 27B (Groq) | 2026-08 | 131 | 27 | text, image | yes | yes | 30 requests/min; 100 requests/day | Qwen3.8 27B dense VLM on Groq; tool calls verified 2026-10-06; 131K context, 16K max output. Free tier: 100 requests/day, 8000 tokens/minute and 7000 input tokens/minute (response headers, 2026-12-21; a 9K-token request got HTTP 413); blacklisted; paid per token beyond that |
 
 ## NVIDIA NIM (`nvidia`)
 
@@ -101,6 +101,7 @@ https://vercel.com/ai-gateway — OAI-compatible gateway; API key required for i
 |---|---|---|---|---|---|---|---|---|---|
 | `reflection/beam-contributor` | Beam 1.0 Contributor ($0) | 2026-12 | 1048 | 501 | text | yes | yes | — | Reflection Beam 1.0; 501B MoE (23B active); 1M ctx; $0/token on Vercel under contributor terms: Reflection may use prompts and outputs to improve its models; tool call verified 2026-12-03; long-chat test 2026-12-03: 86.0% of microtasks (80 of 93; one conversation lost its coding, 0 of 8, on a slow route) and 98.0% (97 of 99) on the rerun, 250K in all six conversations, 149-153 tok/s |
 | `recursive/flint-v1.1` | Flint v1.1 ($0) | 2026-12 | 262 | 40 | text | yes | yes | — | 39.8B MoE (2.5B active); 262K ctx; $0/token on Vercel; tool call verified 2026-12-05; long-chat test 2026-12-05: 44.1% of microtasks (45 of 102: coding 33/36, knowledge 1/33 because it names the city where the country is asked, reasoning 11/33), 250K in all three conversations, 21 tok/s; weaker and slower than v1.0 (72.8%, 67 tok/s), which is gone |
+| `subquadratic/subq-savant-1.4` | SubQ Savant 1.4 ($0) | 2026-12 | 4194 | — | text, image | yes | yes | — | Subquadratic's long-context reasoning model; reads up to 4.2M tokens (the long-chat test stops at 250K); $0/token on Vercel, which needs a positive credit balance on the account; tool call verified 2026-12-21 (503 once, then OK); long-chat test 2026-12-20: 85.2% of microtasks (92 of 108: coding 38/38, knowledge 33/35, reasoning 21/35), 250K in all three conversations, 93.5 tok/s; an earlier run (25 of 25) had stopped at 171K on an "other limit"; not free on Kilo (402 although its list says $0, 2026-12-21) |
 | `nvidia/nemotron-3.5-lightning-free` | Nemotron 3.5 Lightning (free) | 2026-08 | 1000 | 30 | text | yes | yes | — | 30B MoE (3B active); $0/token; tool call verified 2026-10-17 |
 
 ## moonmath (`moonmath`)

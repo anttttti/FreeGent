@@ -265,13 +265,13 @@ describe('oaiEndpoint', () => {
         expect(ep.url).toContain('/chat/completions');
     });
 
-    it('returns Groq URL for groq provider', () => {
-        localStorage.setItem('fg_main_models', JSON.stringify(['groq|openai/gpt-oss-20b']));
-        localStorage.setItem('fg_groq_key', 'gsk-abc');
+    it('returns the NVIDIA URL for the nvidia provider', () => {
+        localStorage.setItem('fg_main_models', JSON.stringify(['nvidia|qwen/qwen4-35b-a3b']));
+        localStorage.setItem('fg_nvidia_key', 'gsk-abc');
         const ep = W.oaiEndpoint();
-        expect(ep.url).toBe('https://api.groq.com/openai/v1/chat/completions');
+        expect(ep.url).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
         expect(ep.key).toBe('gsk-abc');
-        expect(ep.model).toBe('openai/gpt-oss-20b');
+        expect(ep.model).toBe('qwen/qwen4-35b-a3b');
     });
 
     it('strips trailing slash from custom OAI URL', () => {
@@ -301,15 +301,15 @@ describe('getActiveModel', () => {
         expect(W.getActiveModel()).toBe('gemma-4-31b-it');
     });
 
-    it('returns groq model when groq is in main list', () => {
-        localStorage.setItem('fg_groq_key', 'gsk-test');
-        localStorage.setItem('fg_main_models', JSON.stringify(['groq|openai/gpt-oss-20b']));
-        expect(W.getActiveModel()).toBe('openai/gpt-oss-20b');
+    it('returns the nvidia model when nvidia is in the main list', () => {
+        localStorage.setItem('fg_nvidia_key', 'gsk-test');
+        localStorage.setItem('fg_main_models', JSON.stringify(['nvidia|qwen/qwen4-35b-a3b']));
+        expect(W.getActiveModel()).toBe('qwen/qwen4-35b-a3b');
     });
 
     it('drops mistral entries (provider removed) from a saved main list', () => {
-        localStorage.setItem('fg_main_models', JSON.stringify(['mistral|mistral-medium-3.5', 'groq|openai/gpt-oss-20b']));
-        expect(W.getMainModelList()).toEqual(['groq|openai/gpt-oss-20b']);
+        localStorage.setItem('fg_main_models', JSON.stringify(['mistral|mistral-medium-3.5', 'nvidia|qwen/qwen4-35b-a3b']));
+        expect(W.getMainModelList()).toEqual(['nvidia|qwen/qwen4-35b-a3b']);
     });
 });
 
