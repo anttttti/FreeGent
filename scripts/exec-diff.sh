@@ -3,7 +3,7 @@
 # and compares raw stdout/stderr bytes, exit status and file effects (by SHA-256). Each case
 # starts from a fresh copy of the fixtures, at /workspace on both sides.
 #   *.sh — `bash -c` vs a fresh browser shell (exec-sandbox/bash-run.ts), as execute_code bash
-#   *.py — `python3 -c` (/usr/bin) vs the Pyodide worker's run (pyodide-run.ts, real Pyodide)
+#   *.py — `python3 -c` (/usr/bin) vs the Pyodide worker's run (pyodide/pyodide-run.ts, real Pyodide)
 #   *.js — `node` running the code as the body of an async function vs the exec sandbox's
 #          runner (exec-sandbox/js-run.ts)
 # The real side runs under bubblewrap: read-only system, private /tmp, no network — cases may be

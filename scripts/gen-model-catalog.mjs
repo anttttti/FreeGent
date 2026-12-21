@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// docs/models/catalog.md + docs/models/default-priority.md -> model-catalog.generated.ts (the data config.ts reads).
+// docs/models/catalog.md + docs/models/default-priority.md -> models/model-catalog.generated.ts (the data config.ts reads).
 // The two markdown files are the source: edit them, then `npm run models:build`. `--check` fails when the generated file is stale (a test runs it).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
