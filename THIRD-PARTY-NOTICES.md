@@ -25,7 +25,7 @@ Bootstrap, marked, DOMPurify, highlight.js, KaTeX (with its fonts), mammoth, PDF
 | [CodeMirror 6](https://codemirror.net/) (`codemirror` and the language packs, bundled by Vite) | see `package.json` | MIT |
 | [GoatCounter](https://www.goatcounter.com/) (`count.js`, `public/vendor/goatcounter-count.js`) | as of 2026-12-05 | ISC |
 | [diff](https://www.npmjs.com/package/diff) (jsdiff, `public/vendor/diff.min.js`) | 9 | BSD-3-Clause |
-| [acorn](https://github.com/acornjs/acorn) (JavaScript parser for the post-edit parse check, via esm.sh) | 8.19.0 | MIT |
+| [acorn](https://github.com/acornjs/acorn) (JavaScript parser for the post-edit parse check, served from public/vendor) | 8.19.2 | MIT |
 | [7-Zip](https://www.7-zip.org/) through [7z-wasm](https://www.npmjs.com/package/7z-wasm) | 1.2.0 | LGPL-2.1-or-later, with the unRAR restriction described in 7-Zip's license |
 | [Pyodide](https://pyodide.org/) (CPython for WebAssembly) | 0.28.3 | MPL-2.0. CPython is under the PSF license; Python packages loaded with `micropip` keep their own licenses. |
 

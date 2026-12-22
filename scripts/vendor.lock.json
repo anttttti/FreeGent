@@ -3,8 +3,8 @@
  "files": [
   {
    "file": "acorn.mjs",
-   "sha256": "76254fc76529713b4dfd2532972d17a991ffd9aafeebb1f977445b5506b9fb0b",
-   "version": "acorn 8.19.0 (npm build)"
+   "sha256": "7ae995d30aa3613cc5a97642bd65b6fe9416aca8c1f4d2f66bd73b1376360040",
+   "version": "acorn 8.19.2 (npm build)"
   },
   {
    "file": "bootstrap.min.css",
