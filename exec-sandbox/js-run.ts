@@ -23,7 +23,7 @@ export function formatThrown(e: any): string {
     const hasMessage = e != null && typeof e === 'object' && e.message != null;
     const head = hasMessage ? `${e.name || 'Error'}: ${e.message}` : String(e);
     const stack = typeof e?.stack === 'string' ? e.stack : '';
-    const frames = stack.split('\n').filter(l => l.trim() && !/fg-exec-sandbox|\[native code\]|^anonymous$/.test(l.trim()));
+    const frames = stack.split('\n').filter((l: string) => l.trim() && !/fg-exec-sandbox|\[native code\]|^anonymous$/.test(l.trim()));
     // V8: the stack's first line already is the head ("TypeError: msg"). WebKit and Firefox stacks hold frames only
     // ("draw@https://…"), and a frame can contain the message (a function or file named like it): only a first line shaped
     // like a head counts.

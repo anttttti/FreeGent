@@ -280,7 +280,7 @@ function profileUpload() {
             profiles[name] = { settings, savedAt: new Date().toISOString() };
             localStorage.setItem('fg_profiles', JSON.stringify(profiles));
             renderProfilesTab();
-        } catch (e) { alert('Failed to import profile: ' + e.message); }
+        } catch (e: any) { alert('Failed to import profile: ' + e.message); }
     };
     inp.click();
 }

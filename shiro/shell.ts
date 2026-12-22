@@ -540,7 +540,7 @@ export class Shell {
         await this.redirectWrites;
         writeStdout = baseWriteStdout;
         stderrWriter = baseStderrWriter;
-        if (builtinPiped !== null) { lastOutput = builtinPiped.replace(/\r\n/g, '\n'); builtinPiped = null; }
+        if (builtinPiped !== null) { lastOutput = (builtinPiped as string).replace(/\r\n/g, '\n'); builtinPiped = null; }
         // Check for SIGINT (abort)
         if (this.isAborted()) {
           exitCode = 130; // 128 + SIGINT(2)

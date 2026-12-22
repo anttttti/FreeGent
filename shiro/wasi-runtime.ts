@@ -1924,7 +1924,7 @@ export class WasiRT {
     this.deferredOps.push({ type: 'delete', path: absPath });
     // Remove from cache
     this.fileCache.delete(absPath);
-    for (const fd of this.fds.values()) if (fd.path === absPath) fd.path = undefined;
+    for (const fd of this.fds.values()) if (fd.path === absPath) fd.path = null;
     this.removeDirectoryEntry(absPath);
     return WASI_ESUCCESS;
   }

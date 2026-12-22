@@ -1,1 +1,6 @@
-{ "extends": "./tsconfig.node.json", "compilerOptions": { "strict": true, "noImplicitAny": true } }
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": { "strict": true, "noImplicitAny": true },
+  "include": ["*.ts", "*.tsx", "exec-sandbox/**/*", "git/**/*", "models/**/*", "pyodide/**/*", "shiro/**/*", "tui/**/*", "workspace/**/*"],
+  "exclude": ["node_modules", "tests"]
+}
