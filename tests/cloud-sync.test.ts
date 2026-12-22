@@ -5,7 +5,9 @@ import { sha256Js, sha256Hex, cloudSlug, CloudSyncClient, CloudError, pool, isSa
 import worker from '../cf-worker/worker.js';
 
 class FakeR2 {
-    objs = new Map<string, { data: Uint8Array; etag: string }>(); n = 0;
+    objs = new Map<string, { data: Uint8Array; etag: string; uploaded: Date }>(); n = 0;
+    /** As if everything stored so far had been uploaded two days ago. */
+    age() { for (const o of this.objs.values()) o.uploaded = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000); }
     async get(k: string) { const o = this.objs.get(k); return o ? { etag: o.etag, size: o.data.length, body: new Response(o.data as BodyInit).body, text: async () => new TextDecoder().decode(o.data) } : null; }
     async head(k: string) { return this.objs.get(k) ? { key: k } : null; }
     async put(k: string, v: any, opt: any = {}) {
@@ -14,12 +16,12 @@ class FakeR2 {
         if (opt.onlyIf?.etagMatches && (!cur || cur.etag !== opt.onlyIf.etagMatches)) return null;
         const data = typeof v === 'string' ? new TextEncoder().encode(v) : ArrayBuffer.isView(v) ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : new Uint8Array(await new Response(v).arrayBuffer());
         if (opt.sha256 && createHash('sha256').update(data).digest('hex') !== opt.sha256) throw new Error('digest mismatch');
-        const etag = 'e' + (++this.n); this.objs.set(k, { data, etag }); return { etag };
+        const etag = 'e' + (++this.n); this.objs.set(k, { data, etag, uploaded: new Date() }); return { etag };
     }
     async list({ prefix = '', delimiter, limit = 1000 }: any = {}) {
         const keys = [...this.objs.keys()].filter(x => x.startsWith(prefix));
         if (delimiter) return { objects: [], delimitedPrefixes: [...new Set(keys.map(x => prefix + x.slice(prefix.length).split(delimiter)[0] + delimiter))], truncated: false };
-        return { objects: keys.slice(0, limit).map(key => ({ key })), truncated: false };
+        return { objects: keys.slice(0, limit).map(key => ({ key, uploaded: this.objs.get(key)!.uploaded })), truncated: false };
     }
     async delete(ks: string | string[]) { for (const k of [].concat(ks as any)) this.objs.delete(k); }
 }
@@ -134,19 +136,31 @@ describe('/sync on the Worker', () => {
         stored.set(key, { ...stored.get(key), data: bytes('HELLO WORLD') });                       // the stored copy is damaged
         await expect(client.getBlob('p', h)).rejects.toMatchObject({ status: 502 });
     });
-    it('rejects bad project names and manifests without hashes; gc drops unused blobs; remove clears the project', async () => {
-        const { client } = setup();
+    it('rejects bad project names and manifests without hashes; a sweep drops old unused blobs; remove clears the project', async () => {
+        const { client, env } = setup();
         await expect(client.getManifest('..')).rejects.toBeInstanceOf(CloudError);
         await expect(client.putManifest('p', { files: { 'a': { h: 'zz', s: 1 } } }, null)).rejects.toMatchObject({ status: 400 });
         const keep = bytes('keep'), drop = bytes('drop');
         const hk = await sha256Hex(keep), hd = await sha256Hex(drop);
         await client.putBlob('p', hk, keep); await client.putBlob('p', hd, drop);
         await client.putManifest('p', { files: { k: { h: hk, s: 4 } } }, null);
-        expect(await client.gc('p')).toBe(1);
+        expect(await client.sweep('p')).toBe(0);                       // just uploaded: may belong to a push that is still running
+        env.FG_SYNC.age();
+        expect(await client.sweep('p')).toBe(1);
         await expect(client.getBlob('p', hd)).rejects.toMatchObject({ status: 404 });
         expect((await client.getBlob('p', hk)).length).toBe(4);
         expect(await client.remove('p')).toBeGreaterThan(0);
         expect(await client.projects()).toEqual([]);
+    });
+    it('keeps a re-uploaded old blob when another device sweeps before the manifest arrives', async () => {
+        const { client, env } = setup();
+        const data = bytes('back again'), h = await sha256Hex(data);
+        await client.putBlob('p', h, data);                            // left behind by an earlier push: no manifest names it
+        env.FG_SYNC.age();
+        await client.putBlob('p', h, data);                            // this push uploads it again...
+        expect(await client.sweep('p')).toBe(0);                       // ...another device sweeps...
+        await client.putManifest('p', { files: { a: { h, s: data.length } } }, null);
+        expect((await client.getBlob('p', h)).length).toBe(data.length);
     });
 });
 

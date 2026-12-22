@@ -135,7 +135,8 @@ export class CloudSyncClient {
         if (await sha256Hex(bytes) !== hash.toLowerCase()) throw new CloudError(502, 'A file in the cloud does not match its hash (the stored copy is damaged); not used.');
         return bytes;
     }
-    async gc(project: string): Promise<number> { return (await (await this.call('POST', `/${project}/gc`)).json()).deleted; }
+    /** Frees the files the project no longer names, once they are a day old. */
+    async sweep(project: string): Promise<number> { return (await (await this.call('POST', `/${project}/sweep`)).json()).deleted; }
     async remove(project: string): Promise<number> { return (await (await this.call('DELETE', `/${project}`)).json()).deleted; }
 }
 

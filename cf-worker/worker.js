@@ -60,7 +60,7 @@
  * provider and never retained.
  *
  * Project sync (Developer key + an R2 bucket bound as FG_SYNC; answers 503 without it): POST /sync/auth trades the key for a
- * 15-minute token; /sync/projects, /sync/<project>/manifest, /sync/<project>/b/<sha256>, /sync/<project>/gc and
+ * 15-minute token; /sync/projects, /sync/<project>/manifest, /sync/<project>/b/<sha256>, /sync/<project>/sweep and
  * DELETE /sync/<project> store a project's files as content-addressed R2 objects. See the "/sync" comment below.
  *
  * Free-tier limits
@@ -284,6 +284,7 @@ async function _storeErrLog(request, env) {
 // Without the FG_SYNC binding every route answers 503, so a Worker that has not enabled sync stores nothing.
 const SYNC_TOKEN_TTL_MS = 15 * 60 * 1000;
 const SYNC_BLOB_MAX = 95 * 1024 * 1024;
+const SYNC_SWEEP_MIN_AGE = 24 * 60 * 60 * 1000;
 const SYNC_MANIFEST_MAX = 5 * 1024 * 1024;
 const _hex = (buf) => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 async function _syncMac(env, exp) {
@@ -454,19 +455,21 @@ async function _sync(request, env, url) {
                 const len = Number(lenHeader);
                 if (lenHeader === null || !Number.isFinite(len)) return _err(411, 'Content-Length required');
                 if (len > SYNC_BLOB_MAX) return _err(413, 'File too large for one upload (max 95 MB)');
-                if (await bucket.head(key)) return _json({ stored: false, exists: true });
+                // Written even when it is already there: that renews `uploaded`, so a sweep running between this upload and its manifest keeps the file.
                 try { await bucket.put(key, len === 0 ? new Uint8Array(0) : request.body, { sha256: parts[2] }); }
                 catch (e) { return _err(400, 'The upload does not match its SHA-256'); }
                 return _json({ stored: true });
             }
         }
-        if (parts[1] === 'gc' && parts.length === 2 && request.method === 'POST') {
+        // Drops the blobs the manifest no longer names. A push sends its files first and the manifest last, so a recent blob may belong to a push that is still
+        // running (perhaps from another device): only blobs older than SYNC_SWEEP_MIN_AGE go.
+        if (parts[1] === 'sweep' && parts.length === 2 && request.method === 'POST') {
             const mo = await bucket.get(root + 'manifest.json');
             const keep = new Set(mo ? Object.values(JSON.parse(await mo.text()).files).map(f => `${root}b/${f.h}`) : []);
             let n = 0, cursor;
             do {
                 const l = await bucket.list({ prefix: root + 'b/', cursor, limit: 1000 });
-                const drop = l.objects.filter(o => !keep.has(o.key)).map(o => o.key);
+                const drop = l.objects.filter(o => !keep.has(o.key) && Date.now() - o.uploaded.getTime() >= SYNC_SWEEP_MIN_AGE).map(o => o.key);
                 if (drop.length) { await bucket.delete(drop); n += drop.length; }
                 cursor = l.truncated ? l.cursor : undefined;
             } while (cursor);

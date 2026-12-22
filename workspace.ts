@@ -1347,11 +1347,14 @@ export async function openCloudSyncDialog(): Promise<void> {
             });
         if (Object.keys(merges).length) items = planSync(ws.hashes, remoteHashes, base, merges);
         _cloudStatus(null);
+        const deleteCloud = { label: 'Delete from cloud…', title: 'Remove this project from the cloud; the Workspace is not changed', run: () => { _deleteCloudProject(client, slug); } };
         if (!items.length) {
             // A full or blocked localStorage is not "sync failed" for a project that is in sync: the base only saves the next comparison some work (night exploration D034).
             try { localStorage.setItem(_CLOUD_BASE(slug), JSON.stringify({ etag: remote.etag, files: nextBase(ws.hashes, remoteHashes, base), name })); }
             catch (e: any) { console.warn('[cloud-sync] in sync, but the base could not be saved:', e?.message ?? e); }
-            alert(`“${slug}” is in sync with the cloud.`); return;
+            if (!remote.etag) { alert(`“${slug}” is in sync with the cloud.`); return; }   // nothing stored there yet, so nothing to delete
+            await _showSyncDialog({ title: `“${slug}” is in sync with the cloud`, other: 'Cloud', items, merges, epoch, note: '', withUndo: false, apply: async () => ({ changed: 0, markers: [] }), extra: [deleteCloud] });
+            return;
         }
         await _showSyncDialog({
             title: `Sync “${slug}” with the cloud`, other: 'Cloud', items, merges, withUndo: true, epoch,
@@ -1365,11 +1368,36 @@ export async function openCloudSyncDialog(): Promise<void> {
             extra: [
                 { label: 'Replace cloud…', title: 'Make the cloud copy identical to this Workspace (uploads changes, deletes cloud-only files)', run: () => { _cloudReplace('cloud', items, { client, slug, remote, ws, base }, epoch); } },
                 { label: 'Replace Workspace…', title: 'Make this Workspace identical to the cloud copy (downloads changes, deletes Workspace-only files)', run: () => { _cloudReplace('workspace', items, { client, slug, remote, ws, base }, epoch); } },
+                ...(remote.etag ? [deleteCloud] : []),
             ],
         });
     } catch (e: any) {
         _cloudStatus(null);
         alert(`Cloud sync failed: ${e?.message || e}`);
+    }
+}
+
+/** Frees replaced files, at most once a day per project. In the background: the push is done, and a failed clean-up only leaves old files for the next one. */
+function _sweepCloudProject(client: CloudSyncClient, slug: string): void {
+    const key = `fg_cloudsync_swept:${slug}`;
+    try {
+        if (Date.now() - Number(localStorage.getItem(key) || 0) < 24 * 60 * 60 * 1000) return;
+    } catch { /* no storage: sweep this time, it is harmless */ }
+    // Stamped once the clean-up has run: a failed one is tried again at the next push.
+    client.sweep(slug).then(() => localStorage.setItem(key, String(Date.now()))).catch((e: any) => console.warn('[cloud-sync] old files were not cleaned up:', e?.message ?? e));
+}
+
+async function _deleteCloudProject(client: CloudSyncClient, slug: string): Promise<void> {
+    if (!confirm(`Delete the cloud copy of “${slug}”, with all its files? The Workspace here is not changed. This cannot be undone.`)) return;
+    try {
+        _cloudStatus('Deleting…');
+        await client.remove(slug);
+        try { localStorage.removeItem(_CLOUD_BASE(slug)); } catch {}
+        _cloudStatus(null);
+        alert(`The cloud copy of “${slug}” was deleted.`);
+    } catch (e: any) {
+        _cloudStatus(null);
+        alert(`The cloud copy was not deleted: ${e?.message || e}`);
     }
 }
 
@@ -1469,6 +1497,7 @@ async function _applyCloudSync(c: { client: CloudSyncClient; slug: string; remot
         });
         try { etag = await client.putManifest(slug, { files }, remote.etag); }
         catch (e: any) { if (e?.status === 412) throw new Error('Someone pushed to this project while you were choosing. Nothing was changed here; run the sync again.'); throw e; }
+        _sweepCloudProject(client, slug);
     }
     if (writes.length || deletes.length) {
         await _snapshotForUndo([...new Set([...writes.map(x => x.name), ...deletes])], null);
