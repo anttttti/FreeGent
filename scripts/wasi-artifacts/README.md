@@ -28,16 +28,19 @@ need a source/license audit before new distribution or migration acceptance.
 
 ## Raw uutils artifact
 
-The explicit coreutils package uses the raw multicall artifact published at
-`https://uutils.org/wasm/uutils.wasm`. Its URL is mutable, so the manifest version
-is the source commit published with it (`version.js`; re-pinned 2026-12-12 after upstream rebuilt the file on 2026-12-11, the change from `a6d1eb3835c0` to this commit was not audited) `89df539d022eece3faa82aacc2f9f09aa218d41a` and the
-runtime rejects any different binary. The recorded artifact is 13,395,292 bytes,
-SHA-256 `e1a24c4c39512064cf241b5b9536b23399f41a1e2f502e66c896e813a258907e`.
-The pin records the MIT source/license, `wasm32-wasip1` target and `feat_wasm`
-build feature from the upstream publication metadata. This is an audited
-download, not a claim that FreeGent has reproduced that build locally.
+The explicit coreutils package is the raw multicall build upstream publishes at
+`https://uutils.org/wasm/uutils.wasm`, copied into `public/shiro/wasm/` and served
+by FreeGent: upstream rebuilds that URL in place, which broke the pin more than
+once. The manifest version is the source commit published with it (`version.js`;
+copied 2026-12-22, `11692a47e0042858490b274bbd38f5b48770b896`), 13,441,353 bytes,
+SHA-256 `22270238b6591141479bc693ca41b1c6043f65bacac0253cc9863a02117e576d`.
+The pin records the MIT source/license (`COREUTILS-LICENSE`), `wasm32-wasip1`
+target and `feat_wasm` build feature from the upstream publication metadata. This
+is an audited download, not a claim that FreeGent has reproduced that build
+locally. To update, download the file and `version.js`, save it under a name with
+the new commit, and change the manifest and pin together.
 
-`generate.mjs` verifies raw downloads against their existing reviewed pins;
+`generate.mjs` verifies raw modules against their existing reviewed pins;
 WebC inspection applies only to containers. Review updated upstream source,
 publication metadata, imports, applet coverage and distribution requirements
 before adopting a new raw pin. Changes to the URL alone never update the

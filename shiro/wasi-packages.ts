@@ -77,7 +77,7 @@ export function adaptUuidArgs(args: string[]): string[] {
 }
 
 // ── Package manifest ─────────────────────────────────────────────────
-// Remote entries point to cdn.wasmer.io webc containers (or uutils.org); WASM is extracted at download time. Local entries are bundled under /shiro/wasm/.
+// Remote entries point to cdn.wasmer.io webc containers; WASM is extracted at download time. Local entries are bundled under /shiro/wasm/.
 // Verified working as of 2025-06.
 
 const PACKAGE_MANIFEST: WasmPackage[] = [
@@ -129,9 +129,9 @@ const PACKAGE_MANIFEST: WasmPackage[] = [
   {
     name: 'coreutils',
     description: 'Upstream uutils coreutils multicall (WASI)',
-    version: '89df539d022eece3faa82aacc2f9f09aa218d41a',
-    url: 'https://uutils.org/wasm/uutils.wasm',
-    size: 13_395_292,
+    version: '11692a47e0042858490b274bbd38f5b48770b896',
+    url: '/shiro/wasm/coreutils-11692a47e.wasm',
+    size: 13_441_353,
     category: 'coreutil',
     aliases: ['gls', 'gcat', 'ghead', 'gtail', 'gwc', 'gsort', 'guniq', 'gbase64', 'ghashsum'],
     format: 'wasm',

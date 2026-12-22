@@ -14,7 +14,7 @@ vi.mock('../workspace', () => ({
     readWorkspaceFile: async (name: string) => files.has(name) ? { name, ...files.get(name)! } : null,
 }));
 
-import { extractWasmFromWebc, getCompiledModule, getPackage, getCachedPackage, removePackage, writePackageStubs, removePackageStubs, handlePackageCacheRequest, runPackageCommand, resolvePackageCommand } from '../shiro/wasi-packages';
+import { extractWasmFromWebc, getCompiledModule, getPackage, getCachedPackage, removePackage, writePackageStubs, removePackageStubs, handlePackageCacheRequest, runPackageCommand, resolvePackageCommand, listAvailable } from '../shiro/wasi-packages';
 import { ARTIFACT_PINS } from '../shiro/wasi-artifact-pins';
 import { hello } from './helpers/wasm-assemble';
 import { createHash } from 'node:crypto';
@@ -103,16 +103,24 @@ describe('reviewed local artifacts', () => {
     });
     it('restricts asset RPC to reviewed local package identities', async () => {
         await expect(handlePackageCacheRequest({op:'load',store:'packages',key:'arbitrary-path'})).rejects.toThrow('key not allowed');
-        const coreKey = `wasm:coreutils@${ARTIFACT_PINS.coreutils.upstream.version}:${ARTIFACT_PINS.coreutils.sha256}`;
-        await expect(handlePackageCacheRequest({op:'load',store:'packages',key:coreKey})).rejects.toThrow('Only reviewed local');
+        const remoteKey = `webc:grep@${listAvailable().find(p => p.name === 'grep')!.version}:${ARTIFACT_PINS.grep.sha256}`;
+        await expect(handlePackageCacheRequest({op:'load',store:'packages',key:remoteKey})).rejects.toThrow('Only reviewed local');
+    });
+});
+
+describe('package sources', () => {
+    it('serves every package from our own files or a content-addressed URL', () => {
+        for (const p of listAvailable()) if (!p.url.startsWith('/shiro/wasm/')) expect(p.url, p.name).toContain(ARTIFACT_PINS[p.name].sha256);
     });
 });
 
 describe('artifact cache and installation contracts', () => {
     const original = ARTIFACT_PINS.coreutils;
+    const pkg = listAvailable().find(p => p.name === 'coreutils')!, localUrl = pkg.url;   // served by us: made remote here to drive the download path
     const bytes = Uint8Array.from([9,9,...hello(),9,9]);
     const digest = (data:Uint8Array) => createHash('sha256').update(data).digest('hex');
     beforeEach(async () => {
+        pkg.url = 'https://packages.test/coreutils.wasm';
         await removePackage('coreutils');
         ARTIFACT_PINS.coreutils = {
             length:bytes.length, sha256:digest(bytes),
@@ -125,6 +133,7 @@ describe('artifact cache and installation contracts', () => {
     afterEach(async () => {
         await removePackage('coreutils');
         ARTIFACT_PINS.coreutils = original;
+        pkg.url = localUrl;
         vi.mocked(fetch).mockReset();
     });
     it('deduplicates download and compilation across aliases', async () => {

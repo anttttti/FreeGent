@@ -48,10 +48,11 @@ Build and test tools (Vite, TypeScript, Vitest, VitePress, Playwright and others
 
 ## WebAssembly programs served with the app
 
-These are built from the upstream sources by the scripts in `scripts/wasi-artifacts/` and served from `public/shiro/wasm/`, together with their license texts. Their hashes are pinned in `shiro/wasi-artifact-pins.ts`.
+These are served from `public/shiro/wasm/`, together with their license texts. All but coreutils are built from the upstream sources by the scripts in `scripts/wasi-artifacts/`. Their hashes are pinned in `shiro/wasi-artifact-pins.ts`.
 
 | Program | Version | License | Source |
 |---|---|---|---|
+| uutils coreutils | commit `11692a47e` | MIT | <https://github.com/uutils/coreutils/tree/11692a47e0042858490b274bbd38f5b48770b896>; upstream's WASM build from `uutils.org`, served unchanged as `coreutils-11692a47e.wasm`; `COREUTILS-LICENSE` |
 | jq (with Oniguruma) | 1.8.2 | MIT (Oniguruma: BSD-2-Clause) | <https://github.com/jqlang/jq>; `JQ-COPYING`, `ONIGURUMA-COPYING` |
 | Lua | 5.3.6 | MIT | <https://www.lua.org/>; `LUA-LICENSE` |
 | Zstandard | 1.4.8 | BSD-3-Clause or GPL-2.0-only | <https://github.com/facebook/zstd>; `ZSTD-LICENSE`, `ZSTD-COPYING` |
@@ -64,7 +65,7 @@ All of them are linked with [wasi-libc](https://github.com/WebAssembly/wasi-libc
 
 ## WebAssembly packages downloaded on first use
 
-Other programs behind the in-browser shell are not distributed by FreeGent. Your browser downloads them from `cdn.wasmer.io` (and `uutils.org` for the coreutils build) the first time a command needs one, checks them against pinned hashes, and caches them in IndexedDB. They are the work of their own authors and carry their own licenses: uutils coreutils (MIT), GNU grep and sed (GPL-3.0-or-later), GNU bash (GPL-3.0-or-later), dash, QuickJS, SQLite, ruby.wasm (MIT), PHP, OpenSSL, brotli, uuid (MIT), qr2text (MIT), viu, optipng, wabt, fortune, lolcat and figlet. The license annotations recorded in each container are kept in `shiro/wasi-artifact-pins.ts`; where a container records none, the upstream project's license applies (see `scripts/wasi-artifacts/README.md`).
+Other programs behind the in-browser shell are not distributed by FreeGent. Your browser downloads them from `cdn.wasmer.io` the first time a command needs one, checks them against pinned hashes, and caches them in IndexedDB. They are the work of their own authors and carry their own licenses: GNU grep and sed (GPL-3.0-or-later), GNU bash (GPL-3.0-or-later), dash, QuickJS, SQLite, ruby.wasm (MIT), PHP, OpenSSL, brotli, uuid (MIT), qr2text (MIT), viu, optipng, wabt, fortune, lolcat and figlet. The license annotations recorded in each container are kept in `shiro/wasi-artifact-pins.ts`; where a container records none, the upstream project's license applies (see `scripts/wasi-artifacts/README.md`).
 
 ## Services
 
