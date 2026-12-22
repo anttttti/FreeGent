@@ -24,3 +24,22 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: FG_NET_TESTS=1 npx vitest run tests/shiro-wasm-packages.test.ts
+
+  # A red scheduled run is easy to miss (it was, for two weeks): open one issue, or comment on the one already open.
+  report:
+    needs: net-tests
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Network tests are failing"
+          N=$(gh issue list --repo "$REPO" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$N" ]; then gh issue comment "$N" --repo "$REPO" --body "Failed again: $RUN_URL"
+          else gh issue create --repo "$REPO" --title "$TITLE" --body "A real WASI package no longer matches its pin, or cannot be fetched: $RUN_URL"; fi

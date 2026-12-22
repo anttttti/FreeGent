@@ -10,7 +10,7 @@ freegent.ai needs nothing beyond an API key, but it cannot run bash or Python on
 
 ## Install
 
-Requirements: Node.js 22 or newer and npm.
+Requirements: Node.js 22.22.2 or newer (on 24, 24.15 or newer) and npm.
 
 ```bash
 git clone https://github.com/anttttti/FreeGent

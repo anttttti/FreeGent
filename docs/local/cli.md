@@ -1,6 +1,6 @@
 # CLI (headless)
 
-`fg-run.ts` runs the agent without a UI, for scripts, CI and benchmarks. It needs Node.js 22+ and a clone of the repository.
+`fg-run.ts` runs the agent without a UI, for scripts, CI and benchmarks. It needs Node.js 22.22.2+ (or 24.15+, or 26+) and a clone of the repository.
 
 ```bash
 # Agent with tools, working in a directory

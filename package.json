@@ -4,7 +4,7 @@
   "description": "Browser WebUI and headless CLI for running AI agents against free-tier LLMs and local models",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "bin": {
     "freegent": "bin/freegent.mjs"
@@ -37,7 +37,7 @@
     "preview": "vite preview",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && node scripts/typecheck-node-strict.mjs && node scripts/typecheck-worker.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && tsc -p tsconfig.node-strict.json && node scripts/typecheck-worker.mjs",
     "probe:headless": "node --experimental-strip-types --loader ./js-to-ts-loader.mjs scripts/headless-probe.mjs",
     "tui": "NODE_NO_WARNINGS=1 npx tsx fg-tui.tsx",
     "docs:dev": "vitepress dev docs",
@@ -65,7 +65,7 @@
     "diff": "9.0.0",
     "fake-indexeddb": "6.2.9",
     "ink": "7.1.0",
-    "jsdom": "25.0.1",
+    "jsdom": "31.3.0",
     "node-inspect-extracted": "3.3.6",
     "react": "19.2.7",
     "tsx": "4.23.0"
@@ -80,7 +80,7 @@
     "typescript": "6.0.3",
     "vite": "8.4.1",
     "vitepress": "1.6.4",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   },
   "directories": {
     "doc": "docs",
@@ -90,6 +90,10 @@
     "postcss": "8.5.34",
     "vitepress": {
       "vite": "6.4.6"
+    },
+    "@docsearch/react": {
+      "react": "$react",
+      "@types/react": "$@types/react"
     }
   }
 }

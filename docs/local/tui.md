@@ -1,6 +1,6 @@
 # TUI (terminal UI)
 
-An interactive terminal session on the same agent core as the WebUI: same tools, skills, roles and model rotation. It needs Node.js 22+ and a clone of the repository.
+An interactive terminal session on the same agent core as the WebUI: same tools, skills, roles and model rotation. It needs Node.js 22.22.2+ (or 24.15+, or 26+) and a clone of the repository.
 
 ```bash
 freegent             # after `npm link` in the clone (see Local or self-hosted)

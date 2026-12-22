@@ -42,7 +42,7 @@ describe('chat scroll layout',()=>{
         document.body.innerHTML='<div id="agent-messages"><div class="agent-msg agent-msg-user"><div class="agent-msg-bubble">A long message</div></div><div class="checkpoint-row">checkpoint</div></div>';
         try {
             const list=document.getElementById('agent-messages')!;
-            expect(getComputedStyle(list).minHeight).toBe('0');
+            expect(getComputedStyle(list).minHeight).toMatch(/^0(px)?$/);
             expect(getComputedStyle(list).overflowY).toBe('auto');
             for(const row of Array.from(list.children))expect(getComputedStyle(row).flexShrink).toBe('0');
         } finally {style.remove();}

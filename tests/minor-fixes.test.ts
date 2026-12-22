@@ -19,13 +19,13 @@ describe('turn protocol step limit', () => {
 });
 
 describe('device context', () => {
-    it('is omitted without a real screen', () => {
+    it('is omitted in a headless run', () => {
+        (window as any)._fgHeadless = true;   // jsdom reports a screen size of its own
         const mm = (window as any).matchMedia;
         (window as any).matchMedia = () => ({ matches: false });   // reach the screen check
         try {
-        expect(screen.width).toBe(0);           // JSDOM
         expect(_buildDeviceContext()).toBe('');
-        } finally { (window as any).matchMedia = mm; }
+        } finally { (window as any).matchMedia = mm; delete (window as any)._fgHeadless; }
     });
     it('is included when the screen has a size', () => {
         const w = Object.getOwnPropertyDescriptor(screen, 'width'), h = Object.getOwnPropertyDescriptor(screen, 'height');

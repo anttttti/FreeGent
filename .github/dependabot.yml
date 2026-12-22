@@ -1,4 +1,5 @@
-# Dependabot: one grouped PR per ecosystem per month, versions at least 7 days old (cooldown).
+# Dependabot: monthly, versions at least 7 days old (cooldown). npm: one grouped PR of minor and patch updates per directory, and each major update as its own PR,
+# so one that breaks does not hold back the rest. Actions: one grouped PR of everything.
 # Security advisories still open their own PRs immediately (security updates ignore these limits).
 version: 2
 updates:
@@ -6,16 +7,16 @@ updates:
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
     groups:
-      npm-root: { patterns: ["*"] }
+      npm-root: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: npm
     directory: /cf-worker
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
     groups:
-      npm-worker: { patterns: ["*"] }
+      npm-worker: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

@@ -28,7 +28,7 @@
 
 ## Run it locally
 
-Needs Node.js 22+.
+Needs Node.js 22.22.2+ (or 24.15+, or 26+).
 
 ```bash
 git clone https://github.com/anttttti/FreeGent
