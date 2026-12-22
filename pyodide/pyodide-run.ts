@@ -176,6 +176,7 @@ export function boundedOutput(head = OUT_HEAD, tailMax = OUT_TAIL) {
         write(b: Uint8Array) {
             if (h < head) { const n = Math.min(head - h, b.length); first.push(b.slice(0, n)); h += n; b = b.subarray(n); }   // a chunk can be the whole output at once: cut it at the limit
             if (!b.length) return;
+            if (b.length > tailMax) { cut += b.length - tailMax; b = b.subarray(b.length - tailMax); }   // keep a copy of the tail only: a view would hold the whole chunk
             last.push(b.slice()); t += b.length;
             while (t > tailMax && last.length) {
                 const d = last[0], over = t - tailMax;
@@ -325,7 +326,7 @@ def _is_local(name):
         for (const [name, bytes] of after) {
             const was = before.get(name);
             if (was && sameBytes(was, bytes)) continue;
-            if (bytes.length > RETURN_FILE_MAX || shipped + bytes.length > RETURN_TOTAL_MAX) { oversize += `\n[${name} (${bytes.length} bytes) was not returned: a file over ${RETURN_FILE_MAX / 1e6} MB, or more than ${RETURN_TOTAL_MAX / 1e6} MB of changed files, stays in the sandbox]`; continue; }
+            if (bytes.length > RETURN_FILE_MAX || shipped + bytes.length > RETURN_TOTAL_MAX) { oversize += `\n[${name} (${bytes.length} bytes) was not returned: a file over ${RETURN_FILE_MAX / 1e6} MB, or more than ${RETURN_TOTAL_MAX / 1e6} MB of changed files, is discarded when the run ends]`; continue; }
             shipped += bytes.length;
             changedFiles[name] = encodeOutputFile(name, bytes);
         }

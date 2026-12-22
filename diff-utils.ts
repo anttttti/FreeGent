@@ -236,3 +236,18 @@ export function _diffContent(oldContent: string | null, newContent: string, path
     // Use diff only when it's strictly shorter than the full new content
     return diff.length < newContent.length ? diff : null;
 }
+
+// Build a Map of write_file diffs for successfully-written files.
+// items: [{name, args, result, key}] — key is tc.id from the tool call.
+// oldContents: pre-read file contents array, parallel to items.
+export function _buildWriteDiffs(items: Array<{name: string; args: any; result: any; key: string}>, oldContents: Array<string | null>): Map<string, string> {
+    const diffs = new Map();
+    for (let i = 0; i < items.length; i++) {
+        const { name, args, result, key } = items[i];
+        if (name === 'write_file' && args?.path && args?.content && result && !result.error) {
+            const diff = _diffContent(oldContents[i], args.content, args.path);
+            if (diff && diff.length < args.content.length && args.content.length >= 4000) diffs.set(key, diff);
+        }
+    }
+    return diffs;
+}

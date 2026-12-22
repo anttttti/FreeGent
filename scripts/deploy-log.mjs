@@ -2,6 +2,8 @@
 // What each deploy changed, from the git history: one section per deployment tag (vMAJOR.MINOR.N, made by deploy.sh), the commit subjects since the previous
 // tag grouped by their "Area:" prefix. Nothing is stored, so nothing goes stale; CHANGELOG.md keeps the hand-written release notes.
 //   node scripts/deploy-log.mjs [--last N | --since vX.Y.N | --all] [--repo DIR]      (default: the last 10 deploys, newest first)
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -35,7 +37,7 @@ export function sections(tags, { last = 10, since = null, all = false } = {}) {
   }));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const tags = deployTags(git('tag', '--list', 'v[0-9]*'));
   if (!tags.length) { console.error('no deployment tags (vMAJOR.MINOR.N) in this repository'); process.exit(1); }
   console.log(render(sections(tags, { last: Number(arg('--last', 10)), since: arg('--since', null), all: process.argv.includes('--all') })));

@@ -153,3 +153,22 @@ describe('the fallback renderer (no marked)', () => {
         } finally { W.marked = saved; }
     });
 });
+
+describe('math before KaTeX has loaded', () => {
+    it('shows the source, asks for KaTeX once, and typesets it in place when it arrives', async () => {
+        const W = window as any, saved = W.katex;
+        delete W.katex;
+        const box = document.body.appendChild(document.createElement('div'));
+        try {
+            box.innerHTML = W.renderMarkdown('Area $$\\pi r^2$$ and \\(a<b\\).') + W.renderMarkdown('$$x$$');
+            expect(box.textContent).toContain('$$\\pi r^2$$');
+            const tags = document.head.querySelectorAll('script[src="vendor/katex/katex.min.js"]');
+            expect(tags).toHaveLength(1);
+            W.katex = { renderToString: (e: string, o: any) => `<b data-display="${o.displayMode}">${e.replace(/</g, '&lt;')}</b>` };
+            tags[0].dispatchEvent(new Event('load'));
+            await new Promise(r => setTimeout(r, 0));
+            expect([...box.querySelectorAll('b')].map(b => [b.textContent, b.getAttribute('data-display')])).toEqual([['\\pi r^2', 'true'], ['a<b', 'false'], ['x', 'true']]);
+            expect(box.querySelector('.fg-math-pending')).toBeNull();
+        } finally { W.katex = saved; box.remove(); }
+    });
+});

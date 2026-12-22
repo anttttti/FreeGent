@@ -71,7 +71,8 @@ export function keepReasons(root, owner, names, { benchDir = join(root, 'bench')
   if (existsSync(benchDir)) {
     const probes = ['browser', 'sim', 'smoke', 'lib', 'scripts'].flatMap(d => walk(join(benchDir, d), /\.(mjs|js|cjs|ts|json|jsonl)$/)).map(p => [p.slice(benchDir.length + 1), readFileSync(p, 'utf8')]);
     for (const n of names) {
-      const re = new RegExp(`(?<![\\w$.])${esc(n)}(?![\\w$])`);
+      // the bare name, or read off the global object (a probe inside page.evaluate writes window.name)
+      const re = new RegExp(`(?<![\\w$.])${esc(n)}(?![\\w$])|\\b(?:window|globalThis|self)\\b(?: as any\\))?\\??\\.${esc(n)}(?![\\w$])`);
       const hit = probes.find(([, t]) => re.test(t));
       if (hit) add(n, `bench ${hit[0]}`);
     }

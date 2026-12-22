@@ -1,8 +1,8 @@
 // config.js — FreeGent: global state, settings helpers, model catalog, pyodide, utilities
 // Loaded first; all other modules depend on this.
+import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { evictOldChatCaches } from './chat-state.js';
 import { buildOAITools } from './tool-schemas.js';
-import './key-vault.js';   // first: with the key lock on, it serves the saved keys (see key-vault.ts)
 import { MODEL_CATALOG_DATA, DEFAULT_MAIN_MODELS_DATA } from './models/model-catalog.generated.js';
 import { getChatHistory } from './chat-history.js';
 import { noteCredentialInputs } from './secret-egress.js';
@@ -1204,7 +1204,7 @@ export function estimateTokens(obj: any) {
     const json = JSON.stringify(obj, function (this: any, k, v) {
         if (typeof v !== 'string' || v.length <= _IMAGE_TOKENS_CHARS) return v;
         // a data: URI, or an audio part's raw base64 (`input_audio: { data, format }`)
-        return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && typeof this?.format === 'string' && /^[A-Za-z0-9+/]{64}/.test(v)) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
+        return /^data:(?:image|video|audio)\/[\w.+-]+;base64,/i.test(v) || (k === 'data' && /^(?:wav|mp3|ogg|flac|m4a|aac|opus|webm|pcm16)$/.test(this?.format) && /^[A-Za-z0-9+/]{64}/.test(v)) ? 'x'.repeat(_IMAGE_TOKENS_CHARS) : v;
     });
     // About 4 characters a token for Latin text; CJK, other scripts and emoji are about one token per UTF-16 unit (measured with tiktoken in the R41c wave: 4x and 5x under with a flat chars / 4,
     // so compaction came that much late and the output clamp overshot the window).

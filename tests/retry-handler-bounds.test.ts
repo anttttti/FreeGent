@@ -397,3 +397,20 @@ describe('a wait longer than the caller allows', () => {
         expect(wait('cap-none', 45 * 60_000, {})).toBeGreaterThanOrEqual(45 * 60_000);
     });
 });
+
+describe('every model cooling, over and over', () => {
+    it('the waits for the soonest model are budgeted: the handler gives up', async () => {
+        const { _markExactCooldown } = await import('../models/model-router.ts');
+        const specs = ['kilo|budget-a', 'kilo|budget-b'];
+        (window as any).getActiveMainModelList = () => specs;
+        const { h, ep } = handler({ provider: 'kilo', model: 'budget-a', url: 'https://api.kilo.ai/api/gateway/chat/completions' });
+        let out: any = 0, n = 0;
+        for (; n < 1000; n++) {
+            for (const s of specs) _markExactCooldown({ provider: 'kilo', model: s.split('|')[1]! }, s.endsWith(ep().model) ? 90_000 : 60_000);
+            out = h(n, err('HTTP 500: upstream error'), 3000);
+            if (out === false) break;
+        }
+        expect(out).toBe(false);
+        expect(n).toBeLessThan(1000);
+    });
+});

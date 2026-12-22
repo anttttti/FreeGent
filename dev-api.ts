@@ -606,7 +606,7 @@ function _gitAbbreviatedRefused(sub: string, a: string): boolean {
 export function gitSubcommand(args: string[]): { sub: string; rest: string[]; index: number } {
     let i = 0;
     while (i < args.length && args[i].startsWith('-')) i += _GIT_GLOBAL_VALUE.test(args[i]) ? 2 : 1;
-    return { sub: args[i] ?? '', rest: args.slice(i + 1), index: i };
+    return { sub: args[i] ?? '', rest: args.slice(i + 1), index: Math.min(i, args.length) };
 }
 // Global options whose value is the next word (the `=` form is one word). Read as flags only, `git --namespace x grep -f /etc/passwd` had `x` for its
 // subcommand and what followed passed every check below (found by the exploration of 2026-12-02, probed 2026-12-03).
@@ -657,7 +657,7 @@ export function hardenGitArgs(args: string[]): string[] {
 
 export function gitArgsRefusal(args: string[]): string | null {
     const { sub, rest, index } = gitSubcommand(args);
-    for (let i = 0; i < index; i++)
+    for (let i = 0; i < index; i += _GIT_GLOBAL_VALUE.test(args[i]) ? 2 : 1)   // an option's value is not an option
         if (_GIT_GLOBAL_REFUSED.test(args[i])) return `git option ${args[i].split('=')[0]} is not available through run_git`;
     if (_GIT_EXEC_SUBCMDS.has(sub)) return `git ${sub} is not available through run_git`;
     if (sub === 'submodule' && rest.includes('foreach')) return 'git submodule foreach is not available through run_git';

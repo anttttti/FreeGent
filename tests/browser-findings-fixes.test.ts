@@ -76,13 +76,34 @@ describe('empty reply and sandbox hint', () => {
 });
 
 describe('empty-reply retry burst', () => {
-    it('consecutive empty/cut replies back off and stop after a few', () => {
-        const s = src('llm-loops.ts');
-        expect(s).toContain('const _MAX_EMPTY_STREAK = 2');
-        expect(s).toMatch(/\+\+(ctx\.)?_emptyStreak >= _MAX_EMPTY_STREAK/);
-        expect(src('retry.ts')).toContain('EMPTY_REPLY_ATTEMPTS');
-        expect(s).toMatch(/(ctx\.)?_cutOffStreak = 0; (ctx\.)?_emptyStreak = 0;/);
-    });
+    // Behaviour, not source text: replaces the assertions on the constants in llm-loops.ts (harness plan W1 step 4).
+    it('consecutive empty replies stop the turn after a few rounds, and a reply that works starts the count over', async () => {
+        const { makeReplayFetch, FAKE_EP } = await import('./replay-harness.ts');
+        const { NULL_RENDER_ADAPTER } = await import('../render-adapter.ts');
+        await import('../llm-loops.ts'); await import('../step-validator.ts');
+        const W = window as any;
+        localStorage.setItem('fg_main_models', JSON.stringify(['openrouter|qwen/qwen3-30b-a3b']));
+        localStorage.setItem('fg_openrouter_key', 'test-key');
+        W._sessionToolFilter = new Set(['list_files']);
+        const run = async (script: any[]) => {
+            const session = W.createSession({ workflowMode: true });
+            session._session = undefined;
+            const { pushHistory } = await import('./history-helpers.ts');
+            pushHistory(session, { role: 'user', content: 'Look around.' });
+            let asked = 0;
+            W.fetch = makeReplayFetch(script, { onRequest: () => { asked++; } });
+            const text = await W.runTurn(FAKE_EP, NULL_RENDER_ADAPTER, { session });
+            return { text: String(text), asked };
+        };
+        const empty = { content: '', usage: { prompt_tokens: 100, completion_tokens: 0 } };   // nothing billed: the empty-reply path, not the silent-reply one
+        const stopped = await run(Array.from({ length: 30 }, () => empty));
+        expect(stopped.text).toContain('empty or cut-off replies');
+        expect(stopped.asked).toBeLessThan(15);
+        const list = (i: number) => ({ tool_calls: [{ id: `l${i}`, type: 'function', function: { name: 'list_files', arguments: JSON.stringify({ path: `d${i}` }) } }] });
+        const round = [empty, empty, empty, empty];   // one whole retry round (retry.ts EMPTY_REPLY_ATTEMPTS) ending empty
+        const resumed = await run([...round, list(1), ...round, list(2), ...round, { content: 'Done.\nCOMPLETED' }]);
+        expect(resumed.text).toContain('Done.');
+    }, 60_000);
 });
 
 describe('responseCutOff (review of 6ecd069)', () => {

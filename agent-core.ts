@@ -1667,7 +1667,7 @@ async function _agentSendReady(container: HTMLElement | null = null): Promise<vo
     // which drops the notes of this chat: taken after it they were always empty (commit review of 674ef5a, issue 1).
     const _failedReadNotes: string[] = (window as any).takeAttachmentFailures?.() ?? [];
     clearImageAttachments(); // clears both _pendingImages and _pendingFiles
-    const _thumbsHtml = sendImages.filter((img: any) => /^image\/[\w.+-]+$/.test(String(img.mimeType)) && /^[A-Za-z0-9+/=]+$/.test(String(img.base64))).map((img: any) =>   // the same shape chat-state checks on restore (R107-F4)
+    const _thumbsHtml = sendImages.filter((img: any) => /^image\/[\w.+-]+$/.test(String(img.mimeType)) && typeof img.base64 === 'string' && /^[A-Za-z0-9+/=]+$/.test(img.base64)).map((img: any) =>   // the same shape chat-state checks on restore (R107-F4)
         `<img src="data:${img.mimeType};base64,${img.base64}" class="chat-img-thumb" alt="image">`
     ).join('');
     const _fileChipsHtml = sendFiles.map((f: any) =>
@@ -1930,13 +1930,13 @@ function stopAfterStep(): void {
 }
 
 let _stopSeq = 0;   // counts Stop presses: lets a turn that is still being prepared notice one
-function stopNow(): void {
+function stopNow(opts: { keepLoop?: boolean } = {}): void {
     _stopSeq++;
     // Stopping while the task runner owns the chat must end the runner too; aborting only the
     // stream let its loop carry on with the next turn / task.
     if (aiJob === 'runner' && typeof runnerAbort === 'function') runnerAbort();
     if (aiJob === 'goal') stopGoal('stopped by you');   // the loop would otherwise start the next turn
-    stopLoop('stopped by you');
+    if (!opts.keepLoop) stopLoop('stopped by you');
     setSoftStopPending(false);
     (window as any).cancelPendingApprovals?.();   // an approval left on screen would still run its tool
     cancelPreparation();   // a send or dequeued turn that has not started streaming has no stream to abort: it ends here
@@ -1962,7 +1962,7 @@ async function stopTurnAndWait(opts: { onlyOpenChat?: boolean } = {}): Promise<b
     if (opts.onlyOpenChat) MsgQueue.dropChat(activeChatId as string); else MsgQueue.clear();
     if (!opts.onlyOpenChat || activeLoop()?.chatId === activeChatId) stopLoop('the conversation was replaced');
     if (!busy()) return true;
-    stopNow();
+    stopNow({ keepLoop: !!opts.onlyOpenChat });   // a loop of the open chat was stopped above; another chat's runs on
     for (let i = 0; i < 100 && busy(); i++) await new Promise(r => setTimeout(r, 50));
     if (busy()) {   // a tool that ignores cancellation: do not replace the conversation under it
         MsgQueue.restore(parked);   // nothing is replaced, so the messages still belong to the open conversation
@@ -2032,9 +2032,8 @@ function createNewChat(): void {
     (window as any).cancelPendingApprovals?.();   // an approval from the previous chat must not act on this one
     clearImageAttachments();
     (window as any)._restoreDraft?.(id);   // empty: a new chat has no draft
-    // Cannot import clearSessionFallback/clearReplaceState directly — llm-loops.ts imports
-    // agent-core.ts (circular). These calls go via the window bridge from llm-loops.ts.
-    if (typeof clearSessionFallback === 'function') clearSessionFallback();
+    // Cannot import clearReplaceState directly — llm-loops.ts imports
+    // agent-core.ts (circular). The call goes via the window bridge from llm-loops.ts.
     if (typeof clearReplaceState   === 'function') clearReplaceState();
     // Reset tool filter so the new chat starts unclassified.
     setSessionToolFilter?.(null);
@@ -2183,7 +2182,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
         // stopReason record how the work ended, so a blocked or loop-stopped turn is not logged as
         // an ordinary completion.
         try {
-            const _stopNow = typeof getTurnStopInfo === 'function' ? getTurnStopInfo() : null;
+            const _stopNow = typeof getTurnStopInfo === 'function' ? getTurnStopInfo(_s) : null;
             (_s._session ?? _evtSess).append('turn/end', { turn: _evtTurn, reason: _turnEndReason, durationMs: Date.now() - _t0Turn,
                 finish: _finish(), stopReason: _stopNow?.reason ?? null });
         } catch {}
@@ -2201,7 +2200,7 @@ async function _runAgentTurn(prompt: string, container: HTMLElement | null = nul
     // §4: build structured TurnResult.
     const _finishSignal: FinishSignal = _finish();
 
-    const _stop = typeof getTurnStopInfo === 'function' ? getTurnStopInfo() : null;
+    const _stop = typeof getTurnStopInfo === 'function' ? getTurnStopInfo(_s) : null;
     return {
         text:         finalText,
         finishSignal: _finishSignal,

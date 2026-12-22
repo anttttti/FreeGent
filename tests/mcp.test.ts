@@ -1065,3 +1065,12 @@ describe('plainHttpAllowed: local networks yes, link-local and the public intern
         for (const h of ['169.254.169.254', '[fe80::1]', '8.8.8.8', 'example.com']) expect(plainHttpAllowed(h), h).toBe(false);
     });
 });
+
+describe('saving the server list (review of 36a5a9d)', () => {
+    it('a full or blocked storage reaches the caller', async () => {
+        const { saveMcpServers } = await import('../mcp.ts');
+        vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+        try { expect(() => saveMcpServers([])).toThrow(/could not be saved/); }
+        finally { vi.unstubAllGlobals(); }
+    });
+});

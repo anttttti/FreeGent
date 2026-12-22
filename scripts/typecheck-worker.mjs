@@ -6,5 +6,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 if (!existsSync(join(root, 'cf-worker/node_modules/@cloudflare/workers-types/index.d.ts'))) { console.log('worker typecheck: skipped (cf-worker/node_modules is not installed)'); process.exit(0); }
-try { execFileSync('npx', ['tsc', '-p', 'cf-worker/tsconfig.json'], { cwd: root, stdio: 'inherit' }); console.log('worker typecheck: cf-worker/worker.js clean'); }
-catch { process.exit(1); }
+// The compiler is run with this Node, not through npx: on Windows npx is npx.cmd and cannot be spawned directly.
+try { execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', 'cf-worker/tsconfig.json'], { cwd: root, stdio: 'inherit' }); console.log('worker typecheck: cf-worker/worker.js clean'); }
+catch (e) { if (e.status == null) console.error(`worker typecheck did not run: ${e.message}`); process.exit(1); }

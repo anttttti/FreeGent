@@ -12,8 +12,8 @@ describe('deploy log', () => {
     const commit = (msg: string) => { writeFileSync(join(dir, 'f'), msg); git('add', 'f'); git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', msg); };
     beforeAll(() => {
         dir = mkdtempSync(join(tmpdir(), 'fg-deploylog-'));
-        git('init', '-q'); commit('Models: A joins the list'); git('tag', 'v1.0.9');
-        commit('Failover: a chat says when the model is back'); commit('Models: B leaves'); commit('plain subject'); git('tag', 'v1.0.10'); git('tag', 'v1.0');   // v1.0 is not a deploy tag
+        git('init', '-q'); commit('Models: A joins the list'); git('-c', 'tag.gpgSign=false', 'tag', 'v1.0.9');
+        commit('Failover: a chat says when the model is back'); commit('Models: B leaves'); commit('plain subject'); git('-c', 'tag.gpgSign=false', 'tag', 'v1.0.10'); git('-c', 'tag.gpgSign=false', 'tag', 'v1.0');   // v1.0 is not a deploy tag
     });
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
     it('lists only deployment tags, in version order (v1.0.10 after v1.0.9)', () => {
@@ -23,11 +23,18 @@ describe('deploy log', () => {
         const out = execFileSync('node', [join(__dirname, '../scripts/deploy-log.mjs'), '--repo', dir], { encoding: 'utf8' });
         const sec = out.split('## v1.0.9')[0];
         expect(sec).toContain('## v1.0.10');
+        expect(sec).toContain('**Failover**');
         expect(sec.indexOf('**Failover**')).toBeLessThan(sec.indexOf('**Models**'));
         expect(sec).toContain('- B leaves');
         expect(sec).not.toContain('A joins the list');   // that commit belongs to v1.0.9
         expect(sec.indexOf('**Models**')).toBeLessThan(sec.indexOf('**Other**'));
         expect(out).toContain('## v1.0.9');
+    });
+    const run = (...a: string[]) => execFileSync('node', [join(__dirname, '../scripts/deploy-log.mjs'), '--repo', dir, ...a], { encoding: 'utf8' });
+    it('--last and --since limit the deploys, --all lists every one', () => {
+        expect(run('--last', '1')).not.toContain('## v1.0.9');
+        expect(run('--since', 'v1.0.9')).not.toContain('## v1.0.9');
+        expect(run('--all')).toContain('## v1.0.9');
     });
     it('areaOf: a prefix needs a capital and a colon-space; a sentence with a colon later is Other', () => {
         expect(areaOf('Git: merge keeps the mode')).toEqual(['Git', 'merge keeps the mode']);

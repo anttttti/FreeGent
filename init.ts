@@ -1,6 +1,6 @@
 // init.js — FreeGent: DOMContentLoaded bootstrap, wires all modules together
 // Depends on: all other modules (loaded last)
-import { updateInputModelBtn, initHdrPicker, saveSettings, onSandboxProviderChange } from './settings-ui.js';
+import { updateInputModelBtn, initHdrPicker, startCooldownTicker, saveSettings, onSandboxProviderChange } from './settings-ui.js';
 import { cleanupDanglingCheckpoints } from './workspace.js';
 import { setupSkillAutocomplete } from './skills.js';
 import { acceptSuggestion } from './prompt-suggest.js';
@@ -255,6 +255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateActiveModelDisplay();
     updateTokenLabel();
     initHdrPicker();
+    startCooldownTicker();
 
     // Restore persisted mode (Chat / Cowork) into the toolbar select.
     if (typeof getMode === 'function') setMode?.(getMode());
@@ -525,7 +526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         try {
             if (text) localStorage.setItem(chatKey.draft(chatId), text);
             else localStorage.removeItem(chatKey.draft(chatId));
-        } catch (e) {
+        } catch (e: any) {
             // QuotaExceededError: localStorage full — draft is convenience-only, silently skip.
             if (e?.name !== 'QuotaExceededError') console.warn('[init] _saveDraft localStorage failed:', e);
         }

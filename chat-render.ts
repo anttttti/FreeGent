@@ -253,6 +253,35 @@ const _SVG_FRAG_RE = new RegExp(
     'i'
 );
 
+// KaTeX and highlight.js (about 120 KB gzipped together) are fetched when a chat first needs them, not at every start.
+const _vendorLoads = new Map<string, Promise<void>>();
+const _canLoadVendor = (): boolean => typeof document !== 'undefined' && !(window as any)._fgHeadless;
+function _loadVendor(src: string): Promise<void> {
+    let load = _vendorLoads.get(src);
+    if (!load) {
+        load = new Promise<void>((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = src;
+            el.onload = () => resolve();
+            el.onerror = () => { el.remove(); _vendorLoads.delete(src); reject(new Error(`could not load ${src}`)); };   // the next message tries again
+            document.head.appendChild(el);
+        });
+        _vendorLoads.set(src, load);
+    }
+    return load;
+}
+
+/** One formula as HTML. Before KaTeX has arrived: the source as written, marked so that it is typeset in place when it does. */
+function _mathHtml(source: string, expr: string, display: boolean): string {
+    if (typeof katex !== 'undefined') return katex.renderToString(expr, { displayMode: display, throwOnError: false });
+    _loadVendor('vendor/katex/katex.min.js').then(() => {
+        document.querySelectorAll<HTMLElement>('.fg-math-pending').forEach(el => {
+            try { el.outerHTML = katex.renderToString(el.dataset.tex ?? '', { displayMode: el.dataset.display === '1', throwOnError: false }); } catch {}
+        });
+    }).catch(e => console.warn('[chat] math is shown as written:', e.message));
+    return `<span class="fg-math-pending" data-display="${display ? 1 : 0}" data-tex="${escapeHtml(expr)}">${escapeHtml(source)}</span>`;
+}
+
 export function renderMarkdown(text: any): any {
     _mdImgStore = [];
 
@@ -297,29 +326,18 @@ export function renderMarkdown(text: any): any {
     // Step 0: Pre-render math expressions before marked.parse so that $$ / \( delimiters
     // are not escaped as text.  Rendered HTML is stashed and restored after DOMPurify.
     const _mathParts: string[] = [];
-    if (typeof katex !== 'undefined') {
+    if (typeof katex !== 'undefined' || _canLoadVendor()) {
         let s: string = typeof text === 'string' ? text : String(text ?? '');
-        // Block math: $$...$$ (newline-separated display equations)
-        s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
+        const math = (source: string, expr: string, display: boolean): string => {
             try {
-                const html = katex.renderToString(expr.trim(), { displayMode: true, throwOnError: false });
-                return `<div class="fg-math-block">%%FWMATH${_nonce}_${_mathParts.push(html) - 1}%%</div>`;
-            } catch { return `$$${expr}$$`; }
-        });
-        // Block math: \[...\]
-        s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => {
-            try {
-                const html = katex.renderToString(expr.trim(), { displayMode: true, throwOnError: false });
-                return `<div class="fg-math-block">%%FWMATH${_nonce}_${_mathParts.push(html) - 1}%%</div>`;
-            } catch { return `\\[${expr}\\]`; }
-        });
-        // Inline math: \(...\)
-        s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, expr) => {
-            try {
-                const html = katex.renderToString(expr.trim(), { displayMode: false, throwOnError: false });
-                return `<span class="fg-math-inline">%%FWMATH${_nonce}_${_mathParts.push(html) - 1}%%</span>`;
-            } catch { return `\\(${expr}\\)`; }
-        });
+                const html = _mathHtml(source, expr.trim(), display);
+                const [tag, cls] = display ? ['div', 'fg-math-block'] : ['span', 'fg-math-inline'];
+                return `<${tag} class="${cls}">%%FWMATH${_nonce}_${_mathParts.push(html) - 1}%%</${tag}>`;
+            } catch { return source; }
+        };
+        s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, expr) => math(m, expr, true));    // block: $$...$$ (display equations)
+        s = s.replace(/\\\[([\s\S]+?)\\\]/g, (m, expr) => math(m, expr, true));    // block: \[...\]
+        s = s.replace(/\\\(([\s\S]+?)\\\)/g, (m, expr) => math(m, expr, false));   // inline: \(...\)
         text = s;
     }
 
@@ -832,9 +850,9 @@ function _addCodeBlockButtons(responseEl: HTMLElement): void {
         const pre = codeEl.parentElement!;
 
         // Syntax highlighting
-        if (typeof hljs !== 'undefined') {
-            try { hljs.highlightElement(codeEl as HTMLElement); } catch {}
-        }
+        const highlight = () => { try { hljs.highlightElement(codeEl as HTMLElement); } catch {} };
+        if (typeof hljs !== 'undefined') highlight();
+        else if (_canLoadVendor()) _loadVendor('vendor/highlight.min.js').then(highlight).catch(e => console.warn('[chat] code is shown without colours:', e.message));
 
         // Run button — only for runnable languages
         const cls = [...codeEl.classList].find(c => /^language-(html?|svg|jsx?|tsx?|javascript|typescript|py(?:thon)?)$/i.test(c));

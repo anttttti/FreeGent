@@ -20,6 +20,7 @@ export type AgentSession = {
     abortController: AbortController | null;
     role: any;
     _toolFilter?: Set<string> | null;
+    turnState?: any;          // llm-loops.ts TurnState of the turn this session ran last
     _session?:  import('./session.ts').Session | null;
     _evtTurn?:  number;
     // §1 per-session state (previously module-level globals)

@@ -635,8 +635,11 @@ function refreshCooldowns() { if (typeof getActiveMainModelList === 'function') 
 
 // 1 Hz on desktop; 5 s on touch-only devices (phones/tablets) to reduce CPU pressure.
 // Model cooldown countdown doesn't need sub-second precision on mobile.
-const _cooldownTickMs = ('ontouchstart' in window && !window.matchMedia?.('(hover: hover)')?.matches) ? 5000 : 1000;
-setInterval(() => { if (!document.hidden) refreshCooldowns(); }, _cooldownTickMs);
+// Started by init.ts, never on import: core modules import this file, so the CLI, TUI and tests would run the timer too.
+export function startCooldownTicker(): void {
+    const tickMs = ('ontouchstart' in window && !window.matchMedia?.('(hover: hover)')?.matches) ? 5000 : 1000;
+    setInterval(() => { if (!document.hidden) refreshCooldowns(); }, tickMs);
+}
 
 // ── Model cooldown popup ──────────────────────────────────────────────────
 let _cooldownPopupTimer: ReturnType<typeof setInterval> | null = null;
@@ -1015,9 +1018,6 @@ export function deleteModel(key: string) {
     renderMainModelList();
     updateActiveModelDisplay();
 }
-
-// Legacy alias kept for any lingering inline onclick references
-export function deleteCustomModel(key: any) { deleteModel(key); }
 
 // ── Edit model dialog ────────────────────────────────────────────────────────
 
@@ -1878,7 +1878,7 @@ function _renderModelChoice(containerId: string, comboId: string, onselect: stri
         ? `is not allowed at the current privacy level: ${'{x}'} is used instead, until the level allows it.`
         : `has no API key: ${'{x}'} is used instead, until a key for it is set.`;
     const note = effective !== saved
-        ? `<p class="settings-hint" style="margin:6px 0 0">${escapeHtml(labelOf(saved))} ${why.replace('{x}', effective ? escapeHtml(labelOf(effective)) : 'Default')}</p>`
+        ? `<p class="settings-hint" style="margin:6px 0 0">${escapeHtml(labelOf(saved))} ${why.replace('{x}', () => effective ? escapeHtml(labelOf(effective)) : 'Default')}</p>`
         : '';
     container.innerHTML = `<div class="model-combo" id="${comboId}"
      style="flex:1"
@@ -2633,4 +2633,4 @@ export async function submitAddMcpServer() {
     onPrefChange(/^fg_(main_models|paused_main|custom_models)$/, () => { try { updateInputModelBtn(); } catch {} });
 }
 
-Object.assign(window, { populateSettingsForm, _addVoiceItem, _comboAddItem, _comboBlur, _comboFilter, _comboKey, _comboOpen, _comboSelect, _handleDragEnd, _handleDragLeave, _handleDragOver, _handleDragStart, _handleDrop, _moveVoiceItem, _onNewModelIdChange, _priorityTouchCancel, _priorityTouchEnd, _priorityTouchMove, _priorityTouchStart, _removePriorityItem, _removeVoiceItem, _selectInputModel, _sortModelCatalog, _togglePauseItem, clearModelCooldowns, deleteModel, saveMediaModel, switchSettingsTab, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, updateActiveModelDisplay, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, renderModelCatalogTable, showAddCustomModelForm, detectNewModel, detectLocalModels, redetectEditModel, addCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, autoPopulateModelPriority, resetModelPriorityDefaults, _priorityRowClick, _movePriorityItem, saveAgentSetting, renderRolesTab, updateInputModelBtn, toggleInputModelPicker, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });
+Object.assign(window, { populateSettingsForm, _addVoiceItem, _comboAddItem, _comboBlur, _comboFilter, _comboKey, _comboOpen, _comboSelect, _handleDragEnd, _handleDragLeave, _handleDragOver, _handleDragStart, _handleDrop, _moveVoiceItem, _onNewModelIdChange, _priorityTouchCancel, _priorityTouchEnd, _priorityTouchMove, _priorityTouchStart, _removePriorityItem, _removeVoiceItem, _selectInputModel, _selectUtilityModel, _selectWorkerModel, _sortModelCatalog, _togglePauseItem, clearModelCooldowns, deleteModel, saveMediaModel, switchSettingsTab, saveVoiceSettings, populateVoiceTab, showSettings, onPyodideAutoloadChange, onPrivacyChange, onPrivacyLevelChange, _applyPrivacyLevelUI, onSandboxProviderChange, saveSettings, updateActiveModelDisplay, showModelCooldownPopup, hideModelCooldownPopup, applyHdrCompactTokens, applyHdrReasoning, saveSamplingSetting, renderModelCatalogTable, showAddCustomModelForm, detectNewModel, detectLocalModels, redetectEditModel, addCustomModel, openEditModelDialog, saveEditModel, _onNewModelProviderChange, renderMainModelList, renderMediaModelSelectors, renderWorkerModelSelector, renderUtilityModelSelector, autoPopulateModelPriority, resetModelPriorityDefaults, _priorityRowClick, _movePriorityItem, saveAgentSetting, renderRolesTab, updateInputModelBtn, toggleInputModelPicker, _modelPageUrl, renderMcpTab, showAddMcpForm, _onNewMcpAuthChange, submitAddMcpServer });

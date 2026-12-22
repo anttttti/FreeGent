@@ -14,14 +14,15 @@ import { setMainAgentRoleObject, activePlaceholder, softStopPending, activeChatI
 import { _skillExcludedForRole, _skillExcludedForMode, skillBody } from './skill-guidance.js';
 import type { ForkBase } from './llm-loops.js';
 import { NULL_TASK_HANDLE } from './render-adapter.js';
-import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, newRepeatGuard, beginToolStep, REPEAT_REFUSALS_BEFORE_STOP } from './detectors.js';
+import { _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, newRepeatGuard, beginToolStep, REPEAT_REFUSALS_BEFORE_STOP, updateFailStreak, MAX_CONSEC_TOOL_FAILS, MAX_CUT_OFF_STREAK, READ_ONLY_TOOLS, MAX_CALLS_PER_STEP } from './detectors.js';
 import { validateOutput } from './step-validator.js';
 import { emitNudge } from './nudge-emitter.js';
 import { sleepInterruptible, withRetry, _makeOAIRetryHandler, isModelGone, parseContextOverflow, FINISH_TOKEN_CAP, FINISH_FILTERED, FINISH_ERROR, responseCutOff } from './retry.js';
 import { getCooldownRemaining, oaiEndpoint, recordSuccess, specToEndpoint, modelFriendlyName, resolveWorkerModelSpec, _nextRotationSpec, singleRequestPerEndpoint, firstFreeEndpoint } from './models/model-router.js';
 import { _normPath, truncateResultForHistory, repairHistoryArray } from './history.js';
 import { isRealUserMessage, stripInjected } from './history-util.js';
-import { repairAllToolCalls } from './tool-call-repair.js';
+import { repairAllToolCalls, findPseudoCalls } from './tool-call-repair.js';
+import { _buildWriteDiffs } from './diff-utils.js';
 import { buildSystemPrompt, _buildWorkspaceDesc, _buildEnvContext, resolveRoleBody } from './system-prompt.js';
 import { _skillRequiresUnmet } from './skill-guidance.js';
 import { isCustomEndpoint, buildChatPayload } from './payload-builder.js';
@@ -1020,6 +1021,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
     let _wEnvFailSig = '', _wEnvFailCount = 0, _wEnvFailTotal = 0;
     let _noToolNudgeFired = false;
     let _emptyReportNudged = false;
+    let _wCutOffStreak = 0, _wFailStreak = 0, _wOverflowStreak = 0;
     // Helper: close worker session and clean up registry.
     const _wSessionClose = (reason: import('./session-event.ts').TurnEndReason) => {
         if (!_wSession) return;
@@ -1091,22 +1093,50 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 _workerInputThisRun += Number(_u?.prompt_tokens) || 0;
                 console.log(`[worker:${_wRole}:step${step}] callOAI done, tool_calls=${(message?.tool_calls||[]).length}${isFork ? ' fork' : ''} prompt_tokens=${_u?.prompt_tokens ?? '?'} cached_tokens=${_u?.prompt_tokens_details?.cached_tokens ?? '?'}`);
                 recordSuccess(endpoint ?? oaiEndpoint());
+                // One row per worker reply in the turn log, which every analysis reads (the report and discarded replies included); `type` keeps it out of the main-step counts.
+                convoLogTurn({ type: 'worker_turn', name: _wSessId, step, provider: (endpoint ?? oaiEndpoint()).provider, model: (endpoint ?? oaiEndpoint()).model,
+                    promptTokens: _u?.prompt_tokens, responseTokens: _u?.completion_tokens, cachedTokens: _u?.prompt_tokens_details?.cached_tokens,
+                    response: message?.tool_calls?.length ? message.tool_calls.map((c: any) => c.function?.name).join('; ') : String(message?.content ?? '').slice(0, 500) });
             } catch (e: any) { console.error(`[worker:${_wRole}:step${step}] callOAI threw: ${e.message}`); _wSessionClose({ kind: 'error', message: String(e?.message ?? e).slice(0, 200) }); throw e; }   // the retry in executeWorkers starts a session of its own (codex R1188)
 
             // Cut off at the token cap (or filtered, or a tool call closed after the cap): nothing of it runs, as in the main loop.
             const _cut = responseCutOff(message);
+            const _discarded = _cut ? `was cut off (${_cut})` : (message as any).degenerate ? `fell into a loop (${(message as any).degenerate})` : '';
+            // The same cap as the main loop: a model that only returns discarded replies would otherwise spend every step of the worker on them.
+            if (_discarded && ++_wCutOffStreak >= MAX_CUT_OFF_STREAK) {
+                _wSessionClose({ kind: 'error', message: 'cut-off streak' });
+                return { output: `Last tool calls:\n${summarizeRecentToolCalls(localOH)}\n\nSTATUS: blocked — ${MAX_CUT_OFF_STREAK} replies in a row were discarded (the last one ${_discarded})`, toolCalls: _wToolCalls };
+            }
             if (_cut) {
-                localOH.push({ role: 'user', content: `<nudge>Your last response was cut off (${_cut}) and discarded — nothing was executed. Make the next call shorter: write a large file in parts (write_file, then append_file).</nudge>` });
+                emitNudge('worker_cut_off', { role: 'user', content: `<nudge>Your last response was cut off (${_cut}) and discarded — nothing was executed. Make the next call shorter: write a large file in parts (write_file, then append_file).</nudge>` }, { history: localOH });
                 continue;
             }
             const { usage, _maxTokens, ...msg } = message as any;   // _maxTokens: callOAI's note for truncation checks, not part of the message
             // stream-decode stopped a repeating output early: its tool arguments are cut off, so
             // nothing of it runs or enters history.
             if ((message as any).degenerate) {
-                localOH.push({ role: 'user', content: `<nudge>Your last response fell into a loop (${(message as any).degenerate}) and was discarded — nothing was executed. Make the next call short and specific, with your reasoning in the reply text, not in code comments.</nudge>` });
+                emitNudge('worker_degenerate', { role: 'user', content: `<nudge>Your last response fell into a loop (${(message as any).degenerate}) and was discarded — nothing was executed. Make the next call short and specific, with your reasoning in the reply text, not in code comments.</nudge>` }, { history: localOH });
                 continue;
             }
+            _wCutOffStreak = 0;
             delete (msg as any).degenerate;
+            // A call written as text runs as a call, as in the main loop (it was returned as the worker's report). Read first, so that the cap, the history
+            // and the session log below see it like any other call.
+            if (!msg.tool_calls?.length && typeof msg.content === 'string') {
+                const found = findPseudoCalls(msg.content, ALL_TOOL_NAMES as string[], () => Object.fromEntries(activeTools(true, localToolFilter).map((t: any) => [t.name, Object.keys(t.parameters?.properties ?? {})])));
+                if (found) {
+                    msg.tool_calls = found.calls.map((c, i) => ({ id: `${found.kind}_${step}_${i}`, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } }));
+                    if (!found.keepContent) msg.content = null;
+                }
+            }
+            // As in the main loop: only the first calls of an oversized reply run, the history keeps what ran, and a third such reply in a row ends the run.
+            const _dropped = Math.max(0, (msg.tool_calls?.length ?? 0) - MAX_CALLS_PER_STEP);
+            _wOverflowStreak = _dropped ? _wOverflowStreak + 1 : 0;
+            if (_wOverflowStreak >= 3) {
+                _wSessionClose({ kind: 'error', message: 'tool-call overflow' });
+                return { output: `Last tool calls:\n${summarizeRecentToolCalls(localOH)}\n\nSTATUS: blocked — more than ${MAX_CALLS_PER_STEP} tool calls in each of three replies`, toolCalls: _wToolCalls };
+            }
+            if (_dropped) msg.tool_calls = msg.tool_calls.slice(0, MAX_CALLS_PER_STEP);
             localOH.push(msg);
             // The worker's own message goes in its session log too. Only results were logged, so a
             // failed call could not be examined: v0.66 SWE workers failed 115 of 134 replace_in_file
@@ -1122,7 +1152,7 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 } catch {}
             }
             const text  = typeof message.content === 'string' ? message.content : '';
-            const calls = message.tool_calls || [];
+            const calls: any[] = msg.tool_calls || [];
             if (!calls.length) {
                 // Quality gate (shared _checkTextResponse): don't return runaway garbage
                 // (repetition loops, giant no-call dumps, narration-only) as worker output —
@@ -1173,6 +1203,10 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
             const _wStep = beginToolStep(_wRepeatGuard, _normCalls);
             // The tools this step's request offered; dispatch refuses anything else (tools.ts).
             context.allowedTools = _offeredToolNames();
+            // What write_file is about to replace, so the call can be kept in history as a diff: the worker's own staged text first, since its earlier writes are not in the workspace yet.
+            const _oldContents = await Promise.all(_normCalls.map(({ name, args }: any) => name === 'write_file' && args?.path && args?.content
+                ? context.staging?.has(args.path) ? context.staging.get(args.path)   // the key the write tools stage under; null when the worker deleted it
+                : agentReadFile(args.path).then((t: any) => typeof t === 'string' ? t : null, () => null) : null));
             const _exec = _wStep.refused
                 ? _normCalls.map(({ name, args }) => ({ name, args, result: _wStep.refusal() }))
                 : await _runToolCalls(_normCalls, null, {
@@ -1185,6 +1219,17 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
             const results = _exec.map((r: any, i: any) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
             // Shell sent as Python ran as bash: record the call as bash (see the main loop).
             recordCallsAsBash(localOH, collectRanAsBash(results.map((r: any) => ({ tc: r.tc, result: r.result }))));
+            // A rewritten file is kept in the worker's history as the diff, not as another full copy (main loop: the same rule).
+            const _diffs = _buildWriteDiffs(results.map((r: any) => ({ name: r.name, args: r.args, result: r.result, key: r.tc.id })), _oldContents);
+            if (_diffs.size) {
+                const at = localOH.map((m: any) => !!m.tool_calls?.length).lastIndexOf(true);
+                localOH[at] = { ...localOH[at], tool_calls: localOH[at].tool_calls.map((tc: any) => {
+                    const diff = _diffs.get(tc.id);
+                    if (!diff) return tc;
+                    try { return { ...tc, function: { ...tc.function, arguments: JSON.stringify({ ...JSON.parse(tc.function.arguments), content: diff, _contentCompressed: true }) } }; }
+                    catch { return tc; }
+                }) };
+            }
             const _wsbc = parseInt((typeof ls === 'function' ? ls(KEYS.AGENT_STEP_BUDGET, String(getAgentMaxToolResult())) : '100000'), 10);
             const wStepBudgetChars = Number.isFinite(_wsbc) && _wsbc > 0 ? _wsbc : 100000;
             const wStepBudget = { remaining: wStepBudgetChars };
@@ -1203,6 +1248,8 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 }
             }
 
+            if (_dropped) emitNudge('calls_capped', { role: 'user', content: `<nudge>Only the first ${MAX_CALLS_PER_STEP} tool calls of your last reply ran; the last ${_dropped} were dropped.</nudge>` }, { history: localOH });
+
             // Stuck + env-failure detection (shared). Nudges go AFTER tool results (OAI ordering).
             // _fpTrunc keeps signatures cheap on large results — same fingerprinting as the main loop.
             const resSig = JSON.stringify(results.map((r: any) => ({ n: r.name, res: r.result })), _fpTrunc);
@@ -1214,6 +1261,12 @@ export async function runWorkerTurn(task: string, context: any, taskHandle: any,
                 _updateEnvFailureDetector(results, _wEnvFailSig, _wEnvFailCount, _wEnvFailTotal));
             if (_stuckMsg)    emitNudge('worker_stuck',   { role: 'user', content: `<nudge>${_stuckMsg}</nudge>` },    { history: localOH });
             if (_wEnvFailMsg) emitNudge('worker_env_fail',{ role: 'user', content: `<nudge>${_wEnvFailMsg}</nudge>` }, { history: localOH });
+            // As in the main loop: this many failed calls with nothing achieved in between ends the run.
+            _wFailStreak = updateFailStreak(_wFailStreak, _exec, READ_ONLY_TOOLS);
+            if (_wFailStreak >= MAX_CONSEC_TOOL_FAILS) {
+                _wSessionClose({ kind: 'error', message: 'tool failure streak' });
+                return { output: `Last tool calls:\n${summarizeRecentToolCalls(localOH)}\n\nSTATUS: blocked — ${MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, toolCalls: _wToolCalls };
+            }
             // Kept repeating a refused call: report the loop (executeWorkers marks it blocked).
             if (_wRepeatGuard.refused >= REPEAT_REFUSALS_BEFORE_STOP) {
                 _wSessionClose({ kind: 'error', message: 'repeat loop' });
@@ -1666,7 +1719,7 @@ function _normalizeWorkerAgents(args: any): { error: string } | { agents: any[];
     const _callSig = JSON.stringify(agents.map((a: any) => ({ id: a.id, task: a.task })).sort((a: any, b: any) => a.id < b.id ? -1 : 1));
     if ((executeWorkers as any)._lastOverflowSig === _callSig) {
         (executeWorkers as any)._lastOverflowSig = null; // clear so it only blocks once per failure
-        return { error: 'Blocked: identical run_workers call failed due to context window overflow on the previous attempt. The workers read too much context to fit in the 20k token limit. Split the task into smaller steps that read fewer/smaller files, use path_filter with repo_map, or read specific line ranges with start_line/end_line.' };
+        return { error: 'Blocked: identical run_workers call failed due to context window overflow on the previous attempt. The workers read too much context to fit in the context window of the model. Split the task into smaller steps that read fewer/smaller files, use path_filter with repo_map, or read specific line ranges with start_line/end_line.' };
     }
 
     // Assign default role to any worker missing one.
@@ -1790,8 +1843,12 @@ export async function executeWorkers(args: any): Promise<any> {
                 const _agentStatus = isFailed ? 'blocked' : status;
                 // A worker that ended on a failure sentinel (stalled, loop detected, broken off, step limit) is reported, and what it staged is not applied: a half-done edit from a worker
                 // that did not finish would otherwise be committed, and could override or conflict with a sibling that did (harness review 4.4).
+                // What is thrown away is remembered first, so the report can name it. A worker that declared itself blocked keeps its staging for that, but the text its
+                // code already wrote to disk is put back: its edits are reported as not applied, so they must not be there.
+                const dropped = isFailed ? [...staging.keys(), ...binary.keys()] : [];
                 if (isFailed) { await _revertWorkerDiskEdits(context, epoch); staging.clear(); binary.clear(); }
-                return { id: agent.id, output: output || '', staging, binary, codeBinary: [...context.codeBinary] as string[], error: isFailed ? output : null, status: _agentStatus, note, toolCalls: _wCalls };
+                else if (_agentStatus === 'blocked') await _revertWorkerDiskEdits(context, epoch, true);
+                return { id: agent.id, output: output || '', staging, binary, dropped, onDisk: [...(context.onDisk ?? [])] as string[], codeBinary: [...context.codeBinary] as string[], error: isFailed ? output : null, status: _agentStatus, note, toolCalls: _wCalls };
             } catch (e: any) {
                 lastError = e;
                 // Permanent failures (bad auth, model discontinued, no tool support) — don't retry.
@@ -1805,13 +1862,14 @@ export async function executeWorkers(args: any): Promise<any> {
                     binary.clear();
                     context.codeBinary.clear();   // rolled back with the rest: a retry that does not recreate a path must not report it (codex R549)
                     handle.setOutput(`Error: ${e.message}\n[Retrying… attempt ${attempt + 2} of ${MAX_RETRIES + 1}]`);
-                    await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+                    await sleepInterruptible(1500 * (attempt + 1), _turnSignal ?? activeAbortController?.signal).catch(() => {});   // Stop ends the wait; the next attempt ends on the same signal
                 }
             }
         }
         if (rotationSpec) _busyEndpointSpecs.delete(rotationSpec);
+        const dropped = [...staging.keys(), ...binary.keys()];
         await _revertWorkerDiskEdits(context, epoch);
-        const _isOverflow = /maximum context length/i.test(lastError.message || '');
+        const _isOverflow = parseContextOverflow(lastError) !== null;
         const _unrestored: string[] = context.unrestored ?? [];
         const _errMsg0 = _isOverflow
             ? `Context window overflow: workers read too much context to fit in the token limit. On the next run_workers call with the same tasks, use path_filter with repo_map, read specific line ranges (start_line/end_line), or split into smaller independent sub-tasks.`
@@ -1820,7 +1878,7 @@ export async function executeWorkers(args: any): Promise<any> {
         const _errMsg = _unrestored.length ? `${_errMsg0}\n[The worker's code had changed these files and they could not be restored: ${_unrestored.slice(0, 10).join(', ')}${_unrestored.length > 10 ? ', …' : ''}]` : _errMsg0;
         handle.setOutput(`Error: ${_errMsg}`);
         handle.abort();
-        return { id: agent.id, output: '', staging: new Map(), binary: new Map<string, string>(), codeBinary: [...context.codeBinary] as string[], error: _errMsg, status: 'blocked', note: _errMsg, toolCalls: [] };
+        return { id: agent.id, output: '', staging: new Map(), binary: new Map<string, string>(), dropped, onDisk: [...(context.onDisk ?? [])] as string[], codeBinary: [...context.codeBinary] as string[], error: _errMsg, status: 'blocked', note: _errMsg, toolCalls: [] };
     }));
 
     // Stop pressed while the workers ran: the turn has already abandoned this call (_untilAborted), so applying the staged edits, and the merge and
@@ -2005,7 +2063,7 @@ export async function executeWorkers(args: any): Promise<any> {
 
     const blocked = agentResults
         .filter(r => r.status === 'blocked')
-        .map(r => ({ id: r.id, reason: r.note, not_applied: [...r.staging.keys(), ...((r as any).binary?.keys?.() ?? [])] }));
+        .map(r => ({ id: r.id, reason: r.note, not_applied: [...new Set([...((r as any).dropped ?? []), ...r.staging.keys(), ...((r as any).binary?.keys?.() ?? [])])] as string[] }));
     // Conflicted files where one worker's version was kept instead of a merge: say whose, and whose edits were dropped.
     // The versions that lost are kept beside the project's files, so redoing their edits does not start from the worker's summary alone (ZE25b).
     const keptCopies: Record<string, string[]> = Object.create(null);
@@ -2026,14 +2084,13 @@ export async function executeWorkers(args: any): Promise<any> {
     const runStatus = _workerRunStatus(agentResults.map(r => r.status),
         Object.keys(pickedFiles).length + unresolvedFiles.length + binaryConflicts.length + failedCommits.length);
 
-    // Files written by blocked workers may be incomplete or wrong — keep separate from applied.
-    const blockedFiles = new Set(
-        agentResults.filter(r => r.status === 'blocked').flatMap(r => [...r.staging.keys(), ...(r as any).binary.keys(), ...((r as any).codeBinary ?? [])])
-    );
-    // Binary files a worker's own code made are on disk already; they count as applied (and, from a blocked worker, as incomplete).
-    const codeBinary = [...new Set(agentResults.flatMap(r => (r as any).codeBinary ?? []))].filter(p => !binaryApplied.includes(p) && !cleanApplied.includes(p));
-    const applied    = [...cleanApplied, ...binaryApplied, ...codeBinary].filter(p => !blockedFiles.has(p));
-    const incomplete = [...cleanApplied, ...binaryApplied, ...codeBinary].filter(p =>  blockedFiles.has(p));
+    // `incomplete` is what an unfinished worker really left on disk (a binary file its code made, or a file that could not be put back). A file committed from a
+    // finished worker is `applied`, whoever else staged it: that content is what is there.
+    const codeFiles = (blockedOnes: boolean): string[] => [...new Set(agentResults.filter(r => (r.status === 'blocked') === blockedOnes)
+        .flatMap(r => [...((r as any).codeBinary ?? []), ...(blockedOnes ? (r as any).onDisk ?? [] : [])]))] as string[];
+    const applied    = [...new Set([...cleanApplied, ...binaryApplied, ...codeFiles(false)])];
+    const committed  = new Set([...applied, ...Object.keys(resolvedFiles)]);
+    const incomplete = codeFiles(true).filter(p => !committed.has(p));
 
     // If every worker blocked due to context overflow, record the call signature so the next
     // identical run_workers call is blocked immediately with a clear explanation.
@@ -2042,14 +2099,21 @@ export async function executeWorkers(args: any): Promise<any> {
         (executeWorkers as any)._lastOverflowSig = _callSig;
     }
 
-    // Update stall counters: increment for incomplete files, reset for cleanly applied files.
+    // Update stall counters: increment for each file a blocked worker did not deliver, reset for applied files.
+    const notApplied = [...new Set(blocked.flatMap(b => b.not_applied))].filter(p => !committed.has(p));
+    const stalled = [...new Set([...incomplete, ...notApplied])];
     if (depth === 0) {
-        for (const p of incomplete) _fileStallCounts.set(p, (_fileStallCounts.get(p) || 0) + 1);
-        for (const p of applied)    _fileStallCounts.delete(p);
+        for (const p of stalled)   _fileStallCounts.set(p, (_fileStallCounts.get(p) || 0) + 1);
+        for (const p of committed) _fileStallCounts.delete(p);
     }
 
     // Detect stall loops: files that have stalled 2+ times in a row.
-    const loopFiles = incomplete.filter(p => (_fileStallCounts.get(p) || 0) >= 2);
+    const loopFiles = stalled.filter(p => (_fileStallCounts.get(p) || 0) >= 2);
+    const blockedWarning = [
+        `${blocked.length} worker(s) blocked.`,
+        incomplete.length ? 'Files in "incomplete" may be partially or incorrectly written: read them (incomplete_contents) before deciding the next step.' : '',
+        notApplied.length ? 'Edits to the files in blocked[].not_applied were not applied: those files are unchanged by these workers. Redo the edits yourself or delegate differently.' : '',
+    ].filter(Boolean).join(' ');
 
     // Auto-read incomplete files so the director can see their current state without a separate step.
     let incompleteContents: Record<string, string> = {};
@@ -2070,13 +2134,14 @@ export async function executeWorkers(args: any): Promise<any> {
     const result = {
         ...(_noExec ? { exec_unavailable: 'Code execution is turned off in this session: neither you nor a worker can run a program (there is no execute_code tool), so running it cannot be delegated. Do not start another worker to run it. In your answer say plainly that the code was not run, and give what you can without running it.' } : {}),
         ...(loopFiles.length > 0 && !_noExec
-            ? { loop_warning: `${loopFiles.map(p => `"${p}"`).join(', ')} ${loopFiles.length === 1 ? 'has' : 'have'} stalled ${loopFiles.map(p => _fileStallCounts.get(p)).join('/')} times in a row. Do NOT spawn another worker for the same file. Read its current content (shown in incomplete_contents), decide what is wrong with it, and either write it directly or try a completely different approach.` }
+            ? { loop_warning: `${loopFiles.map(p => `"${p}"`).join(', ')} ${loopFiles.length === 1 ? 'has' : 'have'} stalled ${loopFiles.map(p => _fileStallCounts.get(p)).join('/')} times in a row. Do NOT spawn another worker for the same file. Read its current content, decide what is wrong, and either write it directly or try a completely different approach.` }
             : blocked.length > 0
-            ? { warning: `${blocked.length} worker(s) blocked — files in "incomplete" may be partially or incorrectly written. Current content shown in incomplete_contents — read it before deciding next step.` }
+            ? { warning: blockedWarning }
             : {}),
         status:            runStatus,
         agents:            agentResults
-            .map(r => ({ id: r.id, error: r.error, wrote: [...r.staging.keys(), ...(r as any).binary.keys(), ...((r as any).codeBinary ?? [])], status: r.status, note: r.note,
+            // A blocked worker's staging is not applied (blocked[].not_applied names it): it wrote nothing.
+            .map(r => ({ id: r.id, error: r.error, wrote: r.status === 'blocked' ? [] : [...r.staging.keys(), ...(r as any).binary.keys(), ...((r as any).codeBinary ?? [])], status: r.status, note: r.note,
                          ...(r.toolCalls?.length ? { toolCalls: r.toolCalls } : {}) })),
         applied,
         ...(incomplete.length > 0 ? { incomplete } : {}),

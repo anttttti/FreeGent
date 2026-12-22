@@ -600,6 +600,12 @@ export function failStreakKind(name: string, result: any, readOnly: Set<string>,
 }
 
 // New streak value after one step's tool calls: any progress resets it, each failure adds one.
+// Where a step loop (the main one and a worker's) gives up.
+export const MAX_CONSEC_TOOL_FAILS = 10;
+export const MAX_CUT_OFF_STREAK = 4;    // consecutive responses discarded at the output cap, or for looping
+export const MAX_CALLS_PER_STEP = 20;
+export const READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'search_workspace', 'fetch_url']);
+
 export function updateFailStreak(prev: number, calls: Array<{ name: string; result: any; args?: any }>, readOnly: Set<string>): number {
     const kinds = calls.map(c => failStreakKind(c.name, c.result, readOnly, c.args));
     if (kinds.includes('progress')) return 0;

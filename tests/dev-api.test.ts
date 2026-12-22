@@ -142,6 +142,11 @@ describe('guardedFetch', () => {
 });
 
 describe('gitArgsRefusal', () => {
+    it('a value-taking global option: at the end of the words, or with a value that looks like a flag', () => {
+        expect(gitArgsRefusal(['--namespace'])).toBeNull();
+        expect(gitArgsRefusal(['--namespace', '-c', 'status'])).toBeNull();
+        expect(gitArgsRefusal(['--attr-source', 'HEAD', '-c', 'a.b=c', 'status'])).toMatch(/git option -c/);
+    });
     it('refuses options that run programs', () => {
         for (const a of [['-c', 'core.pager=sh', 'log'], ['--config-env=x=Y', 'status'], ['grep', '-Osh', 'x'],
                          ['grep', '--open-files-in-pager=sh', 'x'], ['clone', '-u', 'sh', 'r'], ['fetch', '--upload-pack=sh'],

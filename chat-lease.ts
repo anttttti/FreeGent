@@ -36,11 +36,11 @@ function beat(chatId: string): void {
     // (the free record looks like an expired one) would lock every other tab out of the chat for the rest of this turn.
     if (lost.has(chatId)) { const t = held.get(chatId); if (t) { clearInterval(t); held.delete(chatId); } return; }
     const cur = read(chatId);
-    // Someone else's fresh lease: ours is gone. Say so once; do not write over it.
+    // Someone else's lease: ours is gone, however old theirs has grown (they took the chat after us; writing ours back would go over what they saved). Say so once.
     // No record at all is the same loss: this tab stalled past the TTL, another took the chat, finished and removed its record. Writing ours again would put it
     // back over the work that tab saved (U3).
     if (cur && cur.tab === TAB_ID && cur.token === tokens.get(chatId)) seenOurs.add(chatId);
-    if ((!cur && seenOurs.has(chatId)) || (cur && !(cur.tab === TAB_ID && cur.token === tokens.get(chatId)) && Date.now() - cur.at < LEASE_TTL_MS)) {
+    if ((!cur && seenOurs.has(chatId)) || (cur && !(cur.tab === TAB_ID && cur.token === tokens.get(chatId)))) {
         if (!lost.has(chatId)) {
             lost.add(chatId);
             try { console.warn(`[lease] the lease on chat ${chatId} was taken by another tab while this one was not running; this tab's turn may not be saved`); } catch {}

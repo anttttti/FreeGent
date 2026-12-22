@@ -40,6 +40,8 @@ async function collect(directory, recursive) {
   }
 }
 await collect('',false); await collect('shiro',true); await collect('exec-sandbox',true);
+// The root modules that moved into folders: left out, the import graph stops at them and their hashes leave the matrix.
+for (const folder of ['git','models','pyodide','tui','workspace']) await collect(folder,true);
 const declarations = new Map();
 const edges = new Map();
 const symbols = new Map();

@@ -353,7 +353,8 @@ function saveHistory() {
                 try {
                     let _last = _hist.slice(-10);
                     while (_last.length && _last[0].role !== 'user') _last = _last.slice(1);   // as the trimmed snapshot above: a tool message with no call before it is a 400 at the next turn (R107-F3)
-                    localStorage.setItem(chatKey.oh(activeChatId), JSON.stringify(_last)); _written = true; _trimmed = true;
+                    // None of the ten is the person's: nothing to cache, and an empty list here would stop every later attempt.
+                    if (_last.length) { localStorage.setItem(chatKey.oh(activeChatId), JSON.stringify(_last)); _written = true; _trimmed = true; }
                 } catch {}
             }
         }

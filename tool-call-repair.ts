@@ -652,3 +652,15 @@ export function repairAllToolCalls(raw: any[]): { bad: string[]; norm: { name: s
 
 // Window bridge for free-variable access from sibling modules (house pattern).
 Object.assign(window, { repairAllToolCalls });
+
+/** A call the model wrote as text instead of a native tool call, in any of the known shapes; used by both step loops.
+ *  xml: <search_workspace>{…} text. bracket: [[{"name":"…","parameters":{…}}]]. inline: the whole reply is `read_file("x")` or {"tool":"read_file","path":"x"}
+ *  (glm5.3-flash, 2026-09-29): the text is only the call, so `keepContent` is false and history keeps the real call without it. */
+export function findPseudoCalls(text: string, toolNames: string[], paramOrder: () => Record<string, string[]>): { kind: string; calls: Array<{ name: string; args: any }>; keepContent: boolean } | null {
+    const xml = _repairXmlPseudoCalls(text, toolNames) ?? _repairLongcatPseudoCalls(text, toolNames);
+    if (xml) return { kind: 'xml', calls: xml, keepContent: true };
+    const bracket = _repairBracketPseudoCalls(text, toolNames);
+    if (bracket) return { kind: 'bracket', calls: bracket, keepContent: true };
+    const inline = _repairInlinePseudoCalls(text, toolNames, paramOrder());
+    return inline ? { kind: 'inline', calls: inline, keepContent: false } : null;
+}

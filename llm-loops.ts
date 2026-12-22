@@ -3,7 +3,7 @@ import { collectRanAsBash } from './step-shared.js';
 import { runtime } from './runtime.js';
 import { MAY_WRITE_TOOLS, CONTENT_ARG_TOOLS, ALL_TOOL_NAMES } from './tool-effects.js';
 import { aiJob, activeAbortController, softStopPending, activeChatId, mainAgentRole, workflowMode, type AgentSession, defaultSession, _reactiveFired, currentTurnSkills, setLastTurnDoneToken, setLastTurnBlockedToken } from './state.js';
-import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, beginToolStep, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine } from './detectors.js';
+import { newRewriteState, noteRewrites, _fpTrunc, _updateStuckDetector, _checkTextResponse, _updateEnvFailureDetector, updateFailStreak, isNegativeProbe, withoutNegatedClauses, shellWritePaths, noteAgentFiles, newRepeatGuard, beginToolStep, sameOutputMsg, _callSig, _resultSig, _repeatRefused, _repeatCount, _updateRepeatGuard, _repeatRefusalResult, _pathSig, _pathRepeatRefused, _pathRepeatCount, _pathRepeatRefusalResult, _creditProgress, REPEAT_REFUSALS_BEFORE_STOP, REPEAT_WINDOW, isScratchPath, errorLine, MAX_CONSEC_TOOL_FAILS, MAX_CUT_OFF_STREAK, READ_ONLY_TOOLS, MAX_CALLS_PER_STEP } from './detectors.js';
 export { isScratchPath };
 import { _BLOCKED_DECLARATION_RE, _isComplete, _handleTurnState, _stripTerminal } from './turn-protocol.js';
 import { validateOutput, AGENT_TOOL_NAMES, RESULT_MARKERS_RE } from './step-validator.js';
@@ -12,7 +12,7 @@ import { MIN_USEFUL_OUTPUT, IMAGE_REFUSAL_RE, isThinkingFieldRefusal, isReasonin
 import { _endpointNeedsProbe, knownLimitWaitMs, recordRequest, recordSuccess, recordCacheCapable, _isRateLimit, _isServerError, _markCooldown, _markFlatCooldown, _markExactCooldown, _isCoolingDown, getCooldownRemaining, oaiEndpoint, _defaultEndpoint, specToEndpoint, _anyFreeSpec, _takesTools, _unavailableMs, getRateLimitFallbackEndpoint, _nextRotationSpec, modelFriendlyName, withEndpointSlot } from './models/model-router.js';
 import { _normPath, _invalidateReadDedup, resetSeenReadFiles, _historyResult, pruneSessionHistory, repairOAIHistory } from './history.js';
 import { stripInjected, parseArgs } from './history-util.js';
-import { _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs, _repairXmlPseudoCalls, _repairLongcatPseudoCalls, _repairBracketPseudoCalls, _repairInlinePseudoCalls, _repairArgEnvelope, repairAllToolCalls, repairToolCallIds } from './tool-call-repair.js';
+import { _repairToolCallArgs, _repairToolNames, _repairExecCodeArgs, _repairArgEnvelope, repairAllToolCalls, repairToolCallIds , findPseudoCalls } from './tool-call-repair.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { reactiveSkillGuidance, completionGateGuidance } from './skill-guidance.js';
 import { getModelToolFormat, parseFnTagCalls, userForbidsExecution, recordToolFormat, isToolFormatListed, isToolsRejectedError } from './models/model-caps.js';
@@ -20,12 +20,13 @@ import { isCustomEndpoint, buildChatPayload, buildRequestMessages, fnTagMessages
 import { buildOAITools, activeTools } from './tool-schemas.js';
 import { decodeOAIResponse } from './stream-decode.js';
 import { compactHistory } from './llm-shared.js';
-import { _lcsDiff, _diffContent } from './diff-utils.js';
+import { _lcsDiff, _diffContent, _buildWriteDiffs } from './diff-utils.js';
 import { type RenderAdapter } from './render-adapter.js';
 import { KEYS, getProvider, getTemperature, modelSupportsThinking, getWorkerThinkingBudget, thinkingLevelBudget, getOAIContextTokens, getEndpointContextTokens, getAgentMaxSteps, getAgentProactiveCompact, getAgentCompactTokens, getContextThreshold, isContextSizeKnown, getAgentCompactAt, estimateTokens, getSamplingParams, getLocalApiProxy, ls, enabledTools, getActiveMainModelList, getMainModelList, mainModelListIsEmptyByChoice, getEndpointRotation, getPreserveThinking, recordModelSuccess, getMode, updateTokenLabel, getAgentMaxToolResult } from './config.js';
 import { executeToolAsync, toolLabel, fetchSaidNoStore, resetLookalikeRefusals, brokenFileReport, _callerHasTool, openSyntaxErrors, isEmptyArgRefusal } from './tools.js';
 import { newVerification, noteStep as noteVerification, verdict as verificationVerdict } from './verification.js';
 import { taskPolicy } from './task-policy.js';
+import { noteTokenGrowth, tokenRatio, hasTokenRatio } from './token-ratio.js';
 import { runCompletionGates, writesTaskFile, lacksCriteria } from './completion-gates.js';
 import { agentReadFile, agentFileMtime } from './workspace.js';
 import { convoLogTurn, metricsNote } from './convo-log.js';
@@ -90,7 +91,7 @@ function _addUserMessage(s: AgentSession, content: string): void {
  * @param oldSurf    - snapshot of session.surface taken BEFORE compactHistory ran
  * @param newHistory - the compacted history compactHistory returned
  */
-function _mirrorCompactionToSession(
+export function _mirrorCompactionToSession(
     sess:       Session,
     oldSurf:    readonly number[],
     newHistory: any[],
@@ -209,11 +210,6 @@ const _WRITE_TOOLS_FOR_MODULES = new Set(['write_file', 'replace_in_file', 'appe
 let _lastStreamChunkAt: number = Date.now();
 window._lastStreamChunkAt = _lastStreamChunkAt;
 
-// When a turn switches to a fallback model due to persistent 429s, this is
-// stored so subsequent turns (agentSend calls) in the same episode don't
-// reset back to the original model. Cleared when a new chat is created.
-let _sessionFallback: any = null; // null | { provider, url?, key?, model }
-
 // System prompt, tool list and messages of the most recent main-agent request, exactly as sent.
 // Forked workers (run_workers role "director") resend them verbatim plus their subtask, so
 // their request shares the main agent's prefix byte for byte and the endpoint's prefix cache
@@ -229,7 +225,6 @@ const _rotState = { step: 0 };
 // _isRateLimit, _isServerError, _markCooldown, _markFlatCooldown, _isCoolingDown,
 // getCooldownRemaining, _anyFreeSpec, getRateLimitFallbackEndpoint — defined in llm-shared.js
 
-export function clearSessionFallback(): void { _sessionFallback = null; }
 // What a crash note says ran: the tool's label, and for code its first line.
 function _crashLabel(name: string, args: any): string {
     const code = name === 'execute_code' && typeof args?.code === 'string' ? args.code.split('\n').find((l: string) => l.trim())?.trim().slice(0, 400) : '';   // cut after redaction, at 200 (a token across a 100-character cut kept its prefix: review of 51c9010)
@@ -268,7 +263,6 @@ const _FR_STALLED   = new Set(['idle_timeout']);
 
 // Per-turn tool-call cap — legitimate parallel batches never exceed this; higher counts
 // indicate runaway call storms (e.g. astropy-7746: 163 calls in one turn).
-const _MAX_CALLS_PER_TURN = 20;
 
 // Fraction of the response-token budget at which we treat output as truncated and discard
 // the response, compact, and retry.
@@ -285,7 +279,6 @@ const _STEP_OUTPUT_CAP = 8192;
 const _REPEAT_CACHE_MAX = 150;
 
 // Consecutive all-failing tool turns before the loop bails with a graceful synthesis.
-const _MAX_CONSEC_TOOL_FAILS = 10;
 const _MAX_COMPACT_STREAK = 4;   // compactions in a row with no model response between them before the turn stops
 // The system prompt goes into a chat's turn log when it differs from the one logged last for that chat, not with every step: about 10 kB a
 // step, so 600 kB of a 60-step Autopilot task's storage was the same text (autopilot exploration AE-19, 2026-10-28: 3.4 MB per task).
@@ -300,7 +293,6 @@ function _loggedSystemPrompt(): { systemPrompt?: string } {
 }
 const _MAX_EMPTY_STREAK = 2;       // times a whole backoff round (retry.ts EMPTY_REPLY_ATTEMPTS) ends empty before the turn stops
 const _MAX_OUTER_FAILS = 6;
-const _MAX_CUT_OFF_STREAK = 4;   // consecutive responses discarded at the output cap before the turn stops
 
 // Role-mode step cap — tighter than the main-agent budget; emits BLOCKED rather than synthesising.
 const _ROLE_STEP_CAP = 60;
@@ -438,15 +430,22 @@ export function _originalTask(hist: any[]): string {
 // The task has one allowance (the synthesis prompt cuts it at STOP_TASK_CHARS): the latest request is given its room first, the first
 // request only what is left, and a latest request that does not fit is cut with a visible mark, not behind older background (codex R74).
 const STOP_TASK_CHARS = 1500;
-export function _stopSummaryTask(hist: any[]): string {
-    const first = _originalTask(hist);
+// What the person asked in the latest message of theirs ('' if the history has none): not a nudge or another message the harness added.
+function _latestRequest(hist: any[]): string {
     for (let i = hist.length - 1; i >= 0; i--) {
         const m = hist[i];
         if (m?.role !== 'user') continue;
         const raw = _humanText(m);
         if (!raw.trim() || _isFrameworkText(raw)) continue;
         const last = stripInjected(raw);
-        if (!last) continue;
+        if (last) return last;
+    }
+    return '';
+}
+export function _stopSummaryTask(hist: any[]): string {
+    const first = _originalTask(hist);
+    const last = _latestRequest(hist);
+    if (last) {
         if (!first || first === last) return last;
         const header = "\n\nThe user's latest message:\n";
         const mark = ' […shortened]';
@@ -493,8 +492,7 @@ export function _workersChangedFiles(result: any): boolean {
 // Read-only tools whose success should NOT reset the consecutiveToolFails counter.
 // An ls or read_file between failing attempts would otherwise mask a repeated-failure
 // loop (flask-4992: hit 7 consecutive fails but ls resets kept it running for 5.7M tokens).
-const _READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'search_workspace', 'fetch_url']);
-// Workspace reads that a stuck turn can do without for a couple of steps (see _stepPausedTools).
+// Workspace reads that a stuck turn can do without for a couple of steps (see TurnState.pausedTools).
 const _PAUSABLE_READ_TOOLS = new Set(['read_file', 'list_files', 'search_workspace']);
 
 // ── Overlapping-read guard ───────────────────────────────────────────────────
@@ -843,19 +841,30 @@ export async function _stepBudgetStopMessage(max: number, droppedCall = true): P
     return lines.join('\n');
 }
 
-// The current turn's forced stop (reason given to _gracefulSynthesis) and whether the turn changed
-// files. runAgentTurn copies it into TurnResult so directorLoop can tell a step-limit stop after
-// edits (worth one closing continuation) from any other stop (end the run). Reset per turn.
-let _turnStop: { reason: string | null; edited: boolean } = { reason: null, edited: false };
-// Tools the current main-agent turn may not use (directorLoop's closing turn drops run_workers:
-// v0.58 xarray-4094's closing turn re-edited its fix through a worker). Set per runTurn; never
-// applied to worker requests.
-let _turnExcludedTools: Set<string> | null = null;
-// Tools paused for the current step of the main-agent turn (set by runTurn before each request).
-// A model stuck re-requesting one call ignores refusals and stubs worded any way: v0.60 SWE runs
-// with 5+ read stubs resolved 0 of 8, re-asking the same lines 13–45 times until the repeat guard
-// ended the run. Taking the tool away for a couple of steps forces a different action.
-let _stepPausedTools: Set<string> | null = null;
+// What one main-agent turn keeps outside its history. One object per turn, on its TurnCtx and its session: it was module state, which two turns that
+// overlap (a headless session beside the default one, a stopped turn still unwinding) shared.
+export interface TurnState {
+    // The forced stop (reason given to _gracefulSynthesis) and whether the turn changed files. runAgentTurn copies it into TurnResult so directorLoop can
+    // tell a step-limit stop after edits (worth one closing continuation) from any other stop (end the run).
+    stop: { reason: string | null; edited: boolean };
+    // Tools this turn may not use (directorLoop's closing turn drops run_workers: v0.58 xarray-4094's closing turn re-edited its fix through a worker).
+    // Never applied to worker requests.
+    excludedTools: Set<string> | null;
+    // Tools paused for the current step (set by runTurn before each request). A model stuck re-requesting one call ignores refusals and stubs worded any
+    // way: v0.60 SWE runs with 5+ read stubs resolved 0 of 8, re-asking the same lines 13–45 times until the repeat guard ended the run. Taking the tool
+    // away for a couple of steps forces a different action.
+    pausedTools: Set<string> | null;
+    // What the stop summary needs to recover an answer: the task and the last few successful tool outputs; and the last few attempts, failures included,
+    // for the fallback used when the model's stop summary comes back empty.
+    stopTask: string;
+    stopRecent: string[];
+    stopAttempts: StopAttempt[];
+    fallback: any;   // the model the turn switched to after persistent 429s: null | { provider, url?, key?, model }
+}
+const newTurnState = (excludeTools?: string[] | null): TurnState => ({ stop: { reason: null, edited: false }, excludedTools: excludeTools?.length ? new Set(excludeTools) : null,
+    pausedTools: null, stopTask: '', stopRecent: [], stopAttempts: [], fallback: null });
+// The turn started last, for a caller that names no session.
+let _lastTurn: TurnState = newTurnState();
 const TOOL_PAUSE_STEPS = 2;
 // A pause that expires after TOOL_PAUSE_STEPS changes nothing when the model's loop is longer than
 // that: v0.61 sympy-15875 re-asked for the same lines the step the pause ended, 33 pauses and 92
@@ -871,20 +880,17 @@ const READ_REFUSAL_FREE_SHARE = 0.6;
 export function readRefusalIsFree(step: number, loopMax: number, timesPaused: number[]): boolean {
     return step < loopMax * READ_REFUSAL_FREE_SHARE && !timesPaused.some(n => n >= 3);
 }
-export function getTurnStopInfo(): { reason: string | null; edited: boolean } { return { ..._turnStop }; }
+export function getTurnStopInfo(session?: AgentSession | null): { reason: string | null; edited: boolean } {
+    if (!session) return { ..._lastTurn.stop };
+    const turn = session.turnState as TurnState | undefined;
+    return turn ? { ...turn.stop } : { reason: null, edited: false };   // no turn of this session got that far: never another one's answer
+}
 
-// What the stop summary needs to recover an answer: the task and the last few successful tool
-// outputs of this turn. Set by runTurn.
-let _stopTask = '';
-let _stopRecent: string[] = [];
-// The last few attempts of this turn, failures included, for the fallback used when the model's
-// stop summary comes back empty: the user reads what was tried instead of only the stop reason.
 interface StopAttempt { name: string; arg: string; outcome: string; n: number; }
-let _stopAttempts: StopAttempt[] = [];
 function _oneLine(t: unknown, max: number): string {
     return String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
-export function _noteStopAttempts(results: Array<{ name: string; args?: any; result?: any }>): void {
+export function _noteStopAttempts(results: Array<{ name: string; args?: any; result?: any }>, turn: TurnState = _lastTurn): void {
     for (const r of results) {
         const a = r.args || {};
         const arg = _oneLine(typeof a.code === 'string' ? a.code : (a.path ?? a.filename ?? a.file ?? a.query ?? a.command
@@ -893,27 +899,27 @@ export function _noteStopAttempts(results: Array<{ name: string; args?: any; res
         const outcome = res.error ? `error: ${_oneLine(res.error, 140)}`
             : res.exit_code != null && res.exit_code !== 0 ? `exit ${res.exit_code}${res.stderr ? ': ' + _oneLine(res.stderr, 140) : ''}`
             : 'ok';
-        const last = _stopAttempts[_stopAttempts.length - 1];
+        const last = turn.stopAttempts[turn.stopAttempts.length - 1];
         if (last && last.name === r.name && last.arg === arg && last.outcome === outcome) last.n++;
-        else _stopAttempts.push({ name: r.name, arg, outcome, n: 1 });
+        else turn.stopAttempts.push({ name: r.name, arg, outcome, n: 1 });
     }
-    if (_stopAttempts.length > 4) _stopAttempts = _stopAttempts.slice(-4);
+    if (turn.stopAttempts.length > 4) turn.stopAttempts = turn.stopAttempts.slice(-4);
 }
 /** What the user is told when the model's own stop summary is unavailable. */
-export function _stopFallbackText(reason: string, attempts: StopAttempt[] = _stopAttempts): string {
+export function _stopFallbackText(reason: string, attempts: StopAttempt[] = _lastTurn.stopAttempts): string {
     const lines = attempts.map(a => `- ${a.name}${a.arg ? ` \`${a.arg}\`` : ''}${a.n > 1 ? ` (×${a.n})` : ''} → ${a.outcome}`);
     return `I stopped because ${reason}.` + (lines.length ? `\n\nWhat I tried last:\n${lines.join('\n')}` : '');
 }
-function _noteStopOutputs(results: Array<{ name: string; result: any }>): void {
+function _noteStopOutputs(results: Array<{ name: string; result: any }>, turn: TurnState): void {
     for (const r of results) {
         const res = r.result;
         if (!res || res.error || (res.exit_code != null && res.exit_code !== 0)) continue;
         const body = typeof res.stdout === 'string' ? res.stdout
             : typeof res.content === 'string' ? res.content : JSON.stringify(res);
         if (!body?.trim()) continue;
-        _stopRecent.push(`${r.name}: ${body.length > 1500 ? body.slice(0, 1500) + ' […]' : body}`);
+        turn.stopRecent.push(`${r.name}: ${body.length > 1500 ? body.slice(0, 1500) + ' […]' : body}`);
     }
-    if (_stopRecent.length > 3) _stopRecent = _stopRecent.slice(-3);
+    if (turn.stopRecent.length > 3) turn.stopRecent = turn.stopRecent.slice(-3);
 }
 
 
@@ -927,7 +933,7 @@ export function _stripSynthesisToolCall(text: string): string {
     return (m ? t.slice(0, m.index) : t).trim();
 }
 
-export async function _gracefulSynthesis(reason: string, lastContent: string = ''): Promise<string> {
+export async function _gracefulSynthesis(reason: string, lastContent: string = '', turn: TurnState = _lastTurn): Promise<string> {
     // A forced stop is otherwise invisible in the step log: the run just ends on a tool call
     // (v0.56: 12 failure-streak stops and 13 step-cap stops read as "completed").
     try { convoLogTurn({ type: 'stop', name: reason }); } catch {}
@@ -935,23 +941,23 @@ export async function _gracefulSynthesis(reason: string, lastContent: string = '
     // writes "… BLOCKED: x" mid-line, which _BLOCKED_DECLARATION_RE (line-leading) misses, and the
     // fallback text had no BLOCKED at all. The turn then read as 'running' and directorLoop started
     // up to 4 more 100-step turns (v0.57: 1,102 SWE steps; pylint-4970 ran 394 steps over three stops).
-    _turnStop.reason = reason;
+    turn.stop.reason = reason;
     setLastTurnBlockedToken(true);
     // BLOCKED goes first and the summary (or recovered answer) last: benchmark graders take the last
     // line as the answer, and with BLOCKED last the answer became the stop reason — v0.58 CTF 48 had
     // the flag in its step-1 output and was graded "it kept repeating calls that…".
     const withBlocked = (t: string) => _BLOCKED_DECLARATION_RE.test(t) ? t : `BLOCKED: ${reason}\n\n${t}`;
-    if (typeof callLLMComplete !== 'function') return withBlocked(_stopFallbackText(reason));
+    if (typeof callLLMComplete !== 'function') return withBlocked(_stopFallbackText(reason, turn.stopAttempts));
     try {
-        const task = _stopTask ? `Task:\n${_stopTask.slice(0, 1500)}\n\n` : '';
-        const outs = _stopRecent.length ? `Most recent tool outputs:\n${_stopRecent.join('\n---\n')}\n\n` : '';
+        const task = turn.stopTask ? `Task:\n${turn.stopTask.slice(0, 1500)}\n\n` : '';
+        const outs = turn.stopRecent.length ? `Most recent tool outputs:\n${turn.stopRecent.join('\n---\n')}\n\n` : '';
         const ctx = lastContent ? `Last agent output:\n${lastContent.slice(0, 600)}\n\n` : '';
         const text = await callLLMComplete(
             `${task}${outs}${ctx}An autonomous agent working on this task was force-stopped (${reason}). If the task asks for a specific answer (a value, name, flag, path, command or query) and the tool outputs above show it, reply with only that answer, in the form the task asks for. Give no number, name or other value that is not in the tool outputs above: if the answer is not there, say it was not found. Otherwise summarise in 1-2 sentences what was accomplished and why it stopped.`,
             { maxTokens: 300, label: 'termination:synthesis', maxAttempts: 1 }
         );
-        return withBlocked(_stripSynthesisToolCall(text) || _stopFallbackText(reason));
-    } catch { return withBlocked(_stopFallbackText(reason)); }
+        return withBlocked(_stripSynthesisToolCall(text) || _stopFallbackText(reason, turn.stopAttempts));
+    } catch { return withBlocked(_stopFallbackText(reason, turn.stopAttempts)); }
 }
 
 // ── Generic step-output validation ──────────────────────────────────────────
@@ -1171,20 +1177,6 @@ async function _validateStepOutput(text: string, ps: any, phase: string, taskGoa
 }
 
 
-// Build a Map of write_file diffs for successfully-written files.
-// items: [{name, args, result, key}] — key is tc.id from the tool call.
-// oldContents: pre-read file contents array, parallel to items.
-function _buildWriteDiffs(items: Array<{name: string; args: any; result: any; key: string}>, oldContents: Array<string | null>): Map<string, string> {
-    const diffs = new Map();
-    for (let i = 0; i < items.length; i++) {
-        const { name, args, result, key } = items[i];
-        if (name === 'write_file' && args?.path && args?.content && result && !result.error) {
-            const diff = _diffContent(oldContents[i], args.content, args.path);
-            if (diff && diff.length < args.content.length && args.content.length >= 4000) diffs.set(key, diff);
-        }
-    }
-    return diffs;
-}
 
 
 // ── Keyword-based tool pre-selection ─────────────────────────────────────────
@@ -1287,7 +1279,7 @@ function _emitResultNudges(ctx: TurnCtx, n: ResultNudgeInput): void {
         }
     }
     if (_repeatedNames.length)            ctx._emitNudge('tool_repeat', _nudge(`You repeated tool call(s) you already made this turn: ${_repeatedNames.join(', ')}. Here are the cached results — no need to re-execute, move forward.`));
-    if (_droppedCalls) ctx._emitNudge('calls_capped', _nudge(`Only the first ${_MAX_CALLS_PER_TURN} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
+    if (_droppedCalls) ctx._emitNudge('calls_capped', _nudge(`Only the first ${MAX_CALLS_PER_STEP} tool calls of your last reply ran; the last ${_droppedCalls} ${_droppedCalls > 1 ? 'were' : 'was'} dropped and has no result. Send ${_droppedCalls > 1 ? 'them' : 'it'} again, in a smaller batch (review of 73d5912).`));
     if (_badArgCalls.length) {
         ctx._emitNudge('bad_args', _nudge(`The arguments of your ${_badArgCalls.join(', ')} tool call(s) were not valid JSON, or arrived damaged (stray <|"|> markers, or code, in the argument names: a string value was closed with a backtick or the wrong marker, so the rest of the call was read as names) — they were executed with missing or EMPTY arguments and their errors reflect that, not the tool itself. Re-emit each call with plain JSON arguments: every value a normal JSON string in double quotes, no <|"|> markers, no backticks around values.`));
         ctx._forceToolCall = true;
@@ -1305,7 +1297,14 @@ interface TurnCtx {
     activeEndpoint: any;
     ps: { finalCheck: number; cont: number; saved: any; substCheck: number; checkFires: Record<string, number>; scratchOnlyCheck?: number; inventedDataCheck?: number; noEditCheck?: number; verifCheck?: number; savedByStateLine?: boolean; lastWasNarration?: boolean; emptyBodyCount?: number; _lastCompactionStep?: number; _postCompactionTurns?: number; brokenCallRetries?: number; textCutoffRetries?: number; envConfigCheck?: number; envConfigAt?: number; };
     oaiMaxTokens: any;
+    turn: TurnState;
+    resultHashes: any[]; consecutiveToolFails: number; _envFailSig: string; _envFailCount: number; _envFailTotal: number;
+    _toolPauses: Map<string, number>;   // tool → last step it is paused for
+    _pauseCount: Map<string, number>;   // tool → how many times it has been paused this turn
+    _repeatGuard: any; _stuckCallSigs: string[]; _rewrites: any; _syntaxSeen: Map<string, { since: number; reminded: number }>;
     _lastInputTokens: number;
+    _lastInputModel: string;          // the model that reported _lastInputTokens: counts of different tokenizers are not compared
+    _ratioLogged: boolean;
     _lastInputHistLen: number;
     _lastHistoryLen: number;
     _lastEstTokens: number;
@@ -1464,11 +1463,11 @@ async function _handleTextOnlyStep(ctx: TurnCtx,
     const _gateContext = () => {
         const _firstUser = _histR(ctx._s).find((m: any) => m.role === 'user' && typeof m.content === 'string');
         return {
-            text: textContent, step, loopMax: ctx._loopMax, softStopPending, ps: ctx.ps,
+            text: textContent, step, loopMax: ctx._loopMax, softStopPending, ps: ctx.ps, toolSteps: ctx._stepCount,
             editedPaths: ctx._editedPaths, shellWrites: ctx._shellWrites, editsThisRun: !!ctx._editsThisRun, editEvents: ctx._editEvents,
             stateChanged: ctx._stateChanged, verification: () => verificationVerdict(ctx._verif),
             reactiveFired: _reactiveFired,
-            firstUserText: _firstUser?.content ?? '', task: _originalTask(_histR(ctx._s)),
+            firstUserText: _firstUser?.content ?? '', task: _originalTask(_histR(ctx._s)), request: _latestRequest(_histR(ctx._s)),
             editRequired: taskPolicy.editRequired(), changeRequired: taskPolicy.changeRequired(), gradedTestIds: () => taskPolicy.gradedTestIds(_task),
             isScratchPath, brokenFiles: brokenFileReport, hasTool: _callerHasTool(null), shellCommands: ctx._shellCmds,
             planning: typeof getMode === 'function' && getMode() === 'cowork' && (() => { const calls = _histR(ctx._s).flatMap((m: any) => m.tool_calls || []); return calls.some(writesTaskFile); })(),
@@ -1573,6 +1572,8 @@ async function _handleTextOnlyStep(ctx: TurnCtx,
     // Empty final text — recover the last substantive response instead of
     // returning nothing (an empty return scores as an empty answer downstream).
     if (!textContent.trim() && ctx.ps.saved?.trim()) return { do: 'return', value: _stripTerminal(ctx.ps.saved) };
+    // Nothing to recover and the model billed tokens for a reply with no visible text, through every nudge: say that the turn stopped, not nothing at all.
+    if (_isEmptyReasoning && !ctx._s.softStopPending) return { do: 'return', value: await _gracefulSynthesis('the model kept replying with no visible text', '', ctx.turn) };
     // Set blocked token BEFORE stripping: _stripTerminal removes "BLOCKED:" so
     // the caller (agent-core.ts) cannot detect a genuine BLOCKED declaration from
     // the stripped finalText alone. Mirror the _lastTurnDoneToken pattern for COMPLETED.
@@ -1624,7 +1625,7 @@ function _noteStepEdits(ctx: TurnCtx, results: Array<{ name: string; args: any; 
     // worker. Repro/debug scripts alone don't make a fix worth finishing.
     if ([...ctx._editedPaths].some(p => !isScratchPath(p)) || results.some(r => r.name === 'run_workers'
         && (r.result?.agents ?? []).some((a: any) => _appliedWrites(r.result, a).some((p: string) => !isScratchPath(p)))))
-        _turnStop.edited = true;
+        ctx.turn.stop.edited = true;
     // Track successful execute_code — feeds step_validation advisory mode.
     // A prior successful exec means the model can already use tools; further
     // step_validation fires should warn rather than block (T3.3/T3.7).
@@ -1743,7 +1744,7 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
                 // The same runaway repeated: each retry costs a full generation and the nudge is
                 // not changing it (v0.66 InterCode Python apps_43: 13 cut-offs of 8,192 tokens used
                 // the whole 600 s task timeout). Stop the turn instead.
-                if (++ctx._cutOffStreak >= _MAX_CUT_OFF_STREAK) return { text: await _gracefulSynthesis(`the response was cut off at the output limit ${_MAX_CUT_OFF_STREAK} times in a row`, '') };
+                if (++ctx._cutOffStreak >= MAX_CUT_OFF_STREAK) return { text: await _gracefulSynthesis(`the response was cut off at the output limit ${MAX_CUT_OFF_STREAK} times in a row`, '', ctx.turn) };
                 ctx._emitNudge('output_cut_off', _nudge(degenerate
                     ? `Your last response was stopped after about ${tokens} tokens because it had fallen into a loop (${degenerate}${toolCall ? ', in tool-call arguments' : ''}) and was discarded — nothing was executed. Write the next call short and specific: one command or request, no repeated terms, and your reasoning in the reply text, not in code comments.`
                     : `Your last response was cut off at ${tokens} tokens${toolCall ? ' while writing tool-call arguments' : ''} and was discarded — nothing was executed. ${toolCall
@@ -1755,9 +1756,9 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
             // failure). A whole round that still ends empty twice means the endpoint is not answering.
             // A stream that went silent three rounds in a row (a stall leaves withRetry at once, so a round is one try per model of the pool) is an endpoint that is not answering; it was asked again for ever (harness review M-1.1).
             if (e.streamStalled && ++ctx._stallStreak >= 3)
-                return { text: await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '') };
+                return { text: await _gracefulSynthesis('the model stream stalled (no data) 3 rounds in a row', '', ctx.turn) };
             if (!e.outputCapHit && !e.streamStalled && ++ctx._emptyStreak >= _MAX_EMPTY_STREAK)
-                return { text: await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '') };
+                return { text: await _gracefulSynthesis(`the model kept returning empty or cut-off replies (${e.truncReason ?? 'truncated'})`, '', ctx.turn) };
             return 'continue';
         }
         const _is429 = _isRateLimit(e.message, ctx.activeEndpoint ?? _defaultEndpoint());
@@ -1828,9 +1829,9 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
             // Recovery prefers the turn's tool format, as the inner retry handler does (fa91204#8), and takes a free model of the other format before it waits.
             const _fmtOf = (p: any, m: any) => { try { return getModelToolFormat(p, m); } catch { return 'openai'; } };
             const _sameFmt = (spec: string | null | undefined) => { const b = String(spec ?? '').indexOf('|'); return b < 0 || _fmtOf(String(spec).slice(0, b), String(spec).slice(b + 1)) === _fmtOf(_oEp.provider, _oEp.model); };
-            const fb: any = _sessionFallback ?? getRateLimitFallbackEndpoint();
+            const fb: any = ctx.turn.fallback ?? getRateLimitFallbackEndpoint();
             if (fb && `${fb.provider}|${fb.model}` !== `${_oEp.provider}|${_oEp.model}` && _sameFmt(`${fb.provider}|${fb.model}`)) {
-                ctx.activeEndpoint = fb; _sessionFallback = fb;
+                ctx.activeEndpoint = fb; ctx.turn.fallback = fb;
                 thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`));
                 thinkTask.append(`\n[${_epKey}][switching to ${fb.provider}|${fb.model}]\n`, 'error');
                 thinkTask.abort(); return 'continue';
@@ -1839,7 +1840,7 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
             const _free = getActiveMainModelList().filter((k: string) => k !== curKey && _takesTools(k) && _unavailableMs(k) === 0);
             const next = _free.find(_sameFmt) ?? _free.find((k: string) => { const b = k.indexOf('|'); return _fmtOf(k.slice(0, b), k.slice(b + 1)) !== 'none'; });
             if (next) {
-                ctx.activeEndpoint = specToEndpoint(next); _sessionFallback = ctx.activeEndpoint;
+                ctx.activeEndpoint = specToEndpoint(next); ctx.turn.fallback = ctx.activeEndpoint;
                 thinkTask.setModel(modelFriendlyName(next));
                 thinkTask.append(`\n[${curKey}][${_is429 ? 'rate limited' : 'server error'}: rotating to ${next}]\n`, 'error');
                 thinkTask.abort(); return 'continue';
@@ -1857,7 +1858,7 @@ async function _recoverFromCallError(ctx: TurnCtx, e: any, h: { thinkTask: any; 
                 thinkTask.append(`\n[${curKey}][all endpoints cooling — waiting ${fmtDelay(_waitMs)}]\n`, 'error');
                 await sleepInterruptible(_waitMs, abortSignal);
                 const recovered = _anyFreeSpec(curKey);
-                if (recovered) { ctx.activeEndpoint = specToEndpoint(recovered); _sessionFallback = ctx.activeEndpoint; }
+                if (recovered) { ctx.activeEndpoint = specToEndpoint(recovered); ctx.turn.fallback = ctx.activeEndpoint; }
                 thinkTask.abort(); return 'continue';
             }
         }
@@ -1871,13 +1872,16 @@ async function _compactIfNeeded(ctx: TurnCtx, step: number): Promise<{ text: str
     // The server's count is the prompt of the LAST call. What the model's step added since (a 1000-line read_file, a listing, a search, nudges) is not in it, and that
     // is often 5-20k tokens: counting only the old figure sent a request that overflowed the window ("calls failing near the compaction limit", then a clamp of
     // max_tokens, a "write it shorter" nudge and the compaction a step too late). The messages after that call are estimated and added.
+    // The estimate's margin is the model's learned ratio (token-ratio.ts); the fixed 1.1 and 1.2 below are what is used until there is one.
+    const _ep = ctx.activeEndpoint ?? _defaultEndpoint();
+    const _model = `${_ep.provider ?? getProvider()}|${_ep.model}`;
     const _tokEst = ctx._lastInputTokens > 0
-        ? ctx._lastInputTokens + (ctx._lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(ctx._s).slice(ctx._lastInputHistLen)) * 1.1) : 0)
+        ? ctx._lastInputTokens + (ctx._lastInputHistLen > 0 ? Math.ceil(estimateTokens(_histR(ctx._s).slice(ctx._lastInputHistLen)) * tokenRatio(_model, 1.1)) : 0)
         : (() => {          // fallback: estimate from history (step 0 only, before first server response)
             const h = _histR(ctx._s);
             if (h.length !== ctx._lastHistoryLen || ctx._lastEstTokens === 0) {
                 ctx._lastHistoryLen = h.length;
-                ctx._lastEstTokens  = Math.ceil(estimateTokens(h) * 1.1);
+                ctx._lastEstTokens  = Math.ceil(estimateTokens(h) * tokenRatio(_model, 1.1));
             }
             return ctx._lastEstTokens;
         })();
@@ -1905,7 +1909,7 @@ async function _compactIfNeeded(ctx: TurnCtx, step: number): Promise<{ text: str
     // threshold test above and grew until the server refused it (real-model run: three 3k-token messages, threshold 7k,
     // no compaction, then a 400 and a stalled 28k-token prefill). Use the estimate, which runs about a fifth under real
     // tokens for numbers and code, with a margin.
-    const _openingStepOverThreshold = step === 0 && ctx._lastInputTokens === 0 && _histR(ctx._s).length > 3 && _tokEst * 1.2 > _compactThreshold();
+    const _openingStepOverThreshold = step === 0 && ctx._lastInputTokens === 0 && _histR(ctx._s).length > 3 && _tokEst * (hasTokenRatio(_model) ? 1 : 1.2) > _compactThreshold();
     if (ctx._forceCompact || _openingStepOverThreshold || (_tokEst > _compactThreshold() && ctx._lastInputTokens > _compactThreshold() * 0.3)) {
         // Compaction after compaction with no response in between: the context is not getting
         // smaller, and each round spends a step (v0.66 sanitize-git-repo: 119 rounds, then the
@@ -1923,7 +1927,7 @@ async function _compactIfNeeded(ctx: TurnCtx, step: number): Promise<{ text: str
                     throw e;
                 }
             }
-            return { text: await _gracefulSynthesis(`the conversation no longer fits the model's context after ${_MAX_COMPACT_STREAK} compactions in a row`, '') };
+            return { text: await _gracefulSynthesis(`the conversation no longer fits the model's context after ${_MAX_COMPACT_STREAK} compactions in a row`, '', ctx.turn) };
         }
         await _doCompact(ctx, step);
     }
@@ -1952,6 +1956,7 @@ function _recordResponse(ctx: TurnCtx, message: any, ep0: any, step: number, thi
     const _reqMeta = { latencyMs: _latencyMs, ttftMs: _ttftMs, finishReason: (msg as any).finish_reason ?? null };
     // Capture raw content for hallucinated-call detection before _stripThinking removes it.
     if (typeof msg.content === 'string') msg.content = _stripThinking(msg.content) || null;
+    const _sentLen = _histR(ctx._s).length;   // the history the request was made from: what usage.prompt_tokens counts
     // Event log append: the sole write of the assistant message (a fn-tag model's request
     // projection drops tool_calls, see fnTagMessages).
     _evtAppend(ctx._s, 'assistant/message', {
@@ -1963,7 +1968,15 @@ function _recordResponse(ctx: TurnCtx, message: any, ep0: any, step: number, thi
                    ...(typeof msg.reasoning_content === 'string' && msg.reasoning_content && (modelNeedsReasoningEcho(_epKey) || (reasoningGoesBack(_epKey) && getPreserveThinking())) ? { reasoning_content: msg.reasoning_content } : {}) },
         ...(usage?.prompt_tokens ? { usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens ?? 0 } } : {}),
     }, { surfaceOp: 'append' });
-    if (usage?.prompt_tokens) { ctx._lastInputTokens = usage.prompt_tokens; ctx._lastInputHistLen = _histR(ctx._s).length; }
+    if (usage?.prompt_tokens) {
+        const _hist = _histR(ctx._s);
+        // What was added since the previous response of the same model is what its count grew by.
+        if (ctx._lastInputTokens > 0 && ctx._lastInputModel === _epKey && ctx._lastInputHistLen > 0 && _sentLen > ctx._lastInputHistLen) {
+            const _r = noteTokenGrowth(_epKey, usage.prompt_tokens - ctx._lastInputTokens, estimateTokens(_hist.slice(ctx._lastInputHistLen, _sentLen)));
+            if (_r !== undefined && !ctx._ratioLogged) { ctx._ratioLogged = true; metricsNote({ type: 'token_ratio', name: _epKey, ratio: Math.round(_r * 100) / 100 }); }
+        }
+        ctx._lastInputTokens = usage.prompt_tokens; ctx._lastInputHistLen = _sentLen; ctx._lastInputModel = _epKey;   // the reply itself is in the next request: estimated with what follows it
+    }
     // Observe prefix-cache capability: if the response carries cached_tokens > 0,
     // this endpoint actively caches the KV prefix — persist the fact so init.ts
     // can gate warmup calls to only these providers (no point priming a cache that
@@ -1984,31 +1997,18 @@ function _recordResponse(ctx: TurnCtx, message: any, ep0: any, step: number, thi
 function _repairPseudoCalls(ctx: TurnCtx, calls: any[], textContent: string, step: number, thinkTask: any): any[] {
     // Pseudo-call repair: the model wrote its call as text instead of a native tool call. Parse it and run it as a real call, logged as
     // kind:'<name>_pseudo_call_repaired' for corpus analysis.
-    //  xml: <search_workspace>{…} text (primed by angle-bracket context injection).
-    //  bracket: [[{"name":"…","parameters":{…}}]] (models that do not reliably use native function calling).
-    //  inline: the whole reply is `read_file("x")` or {"tool":"read_file","path":"x"} (glm5.3-flash, 2026-09-29); the text is only the call, so
-    //  history keeps the real call without it and the model then sees itself using native calls.
-    const _repairs: Array<[string, () => Array<{ name: string; args: any }> | null | undefined, boolean]> = [
-        ['xml', () => _repairXmlPseudoCalls(textContent, AGENT_TOOL_NAMES) ?? _repairLongcatPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
-        ['bracket', () => _repairBracketPseudoCalls(textContent, AGENT_TOOL_NAMES), true],
-        ['inline', () => {
-            const order = Object.fromEntries((activeTools?.() ?? []).map((t: any) => [t.name, Object.keys(t.parameters?.properties ?? {})]));
-            return _repairInlinePseudoCalls(textContent, AGENT_TOOL_NAMES, order);
-        }, false],
-    ];
-    for (const [kind, find, keepContent] of _repairs) {
-        if (calls.length) break;
-        const found = find();
-        if (!found) continue;
-        const _synCalls = found.map((c, i) => ({
-            id: `${kind}_${step}_${i}`, type: 'function' as const,
-            function: { name: c.name, arguments: JSON.stringify(c.args) },
-        }));
-        sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
-        thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.map(c => c.name).join(', ')}]\n`, 'warn');
-        _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
-        calls = _synCalls;
-    }
+    if (calls.length) return calls;
+    const found = findPseudoCalls(textContent, AGENT_TOOL_NAMES, () => Object.fromEntries((activeTools?.() ?? []).map((t: any) => [t.name, Object.keys(t.parameters?.properties ?? {})])));
+    if (!found) return calls;
+    const { kind, keepContent } = found;
+    const _synCalls = found.calls.map((c, i) => ({
+        id: `${kind}_${step}_${i}`, type: 'function' as const,
+        function: { name: c.name, arguments: JSON.stringify(c.args) },
+    }));
+    sessionSaveRawMessage?.(activeChatId, { role: 'assistant', content: textContent, kind: `${kind}_pseudo_call_repaired`, tool_calls: _synCalls });
+    thinkTask.append(`\n[repair: ${kind}_pseudo_call → ${found.calls.map(c => c.name).join(', ')}]\n`, 'warn');
+    _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, role: 'assistant', content: keepContent ? (m?.content ?? null) : null, tool_calls: _synCalls }), `${kind}-repair`);
+    calls = _synCalls;
     return calls;
 }
 
@@ -2179,10 +2179,10 @@ function _makeOaiAdapter(ctx: TurnCtx): TurnCtx['_oaiAdapter'] {
 // Before a request: go back to the primary model once it has recovered, and rotate to the next one when the rotation setting says so.
 function _selectEndpoint(ctx: TurnCtx, endpoint: any): void {
     // Revert fallback when primary recovered
-    if (!endpoint && ctx.activeEndpoint && _sessionFallback && !getEndpointRotation()) {
+    if (!endpoint && ctx.activeEndpoint && ctx.turn.fallback && !getEndpointRotation()) {
         const ep0 = _defaultEndpoint();
         if (!_isCoolingDown(ep0) && ctx.activeEndpoint.model !== ep0.model) {
-            ctx.activeEndpoint = null; _sessionFallback = null;
+            ctx.activeEndpoint = null; ctx.turn.fallback = null;
         }
     }
     // Endpoint rotation
@@ -2190,7 +2190,7 @@ function _selectEndpoint(ctx: TurnCtx, endpoint: any): void {
         const ep = ctx.activeEndpoint ?? _defaultEndpoint();
         const currentKey = `${ep.provider ?? getProvider()}|${ep.model}`;
         const nextSpec = _nextRotationSpec(currentKey, _rotState);
-        if (nextSpec) { ctx.activeEndpoint = specToEndpoint(nextSpec); _sessionFallback = ctx.activeEndpoint; }
+        if (nextSpec) { ctx.activeEndpoint = specToEndpoint(nextSpec); ctx.turn.fallback = ctx.activeEndpoint; }
     }
 }
 
@@ -2211,7 +2211,7 @@ async function _requestWithRetry(ctx: TurnCtx, h: { thinkTask: any; forceThisReq
                 maxWaitMs: h.attended() ? ATTENDED_MAX_WAIT_MS : Infinity,
                 getEp:         () => ctx.activeEndpoint ?? oaiEndpoint(),
                 setEp:         (ep: any) => { ctx.activeEndpoint = ep; },
-                setFallback:   (fb: any) => { _sessionFallback = fb; },
+                setFallback:   (fb: any) => { ctx.turn.fallback = fb; },
                 onNote:        (msg: any) => thinkTask.append(`\n${msg}\n`, 'error'),
                 onModelChange: (key: any) => thinkTask.setModel(modelFriendlyName(key)),
                 onContextOverflow: (max: any) => {
@@ -2235,21 +2235,21 @@ async function _requestWithRetry(ctx: TurnCtx, h: { thinkTask: any; forceThisReq
 
 // More calls than a turn runs: only the first ones run (the rest are dropped from the history too); a third overflow in a row ends the turn.
 async function _capCalls(ctx: TurnCtx, calls: any[], step: number, textContent: string): Promise<{ text: string } | null> {
-    // Cap per-turn tool calls — see _MAX_CALLS_PER_TURN comment above.
-    if (calls.length > _MAX_CALLS_PER_TURN) {
+    // Cap per-turn tool calls — see MAX_CALLS_PER_STEP comment above.
+    if (calls.length > MAX_CALLS_PER_STEP) {
         ctx._overflowStreak++;
         if (ctx._overflowStreak >= 3) {
             _dropUnansweredCalls(ctx._s, step);
             // Recurring overflow: model ignores the batch-size nudge. Synthesise and exit
             // rather than looping indefinitely (mirrors the step-budget exhaustion path).
-            return { text: await _gracefulSynthesis('repeated tool-call overflow', textContent) };
+            return { text: await _gracefulSynthesis('repeated tool-call overflow', textContent, ctx.turn) };
         }
-        ctx._droppedCalls = calls.length - _MAX_CALLS_PER_TURN;
-        calls.length = _MAX_CALLS_PER_TURN;
+        ctx._droppedCalls = calls.length - MAX_CALLS_PER_STEP;
+        calls.length = MAX_CALLS_PER_STEP;
         // The assistant message in the history still lists every call the model made. Only the first ones get results, so
         // the rest would be calls with no result in the next request, which a checking endpoint rejects (HTTP 400 on each
         // retry, codex 419-421). The record keeps what ran.
-        _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, _MAX_CALLS_PER_TURN) }), 'tool-call cap');
+        _replaceLastAssistantSurface(ctx._s, step, m => ({ ...m, tool_calls: (m.tool_calls ?? []).slice(0, MAX_CALLS_PER_STEP) }), 'tool-call cap');
     } else {
         ctx._overflowStreak = 0; ctx._droppedCalls = 0;
     }
@@ -2263,7 +2263,7 @@ async function _stopAtStepLimit(ctx: TurnCtx, step: number, textContent: string)
         const _roleCap = Math.min(_ROLE_STEP_CAP, ctx._loopMax);
         if (ctx._stepCount + 1 >= _roleCap) {
             _dropUnansweredCalls(ctx._s, step);
-            return { text: await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent) };
+            return { text: await _gracefulSynthesis(`role step cap (${_roleCap} steps) reached`, textContent, ctx.turn) };
         }
     }
     if (++ctx._stepCount >= ctx._loopMax) {
@@ -2272,7 +2272,7 @@ async function _stopAtStepLimit(ctx: TurnCtx, step: number, textContent: string)
         // tasks in Cowork) — the 160-token synthesis came back empty and left a bare
         // "*(stopped: …)*" after a 100-step Cowork build (fg-chat 2026-09-27-01-29-29).
         if (!ctx._s.workflowMode) return { text: await _stepBudgetStopMessage(ctx._loopMax) };
-        return { text: await _gracefulSynthesis('step budget exhausted', textContent) };
+        return { text: await _gracefulSynthesis('step budget exhausted', textContent, ctx.turn) };
     }
     return null;
 }
@@ -2327,23 +2327,20 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     _lastMainRequest = null;   // set by this turn's first request; never another chat's
     setLastTurnDoneToken(false);
     setLastTurnBlockedToken(false);
-    _turnStop = { reason: null, edited: false };
-    _turnExcludedTools = excludeTools?.length ? new Set(excludeTools) : null;
-    _stepPausedTools = null;
-    const _toolPauses = new Map<string, number>();   // tool → last step it is paused for
-    const _pauseCount = new Map<string, number>();   // tool → how many times it has been paused this turn
+    ctx.turn = _lastTurn = newTurnState(excludeTools);
+    ctx._s.turnState = ctx.turn;
+    ctx._toolPauses = new Map<string, number>();   // tool → last step it is paused for
+    ctx._pauseCount = new Map<string, number>();   // tool → how many times it has been paused this turn
     // Pause `t` from `step`, longer each time; a tool already paused isn't paused again. Returns the length.
     const _pauseTool = (t: string, at: number): number => {
-        const until = _toolPauses.get(t);
+        const until = ctx._toolPauses.get(t);
         if (until != null && at <= until) return Number.isFinite(until) ? until - at : Infinity;
-        const n = pauseSteps(_pauseCount.get(t) ?? 0);
-        _pauseCount.set(t, (_pauseCount.get(t) ?? 0) + 1);
-        _toolPauses.set(t, at + n);
+        const n = pauseSteps(ctx._pauseCount.get(t) ?? 0);
+        ctx._pauseCount.set(t, (ctx._pauseCount.get(t) ?? 0) + 1);
+        ctx._toolPauses.set(t, at + n);
         return n;
     };
-    _stopTask = (() => { try { return _stopSummaryTask(_histR(ctx._s)) || ''; } catch { return ''; } })();
-    _stopRecent = [];
-    _stopAttempts = [];
+    ctx.turn.stopTask = (() => { try { return _stopSummaryTask(_histR(ctx._s)) || ''; } catch { return ''; } })();
     // Director kicks pass forceToolCall:true to prevent step-0 planning-text exits. Set by enforcement
     // nudges (completion_gate, step_validation, ...) and consumed before the next request. Local to the
     // turn: a module-level flag was consumed by a concurrent worker's request and, when a turn ended
@@ -2351,19 +2348,19 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._forceToolCall = !!forceToolCall;
     // A chat turn with someone at it: not Autopilot, not a /goal or other job, not a headless run (the TUI is attended).
     const _attended = () => !(ctx._s.workflowMode ?? workflowMode) && !aiJob && (!(window as any)._fgHeadless || !!(window as any)._fgTui);
-    ctx._stepCount = 0; let resultHashes: any[] = []; let consecutiveToolFails = 0; let _envFailSig = ''; let _envFailCount = 0; let _envFailTotal = 0; ctx._overflowStreak = 0; ctx._droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
+    ctx._stepCount = 0; ctx.resultHashes = []; ctx.consecutiveToolFails = 0; ctx._envFailSig = ''; ctx._envFailCount = 0; ctx._envFailTotal = 0; ctx._overflowStreak = 0; ctx._droppedCalls = 0; ctx._outerFailStreak = 0; ctx._cutOffStreak = 0; ctx._emptyStreak = 0; ctx._stallStreak = 0; ctx._compactStreak = 0; ctx._rejectedStreak = 0; ctx._last400Key = '';
     ctx._repeatCache = new Map();
     ctx._dupSeen = new Map<string, number[]>();   // call + result → steps it ran (duplicate-output stubs)
     ctx._stubStreak = 0; ctx._cycleNudged = false;      // consecutive steps whose every result was stubbed
-    let _repeatGuard = newRepeatGuard();   // same call + same result streak (detectors.ts)
-    let _stuckCallSigs: string[] = [];     // calls of the last 3 steps, for the stuck nudge's wording
+    ctx._repeatGuard = newRepeatGuard();   // same call + same result streak (detectors.ts)
+    ctx._stuckCallSigs = [];     // calls of the last 3 steps, for the stuck nudge's wording
     ctx.ps = { finalCheck: 0, cont: 0, saved: null, substCheck: 0, checkFires: {} };
     ctx._editsThisRun = false;      // any successful write_file/replace_in_file/apply_patch — feeds the completion gate
     ctx._editedPaths = new Set<string>();   // files changed this run (scratch-only completion check)
-    const _rewrites = newRewriteState();      // full rewrites per file since a check passed (rewrite_loop nudge)
+    ctx._rewrites = newRewriteState();      // full rewrites per file since a check passed (rewrite_loop nudge)
     ctx._verif = newVerification();         // state of the change, for the failed-check bounce at COMPLETED
     // Experiment syntax_watch: when each file that does not parse was first seen broken, and how often the model was reminded.
-    const _syntaxSeen = new Map<string, { since: number; reminded: number }>();
+    ctx._syntaxSeen = new Map<string, { since: number; reminded: number }>();
     ctx._shellCmds = [];          // bash commands that ran successfully, for the completion gates (copied-not-moved, test fixtures)
     ctx._shellWrites = new Set<string>();   // paths a shell command redirected into (container runs report no files_written)
     ctx._stateChanged = false;                // a successful command changed the system without a reported file (install, chmod, ...)
@@ -2372,18 +2369,18 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     ctx._emptyFsNudged = false;     // empty-FS fallback fires at most once per turn
     ctx._emptyListTargets = new Map<string, number>(); // path → count of consecutive empty list_files results
     ctx._oaiAdapter = _makeOaiAdapter(ctx);
-    _sessionFallback = null;
     _rotState.step = 0;
     const _ep0 = endpoint ?? _defaultEndpoint();
     if (_isCoolingDown(_ep0)) {
         const fb = getRateLimitFallbackEndpoint();
-        if (fb) _sessionFallback = fb;
+        if (fb) ctx.turn.fallback = fb;
     }
-    ctx.activeEndpoint = endpoint ?? _sessionFallback ?? null;
+    ctx.activeEndpoint = endpoint ?? ctx.turn.fallback ?? null;
     ctx.oaiMaxTokens = null;
     ctx._forceCompact = false;
     ctx._promptRejected   = false;   // the server said the prompt itself leaves no room for an answer (not just a too-large max_tokens)
     ctx._lastInputTokens = 0;
+    ctx._lastInputModel = ''; ctx._ratioLogged = false;
     ctx._lastInputHistLen = 0;    // history length when _lastInputTokens was reported: what came after it (tool results, nudges) is not in that count
     ctx._lastHistoryLen = 0;    // last history.length seen by the estimator (for cache hit check)
     ctx._lastEstTokens = 0;    // cached result of estimateTokens for that length
@@ -2408,13 +2405,14 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
     for (let step = 0; step < ctx._loopMax; step++) {
         ctx._droppedCalls = 0;   // only the last step's overflow counts at the end of the loop (a stale count from an earlier step told the person a call was dropped)
         if (_stopped()) return '*(break)*';
-        const _paused = [..._toolPauses].filter(([, until]) => step <= until).map(([t]) => t);
-        _stepPausedTools = _paused.length ? new Set(_paused) : null;
+        const _paused = [...ctx._toolPauses].filter(([, until]) => step <= until).map(([t]) => t);
+        ctx.turn.pausedTools = _paused.length ? new Set(_paused) : null;
 
         // ── history pruning ────────────────────────────────────────────────────
         // Prune directly on the event-log surface.
         const _pruSess = _getEvtSession(ctx._s);
-        if (_pruSess) pruneSessionHistory(_pruSess);
+        // Pruned older results make the next count smaller for a reason the added messages do not show: no ratio is learned from that step.
+        if (_pruSess && pruneSessionHistory(_pruSess)) ctx._lastInputModel = '';
 
         const _cr = await _compactIfNeeded(ctx, step);
         if (_cr) return _cr.text;
@@ -2426,7 +2424,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         _selectEndpoint(ctx, endpoint);
 
         let ep    = ctx.activeEndpoint ?? _defaultEndpoint();   // let: a rotation inside withRetry changes the endpoint that answers (L4)
-        const _fallbackAtStart = _sessionFallback;   // a fallback the retry layer sets during this call is the endpoint that answered (the strike must not go to the one that was refused)
+        const _fallbackAtStart = ctx.turn.fallback;   // a fallback the retry layer sets during this call is the endpoint that answered (the strike must not go to the one that was refused)
         let _epKey = `${ep.provider ?? getProvider()}|${ep.model}`;
 
         // Pre-flight probe
@@ -2438,7 +2436,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
                 _markFlatCooldown(ep);
                 thinkTask.append(`\n[${_epKey}][probe: unreachable — skipping]\n`, 'thinking');
                 const fb = getRateLimitFallbackEndpoint();
-                if (fb) { ctx.activeEndpoint = fb; _sessionFallback = fb; thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`)); thinkTask.abort(); continue; }
+                if (fb) { ctx.activeEndpoint = fb; ctx.turn.fallback = fb; thinkTask.setModel(modelFriendlyName(`${fb.provider}|${fb.model}`)); thinkTask.abort(); continue; }
             }
         }
 
@@ -2540,7 +2538,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         const _repeatedNames: string[] = [];
         // Repeat guard: a call that recently returned the same result REPEAT_LIMIT times is refused
         // (error result, not executed); after a few refusals the turn ends as BLOCKED below.
-        const _toolStep = beginToolStep(_repeatGuard, _normCalls, { paths: true });
+        const _toolStep = beginToolStep(ctx._repeatGuard, _normCalls, { paths: true });
         const _refused = _toolStep.refused;
         // A refused call made only of workspace reads pauses those tools for the next steps instead
         // of counting toward the turn stop: v0.60 SWE runs ended on read-only repeat stops with
@@ -2561,8 +2559,8 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
             })
             : await _untilAborted(_runToolCalls(_normCalls, toolTasks, {
                 forWorker: false,
-                blockedTools: _turnExcludedTools,
-                pausedTools: _stepPausedTools,
+                blockedTools: ctx.turn.excludedTools,
+                pausedTools: ctx.turn.pausedTools,
                 onPause: (t) => _pauseTool(t, step),
                 repeatCache: ctx._repeatCache,
                 onRepeat: (name) => _repeatedNames.push(name),
@@ -2574,35 +2572,35 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // A read-only refusal is free only while there is budget left and the tool hasn't already been
         // taken away for the rest of the turn; after that it counts, so the turn ends cleanly instead
         // of cycling pause → re-ask → pause to the step cap (sympy-15875, scikit-learn-12471, django-15957).
-        const _freeRefusal = _readOnlyRefusal && readRefusalIsFree(step, ctx._loopMax, _normCalls.map(c => _pauseCount.get(c.name) ?? 0));
-        _repeatGuard = _toolStep.settle(_exec, { free: _freeRefusal, credit: true });
+        const _freeRefusal = _readOnlyRefusal && readRefusalIsFree(step, ctx._loopMax, _normCalls.map(c => ctx._pauseCount.get(c.name) ?? 0));
+        ctx._repeatGuard = _toolStep.settle(_exec, { free: _freeRefusal, credit: true });
         // Failure streak (detectors.ts updateFailStreak): real progress resets it, real failures
         // add to it; read-only tools, silent exit-0 runs and missing-environment errors are neutral.
         // A diagnostic ls between failing attempts therefore neither masks nor extends a loop.
-        const _prevToolFails = consecutiveToolFails;
+        const _prevToolFails = ctx.consecutiveToolFails;
         // Python files this step wrote or edited, for the "module has no attribute" check.
         noteAgentFiles(_exec.flatMap((r: any) => [
             ...(r.result?.error || !_WRITE_TOOLS_FOR_MODULES.has(r.name) ? [] : [r.args?.path ?? r.args?.filename ?? r.args?.file]),   // only a file the agent wrote: the path a read_file named is a library's, not its own
             ...(Array.isArray(r.result?.files_written) ? r.result.files_written : []),
         ]));
-        consecutiveToolFails = updateFailStreak(consecutiveToolFails, _exec, _READ_ONLY_TOOLS);
-        _noteEmptyArgSteps(_sessionFallback && _sessionFallback !== _fallbackAtStart ? _sessionFallback : ep, _refused ? [] : _exec, (fb) => { ctx.activeEndpoint = fb; _sessionFallback = fb; });   // a repeat refusal is neutral
-        const _failedThisStep = consecutiveToolFails > _prevToolFails;
+        ctx.consecutiveToolFails = updateFailStreak(ctx.consecutiveToolFails, _exec, READ_ONLY_TOOLS);
+        _noteEmptyArgSteps(ctx.turn.fallback && ctx.turn.fallback !== _fallbackAtStart ? ctx.turn.fallback : ep, _refused ? [] : _exec, (fb) => { ctx.activeEndpoint = fb; ctx.turn.fallback = fb; });   // a repeat refusal is neutral
+        const _failedThisStep = ctx.consecutiveToolFails > _prevToolFails;
         convoLogTurn({
             step, model: ep.model, provider: ep.provider ?? getProvider(),
             promptTokens: usage?.prompt_tokens, responseTokens: usage?.completion_tokens,
                 cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? (usage as any)?.cached_tokens,   // absent when the provider sent none: unknown, not zero (Y003)
             response: textContent,
             toolCalls: _exec.map(r => ({ name: r.name, args: r.args, result: r.result, ms: (r as any).ms, ok: !(r.result?.error || r.result?.ok === false || (r.result?.exit_code != null && r.result.exit_code !== 0) || (r.result?.returncode != null && r.result.returncode !== 0)) })),   // run_git reports its exit as returncode   // a command that exited non-zero or a refused transition is not a success
-            loopDetected: _repeatedNames.length > 0 || consecutiveToolFails >= 5, ..._reqMeta,
+            loopDetected: _repeatedNames.length > 0 || ctx.consecutiveToolFails >= 5, ..._reqMeta,
             ..._loggedSystemPrompt(),
             lastUserMessage: (() => { try { const u = _histR(ctx._s).filter(m => m.role === 'user'); return typeof u[u.length-1]?.content === 'string' ? u[u.length-1].content : JSON.stringify(u[u.length-1]?.content); } catch { return ''; } })(),
         });
-        _noteStopAttempts(_exec);   // before any stop below, so the step that ends the run is included
+        _noteStopAttempts(_exec, ctx.turn);   // before any stop below, so the step that ends the run is included
         // Checked after the log row, so the step that ends the run is in the step log.
-        if (consecutiveToolFails >= _MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(ctx._s, step); return await _gracefulSynthesis(`${_MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent); }
+        if (ctx.consecutiveToolFails >= MAX_CONSEC_TOOL_FAILS) { _dropUnansweredCalls(ctx._s, step); return await _gracefulSynthesis(`${MAX_CONSEC_TOOL_FAILS} consecutive tool failures with no progress`, textContent, ctx.turn); }
         const results = _exec.map((r, i) => ({ tc: calls[i], name: r.name, args: r.args, result: r.result }));
-        _noteStopOutputs(results);
+        _noteStopOutputs(results, ctx.turn);
 
         const oaiDiffs = _buildWriteDiffs(
             results.map(({ tc, name, args, result }) => ({ name, args, result, key: tc.id })),
@@ -2619,17 +2617,17 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (_argEdits.size) _patchLastAssistantArgs(ctx._s, step, _argEdits);
 
         const replaceFailNudge = await _getReplaceFailNudge(ctx._s._replaceFailures, ctx._s._replaceNudgeSent);
-        const rewriteNudge = noteRewrites(_rewrites, results);
+        const rewriteNudge = noteRewrites(ctx._rewrites, results);
 
         const resSig = JSON.stringify(results.map(r => ({ n: r.name, res: r.result })), _fpTrunc);
         const stalledPaths = new Set(calls.map((tc: any) => parseArgs(tc.function.arguments)?.path).filter(Boolean).map(_normPath)) as Set<string>;
         let stuckNudge;
-        ({ resultHashes, stuckMsg: stuckNudge } = _updateStuckDetector(resSig, stalledPaths, resultHashes));
-        _stuckCallSigs = [..._stuckCallSigs, _toolStep.callSig].slice(-3);
-        if (stuckNudge && results.every(r => r.name === 'execute_code') && new Set(_stuckCallSigs).size > 1)
+        ({ resultHashes: ctx.resultHashes, stuckMsg: stuckNudge } = _updateStuckDetector(resSig, stalledPaths, ctx.resultHashes));
+        ctx._stuckCallSigs = [...ctx._stuckCallSigs, _toolStep.callSig].slice(-3);
+        if (stuckNudge && results.every(r => r.name === 'execute_code') && new Set(ctx._stuckCallSigs).size > 1)
             stuckNudge = sameOutputMsg(results.map(r => r.result?.stdout ?? r.result?.content ?? ''));
         let envFailNudge: string | null;
-        ({ envFailSig: _envFailSig, envFailCount: _envFailCount, envFailTotal: _envFailTotal, envFailMsg: envFailNudge } = _updateEnvFailureDetector(results, _envFailSig, _envFailCount, _envFailTotal));
+        ({ envFailSig: ctx._envFailSig, envFailCount: ctx._envFailCount, envFailTotal: ctx._envFailTotal, envFailMsg: envFailNudge } = _updateEnvFailureDetector(results, ctx._envFailSig, ctx._envFailCount, ctx._envFailTotal));
 
         const _sbc = parseInt(ls(KEYS.AGENT_STEP_BUDGET, String(getAgentMaxToolResult())), 10);
         const _stepBudgetChars = Number.isFinite(_sbc) && _sbc > 0 ? _sbc : getAgentMaxToolResult();
@@ -2648,7 +2646,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         if (_reactive) { ctx._emitNudge('reactive_guidance', _nudge(_reactive)); ctx._forceToolCall = true; }
         // Experiment syntax_watch: a file left broken for 2 steps is named again (twice at most, the second time after 6 steps),
         // with every file that still does not parse.
-        if (runtime.experiment('syntax_watch')) _syntaxWatch(ctx, _syntaxSeen, step, _nudge);
+        if (runtime.experiment('syntax_watch')) _syntaxWatch(ctx, ctx._syntaxSeen, step, _nudge);
         // Track successful file edits — feeds the completion gate ('edit' condition).
         // Exclude fg-tasks/ writes (e.g. fg-tasks/current.md setup) — those aren't code edits.
         _noteStepEdits(ctx, results);
@@ -2657,7 +2655,7 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
         // Phase contract: this is the ONLY place user-role guidance may be appended
         // after tool execution — tool results are already in history above, so the
         // assistant tool_calls → role:'tool' pairing is intact.
-        _emitResultNudges(ctx, { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls: ctx._droppedCalls, _badArgCalls, _hasEmptyCode, _nudge });
+        _emitResultNudges(ctx, { _stepsLeftNudge, _cycleNudge, stuckNudge, envFailNudge, replaceFailNudge, rewriteNudge, consecutiveToolFails: ctx.consecutiveToolFails, _failedThisStep, results, _repeatedNames, _droppedCalls: ctx._droppedCalls, _badArgCalls, _hasEmptyCode, _nudge });
 
 
         // ps.lastToolFailed removed — assigned but never read (T2.7).
@@ -2669,14 +2667,14 @@ async function runTurn(endpoint: any, placeholder: RenderAdapter, { toolFilterOv
 
 
         // The model kept issuing the refused call: stop instead of spending the step budget on it.
-        if (_repeatGuard.refused >= REPEAT_REFUSALS_BEFORE_STOP)
-            return await _gracefulSynthesis(`it kept repeating calls that had already returned the same result many times`, textContent);
+        if (ctx._repeatGuard.refused >= REPEAT_REFUSALS_BEFORE_STOP)
+            return await _gracefulSynthesis(`it kept repeating calls that had already returned the same result many times`, textContent, ctx.turn);
 
         if (softStopPending) return '*(break)*';
     }
     // Retries and nudges advance `step` without a tool step, so the loop can end here before _stepCount reaches the limit: an interactive chat is then paused like at that limit, not stopped as BLOCKED (harness review 1.6).
     if (!ctx._s.workflowMode) return await _stepBudgetStopMessage(ctx._loopMax, ctx._droppedCalls > 0);   // unless the last step's reply had more calls than a turn runs
-    return await _gracefulSynthesis('maximum step limit reached');
+    return await _gracefulSynthesis('maximum step limit reached', '', ctx.turn);
 }
 
 // callLLM — raw single-attempt LLM call: preflight check, fetch, stream decode.
@@ -2904,10 +2902,11 @@ async function callOAI(onChunk: (chunk: string, ...rest: any[]) => void, onReque
         messages: [{ role: 'system', content: sysPrompt }, ..._hist],
         tools: forkPrefix ? forkPrefix.tools : (hasTools
             ? (() => {
-                const all = buildOAITools(forWorker, toolFilterOverride).filter(t => forWorker || !_turnExcludedTools?.has(t.function?.name));
-                if (forWorker || !_stepPausedTools) return all;
+                const turn = forWorker ? undefined : evtSession?.turnState as TurnState | undefined;   // workers have their own tool set
+                const all = buildOAITools(forWorker, toolFilterOverride).filter(t => !turn?.excludedTools?.has(t.function?.name));
+                if (!turn?.pausedTools) return all;
                 // A pause never leaves the request without tools.
-                const rest = all.filter(t => !_stepPausedTools!.has(t.function?.name));
+                const rest = all.filter(t => !turn.pausedTools!.has(t.function?.name));
                 return rest.length ? rest : all;
             })()
             : null),
@@ -3052,10 +3051,10 @@ function _stripThinking(text: string): string {
 // headless: in JSDOM, module free-variable reads resolve through globalThis, which the
 // bootstrap windowProxy forwards here. (Detectors → detectors.ts, history hygiene →
 // history.ts, tool repair → tool-call-repair.ts — each bridges its own exports.)
-Object.assign(window, { _compactThreshold, runTurn, callLLM, callOAI, getLastMainRequest, getTurnStopInfo, _runToolCalls, _validateStepOutput, _saveAnswer, _stripThinking, clearSessionFallback, clearReplaceState, applyKeywordToolFilter });
+Object.assign(window, { _compactThreshold, runTurn, callLLM, callOAI, getLastMainRequest, getTurnStopInfo, _runToolCalls, _validateStepOutput, _saveAnswer, _stripThinking, clearReplaceState, applyKeywordToolFilter });
 
 // §7: named ES module exports alongside window bridge (harness adapter / headless import paths).
-// Note: clearSessionFallback and clearReplaceState are already exported via export function above.
+// Note: clearReplaceState is already exported via export function above.
 // getAgentMaxSteps is re-exported here so headless callers can import it from a single loop module
 // without also importing all of config.js.
 export { runTurn, callOAI };

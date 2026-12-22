@@ -342,7 +342,6 @@
    "callLLM",
    "callOAI",
    "clearReplaceState",
-   "clearSessionFallback",
    "getLastMainRequest",
    "getTurnStopInfo",
    "runTurn"
@@ -460,6 +459,8 @@
    "_removePriorityItem",
    "_removeVoiceItem",
    "_selectInputModel",
+   "_selectUtilityModel",
+   "_selectWorkerModel",
    "_sortModelCatalog",
    "_togglePauseItem",
    "addCustomModel",

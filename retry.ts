@@ -600,10 +600,12 @@ export function _makeOAIRetryHandler({ getEp, setEp, setFallback = null as any, 
             if (soon) {
                 const own = is429 && e.retryAfterMs != null ? Math.max(e.retryAfterMs, 5_000) : getCooldownRemaining(curKey) * 1000;
                 if (own > 0 && soon.ms < own) {
+                    const wait = _boundedWait(soon.ms, ep, e, is429, isCustom);   // the wait for the soonest model counts against the same budgets as every other wait (R11-R2)
+                    if (wait === false) return false;   // past the budget: no switch is made or announced
                     const nextEp = specToEndpoint(soon.spec);
                     setEp(nextEp); setFallback?.(nextEp); onModelChange?.(soon.spec);
                     onNote(`[${curKey}][${is429 ? 'rate limited' : 'server error'}: all models cooling, switching to ${soon.spec}${soon.ms > 0 ? `, waiting ${fmtDelay(soon.ms)}` : ''}]`);
-                    return _boundedWait(soon.ms, ep, e, is429, isCustom);   // the wait for the soonest model counts against the same budgets as every other wait (R11-R2)
+                    return wait;
                 }
             }
             // No rotation target — retry same endpoint after cooldown.

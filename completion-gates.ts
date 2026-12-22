@@ -17,6 +17,8 @@ export interface GateContext {
     step: number;
     loopMax: number;
     softStopPending: boolean;
+    toolSteps?: number;               // steps of this turn that ran tools
+    request?: string;              // the person's latest message (`task` is the chat's first)
     ps: any;                          // per-turn counters (syntaxCheck, fixtureCheck, ...)
     editedPaths: Set<string>;         // files written by tools this turn
     shellWrites: Set<string>;         // paths a shell command redirected into
@@ -174,8 +176,25 @@ const failedVerification: CompletionGate = {
     },
 };
 
+// An instruction to change a named file: the verb opens a sentence or follows "please"/"can you", so that "what would you write in notes.txt?" and
+// "show me how to fix app.py" are not one.
+const _FILE_REQUEST_RE = /(?:^|[.!?:]\s+|\n[ \t]*|\b(?:please|can you|could you|now)\s+)(?:create|write|add|edit|modify|fix|update|delete|remove|rename|save|make|generate|append)\b(?:(?![.?!]\s)[^\n])*?[\w-]\.(?:txt|md|py|js|mjs|ts|tsx|json|html|css|csv|sh|ya?ml|toml|xml|c|cpp|h|go|rs|java|rb)\b/i;
+export const asksForFileChange = (task: string): boolean => _FILE_REQUEST_RE.test(task);
+
+// "All set. COMPLETED" to "Create report.txt", with nothing done (harness scenario h-false-completion). Once; a model that cannot act may say so in its next reply.
+// On by default since the A/B of 2026-12-22 (chat and chat-behaviour sims, 18/19 both arms); FG_DISABLE_GUARDS=nothing_done turns it off.
+const nothingDone: CompletionGate = {
+    name: 'nothing_done',
+    run(c) {
+        if (!completionDeclared(c) || c.ps.nothingDoneCheck || c.toolSteps !== 0 || !asksForFileChange(c.request ?? c.task)) return null;   // this turn's request: the chat's first one is not what a follow-up question asks
+        c.ps.nothingDoneCheck = 1;
+        return { name: 'nothing_done', force: false,
+            text: 'You declared COMPLETED, but no tool has run in this turn, so no file was changed. Make the change with your tools now. If you cannot, reply BLOCKED: <reason>.' };
+    },
+};
+
 /** In the order they are tried; the first to answer ends the step with a nudge. */
-export const COMPLETION_GATES: CompletionGate[] = [brokenSyntax, testFixturesLeft, inventedData, plannedTasksMissing, failedVerification];   // bench-policy.ts appends no_edit_complete, no_change_fix and blocked_untried_fix for a benchmark run
+export const COMPLETION_GATES: CompletionGate[] = [brokenSyntax, testFixturesLeft, inventedData, plannedTasksMissing, failedVerification, nothingDone];   // bench-policy.ts appends no_edit_complete, no_change_fix and blocked_untried_fix for a benchmark run
 
 export async function runCompletionGates(c: GateContext): Promise<GateHit | null> {
     for (const g of COMPLETION_GATES) {

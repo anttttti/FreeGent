@@ -1,7 +1,7 @@
 // The one-shot completion gates as a table (completion-gates.ts): each answers once, in a fixed order,
 // from a plain context object.
 import { describe, it, expect } from 'vitest';
-import { runCompletionGates, COMPLETION_GATES, completionDeclared, writesTaskFile, lacksCriteria, type GateContext } from '../completion-gates.ts';
+import { runCompletionGates, COMPLETION_GATES, asksForFileChange, completionDeclared, writesTaskFile, lacksCriteria, type GateContext } from '../completion-gates.ts';
 
 const ctx = (over: Partial<GateContext> = {}): GateContext => ({
     text: 'Done.\nCOMPLETED', step: 3, loopMax: 20, softStopPending: false, ps: {},
@@ -13,7 +13,7 @@ const ctx = (over: Partial<GateContext> = {}): GateContext => ({
 describe('completion gates', () => {
     it('are tried in a fixed order', () => {
         expect(COMPLETION_GATES.map(g => g.name)).toEqual(
-            ['broken_syntax', 'test_fixtures_left', 'invented_data', 'planned_tasks_missing', 'failed_verification', 'no_edit_complete',
+            ['broken_syntax', 'test_fixtures_left', 'invented_data', 'planned_tasks_missing', 'failed_verification', 'nothing_done', 'no_edit_complete',
              'no_change_fix', 'blocked_untried_fix']);
     });
     it('never fire for BLOCKED, on the last step, or in soft stop', async () => {
@@ -219,4 +219,23 @@ describe('planned_tasks_missing: files the request names that no task covers', (
         expect(await runCompletionGates(planning({ planning: false }))).toBeNull();
         expect(await runCompletionGates(planning({ taskText: undefined }))).toBeNull();
     });
+});
+
+describe('nothing_done', () => {
+    const gate = () => COMPLETION_GATES.find(g => g.name === 'nothing_done')!;
+    const hit = (over: Partial<GateContext>) => gate().run(ctx({ toolSteps: 0, task: 'Create report.txt containing the word done.', ...over }));
+    it('reads this turn\'s request: a follow-up question in a chat that began with a file request is left alone', () => {
+        expect(hit({ request: 'Great. Which port does the file use now?' })).toBeNull();
+    });
+    it('bounces a bare completion of a file request once', () => {
+        const ps = {};
+        expect(hit({ ps })).toMatchObject({ name: 'nothing_done', force: false });
+        expect(hit({ ps })).toBeNull();
+        expect(hit({ toolSteps: 2 })).toBeNull();
+    });
+    it.each([
+        'What would you write in report.txt?', 'Show me how to fix app.py', 'What is in notes.md?', 'Write a haiku about autumn.', 'Explain why main.py fails.',
+    ])('leaves a question or chat alone: %s', task => expect(asksForFileChange(task)).toBe(false));
+    it.each(['Create report.txt', 'Please update the README.md title', 'Thanks. Now add a test to tests/test_a.py', 'Can you fix app.js?'])(
+        'sees a request: %s', task => expect(asksForFileChange(task)).toBe(true));
 });

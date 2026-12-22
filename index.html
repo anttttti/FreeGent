@@ -23,10 +23,8 @@
     <link rel="stylesheet" href="vendor/github.min.css" id="hljs-theme-light">
     <!-- github-dark only exists from highlight.js 11; theme CSS targets the same .hljs-* classes. -->
     <link rel="stylesheet" href="vendor/github-dark.min.css" id="hljs-theme-dark" disabled>
-    <script defer src="vendor/highlight.min.js"></script>
-    <!-- Math rendering: KaTeX maintains ES5 compatibility via Babel, safe on Safari 12 -->
+    <!-- Math rendering: the stylesheet only. katex.min.js and highlight.min.js are loaded by chat-render.ts when a chat first needs them. -->
     <link rel="stylesheet" href="vendor/katex/katex.min.css">
-    <script defer src="vendor/katex/katex.min.js"></script>
     <!-- Dark-mode pre-paint: set data-theme BEFORE styles.css is applied so the
          browser never paints the light theme first.  ES modules (init.ts) load
          asynchronously and would cause a flash if this ran there instead. -->

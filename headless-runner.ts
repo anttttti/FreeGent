@@ -378,6 +378,13 @@ export function getHeadlessPrimaryModel(opts: Record<string, any> = {}): string 
     return ep ? `${ep.provider}|${ep.model}` : null;
 }
 
+/** The file writers a headless run turns on by itself, less the disabled ones. A caller who disabled both write_file and replace_in_file asked for no
+ *  file edits: adding apply_patch then handed a worker the writer they had not thought to name (s6-readonly-mode). */
+export function headlessWriteTools(disabled: readonly string[]): string[] {
+    const named = ['write_file', 'replace_in_file'].filter(t => !disabled.includes(t));
+    return named.length && !disabled.includes('apply_patch') ? [...named, 'apply_patch'] : named;
+}
+
 /**
  * Bootstrap the agent environment (workspace, config, skills) without running a task.
  * Idempotent — safe to call multiple times; only executes on the first call.
@@ -524,9 +531,7 @@ async function _setupOnce(opts: Record<string, any> = {}): Promise<void> {
     // ({read_file, search_workspace, list_files, run_workers, execute_code, run_git, ast_query,
     // write_file, replace_in_file}) includes write_file and replace_in_file; apply_patch only
     // reaches workers whose ceiling includes it (coder). Explicit --disable-tools entries win.
-    ['write_file', 'replace_in_file', 'apply_patch']
-        .filter(t => !_disabledList.includes(t))
-        .forEach(t => dom.window.enabledTools.add(t));
+    headlessWriteTools(_disabledList).forEach(t => dom.window.enabledTools.add(t));
     // Benchmark runs must not call external APIs — lock utility model to 'none' so
     // autoNameChat and any future utility callers fall back to firstFreeEndpoint (vLLM).
     // TUI runs omit harness and should behave like WebUI: use the configured utility

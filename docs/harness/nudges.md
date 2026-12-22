@@ -19,6 +19,7 @@ the loop appends after a step (`type: nudge` in the turn log); a **gate** is a c
 | `invented_data` | gate | `completion-gates.ts` | gate: the work created stand-in data or files nobody supplied |
 | `no_change_fix` | gate | `bench-policy.ts` | benchmark policy: a "fix" that changed nothing |
 | `no_edit_complete` | gate | `bench-policy.ts` | benchmark policy: COMPLETED on a task that needs an edit, with no edit made |
+| `nothing_done` | gate | `completion-gates.ts` | gate: a reply declaring completion, with no tool run this turn, to a request that asks for a file or a change; once |
 | `output_cut_off` | nudge | `llm-loops.ts` | the response was cut off by the output cap or ended in a degenerate repeated tail |
 | `planned_tasks_missing` | gate | `completion-gates.ts` | gate: the COMPLETED reply names tasks (Task 002:, fg-tasks/002-…) that have no file on the board |
 | `reactive_guidance` | nudge | `llm-loops.ts` | a skill whose trigger matched the situation this step; forces a tool call |
@@ -33,6 +34,8 @@ the loop appends after a step (`type: nudge` in the turn log); a **gate** is a c
 | `tool_failures` | nudge | `llm-loops.ts` | five or more consecutive failing tool calls |
 | `tool_repeat` | nudge | `llm-loops.ts` | a tool call repeated within the turn: cached results are returned |
 | `turn_state` | nudge | `llm-loops.ts` | protocol reminder: reply has no COMPLETED/BLOCKED line |
+| `worker_cut_off` | nudge | `workers.ts` | a worker reply was cut off at the output limit and discarded |
+| `worker_degenerate` | nudge | `workers.ts` | a worker reply fell into a repeating loop and was discarded |
 | `worker_empty_report` | nudge | `workers.ts` | a worker ended with an empty message |
 | `worker_env_fail` | nudge | `workers.ts` | a worker's commands failing repeatedly (environment) |
 | `worker_no_tools` | nudge | `workers.ts` | a worker answered without calling any tool |
