@@ -23,6 +23,7 @@ import { storedCredentialValues } from './stored-credentials.js';
 import { parseExpectations } from './page-expect.js';
 import { execTimeoutMs } from './exec-limits.js';
 import { decodeTextBytes } from './text-decode.js';
+import { isHtmlResponse, htmlToText } from './fetch-text.js';
 import { runtime } from './runtime.js';
 import { MAY_WRITE_TOOLS, WORKSPACE_WRITE_TOOLS, isFileWriteTool } from './tool-effects.js';
 import { annotateUrl, blacklistAdd, blacklistRemove, stripUnavailable } from './fetch-blacklist.js';
@@ -2664,20 +2665,12 @@ async function _handleFetchUrlInner(args: any, meta: { noStore: boolean }) {
         }
 
         const text = await _readBody();
-        if (ct.includes('text/html') || isPlain) {
-            const stripped = text
-                .replace(/<script[\s\S]*?<\/script>/gi, '')
-                .replace(/<style[\s\S]*?<\/style>/gi, '')
-                .replace(/<[^>]+>/g, ' ')
-                .replace(/\s{2,}/g, ' ')
-                .trim();
-            const ex = await _maybeExtract(stripped, args.url);
-            if (ex) return ex;
-            return { status, content: stripped.slice(0, _FETCH_TEXT_MAX) };
-        }
-        const ex = await _maybeExtract(text, args.url);
+        const page = isHtmlResponse(ct, text)
+            ? htmlToText(text, runtime.experiment('fetch_links') ? { links: resp.url || args.url } : {})
+            : text;
+        const ex = await _maybeExtract(page, args.url);
         if (ex) return ex;
-        return { status, content: text.slice(0, _FETCH_TEXT_MAX) };
+        return { status, content: page.slice(0, _FETCH_TEXT_MAX) };
     } catch (e: any) {
         // Network-level failure (timeout, CORS, connection refused) on a plain GET —
         // treat as a temporary block and refresh the blacklist timer.
